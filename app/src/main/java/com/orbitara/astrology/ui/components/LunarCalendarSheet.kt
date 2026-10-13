@@ -189,7 +189,7 @@ fun LunarCalendarSheet(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Tomorrow 14:20 – 18:45 UTC · Sacred pause. Ideal for meditation, journaling, and rest.",
+                            text = "Check the live Moon on Today for its next sign change.",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary,
                             lineHeight = 17.sp

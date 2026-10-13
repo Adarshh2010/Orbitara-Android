@@ -136,6 +136,27 @@ const WEEKDAY_FOCUS = [
   ['Saturn', 'discipline, structure and long-term goals'],
 ];
 
+/**
+ * The day's number and colour, by the Vedic rule of the day's ruling planet (vara lord): Sunday
+ * Sun, 1, orange; Monday Moon, 2, white; Tuesday Mars, 9, red; Wednesday Mercury, 5, green;
+ * Thursday Jupiter, 3, yellow; Friday Venus, 6, pink; Saturday Saturn, 8, navy. A real,
+ * checkable tradition, the same ruler the reading is built around (WEEKDAY_FOCUS), never a hash.
+ */
+const DAY_LORD_EXTRAS = [
+  { number: 1, colour: 'Orange' },
+  { number: 2, colour: 'White' },
+  { number: 9, colour: 'Red' },
+  { number: 5, colour: 'Green' },
+  { number: 3, colour: 'Yellow' },
+  { number: 6, colour: 'Pink' },
+  { number: 8, colour: 'Navy' },
+];
+
+function dayLordExtras(dateId) {
+  const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
+  return DAY_LORD_EXTRAS[Number.isInteger(weekday) && weekday >= 0 ? weekday : 0];
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -578,15 +599,9 @@ function daySeed(sign, dateId, salt = '') {
   return h >>> 0;
 }
 
-/**
- * Today's lucky number for a sign, 1–99.
- *
- * Not asked of the model: the prompt used to show `"luckyNumber": 7` as the example value and
- * the model copied it, so every sign read 7 every day. Seeded on sign + date it is shared,
- * stable through the day, and different across signs and days.
- */
+/** Today's number: the day lord's number (see DAY_LORD_EXTRAS). `sign` is kept for callers. */
 function dailyLuckyNumber(sign, dateId) {
-  return (daySeed(sign, dateId, 'number') % 99) + 1;
+  return dayLordExtras(dateId).number;
 }
 
 const BEST_TIME_WINDOWS = [
@@ -716,8 +731,6 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
     '  "todo": "One small, specific thing to do today that takes 10 minutes or less. 12 words maximum. Start with a verb. Plain words, no astrology terms. Example: Text one friend you have not spoken to this month.",',
     `  "mood": "exactly one simple word, ideally one of: ${SIMPLE_MOODS.join(', ')}",`,
-    `  "luckyColor": "exactly one of: ${SIMPLE_COLOURS.join(', ')}",`,
-    '  "bestTime": "the best two-hour window today for this sign, chosen from today\'s Moon and the reading, in the form <start>–<end> AM or PM",',
     '  "focus": "three to five everyday words naming today\'s theme"',
     '}',
   ].filter(Boolean).join('\n');
@@ -830,11 +843,12 @@ function publicShape(data) {
     why: data.why || '',
     todo: data.todo || '',
     mood: data.mood || seeded.mood,
-    luckyColor: data.luckyColor || seeded.luckyColor,
+    luckyColor: dayLordExtras(data.dateId).colour,
     // Always derived, never read back: documents written before this fix all hold 7.
     luckyNumber: dailyLuckyNumber(data.sign, data.dateId),
     focus: data.focus || '',
-    bestTime: data.bestTime || seeded.bestTime,
+    // Not shown until it can be computed from the reader's own sunrise.
+    bestTime: '',
     scores: data.scores || null,
     ringScores: data.ringScores || null,
     generatedAtMs: data.generatedAtMs || 0,
@@ -951,10 +965,10 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       why: generated?.why || '',
       todo: generated?.todo || '',
       mood: freshPick(generated?.mood, previous?.recentMoods, SIMPLE_MOODS, daySeed(sign, dateId, 'mood')),
-      luckyColor: freshPick(generated?.luckyColor, previous?.recentColors, SIMPLE_COLOURS, daySeed(sign, dateId, 'colour')),
+      luckyColor: dayLordExtras(dateId).colour,
       luckyNumber: dailyLuckyNumber(sign, dateId),
       focus: generated?.focus || '',
-      bestTime: freshPick(generated?.bestTime, previous?.recentTimes, BEST_TIME_WINDOWS, daySeed(sign, dateId, 'time')),
+      bestTime: '',
       scores: scores || null,
       ringScores: scores
         ? Object.fromEntries(

@@ -132,8 +132,10 @@ object DataInfos {
         body = "Written fresh every morning for your sign from where the planets actually stand " +
             "today, calculated from astronomical ephemeris data, and read in the Western " +
             "(tropical) zodiac, the signs most people know. Your life-area scores " +
-            "come from the same day's sky, so they move with it. Your personal dasha period is " +
-            "added from your own birth chart.",
+            "come from the same day's sky, so they move with it. The day's colour and number " +
+            "follow the Vedic rule of the planet that rules the day (Sunday the Sun, 1, orange; " +
+            "Monday the Moon, 2, white; and so on). Your personal dasha period is added from " +
+            "your own birth chart.",
     )
 
     /** AstrologyApiClient, KundliData, VimshottariDasha. */

@@ -291,14 +291,6 @@ private fun ReadingDetails(
                     )
                 )
             }
-            if (reading.bestTime.isNotBlank()) {
-                add(
-                    StatRowData(
-                        label = "Best time",
-                        value = reading.bestTime,
-                    )
-                )
-            }
         }
 
         if (statRows.isNotEmpty()) {

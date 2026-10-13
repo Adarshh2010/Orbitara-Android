@@ -111,7 +111,7 @@ test('every field a reader sees is stored once and served identically', async ()
   const d = deps();
   const r = await getSharedHoroscope('leo', DATE, d);
   assert.equal(r.headline, 'A message worth sending');
-  assert.equal(r.bestTime, '4–6 PM');
+  assert.equal(r.bestTime, '', 'best time is not shown until it can be computed');
   assert.equal(r.luckyNumber, dailyLuckyNumber('leo', DATE));
   assert.deepEqual(r.embrace, ['Ask for advice']);
   assert.ok(r.scores && typeof r.scores.relationship === 'number', 'percentages come from the shared sky');
@@ -143,17 +143,13 @@ test('when every model fails, readers are not turned into a retry storm', async 
   assert.equal(d.calls.openRouter + d.calls.gemini, callsAfterFailure, 'backoff: no new model calls');
 });
 
-test('lucky number varies by sign and day and is never the old constant 7 everywhere', () => {
-  const numbers = new Set();
-  for (const sign of ZODIAC_SIGNS) {
-    for (const date of ['2026-09-23', '2026-09-24', '2026-09-25']) {
-      const n = dailyLuckyNumber(sign, date);
-      assert.ok(n >= 1 && n <= 99);
-      assert.equal(n, dailyLuckyNumber(sign, date), 'stable within the day');
-      numbers.add(n);
-    }
-  }
-  assert.ok(numbers.size > 12, `only ${numbers.size} distinct numbers across 36 sign-days`);
+test('the day\'s number and colour follow the Vedic day lord, never a hash or a constant', () => {
+  // 2026-09-27 is a Sunday: Sun, 1, orange. Through to Saturday: Saturn, 8, navy.
+  const expected = [1, 2, 9, 5, 3, 6, 8];
+  ['2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03']
+    .forEach((date, i) => {
+      for (const sign of ZODIAC_SIGNS) assert.equal(dailyLuckyNumber(sign, date), expected[i], date);
+    });
 });
 
 test('a mood, colour or time repeated from the last three days is replaced', () => {
