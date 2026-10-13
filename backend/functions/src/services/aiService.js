@@ -175,6 +175,7 @@ const OPENROUTER_LADDERS = {
   [pricing.DEEP_MODEL]: [
     process.env.OPENROUTER_DEEP_MODEL,
     pricing.DEEP_MODEL,
+    'openai/gpt-6-sol',
   ].filter(Boolean),
   [pricing.STANDARD_MODEL]: [
     process.env.OPENROUTER_STANDARD_MODEL,
@@ -186,7 +187,6 @@ const OPENROUTER_LADDERS = {
   ],
   [pricing.CROSS_PROVIDER_MODEL]: [
     pricing.CROSS_PROVIDER_MODEL,
-    'openai/gpt-4o-mini-2024-07-18',
   ],
 };
 
@@ -201,11 +201,15 @@ function openRouterCandidates(modelId) {
 
 /** GPT-5.4 uses explicit no-reasoning mode for short, responsive readings. */
 function openRouterSampling(modelId, temperature = 0.7) {
-  // Claude 5.5 models reject non-default sampling settings, so they get none. Haiku answers
-  // without thinking (a short, warm reply needs none, and it keeps the answer fast and cheap);
-  // Sonnet is only used for Deep Reading, where its own adaptive thinking is the point.
-  if (/^anthropic\/claude-haiku-/.test(modelId)) return { reasoning: { enabled: false } };
-  if (/^anthropic\//.test(modelId)) return { reasoning: { exclude: true } };
+  // Current models reject or ignore custom sampling, so they get none. Normal answers are
+  // written without thinking (short, warm replies need none, and it keeps them fast and
+  // cheap); Deep Reading keeps the model's own thinking and leaves it out of the reply.
+  if (/^openai\/gpt-6(?:\.\d+)?-luna/.test(modelId) || /^anthropic\/claude-haiku-/.test(modelId)) {
+    return { reasoning: { enabled: false } };
+  }
+  if (/^openai\/gpt-6(?:\.\d+)?-sol/.test(modelId) || /^anthropic\//.test(modelId)) {
+    return { reasoning: { exclude: true } };
+  }
   return /^openai\/gpt-5\.4(?:$|-)/.test(modelId)
     ? { reasoning: { effort: 'none' } }
     : { temperature };
@@ -261,10 +265,10 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
       signal: AbortSignal.timeout(timeoutMs),
     });
     let response = await send(openRouterSampling(candidate, temperature));
-    // A Claude model that refuses a reasoning setting is asked once more with the model's own
-    // defaults, rather than dropping the reader to a different model.
-    if (response.status === 400 && /^anthropic\//.test(candidate)) {
-      console.error(`[openrouter] '${candidate}' rejected its reasoning settings; retrying with defaults.`);
+    // A model that refuses its request settings is asked once more with its own defaults,
+    // rather than dropping the reader to a different model.
+    if (response.status === 400) {
+      console.error(`[openrouter] '${candidate}' rejected its request settings; retrying with defaults.`);
       response = await send({});
     }
 
@@ -454,7 +458,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   const isChat = taskType === 'chat';
   const accept = (text) => {
     if (isChat && isCannedAnswer(text)) throw new Error('Canned answer rejected');
-    return text;
+    return isChat ? tidyAnswerDashes(text) : text;
   };
   return aiTelemetry.runWithAiContext({ ...(feature ? { feature } : {}), category: category || null }, async () => {
   try {
@@ -477,6 +481,22 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
      generationConfig: { temperature: 0.7, maxOutputTokens }
   }, 'generateOracleResponse-Fallback'));
   });
+}
+
+/**
+ * The house style has no em or en dashes, and some models use them anyway. In the visible
+ * answer only (the metadata line is left alone): a spaced dash becomes a comma, an unspaced one
+ * a hyphen ("May–October" reads "May-October").
+ */
+function tidyAnswerDashes(text) {
+  if (typeof text !== 'string') return text;
+  const at = text.indexOf(META);
+  const body = at === -1 ? text : text.slice(0, at);
+  const rest = at === -1 ? '' : text.slice(at);
+  const tidy = body
+    .replace(/[ \t]+[\u2014\u2013][ \t]+/g, ', ')
+    .replace(/[\u2014\u2013]/g, '-');
+  return tidy + rest;
 }
 
 /**
@@ -654,4 +674,5 @@ module.exports = {
   ASK_ANSWER_RULES,
   FOLLOW_UP_MAX_CHARS,
   isCannedAnswer,
+  tidyAnswerDashes,
 };

@@ -121,33 +121,40 @@ function mockOpenRouter(t, statuses = []) {
   return requests;
 }
 
-test('Claude requests carry no sampling settings; Haiku answers without thinking', async (t) => {
+test('Ask requests carry no sampling settings; normal answers are written without thinking', async (t) => {
   const requests = mockOpenRouter(t);
   const { result, usage } = await aiService.withUsage(() =>
     aiService.callOpenRouter(pricing.STANDARD_MODEL, 'A synthetic question', 'Be specific.', 700));
   assert.equal(result, 'A complete answer.');
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].model, 'anthropic/claude-haiku-5.5');
+  assert.equal(requests[0].model, 'openai/gpt-6-luna');
   assert.deepEqual(requests[0].reasoning, { enabled: false });
   assert.equal(requests[0].temperature, undefined);
   assert.equal(requests[0].max_tokens, 700);
-  assert.equal(usage.calls[0].modelId, 'anthropic/claude-haiku-5.5');
+  assert.equal(usage.calls[0].modelId, 'openai/gpt-6-luna');
   assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
 
   await aiService.callOpenRouter(pricing.DEEP_MODEL, 'q', 's', 4000);
-  assert.equal(requests[1].model, 'anthropic/claude-sonnet-5.5');
+  assert.equal(requests[1].model, 'openai/gpt-6.1-sol');
   assert.deepEqual(requests[1].reasoning, { exclude: true });
   assert.equal(requests[1].temperature, undefined);
 });
 
-test('a Claude model that rejects its reasoning settings is retried once with defaults', async (t) => {
+test('a model that rejects its request settings is retried once with defaults', async (t) => {
   const requests = mockOpenRouter(t, [400]);
   const result = await aiService.callOpenRouter(pricing.STANDARD_MODEL, 'q', 's', 700);
   assert.equal(result, 'A complete answer.');
   assert.equal(requests.length, 2);
-  assert.equal(requests[1].model, 'anthropic/claude-haiku-5.5');
+  assert.equal(requests[1].model, 'openai/gpt-6-luna');
   assert.equal(requests[1].reasoning, undefined);
   assert.equal(requests[1].temperature, undefined);
+});
+
+test('chat answers lose em and en dashes; metadata is untouched', () => {
+  const raw = 'Wait a little \u2014 money settles May\u2013October.\n[[ORBITARA_META]]\n{"followUps":["A \u2014 B?"]}';
+  assert.equal(aiService.tidyAnswerDashes(raw),
+    'Wait a little, money settles May-October.\n[[ORBITARA_META]]\n{"followUps":["A \u2014 B?"]}');
+  assert.equal(aiService.tidyAnswerDashes('No dashes here.'), 'No dashes here.');
 });
 
 test('structured jobs keep GPT-5.4 with its supported parameters', async (t) => {

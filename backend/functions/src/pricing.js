@@ -87,6 +87,10 @@ function monthlyBudgetForPlan(plan) {
  */
 const MODEL_COSTS = {
   // Verified with the provider catalog on 2026-10-10; includes a 10% cost reserve.
+  'openai/gpt-6.1-sol': { inputPerM: 2.20, outputPerM: 11.00 },
+  'openai/gpt-6-sol': { inputPerM: 2.20, outputPerM: 11.00 },
+  'openai/gpt-6-luna': { inputPerM: 0.11, outputPerM: 0.55 },
+  'google/gemini-3.5-flash-lite': { inputPerM: 0.33, outputPerM: 2.75 },
   'anthropic/claude-sonnet-5.5': { inputPerM: 2.20, outputPerM: 11.00 },
   'anthropic/claude-haiku-5.5': { inputPerM: 0.11, outputPerM: 0.55 },
   'openai/gpt-5.4': { inputPerM: 2.75, outputPerM: 16.50 },
@@ -98,16 +102,20 @@ const MODEL_COSTS = {
 };
 
 /**
- * Ask models (Oct 2026). Every normal answer, free and Pro, is written by Claude Haiku 5.5:
- * warm, plain, quick, and about a tenth of a cent a question. Deep Reading (Pro, one tap per
- * question) is written by Claude Sonnet 5.5 with thinking on. CROSS_PROVIDER_MODEL is the
- * fallback on a different provider, so an Anthropic outage still gets an answer before Gemini.
- * STRUCTURED_MODEL keeps the jobs that must return strict JSON or read a photo (palm reading,
- * report chapters) on the model they were built and tested against.
+ * Ask models, chosen by a blind test on 13 Oct 2026 (docs/qa/ask-model-test-2026-10-13.md):
+ * the real Ask prompt, five real questions, answers scored blind by judges from other labs.
+ *   - STANDARD_MODEL, every normal answer (free and Pro): GPT-6 Luna. Best score of the seven
+ *     cheap models (8.2/10), no invented chart facts, natural Hinglish, about $0.0003 a question.
+ *   - DEEP_MODEL, Deep Reading (Pro, one tap per question) and the daily horoscope: GPT-6.1 Sol.
+ *     Scored level with Claude Sonnet 5.5 (6.7 vs 7.0, inside the noise of five questions),
+ *     kept the format better, and cost a third as much ($0.011 vs $0.038 a question).
+ *   - CROSS_PROVIDER_MODEL: the fallback on a different provider (clean on every format check).
+ *   - STRUCTURED_MODEL: palm photo reading and report chapters, which must return strict JSON,
+ *     stay on the model they were built and tested against.
  */
-const DEEP_MODEL = 'anthropic/claude-sonnet-5.5';
-const STANDARD_MODEL = 'anthropic/claude-haiku-5.5';
-const CROSS_PROVIDER_MODEL = 'openai/gpt-4o-mini';
+const DEEP_MODEL = 'openai/gpt-6.1-sol';
+const STANDARD_MODEL = 'openai/gpt-6-luna';
+const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 const STRUCTURED_MODEL = 'openai/gpt-5.4';
 const FAILOVER_MODEL = 'google/gemini-2.5-flash';
 
@@ -133,7 +141,7 @@ const REPORT_MODEL = 'openai/gpt-4o-2024-11-20';
 const MAX_OUTPUT_TOKENS = {
   free: 900,
   standard: 1100,
-  // Deep Reading thinks first; thinking and the answer share this ceiling.
+  // Deep Reading may think first; thinking and the answer share this ceiling.
   deep: 2400,
   horoscope: 900,
   // The in-app written reading: six chapters at roughly 340 words each.

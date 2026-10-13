@@ -9,11 +9,11 @@ const { resolveModelForUser } = require('./budgetService');
 test('daily horoscope uses the deep model for everyone', () => {
   assert.equal(resolveModel('horoscope', false), pricing.DEEP_MODEL);
   assert.equal(resolveModel('horoscope', true), pricing.DEEP_MODEL);
-  assert.equal(pricing.DEEP_MODEL, 'anthropic/claude-sonnet-5.5');
+  assert.equal(pricing.DEEP_MODEL, 'openai/gpt-6.1-sol');
 });
 
-test('Ask: Haiku answers everyone; only a Pro Deep Reading reaches Sonnet', async () => {
-  assert.equal(pricing.STANDARD_MODEL, 'anthropic/claude-haiku-5.5');
+test('Ask: GPT-6 Luna answers everyone; only a Pro Deep Reading reaches GPT-6.1 Sol', async () => {
+  assert.equal(pricing.STANDARD_MODEL, 'openai/gpt-6-luna');
   const proDeep = await resolveModelForUser({ uid: 'p', isPremium: true, deep: true, dailyCount: 25 });
   const proPlain = await resolveModelForUser({ uid: 'p', isPremium: true, deep: false, dailyCount: 1 });
   const freeDeep = await resolveModelForUser({ uid: 'f', isPremium: false, deep: true });
