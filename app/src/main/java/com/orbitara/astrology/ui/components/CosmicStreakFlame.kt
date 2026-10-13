@@ -37,7 +37,7 @@ fun CosmicStreakFlame(
     modifier: Modifier = Modifier,
     size: Dp = 24.dp,
     isActive: Boolean = true,
-    emberCount: Int = 4,
+    emberCount: Int = 0,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "CosmicFlameAnimation")
 

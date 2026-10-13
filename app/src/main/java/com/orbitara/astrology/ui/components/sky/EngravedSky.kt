@@ -113,20 +113,6 @@ fun EngravedSky(
         remember { mutableFloatStateOf(0.5f) }
     }
 
-    // Breathing: a slow seven-second swell in brightness and a few pixels of drift, so the
-    // sky feels like air, not print. Uniform across the plate (no per-star twinkle), and still
-    // when the reader has asked for less motion.
-    val breath: State<Float> = if (motion.allowAmbientMotion) {
-        rememberInfiniteTransition(label = "sky_breath").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(7_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "sky_breath_phase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0.5f) }
-    }
-    val lower = placement == SkyPlacement.FooterStart || placement == SkyPlacement.FooterEnd || placement == SkyPlacement.Low
 
     val ink = if (dark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
     val image: ImageBitmap? = plate?.let { ImageBitmap.imageResource(if (dark) it.night else it.day) }
@@ -159,12 +145,9 @@ fun EngravedSky(
                 .fillMaxSize()
                 .graphicsLayer {
                     val scrolled = scrollPx?.invoke() ?: 0
-                    // The lower plate breathes out of step with the top one.
-                    val b = if (lower) 1f - breath.value else breath.value
-                    translationY = -scrolled * 0.33f + (b - 0.5f) * 8.dp.toPx()
-                    val scrollFade = if (scrollPx == null) 1f
+                    translationY = -scrolled * 0.33f
+                    alpha = if (scrollPx == null) 1f
                     else (1f - scrolled / fadeOutAfterDp.dp.toPx()).coerceIn(0f, 1f)
-                    alpha = scrollFade * (0.84f + 0.16f * b)
                     // Pivot far above and to the left: a small rotation reads as the sky turning.
                     transformOrigin = TransformOrigin(-0.4f, -0.9f)
                     rotationZ = -1f + 2f * swing.value

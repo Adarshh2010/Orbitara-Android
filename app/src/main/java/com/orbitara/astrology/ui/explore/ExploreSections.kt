@@ -227,40 +227,74 @@ internal fun SkyNowCard(
 @Composable
 private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
     val c = rememberTodayColors()
+    val motion = com.orbitara.astrology.utils.LocalMotionPreferences.current
     val name = WesternSky.displayName(p.name)
     val sign = WesternSky.sign(p)
     val degree = WesternSky.degree(p)
-    Row(
+    // How far through its sign the body has travelled, from its real longitude. It settles in
+    // once when the page opens, then follows the sky as the list refreshes each minute.
+    val through = (WesternSky.tropical(p)?.let { ((it % 30.0) / 30.0).toFloat() } ?: 0f).coerceIn(0f, 1f)
+    val shown = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = through,
+        animationSpec = if (motion.reduceMotion) androidx.compose.animation.core.snap<Float>()
+        else androidx.compose.animation.core.tween<Float>(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "sky_row_through",
+    )
+    var settled by remember { mutableStateOf(motion.reduceMotion) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { settled = true }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .pressable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "$name in $sign, $degree degrees" + if (p.isRetrograde) ", retrograde" else "" }
-            .padding(vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = 13.dp, bottom = 10.dp),
     ) {
-        Text(
-            text = WesternSky.symbol(p.name),
-            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 22.sp),
-            color = c.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.width(30.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = name,
-            style = TodayBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            color = c.ink,
-            modifier = Modifier.weight(1f),
-        )
-        if (p.isRetrograde) {
-            Mark("Rx")
-            Spacer(Modifier.width(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = WesternSky.symbol(p.name),
+                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 22.sp),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(30.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = name,
+                style = TodayBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                color = c.ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (p.isRetrograde) {
+                Mark("Rx")
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                text = "$sign  $degree°",
+                style = TodayBody.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"),
+                color = c.inkSecondary,
+            )
         }
-        Text(
-            text = "$sign  $degree°",
-            style = TodayBody.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"),
-            color = c.inkSecondary,
-        )
+        Spacer(Modifier.height(9.dp))
+        // An almanac scale of the sign, 0° to 30°: a hairline, ticks every 10°, and a gold
+        // mark at the body's own degree.
+        androidx.compose.foundation.Canvas(
+            Modifier
+                .padding(start = 40.dp)
+                .fillMaxWidth()
+                .height(6.dp),
+        ) {
+            val y = size.height / 2f
+            val hair = 0.8.dp.toPx()
+            drawLine(c.hairline, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), hair)
+            for (t in 0..3) {
+                val x = size.width * t / 3f
+                drawLine(c.hairline, androidx.compose.ui.geometry.Offset(x, y - 2.5.dp.toPx()), androidx.compose.ui.geometry.Offset(x, y + 2.5.dp.toPx()), hair)
+            }
+            val f = if (settled) shown.value else 0f
+            val x = size.width * f
+            drawLine(c.gold.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(x, y), 1.2.dp.toPx())
+            drawCircle(c.gold, radius = 2.6.dp.toPx(), center = androidx.compose.ui.geometry.Offset(x, y))
+        }
     }
 }
 

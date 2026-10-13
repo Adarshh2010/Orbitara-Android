@@ -48,7 +48,6 @@ import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.ShimmerTextBlock
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.utils.HapticFeedbackType
-import com.orbitara.astrology.utils.deviceTiltParallax
 import com.orbitara.astrology.utils.ReviewPrompter
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.launch
@@ -372,27 +371,7 @@ private fun StreakHero(
         label = "heroProgress",
     )
 
-    // Two out-of-phase waves so scale and alpha never peak together, which reads as
-    // fire rather than a uniform throb.
     val flame = rememberInfiniteTransition(label = "flame")
-    val flameScale by flame.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.09f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "flameScale",
-    )
-    val flameAlpha by flame.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1100, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "flameAlpha",
-    )
     val halo by flame.animateFloat(
         initialValue = 0.12f,
         targetValue = 0.26f,
@@ -411,8 +390,7 @@ private fun StreakHero(
     ) {
         Box(
             modifier = Modifier
-                .size(208.dp)
-                .deviceTiltParallax(depthX = 8.dp, depthY = 8.dp, rotationMaxDeg = 3f),
+                .size(208.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -460,15 +438,11 @@ private fun StreakHero(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Steady: no tilt, no throb, no drifting embers. Only the tip's own flicker.
                 com.orbitara.astrology.ui.components.CosmicStreakFlame(
                     size = 54.dp,
                     isActive = currentStreak > 0,
-                    emberCount = 6,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = flameScale
-                        scaleY = flameScale
-                        alpha = flameAlpha
-                    }
+                    emberCount = 0,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
