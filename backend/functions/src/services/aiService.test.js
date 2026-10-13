@@ -58,18 +58,11 @@ test('ladders contain no duplicate rungs', () => {
 
 // ── Routing ────────────────────────────────────────────────────────────────────
 
-test('quality first: conversational answers use the best model for everyone; other free tasks stay standard', () => {
-  // Product decision (Sep 2026): every Ask answer is written by DEEP_MODEL. Free usage stays
-  // bounded by the question wallet; anything that is not a conversational answer stays cheap.
-  for (const taskType of ['chat', 'reading']) {
-    assert.strictEqual(aiService.resolveModel(taskType, false), pricing.DEEP_MODEL);
-  }
-  for (const taskType of ['vision', 'anything']) {
-    assert.strictEqual(
-      aiService.resolveModel(taskType, false),
-      pricing.STANDARD_MODEL,
-      `free user was routed to a premium model for taskType '${taskType}'`
-    );
+test('conversational answers and every other task default to the standard model', () => {
+  // Deep Reading is chosen per question by budgetService.resolveModelForUser, not here.
+  for (const taskType of ['chat', 'reading', 'vision', 'anything']) {
+    assert.strictEqual(aiService.resolveModel(taskType, false), pricing.STANDARD_MODEL);
+    assert.strictEqual(aiService.resolveModel(taskType, true), pricing.STANDARD_MODEL);
   }
 });
 
@@ -106,7 +99,7 @@ test('every response class has a defined token ceiling', () => {
   }
 });
 
-test('premium requests use supported GPT-5.4 parameters and record measured cost', async (t) => {
+function mockOpenRouter(t, statuses = []) {
   const recorder = require('../telemetry/aiRecorder');
   t.mock.method(recorder, 'recordAiCall', () => {});
   const oldKey = process.env.OPENROUTER_API_KEY;
@@ -118,22 +111,51 @@ test('premium requests use supported GPT-5.4 parameters and record measured cost
   const requests = [];
   t.mock.method(global, 'fetch', async (_url, init) => {
     requests.push(JSON.parse(init.body));
+    const status = statuses.shift() || 200;
+    if (status !== 200) return { ok: false, status, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => ({
       choices: [{ message: { content: 'A complete answer.' } }],
       usage: { prompt_tokens: 1800, completion_tokens: 200 },
     }) };
   });
+  return requests;
+}
+
+test('Claude requests carry no sampling settings; Haiku answers without thinking', async (t) => {
+  const requests = mockOpenRouter(t);
   const { result, usage } = await aiService.withUsage(() =>
-    aiService.callOpenRouter(pricing.DEEP_MODEL, 'A synthetic question', 'Be specific.', 700));
+    aiService.callOpenRouter(pricing.STANDARD_MODEL, 'A synthetic question', 'Be specific.', 700));
   assert.equal(result, 'A complete answer.');
   assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'anthropic/claude-haiku-5.5');
+  assert.deepEqual(requests[0].reasoning, { enabled: false });
+  assert.equal(requests[0].temperature, undefined);
+  assert.equal(requests[0].max_tokens, 700);
+  assert.equal(usage.calls[0].modelId, 'anthropic/claude-haiku-5.5');
+  assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
+
+  await aiService.callOpenRouter(pricing.DEEP_MODEL, 'q', 's', 4000);
+  assert.equal(requests[1].model, 'anthropic/claude-sonnet-5.5');
+  assert.deepEqual(requests[1].reasoning, { exclude: true });
+  assert.equal(requests[1].temperature, undefined);
+});
+
+test('a Claude model that rejects its reasoning settings is retried once with defaults', async (t) => {
+  const requests = mockOpenRouter(t, [400]);
+  const result = await aiService.callOpenRouter(pricing.STANDARD_MODEL, 'q', 's', 700);
+  assert.equal(result, 'A complete answer.');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].model, 'anthropic/claude-haiku-5.5');
+  assert.equal(requests[1].reasoning, undefined);
+  assert.equal(requests[1].temperature, undefined);
+});
+
+test('structured jobs keep GPT-5.4 with its supported parameters', async (t) => {
+  const requests = mockOpenRouter(t);
+  await aiService.callOpenRouter(pricing.STRUCTURED_MODEL, 'q', 's', 700, { jsonMode: true });
   assert.equal(requests[0].model, 'openai/gpt-5.4');
   assert.deepEqual(requests[0].reasoning, { effort: 'none' });
   assert.equal(requests[0].temperature, undefined);
-  assert.equal(requests[0].max_tokens, 700);
-  assert.equal(usage.calls[0].modelId, 'openai/gpt-5.4');
-  assert.equal(usage.inputTokens, 1800);
-  assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
 });
 
 test('Gemini usage includes billed thinking and never invents missing token counts', () => {

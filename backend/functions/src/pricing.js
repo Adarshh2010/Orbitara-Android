@@ -1,7 +1,8 @@
 /**
  * Orbitara plan catalog and estimated model-cost planning.
- * Derived budgets model a target margin; they do not enforce it. Ask currently uses
- * DEEP_MODEL for every account (see budgetService.resolveModelForUser). Monitor
+ * Derived budgets model a target margin; they do not enforce it. Ask answers use
+ * STANDARD_MODEL, and DEEP_MODEL when a Pro reader turns on Deep Reading for one question
+ * (see budgetService.resolveModelForUser). Monitor
  * actual usage and paid/free cohort costs before treating these estimates as margins.
  */
 
@@ -86,6 +87,8 @@ function monthlyBudgetForPlan(plan) {
  */
 const MODEL_COSTS = {
   // Verified with the provider catalog on 2026-10-10; includes a 10% cost reserve.
+  'anthropic/claude-sonnet-5.5': { inputPerM: 2.20, outputPerM: 11.00 },
+  'anthropic/claude-haiku-5.5': { inputPerM: 0.11, outputPerM: 0.55 },
   'openai/gpt-5.4': { inputPerM: 2.75, outputPerM: 16.50 },
   'openai/gpt-4o': { inputPerM: 2.75, outputPerM: 11.00 },
   'openai/gpt-4o-2024-11-20': { inputPerM: 2.75, outputPerM: 11.00 },
@@ -94,8 +97,18 @@ const MODEL_COSTS = {
   'google/gemini-2.5-flash': { inputPerM: 0.33, outputPerM: 2.75 },
 };
 
-const DEEP_MODEL = 'openai/gpt-5.4';
-const STANDARD_MODEL = 'openai/gpt-4o-mini';
+/**
+ * Ask models (Oct 2026). Every normal answer, free and Pro, is written by Claude Haiku 5.5:
+ * warm, plain, quick, and about a tenth of a cent a question. Deep Reading (Pro, one tap per
+ * question) is written by Claude Sonnet 5.5 with thinking on. CROSS_PROVIDER_MODEL is the
+ * fallback on a different provider, so an Anthropic outage still gets an answer before Gemini.
+ * STRUCTURED_MODEL keeps the jobs that must return strict JSON or read a photo (palm reading,
+ * report chapters) on the model they were built and tested against.
+ */
+const DEEP_MODEL = 'anthropic/claude-sonnet-5.5';
+const STANDARD_MODEL = 'anthropic/claude-haiku-5.5';
+const CROSS_PROVIDER_MODEL = 'openai/gpt-4o-mini';
+const STRUCTURED_MODEL = 'openai/gpt-5.4';
 const FAILOVER_MODEL = 'google/gemini-2.5-flash';
 
 /**
@@ -118,9 +131,10 @@ const REPORT_MODEL = 'openai/gpt-4o-2024-11-20';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  free: 700,
-  standard: 900,
-  deep: 1400,
+  free: 900,
+  standard: 1100,
+  // Deep Reading thinks first; thinking and the answer share this ceiling.
+  deep: 2400,
   horoscope: 900,
   // The in-app written reading: six chapters at roughly 340 words each.
   //
@@ -431,6 +445,8 @@ module.exports = {
   MODEL_COSTS,
   DEEP_MODEL,
   STANDARD_MODEL,
+  CROSS_PROVIDER_MODEL,
+  STRUCTURED_MODEL,
   FAILOVER_MODEL,
   REPORT_MODEL,
   MAX_OUTPUT_TOKENS,

@@ -170,16 +170,14 @@ test('welcome allowance does not consume the subscriber margin budget', () => {
 
 // ── Free users are never routed to the premium model by accident ────────────────
 
-test('resolveModelForUser answers free users with the best model, depth stays Pro-only', async () => {
-  // No Firestore in this environment, so claimWelcomeReading's read throws and the
-  // allowance must fail CLOSED to the standard model. That is the assertion: an
-  // unavailable ledger can never hand out premium calls to unpaid accounts.
+test('resolveModelForUser answers free users with the standard model, depth stays Pro-only', async () => {
   const withoutOptIn = await resolveModelForUser({ uid: 'u1', isPremium: false });
-  assert.strictEqual(withoutOptIn.modelId, pricing.DEEP_MODEL);
+  assert.strictEqual(withoutOptIn.modelId, pricing.STANDARD_MODEL);
   assert.strictEqual(withoutOptIn.tier, 'standard');
 
   const freeAskingDeep = await resolveModelForUser({ uid: 'u1', isPremium: false, deep: true });
   assert.strictEqual(freeAskingDeep.tier, 'standard', 'deep depth is Pro-only');
+  assert.strictEqual(freeAskingDeep.modelId, pricing.STANDARD_MODEL);
 });
 
 test('claimWelcomeReading fails closed on a missing uid', async () => {

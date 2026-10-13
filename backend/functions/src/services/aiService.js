@@ -175,13 +175,19 @@ const OPENROUTER_LADDERS = {
   [pricing.DEEP_MODEL]: [
     process.env.OPENROUTER_DEEP_MODEL,
     pricing.DEEP_MODEL,
-    'openai/gpt-4o-2024-11-20',
   ].filter(Boolean),
   [pricing.STANDARD_MODEL]: [
     process.env.OPENROUTER_STANDARD_MODEL,
     pricing.STANDARD_MODEL,
-    'openai/gpt-4o-mini-2024-07-18',
   ].filter(Boolean),
+  [pricing.STRUCTURED_MODEL]: [
+    pricing.STRUCTURED_MODEL,
+    'openai/gpt-4o-2024-11-20',
+  ],
+  [pricing.CROSS_PROVIDER_MODEL]: [
+    pricing.CROSS_PROVIDER_MODEL,
+    'openai/gpt-4o-mini-2024-07-18',
+  ],
 };
 
 /** Memoised winner per logical tier, so we pay the 404 tax once, not once per call. */
@@ -195,6 +201,11 @@ function openRouterCandidates(modelId) {
 
 /** GPT-5.4 uses explicit no-reasoning mode for short, responsive readings. */
 function openRouterSampling(modelId, temperature = 0.7) {
+  // Claude 5.5 models reject non-default sampling settings, so they get none. Haiku answers
+  // without thinking (a short, warm reply needs none, and it keeps the answer fast and cheap);
+  // Sonnet is only used for Deep Reading, where its own adaptive thinking is the point.
+  if (/^anthropic\/claude-haiku-/.test(modelId)) return { reasoning: { enabled: false } };
+  if (/^anthropic\//.test(modelId)) return { reasoning: { exclude: true } };
   return /^openai\/gpt-5\.4(?:$|-)/.test(modelId)
     ? { reasoning: { effort: 'none' } }
     : { temperature };
@@ -232,7 +243,7 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
   for (const candidate of candidates) {
     if (meta.model) meta.fallback = true;
     meta.model = candidate;
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const send = (sampling) => fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${openrouterKey}`,
@@ -244,11 +255,18 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
         model: candidate,
         messages,
         max_tokens: maxTokens,
-        ...openRouterSampling(candidate, temperature),
+        ...sampling,
         ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    let response = await send(openRouterSampling(candidate, temperature));
+    // A Claude model that refuses a reasoning setting is asked once more with the model's own
+    // defaults, rather than dropping the reader to a different model.
+    if (response.status === 400 && /^anthropic\//.test(candidate)) {
+      console.error(`[openrouter] '${candidate}' rejected its reasoning settings; retrying with defaults.`);
+      response = await send({});
+    }
 
     // 404 means the id does not exist; 400 is how OpenRouter reports an invalid model
     // on some routes. Both are "try the next candidate" rather than "fail the reading".
@@ -310,11 +328,10 @@ function resolveModel(taskType, isPremium) {
   // visibly worse document than a subscriber who paid the same $9.99.
   if (taskType === 'report') return pricing.REPORT_MODEL;
   // The daily horoscope is written twelve times a day and read by every user of a sign,
-  // so it is the cheapest place to buy the best writing: GPT-4o for all of them.
+  // so it is the cheapest place to buy the best writing.
   if (taskType === 'horoscope') return pricing.DEEP_MODEL;
-  // Quality first: every conversational answer is written by the best model, for everyone.
-  if (taskType === 'chat' || taskType === 'reading') return pricing.DEEP_MODEL;
-  if (!isPremium) return pricing.STANDARD_MODEL;
+  // Conversational answers: STANDARD_MODEL. Deep Reading arrives as a modelOverride from
+  // budgetService.resolveModelForUser.
   return pricing.STANDARD_MODEL;
 }
 
@@ -445,12 +462,12 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   } catch (error) {
      console.error(`generateOracleResponse error with OpenRouter (${modelToUse}):`, error.message);
   }
-  // Next model on the same provider, for conversational answers only.
-  if (isChat && modelToUse !== pricing.STANDARD_MODEL) {
+  // Next, a model on a different provider, for conversational answers only.
+  if (isChat && modelToUse !== pricing.CROSS_PROVIDER_MODEL) {
     try {
-      return accept(await callOpenRouter(pricing.STANDARD_MODEL, queryText, finalSystemOverride, maxOutputTokens));
+      return accept(await callOpenRouter(pricing.CROSS_PROVIDER_MODEL, queryText, finalSystemOverride, maxOutputTokens));
     } catch (error) {
-      console.error(`generateOracleResponse error with OpenRouter (${pricing.STANDARD_MODEL}):`, error.message);
+      console.error(`generateOracleResponse error with OpenRouter (${pricing.CROSS_PROVIDER_MODEL}):`, error.message);
     }
   }
   // Last provider: Gemini. If this throws too, the caller returns an error (and /ask refunds).

@@ -64,12 +64,8 @@ test('an unknown plan is budgeted conservatively rather than generously', () => 
  * Routing is the margin lever. The old resolveModel sent horoscopes to the premium
  * model for free users too, which was the largest single cost leak in the app.
  */
-test('free users get the best model for answers and the standard model for everything else', () => {
-  // Quality first (Sep 2026): chat and readings are written by DEEP_MODEL for everyone.
-  for (const taskType of ['chat', 'reading']) {
-    assert.strictEqual(aiService.resolveModel(taskType, false), pricing.DEEP_MODEL);
-  }
-  for (const taskType of ['tarot', undefined]) {
+test('free users are answered by the standard model on every path', () => {
+  for (const taskType of ['chat', 'reading', 'tarot', undefined]) {
     assert.strictEqual(
       aiService.resolveModel(taskType, false),
       pricing.STANDARD_MODEL,
@@ -78,10 +74,10 @@ test('free users get the best model for answers and the standard model for every
   }
 });
 
-test('subscribers reach the premium model on the paths they pay for', () => {
-  for (const taskType of ['chat', 'reading', 'horoscope']) {
-    assert.strictEqual(aiService.resolveModel(taskType, true), pricing.DEEP_MODEL);
-  }
+test('subscribers reach the deep model through Deep Reading and the shared horoscope', async () => {
+  const { resolveModelForUser } = require('./budgetService');
+  assert.strictEqual((await resolveModelForUser({ uid: 'p', isPremium: true, deep: true })).modelId, pricing.DEEP_MODEL);
+  assert.strictEqual(aiService.resolveModel('horoscope', true), pricing.DEEP_MODEL);
 });
 
 test('the premium model really is the expensive one', () => {

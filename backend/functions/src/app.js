@@ -243,7 +243,7 @@ async function startReportWritingJob(uid, body) {
       uid,
       reportId: `writing:${id}`,
       paid: true,
-      model: pricing.DEEP_MODEL,
+      model: pricing.STRUCTURED_MODEL,
       promptFeature: 'report-writing',
       request: {
         route: '/report-writing',
@@ -645,7 +645,7 @@ function createApp() {
       if (job) {
         if (result.status === 200 && result.body && result.body.cached === false) {
           await reportJobService.markGenerated(job.id, {
-            model: (usage && usage.modelId) || pricing.DEEP_MODEL,
+            model: (usage && usage.modelId) || pricing.STRUCTURED_MODEL,
             costUsd: reportJobService.costOfUsage(usage),
           });
           reportJobService.trackDelivery(res, job.id);
@@ -936,7 +936,7 @@ function createApp() {
 
         const visionStarted = Date.now();
         const recordVision = (ok, error, usage) => telemetry.recordAiCall({
-          provider: 'openrouter', label: 'palmistry-vision', feature: 'palmistry', model: routing.modelId,
+          provider: 'openrouter', label: 'palmistry-vision', feature: 'palmistry', model: pricing.STRUCTURED_MODEL,
           ok, error, latencyMs: Date.now() - visionStarted,
           inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens,
         });
@@ -949,7 +949,7 @@ function createApp() {
             'X-Title': 'Orbitara',
           },
           body: JSON.stringify({
-            model: routing.modelId,
+            model: pricing.STRUCTURED_MODEL,
             messages: [
               { role: 'system', content: systemOverride },
               {
@@ -962,7 +962,7 @@ function createApp() {
             ],
             response_format: { type: 'json_object' },
             max_tokens: 1600, // Four short observations plus bounded image-coordinate traces.
-            ...aiService.openRouterSampling(routing.modelId, 0.4),
+            ...aiService.openRouterSampling(pricing.STRUCTURED_MODEL, 0.4),
           }),
           signal: AbortSignal.timeout(45_000),
         }).catch((error) => { recordVision(false, error); throw error; });
@@ -976,7 +976,7 @@ function createApp() {
         const measured = Number.isFinite(visionData.usage?.prompt_tokens);
         await budgetService.recordSpend({
           uid,
-          modelId: routing.modelId,
+          modelId: pricing.STRUCTURED_MODEL,
           // An image is billed as input tokens; ~1,100 for the resolution the client uploads.
           inputTokens: measured ? visionData.usage.prompt_tokens : budgetService.estimateTokens(systemOverride) + 1100,
           outputTokens: measured ? visionData.usage.completion_tokens : budgetService.estimateTokens(responseText),

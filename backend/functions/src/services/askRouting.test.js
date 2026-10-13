@@ -6,21 +6,22 @@ const pricing = require('../pricing');
 const { resolveModel, normalizeAskFollowUps, buildOracleSystemPrompt } = require('./aiService');
 const { resolveModelForUser } = require('./budgetService');
 
-test('daily horoscope uses the evaluated premium model for everyone', () => {
+test('daily horoscope uses the deep model for everyone', () => {
   assert.equal(resolveModel('horoscope', false), pricing.DEEP_MODEL);
   assert.equal(resolveModel('horoscope', true), pricing.DEEP_MODEL);
-  assert.equal(pricing.DEEP_MODEL, 'openai/gpt-5.4');
+  assert.equal(pricing.DEEP_MODEL, 'anthropic/claude-sonnet-5.5');
 });
 
-test('Ask is quality first: every account is answered by the best model', async () => {
-  assert.equal(pricing.STANDARD_MODEL, 'openai/gpt-4o-mini');
+test('Ask: Haiku answers everyone; only a Pro Deep Reading reaches Sonnet', async () => {
+  assert.equal(pricing.STANDARD_MODEL, 'anthropic/claude-haiku-5.5');
   const proDeep = await resolveModelForUser({ uid: 'p', isPremium: true, deep: true, dailyCount: 25 });
   const proPlain = await resolveModelForUser({ uid: 'p', isPremium: true, deep: false, dailyCount: 1 });
   const freeDeep = await resolveModelForUser({ uid: 'f', isPremium: false, deep: true });
   const freePlain = await resolveModelForUser({ uid: 'f', isPremium: false });
-  for (const r of [proDeep, proPlain, freeDeep, freePlain]) assert.equal(r.modelId, pricing.DEEP_MODEL);
+  assert.equal(proDeep.modelId, pricing.DEEP_MODEL);
+  for (const r of [proPlain, freeDeep, freePlain]) assert.equal(r.modelId, pricing.STANDARD_MODEL);
   assert.equal(proDeep.tier, 'deep');
-  assert.equal(freeDeep.tier, 'standard', 'Deep Reading depth stays Pro-only');
+  assert.equal(freeDeep.tier, 'standard', 'Deep Reading stays Pro-only');
 });
 
 test('normalization preserves answer-specific follow-ups and evidence', () => {

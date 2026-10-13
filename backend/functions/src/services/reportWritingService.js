@@ -55,7 +55,7 @@ async function claimWriteSlot(ref, field, id) {
   });
 }
 
-const MODEL = pricing.DEEP_MODEL;
+const MODEL = pricing.STRUCTURED_MODEL;
 const TEMPERATURE = 0.85;
 /** Per-call ceiling; OpenRouter aborts the call after this. */
 const PART_TIMEOUT_MS = 100_000;

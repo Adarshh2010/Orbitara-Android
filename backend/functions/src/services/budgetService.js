@@ -3,7 +3,7 @@ const pricing = require('../pricing');
 
 /**
  * Estimated monthly model-spend ledger. Provider token counts are preferred by callers.
- * Ask deliberately uses DEEP_MODEL for free and Pro; wallet/daily limits bound usage.
+ * Ask uses STANDARD_MODEL, and DEEP_MODEL for a Pro Deep Reading; wallet/daily limits bound usage.
  * The derived budgets in pricing.js are planning thresholds, not enforced margin floors.
  * Accounting failures must not turn a delivered reading into an error.
  */
@@ -63,18 +63,19 @@ async function claimWelcomeReading(uid) {
 }
 
 /**
- * The Ask model. Quality first (product decision, Sep 2026): every question is answered by
- * DEEP_MODEL, for free and Pro alike. Free usage is still bounded by the question wallet and
- * Pro by the daily fair-use cap enforced in /ask, so the cost exposure stays capped per account.
- * The Deep Reading switch now controls answer depth and length (see resolveResponseClass),
- * not which model writes it. `uid`, `plan` and `dailyCount` stay in the signature for callers
- * and logging.
+ * The Ask model (Oct 2026). Every normal answer, free and Pro, is written by STANDARD_MODEL.
+ * A Pro reader who turns on Deep Reading gets DEEP_MODEL for that one question (the app
+ * switches it off again after each answer). Free usage is bounded by the question wallet and
+ * Pro by the daily cap enforced in /ask. `uid`, `plan` and `dailyCount` stay in the signature
+ * for callers and logging.
  */
 async function resolveModelForUser({ uid, isPremium, plan = 'monthly', deep = false, dailyCount = 0 }) {
   if (isPremium) {
-    return { modelId: pricing.DEEP_MODEL, tier: deep ? 'deep' : 'premium_standard', budgetRemainingUsd: null };
+    return deep
+      ? { modelId: pricing.DEEP_MODEL, tier: 'deep', budgetRemainingUsd: null }
+      : { modelId: pricing.STANDARD_MODEL, tier: 'premium_standard', budgetRemainingUsd: null };
   }
-  return { modelId: pricing.DEEP_MODEL, tier: 'standard', budgetRemainingUsd: null };
+  return { modelId: pricing.STANDARD_MODEL, tier: 'standard', budgetRemainingUsd: null };
 }
 
 /** Records the estimated cost of a completed call. Never throws. */
