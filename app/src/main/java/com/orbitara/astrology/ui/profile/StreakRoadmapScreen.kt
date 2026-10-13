@@ -371,7 +371,27 @@ private fun StreakHero(
         label = "heroProgress",
     )
 
+    // Burning, not floating: the flame stretches and leans from a fixed base in two
+    // out-of-phase rhythms, so height and brightness never peak together. The base never moves.
     val flame = rememberInfiniteTransition(label = "flame")
+    val flameStretch by flame.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(640, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "flameStretch",
+    )
+    val flameAlpha by flame.animateFloat(
+        initialValue = 0.82f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1030, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "flameAlpha",
+    )
     val halo by flame.animateFloat(
         initialValue = 0.12f,
         targetValue = 0.26f,
@@ -438,11 +458,17 @@ private fun StreakHero(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // Steady: no tilt, no throb, no drifting embers. Only the tip's own flicker.
+                // Burns in place: anchored at its base, no tilt drift.
                 com.orbitara.astrology.ui.components.CosmicStreakFlame(
                     size = 54.dp,
                     isActive = currentStreak > 0,
-                    emberCount = 0,
+                    emberCount = 6,
+                    modifier = Modifier.graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.95f)
+                        scaleY = flameStretch
+                        scaleX = 1f + (flameStretch - 1f) * 0.3f
+                        alpha = flameAlpha
+                    },
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
