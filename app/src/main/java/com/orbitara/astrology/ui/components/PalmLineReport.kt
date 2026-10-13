@@ -191,8 +191,8 @@ private fun PalmPhotoWithTraces(
         delay(250)
         draw.animateTo(ordered.size.toFloat(), tween(1100 * ordered.size.coerceAtLeast(1), easing = LinearEasing))
     }
-    val shimmer = if (reducedMotion) null else rememberInfiniteTransition(label = "palm_glow")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "palm_glow_phase")
+    // No travelling highlight on the drawn lines: a glint reads as decoration, not a reading.
+    val shimmer: androidx.compose.runtime.State<Float>? = null
     val selectedId = PalmAreas.getOrNull(selected)?.id
     val focus by animateFloatAsState(if (selectedId == null) 0f else 1f, tween(350), label = "palm_focus")
 
@@ -232,12 +232,6 @@ private fun DrawScope.drawGlowingTrace(trace: PalmLineTrace, color: Color, progr
         val tip = measure.getPosition(length * progress)
         drawCircle(color.copy(alpha = 0.35f * alpha), w * 4f, tip)
         drawCircle(Color.White.copy(alpha = alpha), w * 1.1f, tip)
-    } else if (shimmer != null) {
-        // Once drawn, a highlight travels gently along the line.
-        val start = length * shimmer
-        val glint = Path()
-        measure.getSegment(start, (start + length * 0.16f).coerceAtMost(length), glint, true)
-        drawPath(glint, Color.White.copy(alpha = 0.55f * alpha), style = Stroke(w * 0.9f, cap = StrokeCap.Round))
     }
 }
 

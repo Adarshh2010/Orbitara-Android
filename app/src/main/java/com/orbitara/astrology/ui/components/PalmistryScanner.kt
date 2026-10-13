@@ -1125,14 +1125,6 @@ private fun ScanningContent(bitmap: Bitmap?) {
     val sweep by transition.animateFloat(
         0f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "palm_scan_sweep",
     )
-    val twinkle by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "palm_scan_twinkle",
-    )
-    // Points scattered once per photo; they shimmer while the reader works but claim nothing.
-    val sparks = remember(bitmap) {
-        val random = java.util.Random(bitmap?.hashCode()?.toLong() ?: 7L)
-        List(26) { Triple(0.12f + random.nextFloat() * 0.76f, 0.15f + random.nextFloat() * 0.75f, random.nextFloat()) }
-    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1171,10 +1163,6 @@ private fun ScanningContent(bitmap: Bitmap?) {
                     }
                     drawPath(p, gold, style = stroke)
                 }
-                sparks.forEach { (x, y, phase) ->
-                    val a = if (reduceMotion) 0.5f else (0.5f + 0.5f * kotlin.math.sin((twinkle + phase) * 2f * Math.PI.toFloat()))
-                    drawCircle(Color.White.copy(alpha = 0.18f + 0.55f * a), 1.6.dp.toPx() + 1.4.dp.toPx() * a, Offset(x * size.width, y * size.height))
-                }
                 if (!reduceMotion) {
                     val y = size.height * (0.06f + 0.88f * sweep)
                     drawRect(
@@ -1182,7 +1170,6 @@ private fun ScanningContent(bitmap: Bitmap?) {
                         topLeft = Offset(0f, y - 60.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 66.dp.toPx()),
                     )
                     drawLine(gold, Offset(inset, y), Offset(size.width - inset, y), 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(Color.White, 3.dp.toPx(), Offset(size.width * (0.2f + 0.6f * twinkle), y))
                 }
             }
         }

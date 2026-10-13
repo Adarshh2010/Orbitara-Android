@@ -37,20 +37,11 @@ import android.graphics.RectF
  * harness that can run Android graphics.
  */
 /**
- * A small four-point star, the mark Orbitara's pages use instead of boxes, bullets and
- * checkboxes: it reads as an engraved star chart, not a form.
+ * The list mark on Orbitara's pages: a small solid round dot, as a printed book sets a bullet.
+ * Never a box, never a checkbox, never a four-point sparkle.
  */
 internal fun drawStarMark(canvas: Canvas, theme: ReportTheme, cx: Float, cy: Float, r: Float, color: Int) {
-    val waist = r * 0.28f
-    val path = android.graphics.Path().apply {
-        moveTo(cx, cy - r)
-        quadTo(cx + waist * 0.35f, cy - waist * 0.35f, cx + r, cy)
-        quadTo(cx + waist * 0.35f, cy + waist * 0.35f, cx, cy + r)
-        quadTo(cx - waist * 0.35f, cy + waist * 0.35f, cx - r, cy)
-        quadTo(cx - waist * 0.35f, cy - waist * 0.35f, cx, cy - r)
-        close()
-    }
-    canvas.drawPath(path, theme.fillPaint(color))
+    canvas.drawCircle(cx, cy, r * 0.42f, theme.fillPaint(color))
 }
 
 sealed class Block {
@@ -191,12 +182,10 @@ sealed class Block {
                 y = drawLines(canvas, wrapText(subtitle, sp, width), x, y, sp, theme.sizeSub * 1.34f)
             }
             if (rule) {
-                // A gold star and a short hairline under every title: the Orbitara mark.
+                // A short gold hairline under every title.
                 y += theme.spaceMd
-                val r = theme.sizeBody * 0.4f
-                drawStarMark(canvas, theme, x + r, y, r, theme.accentPrimary)
-                canvas.drawLine(x + r * 3.2f, y, x + width * 0.18f, y,
-                    theme.strokePaint(blend(theme.accentPrimary, theme.paper, 0.25f), 0.8f * theme.page.scale))
+                canvas.drawLine(x, y, x + width * 0.16f, y,
+                    theme.strokePaint(theme.accentPrimary, 0.9f * theme.page.scale))
             }
         }
     }
@@ -473,8 +462,7 @@ sealed class Block {
 
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
             val accent = if (warn) theme.accentSecondary else theme.accentPrimary
-            // No box and no wash: a star in the margin sets the passage apart, the way a
-            // printed star atlas marks a note, and it survives greyscale.
+            // No box and no wash: a small gold dot in the margin sets the passage apart.
             val w = innerWidth(theme, width)
             val ix = x + theme.spaceMd
             var y = top + theme.spaceMd

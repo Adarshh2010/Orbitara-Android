@@ -413,7 +413,8 @@ fun EmptyStateCelestialIllustration(
 }
 
 /**
- * Helper to draw a sleek 4-point astrological diamond star.
+ * A small plain dot, where a star sits in an illustration. Deliberately not a four-point
+ * sparkle: that shape reads as "AI-generated" everywhere now.
  */
 private fun DrawScope.drawFourPointStar(
     center: Offset,
@@ -421,13 +422,5 @@ private fun DrawScope.drawFourPointStar(
     color: Color,
     strokeWidth: Float,
 ) {
-    val path = Path().apply {
-        moveTo(center.x, center.y - radius)
-        cubicTo(center.x, center.y, center.x, center.y, center.x + radius, center.y)
-        cubicTo(center.x, center.y, center.x, center.y, center.x, center.y + radius)
-        cubicTo(center.x, center.y, center.x, center.y, center.x - radius, center.y)
-        cubicTo(center.x, center.y, center.x, center.y, center.x, center.y - radius)
-        close()
-    }
-    drawPath(path = path, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawCircle(color = color, radius = (radius * 0.22f).coerceAtLeast(strokeWidth), center = center)
 }

@@ -798,22 +798,6 @@ private fun LivingEngravedAstrolabe(
             )
         )
 
-        // 4-point gold star diffraction spike
-        val spikeLen = 8.dp.toPx()
-        drawLine(
-            color = AccentGold,
-            start = Offset(nodePos.x - spikeLen, nodePos.y),
-            end = Offset(nodePos.x + spikeLen, nodePos.y),
-            strokeWidth = 1.2.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = AccentGold,
-            start = Offset(nodePos.x, nodePos.y - spikeLen),
-            end = Offset(nodePos.x, nodePos.y + spikeLen),
-            strokeWidth = 1.2.dp.toPx(),
-            cap = StrokeCap.Round
-        )
 
         // Solid golden core
         drawCircle(

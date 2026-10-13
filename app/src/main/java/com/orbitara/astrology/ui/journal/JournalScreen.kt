@@ -626,7 +626,7 @@ private fun JournalTonightCard(
     }
 }
 
-/** The last seven days, oldest first: a lit four-point star where something was written. */
+/** The last seven days, oldest first: a filled gold dot where something was written. */
 @Composable
 private fun WeekOfStars(today: java.time.LocalDate, writtenDays: Set<java.time.LocalDate>) {
     val c = rememberTodayColors()
@@ -644,20 +644,7 @@ private fun WeekOfStars(today: java.time.LocalDate, writtenDays: Set<java.time.L
                     Canvas(Modifier.size(16.dp)) {
                         val r = size.minDimension / 2f
                         if (lit) {
-                            val inner = r * 0.28f
-                            val path = Path().apply {
-                                moveTo(center.x, center.y - r)
-                                lineTo(center.x + inner, center.y - inner)
-                                lineTo(center.x + r, center.y)
-                                lineTo(center.x + inner, center.y + inner)
-                                lineTo(center.x, center.y + r)
-                                lineTo(center.x - inner, center.y + inner)
-                                lineTo(center.x - r, center.y)
-                                lineTo(center.x - inner, center.y - inner)
-                                close()
-                            }
-                            drawCircle(c.gold.copy(alpha = 0.18f), radius = r, center = center)
-                            drawPath(path, c.gold)
+                            drawCircle(c.gold, radius = r * 0.42f, center = center)
                         } else {
                             drawCircle(
                                 c.inkMuted.copy(alpha = 0.6f),
