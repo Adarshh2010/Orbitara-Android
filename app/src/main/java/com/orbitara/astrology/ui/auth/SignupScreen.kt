@@ -96,7 +96,7 @@ fun SignupScreen(
     ) {
         PremiumAuthScaffold(
             title = "Save your stars",
-            subtitle = "Create your private account so your birth chart, readings, and progress stay with you.",
+            subtitle = "Keep your chart and readings safe on any phone.",
             eyebrow = "SECURE PROFILE",
             primaryActionText = "Save My Profile & Continue",
             isLoading = isLoading,

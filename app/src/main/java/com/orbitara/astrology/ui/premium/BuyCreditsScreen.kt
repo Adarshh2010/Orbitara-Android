@@ -242,7 +242,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "One-time packs, no subscription. Every question is answered against your own chart, and they never expire.",
+                    text = "One-time packs. They never expire.",
                     style = Sub,
                     color = c.inkSecondary,
                 )

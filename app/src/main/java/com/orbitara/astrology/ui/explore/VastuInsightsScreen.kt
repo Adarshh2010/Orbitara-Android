@@ -80,7 +80,7 @@ fun VastuInsightsScreen(
 
     ReportScaffold(
         title = "Vastu Insights",
-        subtitle = "Align your space with your cosmic energy.",
+        subtitle = "",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,

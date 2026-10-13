@@ -376,7 +376,7 @@ private fun StageRail(step: Int) {
 @Composable
 private fun StepScaffold(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
@@ -396,12 +396,15 @@ private fun StepScaffold(
                 lineHeight = 34.sp
             )
         )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = LabelSecondary,
-            modifier = Modifier.padding(top = 8.dp, bottom = 22.dp)
-        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LabelSecondary,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+        Spacer(Modifier.height(22.dp))
         content()
     }
 }
@@ -414,8 +417,7 @@ private fun TopicStep(
     onSelect: (CategoryOption) -> Unit
 ) {
     StepScaffold(
-        title = "${userName.ifEmpty { "Friend" }}, what should we look at?",
-        subtitle = "A focused request brings a sharper reading."
+        title = "${userName.ifEmpty { "Friend" }}, what should we look at?"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Categories.chunked(2).forEach { rowItems ->
@@ -448,8 +450,7 @@ private fun MoodStep(
     onSelect: (MoodOption) -> Unit
 ) {
     StepScaffold(
-        title = "How are you feeling today?",
-        subtitle = "This is carried into the request, so the tone of the answer matches where you are."
+        title = "How are you feeling today?"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Moods.chunked(2).forEach { rowItems ->
@@ -578,8 +579,7 @@ private fun QuestionStep(
     val openers = IcebreakersByTopic[topic?.topicName] ?: FallbackIcebreakers
 
     StepScaffold(
-        title = "What do you want to know?",
-        subtitle = "Write it in your own words, or start from one of these."
+        title = "What do you want to know?"
     ) {
         OutlinedTextField(
             value = question,
@@ -691,8 +691,7 @@ private fun ReviewStep(
     onSend: () -> Unit
 ) {
     StepScaffold(
-        title = "Ready to send",
-        subtitle = "This is exactly what your reading will be based on."
+        title = "Ready to send"
     ) {
         if (topic != null || mood != null) {
             Row(

@@ -943,13 +943,6 @@ icon = OrbitaraIcons.Gem,
             },
             text = {
                 Column {
-                    Text(
-                        text = "Your name is used for your charts, relationship readings, and daily horoscope.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = pInk2,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
                     Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
                         value = editedName,
@@ -1151,7 +1144,7 @@ icon = OrbitaraIcons.Gem,
             text = {
                 Column {
                     Text(
-                        text = "Your readings and answers will be written in the language you pick. Menus stay in English.",
+                        text = "Ask answers in this language.",
                         style = MaterialTheme.typography.bodySmall,
                         color = pInk2,
                         fontSize = 13.sp,
@@ -2523,7 +2516,7 @@ private fun SavedCompatibilityScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Match your chart with someone to see chemistry, trust, and your keepsake PDF report.",
+                        text = "Match with someone to start one.",
                         style = TodayBody,
                         color = c.inkSecondary,
                         textAlign = TextAlign.Center,

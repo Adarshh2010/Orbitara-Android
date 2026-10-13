@@ -231,12 +231,6 @@ fun NatalWheelScreen(
                         color = c.gold
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Tap any planet or house to read what it means for you.",
-                    style = TodayCaption,
-                    color = c.inkSecondary
-                )
                 if (chartData != null && birthTimeUnknown) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -313,12 +307,6 @@ fun NatalWheelScreen(
                     if (closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Pairs of planets sitting at a classic angle to each other, tightest first. Measured from your own positions.",
-                            style = TodayCaption,
-                            color = c.inkSecondary
-                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         TodayHairline()
                         closeAngles.take(6).forEach { aspect ->

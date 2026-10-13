@@ -242,7 +242,7 @@ private fun BeginCard(
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
                 if (isLocked) {
                     Text(
-                        text = "The questions people rarely say out loud. Part of Orbitara Pro.",
+                        text = "Part of Orbitara Pro.",
                         style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
                         color = a.gold,
                         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
@@ -545,7 +545,7 @@ internal fun AskQuestionLibrary(
                                 item(key = "locked") {
                                     Column(modifier = Modifier.padding(top = 10.dp, bottom = 10.dp)) {
                                         Text(
-                                            text = "The questions people rarely say out loud. Part of Orbitara Pro.",
+                                            text = "Part of Orbitara Pro.",
                                             style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
                                             color = a.inkSecondary,
                                         )

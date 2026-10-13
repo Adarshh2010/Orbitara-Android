@@ -427,12 +427,6 @@ fun SoundSanctuaryScreen(
                         style = SerifDisplay.copy(fontSize = 38.sp, lineHeight = 44.sp),
                         color = c.ink,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "A steady tone and a slow breath. Pick what you need right now and give it ten minutes.",
-                        style = Sans.copy(fontSize = 15.sp, lineHeight = 22.sp),
-                        color = c.inkSecondary,
-                    )
                 }
 
                 // ── What do you need right now? ──

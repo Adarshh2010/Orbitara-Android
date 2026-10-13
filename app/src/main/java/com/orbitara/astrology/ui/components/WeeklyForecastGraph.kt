@@ -74,13 +74,6 @@ fun WeeklyForecastGraph(
             color = LabelPrimary,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Tap any day to see how its ruling planet affects your energy.",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelSecondary,
-            lineHeight = 16.sp
-        )
         Spacer(modifier = Modifier.height(20.dp))
 
         Box(

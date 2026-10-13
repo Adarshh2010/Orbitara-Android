@@ -411,7 +411,7 @@ private fun EditBody(
     )
     Spacer(Modifier.height(12.dp))
     Text(
-        text = "Love questions read both your charts. Tell us who they are and we'll keep them close.",
+        text = "Love questions read you both.",
         style = TodayBody,
         color = c.inkSecondary,
     )
@@ -468,7 +468,7 @@ private fun EditBody(
     TodayHairline()
     Spacer(Modifier.height(10.dp))
     Text(
-        text = "No birth time needed. We read what their birthday can tell us, and nothing more.",
+        text = "No birth time needed.",
         style = TodayCaption,
         color = c.inkMuted,
     )

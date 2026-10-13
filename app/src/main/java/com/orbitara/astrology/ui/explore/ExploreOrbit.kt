@@ -63,6 +63,7 @@ import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.SkeletonLines
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayCard
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
@@ -177,13 +178,7 @@ internal fun TonightCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "An optical effect: Earth overtakes Mercury, so it appears to move backwards for about three weeks.",
-                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = c.inkSecondary,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Tradition: Double-check travel, contracts and messages.",
+                        text = "Double-check travel, contracts and messages.",
                         style = TodayCaption.copy(
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
@@ -435,7 +430,6 @@ internal object FeaturePlates {
 /** One Explore group: a name, one line on what it is for, and its features. */
 internal data class ExploreGroup(
     val title: String,
-    val line: String,
     val features: List<ExploreFeature>,
     /** Wellness moves at a slower, breathing tempo than the astrology groups. */
     val wellness: Boolean = false,
@@ -451,19 +445,12 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = group.line,
-            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-            color = c.inkMuted,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         FeatureGrid(group.features, breathe = group.wellness)
     }
 }
 
-/** Three columns. Every feature in one place, each with its figure, name and what it does. */
+/** Three columns. Every feature in one place, each with its figure and name. */
 @Composable
 internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Modifier, breathe: Boolean = false) {
     val motion = LocalMotionPreferences.current
@@ -552,14 +539,10 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = f.hint + if (f.isPro) " \u00B7 Pro" else "",
-            style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
-            color = c.inkMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (f.isPro) {
+            Spacer(Modifier.height(4.dp))
+            TodayEyebrow("Pro")
+        }
     }
 }
 

@@ -97,12 +97,6 @@ fun TarotScreen(
                 style = MaterialTheme.typography.serifDisplayMedium,
                 color = c.ink,
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "All 78 cards, shuffled fresh for every draw. Each card comes with its traditional meaning.",
-                style = TodayBody,
-                color = c.inkSecondary,
-            )
 
             Spacer(modifier = Modifier.height(36.dp))
             TodayHairline()
