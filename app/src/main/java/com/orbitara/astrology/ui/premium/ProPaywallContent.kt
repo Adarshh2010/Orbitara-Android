@@ -177,6 +177,23 @@ internal fun ProPaywallContent(
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp, lineHeight = 31.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
+                    Text(
+                        "And so much more",
+                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 19.sp, lineHeight = 24.sp),
+                        color = colors.gold,
+                        modifier = Modifier.padding(start = 32.dp, top = 8.dp),
+                    )
+                    Spacer(Modifier.height(34.dp))
+                    // Frank, the way the app talks. Every plan costs less a month than one
+                    // takeaway a week in the markets Orbitara sells in.
+                    Text(
+                        buildAnnotatedString {
+                            append("Less than your weekly takeout.\n")
+                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("Better for you, too.") }
+                        },
+                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
+                        color = colors.ink,
+                    )
                     Text("Downloadable birth chart, compatibility and 2027 reports are separate.",
                         style = ProSmall, color = colors.inkMuted, modifier = Modifier.padding(top = 18.dp, bottom = 24.dp))
                 }

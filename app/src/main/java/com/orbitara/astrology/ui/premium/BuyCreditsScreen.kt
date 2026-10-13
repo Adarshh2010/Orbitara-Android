@@ -240,13 +240,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     color = c.ink,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "One-time packs, no subscription. Every question is answered against your own chart, and they never expire.",
-                    style = Sub,
-                    color = c.inkSecondary,
-                )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(18.dp))
                 BalancePill(balance = balance)
 
                 Spacer(Modifier.height(24.dp))
