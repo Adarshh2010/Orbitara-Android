@@ -165,14 +165,14 @@ sealed class Block {
         override fun measure(theme: ReportTheme, width: Float): Float {
             var h = 0f
             if (!eyebrow.isNullOrBlank()) h += theme.sizeMicro * 1.4f + theme.spaceSm
-            h += wrapText(title, theme.sectionPaint(), width).size * theme.sizeSection * 1.26f
+            h += wrapText(title, theme.sectionPaint(), width).size * theme.sizeSection * 1.14f
             if (!subtitle.isNullOrBlank()) {
                 h += theme.spaceXs
                 h += wrapText(subtitle, theme.paint(theme.sizeSub, theme.serifItalic, theme.subtle), width)
                     .size * theme.sizeSub * 1.34f
             }
-            if (rule) h += theme.spaceSm + 1f
-            return h + theme.spaceSm
+            if (rule) h += theme.spaceMd + theme.sizeBody * 0.4f
+            return h + theme.spaceMd
         }
 
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) {
@@ -184,15 +184,19 @@ sealed class Block {
                 y += theme.spaceSm
             }
             val tp = theme.sectionPaint()
-            y = drawLines(canvas, wrapText(title, tp, width), x, y, tp, theme.sizeSection * 1.26f)
+            y = drawLines(canvas, wrapText(title, tp, width), x, y, tp, theme.sizeSection * 1.14f)
             if (!subtitle.isNullOrBlank()) {
                 val sp = theme.paint(theme.sizeSub, theme.serifItalic, theme.subtle)
                 y += theme.spaceXs
                 y = drawLines(canvas, wrapText(subtitle, sp, width), x, y, sp, theme.sizeSub * 1.34f)
             }
             if (rule) {
-                y += theme.spaceSm
-                canvas.drawLine(x, y, x + width * 0.14f, y, theme.strokePaint(theme.accentPrimary, 0.9f * theme.page.scale))
+                // A gold star and a short hairline under every title: the Orbitara mark.
+                y += theme.spaceMd
+                val r = theme.sizeBody * 0.4f
+                drawStarMark(canvas, theme, x + r, y, r, theme.accentPrimary)
+                canvas.drawLine(x + r * 3.2f, y, x + width * 0.18f, y,
+                    theme.strokePaint(blend(theme.accentPrimary, theme.paper, 0.25f), 0.8f * theme.page.scale))
             }
         }
     }

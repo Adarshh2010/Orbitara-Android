@@ -326,7 +326,6 @@ object ChartPrintRenderer {
         canvas.drawRect(0f, 0f, w, h, Paint().apply { color = stock.paper })
 
         if (stock == PosterStock.Midnight) drawStarfield(canvas, w, h)
-        drawFrame(canvas, stock, w, h)
 
         // ── Header ──
         val eyebrow = Paint().apply {
@@ -614,24 +613,6 @@ object ChartPrintRenderer {
             "%.2f° %s  ·  %.2f° %s",
             kotlin.math.abs(latitude), ns, kotlin.math.abs(longitude), ew,
         )
-    }
-
-    /**
-     * Gallery frame: a hairline rule inset from the trim.
-     *
-     * Print-on-demand houses trim with a few millimetres of drift, so the rule sits
-     * well inside the edge where a shifted cut cannot clip it unevenly.
-     */
-    private fun drawFrame(canvas: Canvas, stock: PosterStock, w: Float, h: Float) {
-        val inset = w * 0.055f
-        val paint = Paint().apply {
-            color = stock.accent
-            style = Paint.Style.STROKE
-            strokeWidth = h * 0.0009f
-            alpha = 130
-            isAntiAlias = true
-        }
-        canvas.drawRect(inset, inset, w - inset, h - inset, paint)
     }
 
     /**

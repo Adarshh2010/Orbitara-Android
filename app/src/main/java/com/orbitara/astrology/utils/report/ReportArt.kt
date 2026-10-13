@@ -77,6 +77,7 @@ object ReportArt {
 
     private var fontDisplay: Typeface? = null
     private var fontSans: Typeface? = null
+    private var fontBody: Typeface? = null
     private var fontsTried = false
 
     fun init(context: Context) {
@@ -100,6 +101,11 @@ object ReportArt {
             } catch (t: Throwable) {
                 Log.w(TAG, "DM Sans unavailable", t); null
             }
+            fontBody = try {
+                ResourcesCompat.getFont(ctx, R.font.newsreader_variable)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Newsreader unavailable", t); null
+            }
         }
     }
 
@@ -113,6 +119,15 @@ object ReportArt {
     fun sans(): Typeface {
         loadFonts()
         return fontSans ?: platform(Typeface.SANS_SERIF)
+    }
+
+    /**
+     * Newsreader: the reading face, the same one Orbitara's info sheets use. A text face drawn
+     * for long reading on screens and paper. Falls back to the platform serif.
+     */
+    fun body(): Typeface {
+        loadFonts()
+        return fontBody ?: platform(Typeface.SERIF)
     }
 
     private fun platform(face: Typeface?): Typeface = face ?: Typeface.DEFAULT

@@ -95,7 +95,7 @@ data class ReportDocument(
             if (ReportArt.hasPlate(s.plate)) out.add(Block.Plate(s.plate!!))
             out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = s.subtitle))
             out.addAll(s.blocks)
-            if (i != sections.lastIndex) out.add(Block.Space(18f))
+            if (i != sections.lastIndex) out.add(Block.Space(28f))
         }
         return out
     }

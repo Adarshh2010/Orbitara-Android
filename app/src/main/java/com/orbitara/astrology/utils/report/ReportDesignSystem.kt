@@ -130,9 +130,10 @@ class ReportTheme(
     // eyebrows, folios, labels, table headers. The split is doing work — it lets a
     // reader's eye find the structure of a page without reading a word of it.
 
-    val serif: Typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-    val serifBold: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-    val serifItalic: Typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+    /** Newsreader (platform serif if unavailable): the reading text. */
+    val serif: Typeface = ReportArt.body()
+    val serifBold: Typeface = Typeface.create(serif, Typeface.BOLD)
+    val serifItalic: Typeface = Typeface.create(serif, Typeface.ITALIC)
 
     /** Cormorant Garamond (platform serif if unavailable): titles, headings, pull quotes. */
     val display: Typeface = ReportArt.display()
@@ -145,24 +146,26 @@ class ReportTheme(
 
     // Display sizes run a step larger than the old serif scale: Cormorant's small x-height
     // sets optically smaller than the body serif at the same point size.
-    val sizeDisplay: Float get() = 48f * s
-    val sizeTitle: Float get() = 30f * s
-    val sizeSection: Float get() = 24f * s
-    val sizeSub: Float get() = 18f * s
-    val sizeLead: Float get() = 14f * s
-    val sizeBody: Float get() = 12f * s
+    // A keepsake scale, not a document scale: big display lines that pull the reader in,
+    // generous reading text, and air between everything.
+    val sizeDisplay: Float get() = 58f * s
+    val sizeTitle: Float get() = 34f * s
+    val sizeSection: Float get() = 32f * s
+    val sizeSub: Float get() = 20f * s
+    val sizeLead: Float get() = 15.5f * s
+    val sizeBody: Float get() = 12.5f * s
     val sizeSmall: Float get() = 10.5f * s
     val sizeMicro: Float get() = 9f * s
 
-    /** Body leading. 1.45 em — long-form prose needs more air than UI text. */
-    val leadingBody: Float get() = sizeBody * 1.45f
-    val leadingLead: Float get() = sizeLead * 1.45f
+    /** Body leading. 1.55 em: long-form prose needs more air than UI text. */
+    val leadingBody: Float get() = sizeBody * 1.55f
+    val leadingLead: Float get() = sizeLead * 1.5f
 
     val spaceXs: Float get() = 4f * s
-    val spaceSm: Float get() = 8f * s
-    val spaceMd: Float get() = 14f * s
-    val spaceLg: Float get() = 22f * s
-    val spaceXl: Float get() = 34f * s
+    val spaceSm: Float get() = 9f * s
+    val spaceMd: Float get() = 16f * s
+    val spaceLg: Float get() = 26f * s
+    val spaceXl: Float get() = 42f * s
 
     fun paint(
         size: Float,
