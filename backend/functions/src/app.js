@@ -160,6 +160,24 @@ async function proQuestionDay(uid, tzOffset) {
 }
 
 /**
+ * The Pro day /ask would spend from right now, without writing anything: the open day, or null
+ * when the next ask would open a fresh one (so the full allowance is waiting). Same rules as
+ * proQuestionDay.
+ */
+async function peekProQuestionDay(uid, tzOffset) {
+  const offset = normalizeTzOffset(tzOffset) ?? 0;
+  const now = Date.now();
+  const local = dateIdAt(new Date(now), offset);
+  const snap = await getFirestore().collection('users').doc(uid).collection('daily_limits').doc('_pro_day').get();
+  const data = snap.exists ? snap.data() : {};
+  const latest = String(data.latest || '');
+  if (!latest) return null;
+  if (local <= latest) return latest;
+  const opensAt = Number(data.nextOpensAt) || ((Number(data.startedAt) || 0) + 20 * 3600 * 1000);
+  return now < opensAt ? latest : null;
+}
+
+/**
  * The account as the app shows it: one number of questions.
  *
  * Pro gets PRO_DAILY_QUESTION_CAP questions each local day, counted on the same counter /ask
@@ -175,9 +193,13 @@ async function accountState(uid, tzOffset) {
   if (state.isPremium === true) {
     let remaining = null;
     try {
-      const dayId = await proQuestionDay(uid, tzOffset);
-      const snap = await getFirestore().collection('users').doc(uid).collection('daily_limits').doc(dayId).get();
-      const used = snap.exists ? Math.max(0, Number(snap.data().aiCount) || 0) : 0;
+      // Read-only: showing the account must never open or move the Pro day; only spending does.
+      const dayId = await peekProQuestionDay(uid, tzOffset);
+      let used = 0;
+      if (dayId) {
+        const snap = await getFirestore().collection('users').doc(uid).collection('daily_limits').doc(dayId).get();
+        used = snap.exists ? Math.max(0, Number(snap.data().aiCount) || 0) : 0;
+      }
       remaining = Math.max(0, cap - used);
     } catch (error) {
       console.error('Pro allowance lookup failed:', error.message);
@@ -1257,7 +1279,7 @@ function createApp() {
     if (!validation.valid) return res.status(400).json({ error: validation.error });
 
     try {
-      const account = await accountState(uid);
+      const account = await questionService.getAccountState(uid);
       const cap = account.isPremium ? pricing.PRO_DAILY_EPHEMERIS_CAP : pricing.FREE_DAILY_EPHEMERIS_CAP;
       const quota = await consumeDailyQuota(uid, 'ephemerisCount', cap);
       if (!quota.allowed) return quotaRefusal(res, quota, 'chart calculations');

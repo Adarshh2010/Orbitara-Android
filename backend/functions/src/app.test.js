@@ -279,6 +279,9 @@ test('one number of questions: Pro sees today\'s remaining plus the wallet; free
   const pro = await boot({
     ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 5, credits: 5 }),
     [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: 3 },
+    [`users/${UID}/daily_limits/_pro_day`]: {
+      latest: utcDateId(), startedAt: Date.now(), nextOpensAt: Date.parse(`${utcDateId()}T00:00:00Z`) + 86400000,
+    },
   });
   t.after(pro.close);
   const res = await pro.call('GET', '/account-state', { headers: { 'x-timezone-offset': '0' } });
@@ -311,6 +314,15 @@ test('Pro\'s 15 come back at the reader\'s midnight, not 20 hours after the firs
   const res = await api.call('GET', '/account-state', { headers: { 'x-timezone-offset': '0' } });
   assert.equal(res.status, 200);
   assert.equal(res.body.dailyQuestionsRemaining, pricing.PRO_DAILY_QUESTION_CAP);
+});
+
+test('showing a Pro account never opens or moves the Pro day', async (t) => {
+  const api = await boot(account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 0, credits: 0 }));
+  t.after(api.close);
+  const res = await api.call('GET', '/account-state', { headers: { 'x-timezone-offset': '840' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.dailyQuestionsRemaining, pricing.PRO_DAILY_QUESTION_CAP);
+  assert.equal(api.fake.read(`users/${UID}/daily_limits/_pro_day`), undefined);
 });
 
 test('a free reader\'s questionsAvailable is the wallet', async (t) => {
