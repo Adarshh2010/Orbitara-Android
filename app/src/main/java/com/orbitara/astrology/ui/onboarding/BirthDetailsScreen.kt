@@ -142,6 +142,14 @@ fun BirthDetailsScreen(
                         color = LabelPrimary,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Your name, who you are and the day you arrived.",
+                        fontFamily = OrbitaraSerifFamily,
+                        fontSize = 16.sp,
+                        color = LabelSecondary,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
 

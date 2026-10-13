@@ -446,7 +446,7 @@ fun BirthPlaceScreen(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Text(
-                        text = "Where you were born sets your rising sign.",
+                        text = "Geographic coordinates determine your rising sign and the precise placement of your astrological houses.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary,
@@ -553,7 +553,7 @@ fun BirthPlaceScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     Text(
-                        text = "Or search for your city above.",
+                        text = "Or type your birth city in the search bar above to select from global locations.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary.copy(alpha = 0.8f),

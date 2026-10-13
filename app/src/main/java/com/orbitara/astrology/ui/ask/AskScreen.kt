@@ -1339,7 +1339,7 @@ private fun AskEmptyHero(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Love, work, money, timing, or what to text back.",
+            text = "Ask about love, work, money or timing — or what to text back, what to decide, what to do next. Every answer is read from your own chart.",
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
@@ -1397,7 +1397,7 @@ private fun AskPersonPrompt(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Add them once. Every love question reads you both.",
+            text = "Add their name and birthday once. Every love question then reads the two of you together: where you click, where you clash, and when it gets easier.",
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )

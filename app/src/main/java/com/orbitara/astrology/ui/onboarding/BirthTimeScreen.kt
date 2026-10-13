@@ -132,7 +132,7 @@ fun BirthTimeScreen(
 
             // Subtitle
             Text(
-                text = "It sets your rising sign and houses.",
+                text = "Your exact birth time calculates your Rising sign and the twelve houses of your sky.",
                 fontFamily = OrbitaraSansFamily,
                 fontSize = 12.5.sp,
                 color = LabelSecondary,
@@ -202,7 +202,7 @@ fun BirthTimeScreen(
                     if (!isTimeKnown) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "We'll use 12 noon. Add the exact time later in Profile.",
+                            text = "We will calibrate your chart to solar noon (12:00 PM) for precise planetary alignments.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentGold.copy(alpha = 0.85f),
                             lineHeight = 16.sp,

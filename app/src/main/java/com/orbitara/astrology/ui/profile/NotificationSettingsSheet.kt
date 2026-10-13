@@ -181,7 +181,7 @@ fun NotificationSettingsSheet(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Turn on notifications in system settings to get your morning reading.",
+                                        text = "To receive morning astrological guidance and celestial transit alerts, allow notifications in system settings.",
                                         color = LabelSecondary,
                                         fontSize = 13.sp,
                                         lineHeight = 17.sp
@@ -250,6 +250,13 @@ fun NotificationSettingsSheet(
                                         )
                                     }
                                 }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "All notifications are strictly synchronized to your local wall clock and timezone.",
+                                    color = LabelSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                )
 
                                 Spacer(modifier = Modifier.height(14.dp))
                                 HorizontalDivider(color = SeparatorColor)

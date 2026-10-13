@@ -108,6 +108,13 @@ fun MakeItMakeSenseSheet(
                 }
             }
 
+            Text(
+                text = "Every placement translated into plain human psychology. No obscure jargon.",
+                style = MaterialTheme.typography.bodySmall,
+                color = LabelSecondary,
+                fontSize = 12.5.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+            )
 
             // Segment Tabs (Planets · Angles · Houses)
             Row(

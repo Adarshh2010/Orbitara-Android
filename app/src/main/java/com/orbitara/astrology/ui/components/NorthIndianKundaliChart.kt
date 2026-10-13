@@ -141,6 +141,13 @@ fun NorthIndianKundaliChart(
             }
         )
 
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "This is where everything was when you were born. The 1st house is your rising sign. The rest is what you are working with.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LabelSecondary,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         if (showKey && chartData != null) {

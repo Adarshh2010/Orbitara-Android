@@ -129,6 +129,12 @@ fun SoulMetricsScreen(
                 ),
                 color = c.ink,
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Three numbers worked out from your birth date and name, with the sums shown.",
+                style = TodayBody,
+                color = c.inkSecondary,
+            )
 
             Spacer(modifier = Modifier.height(28.dp))
 

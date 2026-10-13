@@ -74,7 +74,7 @@ fun GemstoneRecommendationsScreen(
 
     ReportScaffold(
         title = "Planetary Gemstones",
-        subtitle = "",
+        subtitle = "Discover crystals that resonate with your chart.",
         isLoading = isLoading,
         onBack = onBack,
         modifier = modifier,

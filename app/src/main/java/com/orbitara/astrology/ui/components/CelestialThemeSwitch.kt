@@ -505,6 +505,12 @@ fun CelestialAppearanceDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                Text(
+                    text = "Tap or swipe to glide between Solar Daylight and Celestial Midnight.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LabelSecondary,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
