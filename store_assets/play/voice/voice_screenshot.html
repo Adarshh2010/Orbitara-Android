@@ -111,6 +111,15 @@
   .pills div { flex: 1; height: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 500; }
   .sec { border: 1.2px solid rgba(245,239,230,.38); color: var(--ink); }
   .pri { background: var(--pill); color: var(--pillInk); }
+  /* ?capture=1: the screen alone at 1080 px wide, like an Android capture, for the set's panel */
+  body.capture .sky, body.capture .headline, body.capture .btn, body.capture .punch { display: none; }
+  body.capture .phone { left: 0; top: 0; width: 1080px; height: 2397px; border-radius: 0; box-shadow: none; background: none; }
+  body.capture .phone::before { display: none; }
+  body.capture .screen { left: 0; top: 0; width: 1080px; height: 2397px; border-radius: 0; }
+  body.capture .dp { transform: scale(2.62136); }
+  body.capture { width: 1080px; height: 2397px; }
+  html.capture { width: 1080px; height: 2397px; }
+
   .gesture { position: absolute; left: 50%; bottom: 8px; width: 132px; height: 4px; margin-left: -66px; border-radius: 2px; background: rgba(245,239,230,.55); }
 </style>
 </head>
@@ -181,6 +190,7 @@
   const GOLD = '#C8A96E';
 
   const params = new URLSearchParams(location.search);
+  if (params.has('capture')) { document.body.classList.add('capture'); document.documentElement.classList.add('capture'); }
   let T = params.has('t') ? parseFloat(params.get('t')) : null;   // seconds, for the video
   const LOOP = 7;                                                  // seconds: 5 ripples of 1.4 s
 

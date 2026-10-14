@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbitara Play Frame</title>
+<meta name="viewport" content="width=1080">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400&family=Cormorant+Garamond:ital,wght@0,500;1,400;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=block" rel="stylesheet">
+<!--
+  The Play Store set, one frame per ?n=1..8, laid out at 1080 x 1920 and rendered at 2x.
+
+  System (from 37 listings, see RESEARCH.md):
+  - full-screen frames: the real app screen runs edge to edge, no phone, no card, no status bar
+  - the headline sits on that screen's own background, so frame and app read as one page
+  - centred serif headline, second line in italic gold; one hook per frame
+  - one real detail of the screen lifted out where it earns it (Hinge, Tinder)
+  - a filled chip for the offer, an outlined chip for the data source; flat colour, no dots,
+    no gradients, no glow, no category labels
+  Frame 1 is the brand page on the app's paper, as approved in the launch set.
+
+  Every screen is a real capture from the app (captures/), except the voice sheet, which is
+  rendered from the sheet's own code values by ../voice/voice_screenshot.html?capture=1.
+-->
+<style>
+  :root {
+    --paper: #F2EDE2;
+    --ivory: #F5EFE6;
+    --ink: #171615;
+    --gold: #C8A96E;
+    --gold-deep: #8A6A2D;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body { position: relative; -webkit-font-smoothing: antialiased; font-family: 'DM Sans', sans-serif; }
+
+  .words { position: absolute; left: 50px; right: 50px; top: 150px; text-align: center; z-index: 4; }
+  .headline { font-family: 'Cormorant Garamond', serif; font-size: 106px; line-height: 1.03; letter-spacing: -1px; white-space: nowrap; }
+  .headline span { display: block; }
+  .headline .l1 { font-weight: 500; }
+  .headline .l2 { font-weight: 400; font-style: italic; letter-spacing: -0.4px; }
+  body.light .headline .l1 { color: var(--ink); }
+  body.light .headline .l2 { color: var(--gold-deep); }
+  body.dark .headline .l1 { color: var(--ivory); }
+  body.dark .headline .l2 { color: var(--gold); }
+
+  .chip {
+    display: inline-flex; align-items: center; margin-top: 38px;
+    height: 80px; padding: 0 40px; border-radius: 40px;
+    font-size: 34px; font-weight: 600; letter-spacing: 0.1px;
+  }
+  body.light .chip.offer { background: var(--ink); color: #F2E4C4; }
+  body.dark .chip.offer { background: var(--gold); color: #16130E; }
+  body.light .chip.source { border: 2px solid rgba(138, 106, 45, 0.6); color: var(--gold-deep); font-weight: 500; }
+  body.dark .chip.source { border: 2px solid rgba(200, 169, 110, 0.7); color: #E6CB93; font-weight: 500; }
+
+  /* The screen, edge to edge. Its first rows blend into the headline band, which is the
+     screen's own background colour, so the join does not show. */
+  .screen { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; }
+  .screen img { position: absolute; left: 0; width: 1080px; display: block; }
+  .screen.blend { -webkit-mask-image: linear-gradient(transparent 0, #000 90px); }
+
+  .pull { position: absolute; overflow: hidden; z-index: 5; }
+  body.light .pull { box-shadow: 0 0 0 1.5px rgba(23, 22, 21, 0.06), 0 28px 60px rgba(60, 45, 20, 0.20), 0 6px 16px rgba(60, 45, 20, 0.10); }
+  body.dark .pull { box-shadow: 0 0 0 1.5px rgba(245, 239, 230, 0.16), 0 30px 70px rgba(0, 0, 0, 0.6), 0 8px 18px rgba(0, 0, 0, 0.4); }
+  .pull img { position: absolute; display: block; }
+
+  /* Frame 1: the brand page on the app's paper, as in the approved launch frame
+     (design_assets/store_screenshots/campaign_2026-10-09, frame 1): the Pisces chart and
+     engraving fade in only at the top and bottom, so the logo sits on plain paper. */
+  body.hero { background: var(--paper); }
+  .hero-grain, .hero-sky { position: absolute; inset: 0; pointer-events: none; }
+  .hero-grain {
+    opacity: 0.05; mix-blend-mode: multiply; background-size: 512px;
+    -webkit-mask-image: linear-gradient(#000 0, #000 130px, transparent 300px, transparent 1140px, #000 1310px, #000 100%);
+  }
+  .hero-sky { -webkit-mask-image: linear-gradient(#000 0, #000 110px, transparent 330px, transparent 1100px, #000 1320px, #000 100%); }
+  .hero-sky canvas { position: absolute; left: -245px; top: 1100px; }
+  .hero-logo { position: absolute; left: 444px; top: 430px; width: 192px; height: 192px; }
+  .hero-word { position: absolute; left: 0; right: 0; top: 662px; text-align: center; font-family: 'Cinzel', serif; font-size: 84px; line-height: 1; letter-spacing: 8px; padding-left: 8px; color: var(--ink); }
+  .hero-head { position: absolute; left: 0; right: 0; text-align: center; font-family: 'Cormorant Garamond', serif; line-height: normal; white-space: nowrap; }
+  .hero-head.l1 { top: 896px; font-size: 122px; font-weight: 500; color: var(--ink); letter-spacing: -0.6px; }
+  .hero-head.l2 { top: 1023px; font-size: 128px; font-weight: 400; font-style: italic; color: var(--gold-deep); }
+  .hero-chip { position: absolute; left: 0; right: 0; top: 1222px; text-align: center; }
+  .hero-chip .chip { margin: 0; height: 76px; padding: 0 38px; font-size: 32px; }
+</style>
+</head>
+<body>
+<script>
+  const RES = '../../../app/src/main/res/drawable-nodpi/';
+
+  // band: the screen's own background where the headline sits (sampled at the crop row).
+  // screenTop: frame row where the screen starts; cropY: capture row shown there.
+  // alignBottom: choose cropY so the capture's last row meets the frame's bottom edge.
+  // pull: a real detail, rect [x0, y0, x1, y1] in capture px of `src`, shown `width` px wide;
+  //       inPlace = lifted over where it sits on the screen; otherwise `top` in frame px.
+  const FRAMES = {
+    2: {
+      lines: ['Thinking about your ex?', 'Ask your chart.'],
+      chip: { kind: 'offer', text: 'Your first 5 questions are free' },
+      band: '#EFEBE2', light: true, src: 'captures/ask.jpg', screenTop: 640, cropY: 655,
+      pull: { src: 'captures/ask.jpg', rect: [240, 356, 1007, 548], width: 800, radius: 52, top: 506, right: 56, plain: true },
+    },
+    3: {
+      lines: ['Ask anything,', 'out loud.'],
+      band: '#030305', light: false, src: 'captures/voice.png', captureH: 2397, screenTop: 470, alignBottom: true,
+    },
+    4: {
+      lines: ['See where you two', 'click, and clash.'],
+      band: '#EFEDE6', light: true, src: 'captures/compatibility.webp', screenTop: 470, cropY: 400,
+      pull: { src: 'captures/compatibility.webp', rect: [30, 1735, 1050, 1870], width: 1000, radius: 28, top: 1720 },
+    },
+    5: {
+      lines: ['Mercury retrograde?', 'Know before it hits.'],
+      chip: { kind: 'source', text: 'Planet positions from NASA JPL' },
+      band: '#0C0C10', light: false, src: 'captures/sky.webp', screenTop: 560, cropY: 430,
+      pull: { src: 'captures/sky.webp', rect: [30, 1040, 1050, 1440], width: 1010, radius: 32, inPlace: true },
+    },
+    6: {
+      lines: ['Know your day', 'before it starts.'],
+      band: '#E3E5E0', light: true, src: 'captures/today.jpg', screenTop: 470, cropY: 290,
+      pull: { src: 'captures/daily.webp', rect: [30, 1290, 1050, 1505], width: 980, radius: 30, top: 1600 },
+    },
+    7: {
+      lines: ['Breathe out', 'the whole day.'],
+      band: '#0B0B0F', light: false, src: 'captures/sound.webp', screenTop: 470, cropY: 180,
+    },
+    8: {
+      lines: ['Your birth chart,', 'finally explained.'],
+      band: '#F0EDE6', light: true, src: 'captures/chart_full.webp', screenTop: 470, cropY: 330,
+      pull: { src: 'captures/chart_placements.webp', rect: [40, 1550, 1050, 1715], width: 980, radius: 30, top: 1640 },
+    },
+  };
+
+  const n = Number(new URLSearchParams(location.search).get('n') || 1);
+
+  function el(tag, cls, parent = document.body) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    parent.appendChild(e);
+    return e;
+  }
+  const loadImage = (src) => new Promise((resolve, reject) => {
+    const im = new Image();
+    im.onload = () => resolve(im);
+    im.onerror = reject;
+    im.src = src;
+  });
+
+  async function hero() {
+    document.body.classList.add('hero', 'light');
+    const grain = el('div', 'hero-grain');
+    grain.style.backgroundImage = `url(${RES}paper_grain.webp)`;
+
+    // The Pisces chart from the app's own catalogue (res/raw/sky_charts.json, as EngravedSky
+    // draws it), projected as in the launch frame: a 1500 px plate at (-245, 1100).
+    const sky = el('div', 'hero-sky');
+    const chart = (await (await fetch('../../../app/src/main/res/raw/sky_charts.json')).json()).pisces;
+    const PW = 1500, LEFT = -245, TOP = 1100;
+    const xy = (x, y) => [LEFT + x * PW, TOP + y * PW];
+    let svg = '';
+    for (const [key, alpha, width] of [['l', 28 / 255, 1], ['p', 65 / 255, 1.4]]) {
+      const a = chart[key];
+      for (let i = 0; i + 3 < a.length; i += 4) {
+        const [x1, y1] = xy(a[i], a[i + 1]), [x2, y2] = xy(a[i + 2], a[i + 3]);
+        svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgb(74,56,40)" stroke-opacity="${alpha.toFixed(3)}" stroke-width="${width}"/>`;
+      }
+    }
+    for (let i = 0; i + 2 < chart.s.length; i += 3) {
+      const [cx, cy] = xy(chart.s[i], chart.s[i + 1]);
+      const r = Math.max(0.7, (5.6 - chart.s[i + 2]) * 0.42);
+      svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgb(74,56,40)" fill-opacity="0.255"/>`;
+    }
+    sky.innerHTML = `<svg width="1080" height="1920" viewBox="0 0 1080 1920" style="position:absolute;inset:0">${svg}</svg>`;
+
+    // The engraving in the app's ink colour, at 22 %: its shape, recoloured on a canvas.
+    const plate = await loadImage(`${RES}engraving_pisces_ink.webp`);
+    const c = el('canvas', '', sky);
+    const h = Math.round(PW * plate.height / plate.width);
+    c.width = PW * 2; c.height = h * 2;
+    c.style.width = `${PW}px`; c.style.height = `${h}px`;
+    const g = c.getContext('2d');
+    g.drawImage(plate, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = 'rgba(74, 56, 40, 0.22)';
+    g.fillRect(0, 0, c.width, c.height);
+
+    const logo = el('img', 'hero-logo');
+    logo.src = '../brand/Orbitara-Logo.png';
+    el('div', 'hero-word').textContent = 'ORBITARA';
+    el('div', 'hero-head l1').textContent = 'Your astrology';
+    el('div', 'hero-head l2').textContent = 'super app.';
+    el('div', 'hero-chip').innerHTML = '<span class="chip offer">Start with 5 free questions</span>';
+  }
+
+  function frame(f) {
+    document.body.classList.add(f.light ? 'light' : 'dark');
+    document.body.style.background = f.band;
+
+    const words = el('div', 'words');
+    el('h1', 'headline', words).innerHTML = `<span class="l1">${f.lines[0]}</span><span class="l2">${f.lines[1]}</span>`;
+    if (f.chip) el('div', '', words).innerHTML = `<span class="chip ${f.chip.kind}">${f.chip.text}</span>`;
+
+    const captureH = f.captureH || 2400;
+    const visible = 1920 - f.screenTop;
+    const cropY = f.alignBottom ? captureH - visible : f.cropY;
+    const screen = el('div', 'screen blend');
+    screen.style.top = `${f.screenTop}px`;
+    const shot = el('img', '', screen);
+    shot.src = f.src;
+    shot.style.top = `${-cropY}px`;
+    const yOf = (row) => f.screenTop + (row - cropY);       // captures are 1080 wide: 1:1
+
+    if (f.pull) {
+      const p = f.pull, [x0, y0, x1, y1] = p.rect;
+      const k = p.width / (x1 - x0), w = p.width, hgt = (y1 - y0) * k;
+      const box = el('div', 'pull');
+      if (p.plain) box.style.boxShadow = '0 26px 60px rgba(60, 45, 20, 0.28), 0 6px 16px rgba(60, 45, 20, 0.14)';
+      box.style.width = `${w}px`; box.style.height = `${hgt}px`;
+      box.style.borderRadius = `${p.radius}px`;
+      box.style.top = `${p.inPlace ? yOf((y0 + y1) / 2) - hgt / 2 : p.top}px`;
+      box.style.left = p.right != null ? `${1080 - p.right - w}px` : `${(1080 - w) / 2}px`;
+      const img = el('img', '', box);
+      img.src = p.src;
+      img.style.width = `${1080 * k}px`;
+      img.style.left = `${-x0 * k}px`; img.style.top = `${-y0 * k}px`;
+    }
+  }
+
+  const built = n === 1 ? hero() : (frame(FRAMES[n]), Promise.resolve());
+
+  // Long first lines shrink to fit rather than run to the edge.
+  function fit() {
+    const head = document.querySelector('.headline');
+    if (!head) return;
+    let size = 106;
+    while ([...head.children].some((c) => c.scrollWidth > 980) && size > 80) {
+      size -= 2;
+      head.style.fontSize = `${size}px`;
+    }
+  }
+
+  // Fonts load lazily; ask for every face this page uses before anything is captured.
+  const faces = ['500 106px "Cormorant Garamond"', 'italic 400 106px "Cormorant Garamond"', '400 84px Cinzel', '600 34px "DM Sans"', '500 34px "DM Sans"'];
+  window.ready = built
+    .then(() => Promise.all(faces.map((f) => document.fonts.load(f))))
+    .then(() => { fit(); return document.fonts.ready; })
+    .then(() => Promise.all([...document.images].map((im) => im.decode().catch(() => null))))
+    .then(() => true);
+</script>
+</body>
+</html>
