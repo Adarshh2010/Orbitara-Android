@@ -1006,6 +1006,8 @@ function createApp() {
 
         // PALM_MODEL reads the photo for about a tenth of a cent; a failed or unreadable reply
         // is read again by STRUCTURED_MODEL, so the cheap path never costs the reader a reading.
+        // One budget for both models, inside the app's 50-second wait.
+        const palmDeadline = Date.now() + 40_000;
         const readPalm = async (modelId) => {
           const visionStarted = Date.now();
           const recordVision = (ok, error, usage) => telemetry.recordAiCall({
@@ -1037,7 +1039,7 @@ function createApp() {
               max_tokens: 1600, // Four short observations plus bounded image-coordinate traces.
               ...aiService.openRouterSampling(modelId, 0.4),
             }),
-            signal: AbortSignal.timeout(45_000),
+            signal: AbortSignal.timeout(Math.max(1_000, Math.min(30_000, palmDeadline - Date.now() - 500))),
           }).catch((error) => { recordVision(false, error); throw error; });
           if (!visionResponse.ok) {
             recordVision(false, `Vision model ${visionResponse.status}`);
@@ -1064,6 +1066,9 @@ function createApp() {
           try { return typeof JSON.parse(text.slice(start, end + 1)).isValidPalm === 'boolean'; } catch (_) { return false; }
         };
         for (const modelId of [pricing.PALM_MODEL, pricing.STRUCTURED_MODEL]) {
+          if (modelId === pricing.STRUCTURED_MODEL && palmDeadline - Date.now() < 8_000) {
+            throw new Error('Palm time budget spent');
+          }
           try {
             responseText = await readPalm(modelId);
             if (readable(responseText)) break;

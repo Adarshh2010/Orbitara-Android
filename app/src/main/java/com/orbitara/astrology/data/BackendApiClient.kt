@@ -327,7 +327,7 @@ object BackendApiClient {
             .build()
 
         try {
-            var call = client.newCall(buildRequest(jsonBody)).execute()
+            var call = askClient.newCall(buildRequest(jsonBody)).execute()
             // A server deployed before the context limit was raised answers 400 "Context too
             // long" above 12,000 characters. Retry once at that size: the answer rules and the
             // reader's details sit first in the context, so only persona text is trimmed.
@@ -337,7 +337,7 @@ object BackendApiClient {
                     call.close()
                     AnalyticsManager.logBreadcrumb("ask /ask 400 context too long; retrying at 12000")
                     jsonBody.put("systemOverride", boundedSystemOverride!!.take(12_000))
-                    call = client.newCall(buildRequest(jsonBody)).execute()
+                    call = askClient.newCall(buildRequest(jsonBody)).execute()
                 }
             }
             // The app believed this account was Pro (a debug entitlement, or a subscription
@@ -352,7 +352,7 @@ object BackendApiClient {
                     AnalyticsManager.logBreadcrumb("ask /ask 403 for a client-side Pro; retrying metered")
                     jsonBody.put("metered", true)
                     jsonBody.put("depth", "brief")
-                    call = client.newCall(buildRequest(jsonBody)).execute()
+                    call = askClient.newCall(buildRequest(jsonBody)).execute()
                 }
             }
             // An ID token can expire between the check above and the server reading it (or the
@@ -360,7 +360,7 @@ object BackendApiClient {
             // server de-duplicates, before treating a signed-in reader as signed out.
             if (call.code == 401 && FirebaseAuthTokenProvider.hasSignedInUser()) {
                 call.close()
-                if (FirebaseAuthTokenProvider.forceRefresh()) call = client.newCall(buildRequest(jsonBody)).execute()
+                if (FirebaseAuthTokenProvider.forceRefresh()) call = askClient.newCall(buildRequest(jsonBody)).execute()
                 else throw AskNetworkException(java.io.IOException("ID token refresh failed after 401"))
             }
             call.use { response ->
@@ -756,7 +756,7 @@ object BackendApiClient {
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            client.newCall(request).execute().use { response ->
+            askClient.newCall(request).execute().use { response ->
                 // A gate is not an outage, and the two need opposite copy.
                 //
                 // Every failure here used to collapse to null, which the scanner reports as
@@ -1130,6 +1130,18 @@ object BackendApiClient {
      * (about 100 s each, one retry, a 140 s budget), far past the 25 s every other route gets.
      * Derived from [client] so it shares the connection pool and dispatcher.
      */
+    /**
+     * Ask waits longer than ordinary calls: the server gives an answer up to 40 seconds across
+     * every model attempt, and the app must still be listening when it lands, or the reader is
+     * charged for an answer they never see.
+     */
+    private val askClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .readTimeout(45, TimeUnit.SECONDS)
+            .callTimeout(50, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val reportWritingClient: OkHttpClient by lazy {
         client.newBuilder()
             .readTimeout(150, TimeUnit.SECONDS)

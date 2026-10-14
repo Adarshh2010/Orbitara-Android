@@ -57,7 +57,7 @@ const GEMINI_MODEL_CANDIDATES = [
 
 let geminiResolvedModel = null;
 
-async function callGeminiRaw(body, label, meta) {
+async function callGeminiRaw(body, label, meta, opts = {}) {
   const geminiKey = process.env.GEMINI_API_KEY;
   if (!geminiKey) throw new Error('Gemini not configured');
 
@@ -78,7 +78,7 @@ async function callGeminiRaw(body, label, meta) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 25_000),
       }
     );
 
@@ -144,8 +144,8 @@ async function instrumented(provider, label, run) {
   }
 }
 
-async function callGemini(body, label) {
-  return instrumented('gemini', label, (meta) => callGeminiRaw(body, label, meta));
+async function callGemini(body, label, opts = {}) {
+  return instrumented('gemini', label, (meta) => callGeminiRaw(body, label, meta, opts));
 }
 
 /**
@@ -452,6 +452,14 @@ async function applyModelFlag(modelId, uid) {
   }
 }
 
+/**
+ * Total time an Ask answer may take across every model attempt. The app waits 50 seconds, so
+ * this stays well inside it: an answer is never generated and charged after the app gave up.
+ */
+const CHAT_BUDGET_MS = 40_000;
+/** A fallback is only worth starting with at least this much of the budget left. */
+const MIN_ATTEMPT_MS = 6_000;
+
 async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null }) {
   const modelToUse = await applyModelFlag(modelOverride || resolveModel(taskType, isPremium), uid);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
@@ -470,26 +478,32 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     if (isChat && isCannedAnswer(text)) throw new Error('Canned answer rejected');
     return isChat ? tidyAnswerDashes(text) : text;
   };
+  // An Ask answer has one budget for every attempt together, shorter than the app's wait, so
+  // an answer that arrives is never one the app already gave up on (and charged for).
+  const deadline = isChat ? Date.now() + CHAT_BUDGET_MS : Infinity;
+  const left = () => deadline - Date.now();
+  const callOpts = (cap) => (isChat ? { timeoutMs: Math.max(1_000, Math.min(cap, left() - 500)) } : {});
   return aiTelemetry.runWithAiContext({ ...(feature ? { feature } : {}), category: category || null }, async () => {
   try {
-     return accept(await callOpenRouter(modelToUse, queryText, finalSystemOverride, maxOutputTokens));
+     return accept(await callOpenRouter(modelToUse, queryText, finalSystemOverride, maxOutputTokens, callOpts(30_000)));
   } catch (error) {
      console.error(`generateOracleResponse error with OpenRouter (${modelToUse}):`, error.message);
   }
   // Next, a model on a different provider, for conversational answers only.
-  if (isChat && modelToUse !== pricing.CROSS_PROVIDER_MODEL) {
+  if (isChat && modelToUse !== pricing.CROSS_PROVIDER_MODEL && left() > MIN_ATTEMPT_MS) {
     try {
-      return accept(await callOpenRouter(pricing.CROSS_PROVIDER_MODEL, queryText, finalSystemOverride, maxOutputTokens));
+      return accept(await callOpenRouter(pricing.CROSS_PROVIDER_MODEL, queryText, finalSystemOverride, maxOutputTokens, callOpts(20_000)));
     } catch (error) {
       console.error(`generateOracleResponse error with OpenRouter (${pricing.CROSS_PROVIDER_MODEL}):`, error.message);
     }
   }
   // Last provider: Gemini. If this throws too, the caller returns an error (and /ask refunds).
+  if (isChat && left() <= MIN_ATTEMPT_MS) throw new Error('Ask time budget spent');
   return accept(await callGemini({
      contents: [{ role: 'user', parts: [{ text: queryText }] }],
      systemInstruction: { parts: [{ text: finalSystemOverride }] },
      generationConfig: { temperature: 0.7, maxOutputTokens }
-  }, 'generateOracleResponse-Fallback'));
+  }, 'generateOracleResponse-Fallback', callOpts(20_000)));
   });
 }
 
