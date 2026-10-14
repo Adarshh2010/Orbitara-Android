@@ -1398,15 +1398,11 @@ function buildHoroscopeDeps(extra = {}) {
     db: getFirestore(),
     fetchProkeralaJson: astrologyService.fetchProkeralaJson,
     generateOracleResponse: aiService.generateOracleResponse,
-    generateWithGemini: (prompt, systemOverride) => aiService.callGemini({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      systemInstruction: { parts: [{ text: systemOverride }] },
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: pricing.MAX_OUTPUT_TOKENS.horoscope || 900,
-        responseMimeType: 'application/json',
-      },
-    }, 'daily-horoscope-json'),
+    // The horoscope's second attempt: the Gemini failover, through OpenRouter (one key).
+    generateWithGemini: (prompt, systemOverride) => aiService.callOpenRouter(
+      pricing.FAILOVER_MODEL, prompt, systemOverride, pricing.MAX_OUTPUT_TOKENS.horoscope || 900,
+      { jsonMode: true, label: 'daily-horoscope-json' },
+    ),
     hasServiceKey,
     ...extra,
   };

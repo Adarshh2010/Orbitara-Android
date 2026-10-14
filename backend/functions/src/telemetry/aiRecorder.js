@@ -36,7 +36,7 @@ const ROUTE_FEATURES = [
   [/horoscope/i, 'daily-horoscope'],
 ];
 
-/** Call labels (callGemini's second argument) that name their feature. */
+/** Call labels (callOpenRouter's `options.label`) that name their feature. */
 const LABEL_FEATURES = {
   followUps: 'ask-followups',
   'daily-horoscope-json': 'daily-horoscope',

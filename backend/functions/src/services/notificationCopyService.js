@@ -179,12 +179,10 @@ async function handleNotificationCopy({ uid, body, db = null, generate = null, n
 
   const { system, user } = buildPrompt(facts);
   // GPT-6 Luna writes the lines for well under a tenth of a cent; Gemini Flash takes over only
-  // when Luna fails or returns nothing usable.
-  const viaGemini = (s, u) => aiService.callGemini({
-    contents: [{ role: 'user', parts: [{ text: u }] }],
-    systemInstruction: { parts: [{ text: s }] },
-    generationConfig: { temperature: 0.85, maxOutputTokens: 600, responseMimeType: 'application/json' },
-  }, 'notificationCopy');
+  // when Luna fails or returns nothing usable. Both through OpenRouter.
+  const viaGemini = (s, u) => aiService.callOpenRouter(pricing.FAILOVER_MODEL, u, s, 600, {
+    jsonMode: true, timeoutMs: 20_000, label: 'notificationCopy',
+  });
   const viaLuna = (s, u) => aiService.callOpenRouter(pricing.NOTIFICATION_MODEL, u, s, 600, { jsonMode: true, timeoutMs: 25_000 });
   const runs = generate ? [generate] : [viaLuna, viaGemini];
 

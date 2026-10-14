@@ -38,94 +38,6 @@ async function withUsage(fn) {
   return { result, usage };
 }
 
-/** Google bills generated thought tokens as well as visible candidate tokens. */
-function geminiUsage(usage) {
-  const valid = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-  const inputTokens = valid(usage?.promptTokenCount) ? usage.promptTokenCount : undefined;
-  const visible = usage?.candidatesTokenCount;
-  const thoughts = usage?.thoughtsTokenCount ?? 0;
-  return { inputTokens, outputTokens: valid(visible) && valid(thoughts) ? visible + thoughts : undefined };
-}
-
-const GEMINI_MODEL_CANDIDATES = [
-  process.env.GEMINI_MODEL,
-  'gemini-3.6-flash',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-].filter(Boolean);
-
-let geminiResolvedModel = null;
-
-async function callGeminiRaw(body, label, meta, opts = {}) {
-  const geminiKey = process.env.GEMINI_API_KEY;
-  if (!geminiKey) throw new Error('Gemini not configured');
-
-  const ordered = geminiResolvedModel
-    ? [geminiResolvedModel, ...GEMINI_MODEL_CANDIDATES.filter((m) => m !== geminiResolvedModel)]
-    : GEMINI_MODEL_CANDIDATES;
-
-  if (ordered.length === 0) throw new Error('No Gemini model configured');
-
-  let lastError = null;
-  for (const model of ordered) {
-    // A later candidate means an earlier one failed: that call is a fallback.
-    if (meta.model) meta.fallback = true;
-    meta.model = model;
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 25_000),
-      }
-    );
-
-    if (response.status === 404) {
-      console.error(
-        `[gemini] model '${model}' returned 404 (retired or invalid) for ${label}. ` +
-        `Set GEMINI_MODEL to a current id from ai.google.dev/gemini-api/docs/models.`
-      );
-      if (geminiResolvedModel === model) geminiResolvedModel = null;
-      lastError = new Error(`Gemini model ${model} not found`);
-      continue;
-    }
-
-    // Overloaded or erroring: the next Gemini model is a separate pool, so try it before
-    // giving up. Anything else (auth, bad request) fails the same way on every model.
-    if (response.status === 429 || response.status >= 500) {
-      lastError = new Error(`Gemini ${response.status}`);
-      continue;
-    }
-
-    if (!response.ok) {
-      throw new Error(`Gemini ${response.status}`);
-    }
-
-    const data = await response.json();
-    // A thinking summary can precede the answer. Never show it as the reading.
-    const text = (data.candidates?.[0]?.content?.parts || [])
-      .filter((part) => part.thought !== true && typeof part.text === 'string')
-      .map((part) => part.text).join('');
-    const counts = geminiUsage(data.usageMetadata);
-    noteUsage(counts.inputTokens, counts.outputTokens, `google/${model}`);
-    meta.inputTokens = counts.inputTokens;
-    meta.outputTokens = counts.outputTokens;
-    if (typeof text !== 'string' || !text.trim()) {
-      throw new Error('Empty AI response');
-    }
-
-    if (geminiResolvedModel !== model) {
-      console.log(`[gemini] using model '${model}'`);
-      geminiResolvedModel = model;
-    }
-    return text.trim();
-  }
-
-  throw lastError || new Error('Gemini unavailable');
-}
-
 /**
  * Every provider call goes through `instrumented`, which records it for the Control
  * Center (ai_calls / ai_daily / prompt_versions, see src/telemetry/aiRecorder.js) after
@@ -144,10 +56,6 @@ async function instrumented(provider, label, run) {
   }
 }
 
-async function callGemini(body, label, opts = {}) {
-  return instrumented('gemini', label, (meta) => callGeminiRaw(body, label, meta, opts));
-}
-
 /**
  * OpenRouter model ladder.
  *
@@ -155,7 +63,7 @@ async function callGemini(body, label, opts = {}) {
  * what an unversioned alias points at. A single hard-coded id means the day it retires
  * every reading 404s and the only thing standing between us and an outage is the Gemini
  * failover. So each logical tier resolves through an ordered candidate list, exactly as
- * `callGemini` already does, and a 404 advances to the next candidate.
+ * and a 404 advances to the next candidate.
  *
  * Order is deliberate and conservative:
  *   1. The operator's env override, if set — the escape hatch that lets a retirement be
@@ -234,7 +142,10 @@ function openRouterSampling(modelId, temperature = 0.7) {
  *     OpenRouter's `{ prompt_tokens, completion_tokens }` or null when it sent none.
  */
 async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500, options = {}) {
-  return instrumented('openrouter', null, (meta) => callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, options, meta));
+  // One key, one provider: every model, including the Gemini failover, is reached through
+  // OpenRouter. `options.label` names the call for telemetry (fallback labels are marked so).
+  const label = options && typeof options.label === 'string' ? options.label : null;
+  return instrumented('openrouter', label, (meta) => callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, options, meta));
 }
 
 async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, options, meta) {
@@ -497,13 +408,13 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
       console.error(`generateOracleResponse error with OpenRouter (${pricing.CROSS_PROVIDER_MODEL}):`, error.message);
     }
   }
-  // Last provider: Gemini. If this throws too, the caller returns an error (and /ask refunds).
+  // Last: Gemini, through OpenRouter like everything else. If this throws too, the caller
+  // returns an error (and /ask refunds).
   if (isChat && left() <= MIN_ATTEMPT_MS) throw new Error('Ask time budget spent');
-  return accept(await callGemini({
-     contents: [{ role: 'user', parts: [{ text: queryText }] }],
-     systemInstruction: { parts: [{ text: finalSystemOverride }] },
-     generationConfig: { temperature: 0.7, maxOutputTokens }
-  }, 'generateOracleResponse-Fallback', callOpts(20_000)));
+  return accept(await callOpenRouter(pricing.FAILOVER_MODEL, queryText, finalSystemOverride, maxOutputTokens, {
+    ...callOpts(20_000),
+    label: 'generateOracleResponse-Fallback',
+  }));
   });
 }
 
@@ -683,10 +594,8 @@ function normalizeAskFollowUps(responseText, question = '', history = []) {
 module.exports = {
   withUsage,
   noteUsage,
-  geminiUsage,
   normalizeAskFollowUps,
   ASK_FOLLOW_UP_RULES,
-  callGemini,
   callOpenRouter,
   openRouterCandidates,
   openRouterSampling,

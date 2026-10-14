@@ -135,18 +135,18 @@ test('prompt versions are stable hashes of the prompt text, one per feature', ()
   assert.equal(pv.versionFor('no-such-feature'), all.other);
 });
 
-test('aiService records every provider call; an OpenRouter failure then Gemini is recorded as a fallback', async (t) => {
+test('aiService records every provider call; a failed model then the Gemini failover (via OpenRouter) is recorded as a fallback', async (t) => {
   const fake = fresh();
   process.env.OPENROUTER_API_KEY = 'test-key';
-  process.env.GEMINI_API_KEY = 'test-key';
+  const pricing = require('../pricing');
   const http = installFetch({
-    'https://openrouter.ai/': async () => jsonResponse(503, {}),
-    'https://generativelanguage.googleapis.com/': async () => jsonResponse(200, {
-      candidates: [{ content: { parts: [{ text: 'A reading' }] } }],
-      usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 100 },
-    }),
+    'https://openrouter.ai/': async (url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.model !== pricing.FAILOVER_MODEL) return jsonResponse(503, {});
+      return jsonResponse(200, { choices: [{ message: { content: 'A reading' } }], usage: { prompt_tokens: 900, completion_tokens: 100 } });
+    },
   });
-  t.after(() => { http.restore(); delete process.env.OPENROUTER_API_KEY; delete process.env.GEMINI_API_KEY; });
+  t.after(() => { http.restore(); delete process.env.OPENROUTER_API_KEY; });
   const aiService = require('../services/aiService');
   const ai = require('./aiRecorder');
   ai._reset();
@@ -155,9 +155,11 @@ test('aiService records every provider call; an OpenRouter failure then Gemini i
   assert.equal(text, 'A reading');
   await ai.drain();
 
-  const calls = fake.paths().filter((p) => p.startsWith('ai_calls/')).map((p) => fake.read(p)).sort((a, b) => a.provider.localeCompare(b.provider));
+  const calls = fake.paths().filter((p) => p.startsWith('ai_calls/')).map((p) => fake.read(p))
+    .sort((a, b) => Number(a.ok) - Number(b.ok));
   assert.equal(calls.length, 2);
-  const [gemini, openrouter] = calls;
+  assert.ok(calls.every((c) => c.provider === 'openrouter'), 'one provider for every call');
+  const [openrouter, gemini] = calls;
   assert.equal(openrouter.ok, false);
   assert.equal(openrouter.error, 'OpenRouter 503');
   assert.equal(openrouter.feature, 'daily-horoscope');

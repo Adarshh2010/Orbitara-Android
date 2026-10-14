@@ -227,10 +227,8 @@ object BackendApiClient {
     /**
      * Generate an astrological reading through the backend Cloud Function proxy (/ask).
      *
-     * The tier is chosen by [ModelClassifier]: everyday questions go to Haiku 4.5, deep
-     * chart work to Sonnet 4.6. Each tier walks its own fallback chain, ending at Gemini
-     * Flash purely as outage insurance. The backend re-checks the model against its own
-     * allowlist, so this value is a request, not a guarantee.
+     * The server chooses the model (see backend pricing.js and budgetService) and reaches it
+     * through one OpenRouter key; the app sends no model choice and holds no model keys.
      *
      * [deepAnalysis] is the single cost dial. It is not "does this user pay" — it is
      * "has this user asked for the expensive answer", which a subscriber controls from
@@ -266,22 +264,13 @@ object BackendApiClient {
             }
 
         if (!isBackendAvailable()) {
-            // Only a developer build without a backend URL may talk to Gemini directly. A real
-            // build always goes through the server, so a broken server shows as broken instead
-            // of being papered over by a different model with none of the reader's context rules.
-            val direct = if (BuildConfig.DEBUG) fallbackToDirectGemini(prompt, boundedSystemOverride) else null
-            if (direct != null) return@withContext direct
+            // Every answer comes from the server: the app holds no model keys and never calls a
+            // model provider itself.
             if (surfaceErrors) {
                 throw AskNetworkException(IllegalStateException("BACKEND_URL is not configured"))
             }
             return@withContext null
         }
-
-        val (keywordTier, _) = ModelClassifier.classifyRequest(prompt, category)
-        val tier = if (deepAnalysis) ModelTier.DEEP_REASONING else keywordTier
-        val selectedModel = requestedModel
-            ?.takeIf { it.isNotBlank() }
-            ?: ModelClassifier.getFallbackChain(tier).firstOrNull()
 
         val jsonBody = JSONObject().apply {
             put("prompt", prompt)
@@ -388,8 +377,6 @@ object BackendApiClient {
                         }
                         throw AskClientRequestException(response.code, backendError)
                     }
-                    val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-                    if (direct != null) return@withContext direct
                     return@withContext null
                 }
                 val answer = json?.optString("responseText", "")?.takeIf { it.isNotBlank() }
@@ -399,8 +386,6 @@ object BackendApiClient {
                     }
                     return@withContext answer
                 }
-                val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-                if (direct != null) return@withContext direct
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
                 return@withContext null
             }
@@ -409,121 +394,8 @@ object BackendApiClient {
         } catch (e: AskBackendException) {
             throw e
         } catch (e: Exception) {
-            val direct = fallbackToDirectGemini(prompt, boundedSystemOverride)
-            if (direct != null) return@withContext direct
             if (surfaceErrors) throw AskNetworkException(e)
             return@withContext null
-        }
-    }
-
-    internal fun fallbackToOpenAI(prompt: String, systemOverride: String?, apiKey: String, model: String = "gpt-4o"): String? {
-        if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
-
-        try {
-            val jsonBody = JSONObject().apply {
-                put("model", model)
-                val messages = JSONArray()
-                if (!systemOverride.isNullOrBlank()) {
-                    messages.put(JSONObject().apply {
-                        put("role", "system")
-                        put("content", systemOverride)
-                    })
-                }
-                messages.put(JSONObject().apply {
-                    put("role", "user")
-                    put("content", prompt)
-                })
-                put("messages", messages)
-                put("temperature", 0.7)
-            }
-
-            val request = Request.Builder()
-                .url("https://api.openai.com/v1/chat/completions")
-                .addHeader("Authorization", "Bearer $apiKey")
-                .addHeader("Content-Type", "application/json")
-                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val responseBody = response.body?.let(::readBounded)
-                val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
-                val choices = json?.optJSONArray("choices")
-                if (choices != null && choices.length() > 0) {
-                    return choices.optJSONObject(0)
-                        ?.optJSONObject("message")
-                        ?.optString("content")
-                }
-                return null
-            }
-        } catch (e: Exception) {
-            return null
-        }
-    }
-
-    internal fun fallbackToDirectGemini(prompt: String, systemOverride: String?): String? {
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isBlank() || apiKey == "NO_API_KEY") return null
-
-        try {
-            val jsonBody = JSONObject().apply {
-                val contentsArray = JSONArray()
-                val userContent = JSONObject().apply {
-                    put("role", "user")
-                    val partsArray = JSONArray()
-                    partsArray.put(JSONObject().apply { put("text", prompt) })
-                    put("parts", partsArray)
-                }
-                contentsArray.put(userContent)
-                put("contents", contentsArray)
-
-                if (!systemOverride.isNullOrBlank()) {
-                    val sysContent = JSONObject().apply {
-                        val partsArray = JSONArray()
-                        partsArray.put(JSONObject().apply { put("text", systemOverride) })
-                        put("parts", partsArray)
-                    }
-                    put("systemInstruction", sysContent)
-                }
-
-                val genConfig = JSONObject().apply {
-                    put("temperature", 0.7)
-                    put("maxOutputTokens", 2048)
-                }
-                put("generationConfig", genConfig)
-            }
-
-            val candidateModels = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
-            for (modelName in candidateModels) {
-                try {
-                    val request = Request.Builder()
-                        .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey")
-                        .addHeader("content-type", "application/json")
-                        .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                        .build()
-
-                    val text = client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
-                        val responseBody = response.body?.let(::readBounded)
-                        val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
-                        val candidates = json?.optJSONArray("candidates")
-                        if (candidates != null && candidates.length() > 0) {
-                            val content = candidates.optJSONObject(0)?.optJSONObject("content")
-                            val parts = content?.optJSONArray("parts")
-                            if (parts != null && parts.length() > 0) {
-                                return@use parts.optJSONObject(0)?.optString("text")
-                            }
-                        }
-                        null
-                    }
-                    if (!text.isNullOrBlank()) return text
-                } catch (e: Exception) {
-                    continue
-                }
-            }
-            return null
-        } catch (e: Exception) {
-            return null
         }
     }
 

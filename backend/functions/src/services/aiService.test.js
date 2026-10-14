@@ -165,15 +165,6 @@ test('structured jobs keep GPT-5.4 with its supported parameters', async (t) => 
   assert.equal(requests[0].temperature, undefined);
 });
 
-test('Gemini usage includes billed thinking and never invents missing token counts', () => {
-  assert.deepStrictEqual(aiService.geminiUsage({promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 300}),
-    {inputTokens: 100, outputTokens: 320});
-  assert.deepStrictEqual(aiService.geminiUsage({promptTokenCount: 100, candidatesTokenCount: 0}),
-    {inputTokens: 100, outputTokens: 0});
-  assert.equal(aiService.geminiUsage({promptTokenCount: 100}).outputTokens, undefined);
-  assert.equal(aiService.geminiUsage({candidatesTokenCount: 20, thoughtsTokenCount: -1}).outputTokens, undefined);
-});
-
 test('invalid usage cannot credit negative spend or mark absent counts as measured', async () => {
   const {usage} = await aiService.withUsage(async () => {
     aiService.noteUsage(null, null, 'test');
@@ -184,21 +175,20 @@ test('invalid usage cannot credit negative spend or mark absent counts as measur
   assert.deepStrictEqual(usage.calls, []);
 });
 
-test('Gemini returns the answer after thought parts and records the actual model and all output', async (t) => {
+test('every fallback, Gemini included, goes through OpenRouter with one key', async (t) => {
+  const requests = [];
   t.mock.method(require('../telemetry/aiRecorder'), 'recordAiCall', () => {});
-  const oldKey = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = 'synthetic-test-key';
-  t.after(() => { if (oldKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldKey; });
-  let model;
-  t.mock.method(global, 'fetch', async (url) => {
-    model = String(url).match(/models\/([^:]+):/)[1];
-    return {ok: true, status: 200, json: async () => ({
-      candidates: [{content: {parts: [{thought:true,text:'Private reasoning summary'}, {text:'Your reading.'}, {text:' A useful detail.'}]}}],
-      usageMetadata: {promptTokenCount:100, candidatesTokenCount:20, thoughtsTokenCount:300},
-    })};
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => { if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = oldKey; });
+  t.mock.method(global, 'fetch', async (url, init) => {
+    assert.match(String(url), /^https:\/\/openrouter\.ai\//, 'no other provider is called');
+    const body = JSON.parse(init.body);
+    requests.push(body.model);
+    if (body.model !== pricing.FAILOVER_MODEL) return { ok: false, status: 503, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Your reading.' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
-  const {result,usage} = await aiService.withUsage(() => aiService.callGemini({contents:[]}, 'synthetic-test'));
-  assert.equal(result, 'Your reading. A useful detail.');
-  assert.equal(usage.calls[0].modelId, `google/${model}`);
-  assert.equal(usage.outputTokens, 320);
+  const text = await aiService.generateOracleResponse({ prompt: 'Will I get the job?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  assert.equal(text, 'Your reading.');
+  assert.deepEqual(requests, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL, pricing.FAILOVER_MODEL]);
 });

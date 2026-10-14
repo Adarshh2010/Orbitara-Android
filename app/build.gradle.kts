@@ -16,9 +16,8 @@ if (localPropertiesFile.exists()) {
     FileInputStream(localPropertiesFile).use { localProperties.load(it) }
 }
 
-// ANTHROPIC_API_KEY intentionally removed: the app no longer calls Anthropic directly.
-// All AI calls go through the backend proxy, which holds the key server-side.
-val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY") ?: "NO_API_KEY"
+// The app holds no model keys at all. Every reading goes through the backend, which reaches
+// every model through one OpenRouter key held server-side.
 val astrologyClientId = localProperties.getProperty("ASTROLOGY_CLIENT_ID") ?: "NO_API_KEY"
 val astrologyClientSecret = localProperties.getProperty("ASTROLOGY_CLIENT_SECRET") ?: "NO_API_KEY"
 val revenueCatApiKey = localProperties.getProperty("REVENUECAT_GOOGLE_PLAY_API_KEY")
@@ -184,7 +183,6 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig(geminiApiKey))
             buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig(astrologyClientId))
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig(astrologyClientSecret))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
@@ -205,7 +203,6 @@ android {
             isShrinkResources = true
             // Do not ship private AI/astrology credentials in the Play Store APK.
             // Production calls go through the backend proxy; client fallback content keeps the app usable offline.
-            buildConfigField("String", "GEMINI_API_KEY", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "ASTROLOGY_CLIENT_ID", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "ASTROLOGY_CLIENT_SECRET", quoteBuildConfig("NO_API_KEY"))
             buildConfigField("String", "REVENUECAT_API_KEY", quoteBuildConfig(revenueCatApiKey))
