@@ -419,7 +419,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 "Your 2027 is worked out from your own birth chart. Add your birth date " +
                                     "in your profile, then open this page again."
                             } else {
-                                "Something went wrong while calculating your year. Close this page and " +
+                                "Your year didn't finish calculating. Close this page and " +
                                     "open it again."
                             },
                             style = TodayBody,

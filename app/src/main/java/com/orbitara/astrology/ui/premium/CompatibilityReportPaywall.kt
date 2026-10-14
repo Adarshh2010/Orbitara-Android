@@ -662,7 +662,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = if (chartState == CompatChartState.Failed) {
-                            "Something went wrong while calculating the two charts. Close this page and open it again."
+                            "The two charts didn't finish calculating. Close this page and open it again."
                         } else {
                             "This report is worked out from both birth dates. Add the missing one, then open the report again."
                         },

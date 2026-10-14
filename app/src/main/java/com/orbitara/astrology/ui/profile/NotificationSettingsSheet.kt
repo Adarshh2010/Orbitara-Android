@@ -225,7 +225,7 @@ fun NotificationSettingsSheet(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Device Local Timezone",
+                                            text = "Your time zone",
                                             color = LabelPrimary,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp
@@ -628,7 +628,7 @@ fun NotificationSettingsSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Respect Sleep Schedule",
+                                        text = "Quiet while you sleep",
                                         color = LabelPrimary,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 14.sp

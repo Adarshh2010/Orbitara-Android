@@ -603,7 +603,7 @@ private fun StandardTimeFallbackPicker(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Standard Time Controls",
+                text = "Set the time",
                 style = MaterialTheme.typography.titleSmall,
                 color = LabelPrimary,
                 fontWeight = FontWeight.SemiBold,

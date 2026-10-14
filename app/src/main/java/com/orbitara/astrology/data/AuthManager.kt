@@ -139,7 +139,7 @@ object AuthManager {
     }
 
     private const val BAD_EMAIL = "That email doesn't look quite right. Please check it and try again."
-    private const val GENERIC_EMAIL_ERROR = "Something went wrong. Please try again in a moment."
+    private const val GENERIC_EMAIL_ERROR = "That didn't go through. Try again in a moment."
 
     private fun describeEmailError(e: Exception, isSignup: Boolean): String = when {
         e is FirebaseNetworkException ->

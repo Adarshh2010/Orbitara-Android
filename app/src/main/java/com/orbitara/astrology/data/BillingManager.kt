@@ -1125,7 +1125,7 @@ class BillingManager(context: Context) {
         val underlying = error.underlyingErrorMessage?.takeIf { it.isNotBlank() }
         return error.message.takeIf { it.isNotBlank() }
             ?: underlying
-            ?: "Something went wrong with the store. Please try again."
+            ?: "Google Play didn't respond. Try again in a moment."
     }
 
     /**
