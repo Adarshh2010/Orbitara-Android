@@ -1172,7 +1172,7 @@ icon = OrbitaraIcons.Gem,
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             containerColor = pSheet,
-            title = { Text("Select Language", color = pInk, fontWeight = FontWeight.Bold) },
+            title = { Text("Ask language", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
@@ -1218,7 +1218,7 @@ icon = OrbitaraIcons.Gem,
         AlertDialog(
             onDismissRequest = { pendingLanguageToConfirm = null },
             containerColor = pSheet,
-            title = { Text("Confirm Language Change", color = pInk, fontWeight = FontWeight.Bold) },
+            title = { Text("Change the language?", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     text = "Ask answers and their follow-up questions will be in $newLang. Everything else in Orbitara stays in English.",
@@ -1253,7 +1253,7 @@ icon = OrbitaraIcons.Gem,
         AlertDialog(
             onDismissRequest = { showSupportDialog = false },
             containerColor = pSheet,
-            title = { Text("Help & Support", color = pInk, fontWeight = FontWeight.Bold) },
+            title = { Text("Help", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text("Need help with your readings, questions, or account?", color = pInk2, style = MaterialTheme.typography.bodyMedium)
@@ -1320,7 +1320,7 @@ icon = OrbitaraIcons.Gem,
         AlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             containerColor = pSheet,
-            title = { Text("Log Out", color = pInk, fontWeight = FontWeight.Bold) },
+            title = { Text("Log out", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Text("Are you sure you want to log out of your Orbitara account?", color = pInk2)
             },
@@ -1336,7 +1336,7 @@ icon = OrbitaraIcons.Gem,
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed)
                 ) {
-                    Text("Log Out", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Log out", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1354,7 +1354,7 @@ icon = OrbitaraIcons.Gem,
         AlertDialog(
             onDismissRequest = { if (!isDeletingAccount) showDeleteAccountConfirm = false },
             containerColor = pSheet,
-            title = { Text("Delete Account", color = pInk, fontWeight = FontWeight.Bold) },
+            title = { Text("Delete account", color = pInk, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
@@ -1422,7 +1422,7 @@ icon = OrbitaraIcons.Gem,
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("Delete Forever", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Delete forever", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             },

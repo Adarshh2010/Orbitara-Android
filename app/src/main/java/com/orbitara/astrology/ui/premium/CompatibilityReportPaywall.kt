@@ -624,7 +624,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Open Compatibility",
+                            text = "Open compatibility",
                             style = TodayBody.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
                             color = tc.primaryInk
                         )

@@ -598,14 +598,14 @@ object StreakManager {
      */
     fun milestonesFor(currentStreak: Int): List<StreakMilestone> {
         val list = mutableListOf(
-            StreakMilestone(3, "3-Day Ignition", questions = 1),
-            StreakMilestone(7, "7-Day Orbit", questions = 3),
-            StreakMilestone(14, "14-Day Constellation", questions = 5),
+            StreakMilestone(3, "First spark", questions = 1),
+            StreakMilestone(7, "One full week", questions = 3),
+            StreakMilestone(14, "Two weeks strong", questions = 5),
             StreakMilestone(
                 day = 30,
-                title = "30-Day Master",
+                title = "A whole month",
                 questions = 0,
-                perk = "Full Compatibility Report"
+                perk = "A free compatibility report"
             )
         )
 
@@ -613,11 +613,11 @@ object StreakManager {
         val targetDayLimit = maxOf(currentStreak + 20, 50)
         while (nextDay <= targetDayLimit) {
             val title = when (nextDay) {
-                50 -> "50-Day Sovereign"
-                75 -> "75-Day Luminary"
-                100 -> "100-Day Legend"
-                365 -> "365-Day Solar Pioneer"
-                else -> "Day $nextDay Ascension"
+                50 -> "Fifty days"
+                75 -> "Seventy-five days"
+                100 -> "One hundred days"
+                365 -> "A full year"
+                else -> "Still going"
             }
             val rewardQuestions = when (nextDay) {
                 50 -> 15

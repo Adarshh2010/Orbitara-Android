@@ -80,7 +80,7 @@ internal object LoopCopy {
             LoopBeat.GLANCE -> buildList {
                 val h = f.headline?.trim()?.trimEnd('.')?.takeIf { it.length in 8..90 }
                 if (h != null) {
-                    add(Line("Your Today glance is ready", if (f.hasTodo) "“$h” — and the one thing to do about it." else "“$h”. The reason is in your chart."))
+                    add(Line("Your Today glance is ready", if (f.hasTodo) "“$h”, and the one thing to do about it." else "“$h”. The reason is in your chart."))
                     if (sign != null) add(Line("$sign, today has a headline", "“$h”. Tap for the why."))
                     add(Line("Today, in one line", "$h. Here's why it's yours."))
                 }
@@ -104,7 +104,7 @@ internal object LoopCopy {
 
             LoopBeat.SKY -> buildList {
                 f.eventToday?.let { e ->
-                    add(Line("${e.title} — today", firstSentence(e.impact).ifBlank { e.subtitle }))
+                    add(Line("Today: ${e.title}", firstSentence(e.impact).ifBlank { e.subtitle }))
                 }
                 f.eventTomorrow?.let { e ->
                     add(Line("Tomorrow: ${e.title}", "${e.subtitle.trimEnd('.')}. What it means for ${sign ?: "you"}."))
@@ -143,7 +143,7 @@ internal object LoopCopy {
                     if (f.privateMode || NotificationSignals.isSensitive(q.text, q.category)) {
                         add(Line("About your last question", "Today's sky adds something to the answer."))
                     } else {
-                        add(Line("About what you asked…", "“${clip(q.text, 70)}” — today adds something to the answer."))
+                        add(Line("About what you asked…", "“${clip(q.text, 70)}” Today adds something to the answer."))
                     }
                 }
             }
@@ -153,7 +153,7 @@ internal object LoopCopy {
                 if (n < 2) return emptyList()
                 buildList {
                     if ((n + 1) in MILESTONES) add(Line("Tomorrow is day ${n + 1}", "Open tonight to keep the run going. Day ${n + 1} is a milestone."))
-                    add(Line("$n days. Don't let it end tonight.", "One tap before midnight keeps it alive."))
+                    add(Line("$n days and counting", "Open tonight to keep it going."))
                     add(Line("Your $n-day streak ends at midnight", "Ten seconds is enough. Your reading is waiting."))
                 }
             }
@@ -215,7 +215,7 @@ internal object LoopCopy {
             Line("Are you about to meet someone important?", "Ask what your chart says about the next few months.", "Am I going to meet someone important soon?"),
             Line("What is really holding you back?", "Ask your chart. The answer is specific to you.", "What is really blocking me right now?"),
             Line("Which month changes things for you?", "Ask your chart for this year's turning point.", "Which month this year will change things for me?"),
-            Line("Will the one on your mind come back?", "Ask what your chart says about them.", "Will the person on my mind come back?"),
+            Line("Thinking about someone?", "Ask what your chart says about the two of you.", "What does my chart say about the person on my mind?"),
             Line("Is a new job coming your way?", "Ask when, and what kind of work.", "Is a new job coming my way this year?"),
             Line(if (sign != null) "$sign, are you on the right path?" else "Are you on the right path?", "Ask your chart where you're headed.", "Am I on the right path right now?"),
             Line("$you, a year from today", "Ask what your life looks like twelve months from now.", "What will my life look like a year from today?"),

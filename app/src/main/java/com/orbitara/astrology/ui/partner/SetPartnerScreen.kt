@@ -193,7 +193,7 @@ fun SetPartnerScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Birth Date",
+                            text = "Date of birth",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LabelPrimary,
                             fontWeight = FontWeight.Medium,

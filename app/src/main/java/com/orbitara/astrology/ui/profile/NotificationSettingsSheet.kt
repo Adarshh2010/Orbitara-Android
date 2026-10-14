@@ -196,7 +196,7 @@ fun NotificationSettingsSheet(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.height(36.dp)
                                     ) {
-                                        Text("Open Device Settings", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text("Open settings", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                             }

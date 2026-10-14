@@ -618,7 +618,7 @@ fun OrbitaraErrorState(
         )
         Spacer(modifier = Modifier.height(16.dp))
         OrbitaraSecondaryButton(
-            text = "Try Again",
+            text = "Try again",
             leadingIcon = OrbitaraIcons.Refresh,
             onClick = onRetry,
             height = 42.dp

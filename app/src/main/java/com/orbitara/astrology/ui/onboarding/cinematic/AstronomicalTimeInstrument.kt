@@ -291,7 +291,7 @@ fun AstronomicalTimeInstrument(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = "Hour Ring",
+                    text = "Hour",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (!isAdjustingMinutes) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (!isAdjustingMinutes) AccentGold else LabelSecondary,
@@ -309,7 +309,7 @@ fun AstronomicalTimeInstrument(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = "Minute Ring",
+                    text = "Minute",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (isAdjustingMinutes) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isAdjustingMinutes) AccentGold else LabelSecondary,

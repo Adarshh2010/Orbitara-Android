@@ -331,7 +331,7 @@ private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
                 color = AccentOrange,
             )
             Text(
-                text = "Your Streak",
+                text = "Your streak",
                 style = MaterialTheme.typography.titleLarge,
                 color = LabelPrimary,
                 fontWeight = FontWeight.Bold,
@@ -1140,7 +1140,7 @@ private fun MilestoneTimeline(
                                 modifier = Modifier.size(15.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("View Treasury Box", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("See what you got", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

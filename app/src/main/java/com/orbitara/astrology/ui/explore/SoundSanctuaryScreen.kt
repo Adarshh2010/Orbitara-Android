@@ -423,7 +423,7 @@ fun SoundSanctuaryScreen(
                     Text(text = "ORBITARA WELLNESS", style = OrbitaraEyebrow, color = c.gold)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Sound Sanctuary",
+                        text = "Sound",
                         style = SerifDisplay.copy(fontSize = 38.sp, lineHeight = 44.sp),
                         color = c.ink,
                     )
