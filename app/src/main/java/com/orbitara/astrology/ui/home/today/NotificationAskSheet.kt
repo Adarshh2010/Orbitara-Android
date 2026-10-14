@@ -7,7 +7,13 @@ import android.content.ContextWrapper
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +42,7 @@ import com.orbitara.astrology.notifications.NotificationPermissionManager
 import com.orbitara.astrology.notifications.PermissionState
 import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.pressable
 
 /**
  * Whether the notification ask has been shown during this visit to the app. Reset when the app
@@ -89,9 +96,19 @@ fun NotificationAskHost(onGranted: () -> Unit) {
         onDismissRequest = { visible = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 12.dp, bottom = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(c.hairline),
+            )
+        },
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 16.dp).navigationBarsPadding(),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp, bottom = 16.dp).navigationBarsPadding(),
         ) {
             TodayEyebrow("Notifications")
             Spacer(Modifier.height(10.dp))
@@ -123,8 +140,16 @@ fun NotificationAskHost(onGranted: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { visible = false }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Not now", color = c.inkSecondary)
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .heightIn(min = 48.dp)
+                    .pressable { visible = false }
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Not now", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
             }
         }
     }

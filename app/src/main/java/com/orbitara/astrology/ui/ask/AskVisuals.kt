@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraEyebrow
+import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
@@ -848,22 +849,22 @@ internal fun BoxScope.AskRewardToast(message: String?, modifier: Modifier = Modi
         exit = slideOutVertically(tween(260)) { -it } + fadeOut(tween(220)),
         modifier = modifier.align(Alignment.TopCenter),
     ) {
-        Row(
+        // A note, not a badge: the serif on the raised surface, a hairline edge, no icon.
+        Box(
             modifier = Modifier
+                .padding(horizontal = 24.dp)
                 .wrapContentWidth()
                 .clip(RoundedCornerShape(50))
                 .background(a.surfaceRaised)
-                .border(0.8.dp, a.gold.copy(alpha = 0.45f), RoundedCornerShape(50))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .border(0.8.dp, a.hairline, RoundedCornerShape(50))
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            OrbitMark(size = 16.dp, spinning = false, color = a.gold)
-            Spacer(Modifier.width(10.dp))
             Text(
                 text = message.orEmpty(),
-                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
                 color = a.ink,
-                textAlign = TextAlign.Start,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -896,9 +897,9 @@ internal object AskSessionStats {
 
     /** A line for real milestones only. Null most of the time, which is what keeps it special. */
     fun milestoneLine(count: Int): String? = when (count) {
-        3 -> "Three readings today. The picture is getting clearer."
-        5 -> "Five readings. You know yourself better than this morning."
-        10 -> "Ten today. That is a real conversation with your chart."
+        3 -> "Three readings today."
+        5 -> "Five today. Good questions."
+        10 -> "Ten today. A proper conversation."
         else -> null
     }
 }

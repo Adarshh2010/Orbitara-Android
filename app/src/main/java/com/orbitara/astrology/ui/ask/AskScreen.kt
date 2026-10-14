@@ -47,6 +47,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -107,7 +109,6 @@ fun AskScreen(
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
     val entrance = rememberEntranceProgress()
-    var teaserCategory by rememberSaveable { mutableStateOf<String?>(null) }
 
     /**
      * Whether the "how your readings are made" sheet is open.
@@ -196,8 +197,7 @@ fun AskScreen(
         showSuggestedSheet ||
         showOutOfQuestionsSheet ||
         showAstrologerDisclosure ||
-        showVoiceRecordingSheet ||
-        teaserCategory != null
+        showVoiceRecordingSheet
 
     BackHandler(enabled = hasActiveAskOverlay) {
         when {
@@ -206,7 +206,6 @@ fun AskScreen(
             showSuggestedSheet -> showSuggestedSheet = false
             showOutOfQuestionsSheet -> showOutOfQuestionsSheet = false
             showAstrologerDisclosure -> showAstrologerDisclosure = false
-            teaserCategory != null -> teaserCategory = null
         }
     }
 
@@ -995,17 +994,6 @@ fun AskScreen(
             }
         }
 
-        teaserCategory?.let { category ->
-            com.orbitara.astrology.ui.components.PremiumCategoryTeaserDialog(
-                categoryName = category,
-                userName = userProfile.name,
-                onDismissRequest = { teaserCategory = null },
-                onUnlockClicked = {
-                    teaserCategory = null
-                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate(category))
-                },
-            )
-        }
         if (showAstrologerDisclosure) {
             com.orbitara.astrology.ui.components.AstrologerDisclosureSheet(
                 onDismiss = { showAstrologerDisclosure = false },
@@ -1173,47 +1161,52 @@ private fun QuestionMeter() {
     }
 }
 
+/** After an answer, now and then: an open line between hairlines, not a card asking for attention. */
 @Composable
 private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
     val a = rememberAskPalette()
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(a.surfaceRaised)
-            .border(0.8.dp, a.gold.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 24.dp, vertical = 6.dp),
     ) {
-        Text(
-            text = "Know someone who'd love this?",
-            style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            color = a.ink,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+        Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(a.gold)
-                .pressable(haptic = HapticFeedbackType.Light, onClick = onShare)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .fillMaxWidth()
+                .heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Share",
-                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                color = if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5),
+                text = "Know someone who'd love this?",
+                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp),
+                color = a.ink,
+                modifier = Modifier.weight(1f),
             )
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onShare)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Share",
+                    style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    color = a.gold,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(15.dp))
+            }
         }
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(16.dp))
-        }
+        com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
 
@@ -1546,6 +1539,34 @@ private suspend fun LazyListState.stickToBottom() {
     if (overflow > 0) scrollBy(overflow.toFloat())
 }
 
+/** Time to the free question's renewal at local midnight, as "06:12:44", ticking each second. */
+@Composable
+private fun rememberMidnightCountdown(): String {
+    var seconds by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            seconds = SubscriptionManager.getSecondsUntilMidnight()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    return String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+}
+
+/** Serif numerals that hold still while they tick: lining and tabular. */
+private val CountdownNumerals = TextStyle(
+    fontFamily = OrbitaraSerifFamily,
+    fontWeight = FontWeight.Light,
+    fontSize = 56.sp,
+    lineHeight = 60.sp,
+    letterSpacing = 1.sp,
+    fontFeatureSettings = "lnum, tnum",
+)
+
+/**
+ * The free question is used. Built like the voice sheet and the Today page: an eyebrow, the
+ * one number that matters set large in the serif, a hairline, then the two ways forward as
+ * pills. No boxes, no icon, no line explaining what the countdown already says.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DailyQuestionDepletedSheet(
@@ -1553,236 +1574,130 @@ private fun DailyQuestionDepletedSheet(
     onUpgradePro: () -> Unit,
 ) {
     val haptic = rememberHapticFeedback()
-    val a = rememberAskPalette()
-    val motion = LocalMotionPreferences.current
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    val countdown = rememberMidnightCountdown()
 
-    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            secondsUntilMidnight = SubscriptionManager.getSecondsUntilMidnight()
-            kotlinx.coroutines.delay(1000)
-        }
-    }
-
-    val hours = secondsUntilMidnight / 3600
-    val minutes = (secondsUntilMidnight % 3600) / 60
-    val seconds = secondsUntilMidnight % 60
-    val countdownString = String.format("%02d : %02d : %02d", hours, minutes, seconds)
-
-    // Real Pro & credit pack prices from RevenueCat
+    // Real Pro and pack prices from the store; the lines only appear when the store has answered.
     val billing = SubscriptionManager.billingManager
     val annualPackage by billing?.yearlyProductDetails?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val proPrice = annualPackage?.price?.formatted
     val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
-    val packPriceFormatted = creditPackages[com.orbitara.astrology.data.CreditCatalog.packs.first().productId]?.price?.formatted
+    val packPrice = creditPackages[com.orbitara.astrology.data.CreditCatalog.packs.first().productId]?.price?.formatted
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = a.canvas,
+        containerColor = OrbitaraTheme.colors.canvas,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(a.inkMuted.copy(alpha = 0.3f)),
+                    .padding(top = 12.dp, bottom = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(c.hairline),
             )
         },
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp, top = 8.dp),
+                .padding(top = 14.dp, bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // OrbitMark — the Orbitara identity, not a cheap hourglass
-            OrbitMark(size = 44.dp, spinning = false, color = a.gold)
-
-            Spacer(modifier = Modifier.height(18.dp))
-
+            com.orbitara.astrology.ui.home.today.TodayEyebrow("Today's question is used")
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = "Today's reading is done",
-                style = AskSerif.copy(
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = a.ink,
+                text = "Your next one opens in",
+                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                color = c.inkSecondary,
                 textAlign = TextAlign.Center,
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "Your free daily question resets at midnight.",
-                style = AskSans.copy(fontSize = 15.sp, lineHeight = 21.sp),
-                color = a.inkSecondary,
-                textAlign = TextAlign.Center,
+                text = countdown,
+                style = CountdownNumerals,
+                color = c.ink,
+                modifier = Modifier.semantics { contentDescription = "Next question in $countdown" },
             )
+            Spacer(Modifier.height(26.dp))
+            com.orbitara.astrology.ui.home.today.TodayHairline()
+            Spacer(Modifier.height(26.dp))
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Countdown — clean monospace in a frosted card
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(a.surface)
-                    .border(0.8.dp, a.hairline, RoundedCornerShape(18.dp))
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "RESETS IN",
-                        style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.5.sp),
-                        color = a.gold,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = countdownString,
-                        style = TextStyle(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
-                            letterSpacing = 2.sp,
-                        ),
-                        color = a.ink,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Pro CTA — gold, shows real price
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(a.gold)
-                    .pressable(haptic = HapticFeedbackType.Medium) {
-                        onDismiss()
-                        onUpgradePro()
-                    }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Get up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
-                        style = AskSans.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.2).sp,
-                        ),
-                        color = if (a.isDark) Color(0xFF0D0D0D) else Color(0xFFFFFCF5),
-                    )
-                    if (proPrice != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Join Pro from $proPrice/year",
-                            style = AskSans.copy(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = if (a.isDark) Color(0xFF0D0D0D).copy(alpha = 0.7f) else Color(0xFFFFFCF5).copy(alpha = 0.8f),
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Question pack option
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(a.surface)
-                    .border(0.8.dp, a.hairline, RoundedCornerShape(16.dp))
-                    .pressable(haptic = HapticFeedbackType.Selection) {
-                        onDismiss()
-                        SubscriptionManager.showWalletDialog.value = true
-                    }
-                    .padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Medium)
+                    onDismiss()
+                    onUpgradePro()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (proPrice != null) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (packPriceFormatted != null) "Get a question pack instead (from $packPriceFormatted)" else "Get a question pack instead",
-                    style = AskSans.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = a.ink,
+                    text = "Pro, from $proPrice a year",
+                    style = com.orbitara.astrology.ui.home.today.TodayCaption,
+                    color = c.inkMuted,
                 )
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Dismiss
-            Text(
-                text = "Not now",
-                style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                color = a.inkMuted,
-                modifier = Modifier
-                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss)
-                    .padding(vertical = 8.dp),
+            Spacer(Modifier.height(14.dp))
+            com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
+                text = if (packPrice != null) "A question pack, from $packPrice" else "A question pack",
+                onClick = {
+                    haptic.play(HapticFeedbackType.Selection)
+                    onDismiss()
+                    SubscriptionManager.showWalletDialog.value = true
+                },
+                modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Not now", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
+            }
         }
     }
 }
 
+/** Above the input once the free question is used: one quiet line, no box. */
 @Composable
 private fun DailyQuestionCountdownBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val a = rememberAskPalette()
-    var secondsUntilMidnight by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            secondsUntilMidnight = SubscriptionManager.getSecondsUntilMidnight()
-            kotlinx.coroutines.delay(1000)
-        }
-    }
-
-    val hours = secondsUntilMidnight / 3600
-    val minutes = (secondsUntilMidnight % 3600) / 60
-    val seconds = secondsUntilMidnight % 60
-    val countdownFormatted = String.format("%02dh : %02dm : %02ds", hours, minutes, seconds)
-
+    val countdown = rememberMidnightCountdown()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(a.surface)
-            .border(0.8.dp, a.gold.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
-            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 24.dp)
+            .heightIn(min = 40.dp)
+            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OrbitMark(size = 14.dp, spinning = false, color = a.gold)
-        Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "Next question: $countdownFormatted",
-            style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+            text = "Next question in ",
+            style = AskSans.copy(fontSize = 13.sp),
+            color = a.inkMuted,
+        )
+        Text(
+            text = countdown,
+            style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
             color = a.inkSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "Get Pro",
-            style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+            text = "Get more",
+            style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
             color = a.gold,
         )
     }

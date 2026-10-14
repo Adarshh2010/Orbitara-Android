@@ -17,15 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbitara.astrology.theme.AccentGold
-import com.orbitara.astrology.theme.AccentMint
 import com.orbitara.astrology.theme.AccentOrange
+import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,8 +89,7 @@ object OrbitaraToastController {
 }
 
 /**
- * Floating Toast Host Composable inspired by Revolut and Headspace iOS styling.
- * Displays at the top of the screen with smooth slide and spring transitions.
+ * The toast host: one note at a time at the top of the screen, sliding in without a bounce.
  */
 @Composable
 fun OrbitaraToastHost(
@@ -121,7 +116,7 @@ fun OrbitaraToastHost(
             visible = activeToast != null,
             enter = slideInVertically(
                 initialOffsetY = { -it },
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
             ) + fadeIn(),
             exit = slideOutVertically(
                 targetOffsetY = { -it },
@@ -138,6 +133,10 @@ fun OrbitaraToastHost(
     }
 }
 
+/**
+ * A note in Orbitara's own hand: the raised surface with a hairline edge, the title in the serif,
+ * a small gold or amber mark for kind. No coloured icon bubbles, no drop shadow.
+ */
 @Composable
 fun OrbitaraToastCard(
     data: OrbitaraToastData,
@@ -145,71 +144,33 @@ fun OrbitaraToastCard(
     modifier: Modifier = Modifier
 ) {
     val palette = OrbitaraTheme.colors
-    val isDark = palette.isDark
-
-    val (icon, iconTint, iconBg) = when (data.type) {
-        OrbitaraToastType.Success -> Triple(
-            OrbitaraIcons.Check,
-            Color(0xFF0F5132),
-            Color(0xFFD1E7DD)
-        )
-        OrbitaraToastType.Cosmic -> Triple(
-            OrbitaraGlyphs.Orbit,
-            AccentGold,
-            if (isDark) Color(0xFF332B1A) else Color(0xFFFFF3CD)
-        )
-        OrbitaraToastType.Info -> Triple(
-            OrbitaraIcons.Info,
-            palette.accentGold,
-            palette.accentGold.copy(alpha = 0.15f)
-        )
-        OrbitaraToastType.Warning -> Triple(
-            OrbitaraIcons.Alert,
-            AccentOrange,
-            AccentOrange.copy(alpha = 0.15f)
-        )
+    val mark = when (data.type) {
+        OrbitaraToastType.Warning -> AccentOrange
+        else -> palette.accentGold
     }
-
-    val cardBg = if (isDark) Color(0xFF1E212D) else Color(0xFFFFFFFF)
-    val borderColor = if (isDark) Color(0xFF33384C) else Color(0xFFE2E4E9)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(elevation = 12.dp, shape = shape, spotColor = Color.Black.copy(alpha = 0.25f))
             .clip(shape)
-            .background(cardBg)
-            .border(1.dp, borderColor, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(palette.cardElevated)
+            .border(0.8.dp, palette.separatorOpaque.copy(alpha = if (palette.isDark) 0.7f else 1f), shape)
+            .padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Leading Icon with soft circle container
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(6.dp)
                 .clip(CircleShape)
-                .background(iconBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Title and optional subtitle
+                .background(mark)
+        )
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = data.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = palette.textPrimary,
-                fontSize = 14.sp
             )
             if (!data.subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
@@ -217,18 +178,14 @@ fun OrbitaraToastCard(
                     text = data.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
                 )
             }
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Trailing close button
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -239,9 +196,9 @@ fun OrbitaraToastCard(
         ) {
             Icon(
                 imageVector = OrbitaraIcons.Close,
-                contentDescription = "Dismiss toast",
-                tint = palette.textQuaternary,
-                modifier = Modifier.size(16.dp)
+                contentDescription = "Dismiss",
+                tint = palette.textMuted,
+                modifier = Modifier.size(15.dp)
             )
         }
     }
