@@ -74,7 +74,10 @@ function resolveFeature(explicit, label, ctx) {
 
 /** Model id used for pricing: the canonical id pricing.js knows. */
 function costModelId(provider, model) {
-  if (provider === 'gemini') return pricing.FAILOVER_MODEL;
+  if (provider === 'gemini') {
+    const id = `google/${String(model || '').replace(/^google\//, '')}`;
+    return pricing.MODEL_COSTS[id] ? id : pricing.FAILOVER_MODEL;
+  }
   return model;
 }
 

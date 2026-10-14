@@ -100,6 +100,7 @@ const MODEL_COSTS = {
   'openai/gpt-4o-mini': { inputPerM: 0.165, outputPerM: 0.66 },
   'openai/gpt-4o-mini-2024-07-18': { inputPerM: 0.165, outputPerM: 0.66 },
   'google/gemini-2.5-flash': { inputPerM: 0.33, outputPerM: 2.75 },
+  'google/gemini-3.6-flash': { inputPerM: 0.825, outputPerM: 4.125 },
 };
 
 /**
@@ -236,7 +237,10 @@ function worstKnownRate() {
  * provider's current rate and reconciling the estimate with invoices.
  */
 function estimateCallCost(modelId, inputTokens, outputTokens) {
-  const rate = MODEL_COSTS[modelId] || worstKnownRate();
+  // Direct Gemini calls report bare ids ("gemini-3.6-flash"); the table is keyed by provider.
+  const rate = MODEL_COSTS[modelId]
+    || (typeof modelId === 'string' && modelId.startsWith('gemini-') && MODEL_COSTS[`google/${modelId}`])
+    || worstKnownRate();
   return (inputTokens / 1e6) * rate.inputPerM + (outputTokens / 1e6) * rate.outputPerM;
 }
 
