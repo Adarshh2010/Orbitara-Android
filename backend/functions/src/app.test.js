@@ -334,6 +334,34 @@ test('a free reader\'s questionsAvailable is the wallet', async (t) => {
   assert.equal(res.body.dailyQuestionsRemaining, 0);
 });
 
+test('a Pro reader past today\'s 15 must send a real request id before a pack question is spent', async (t) => {
+  const api = await boot({
+    ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 3, credits: 3 }),
+    [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
+  });
+  t.after(api.close);
+  for (const requestId of [undefined, '', '../x', 'not-a-uuid']) {
+    const res = await api.call('POST', '/ask', { body: { prompt: 'Career?', requestId }, headers: { 'x-timezone-offset': '0' } });
+    assert.equal(res.status, 400, String(requestId));
+  }
+  assert.equal(api.fake.read(`users/${UID}`).questions, 3, 'nothing was spent');
+  assert.equal(api.aiCalls.length, 0);
+});
+
+test('a finished answer is returned even when saving its receipt fails', async (t) => {
+  const api = await boot(account(UID));
+  t.after(api.close);
+  const questionService = require('./services/questionService');
+  const original = questionService.saveLedgerResponse;
+  questionService.saveLedgerResponse = async () => { throw new Error('firestore hiccup'); };
+  t.after(() => { questionService.saveLedgerResponse = original; });
+  const res = await api.call('POST', '/ask', { body: { prompt: 'Will I get the job?', metered: true, requestId: REQUEST_1 } });
+  assert.equal(res.status, 200);
+  assert.ok(res.body.responseText);
+  assert.equal(res.body.model, undefined, 'the model name is not sent to the app');
+  assert.equal(res.body.account.questions, 4, 'charged once, not refunded for an answer it received');
+});
+
 // ── Exploit 2: replayed request id produced unlimited answers ───────────────
 
 test('replaying a paid request returns the stored answer and never generates again', async (t) => {
@@ -800,12 +828,16 @@ test('a referrer is paid when the referee first uses the product, not at sign-up
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 8, 'paid once');
 });
 
-test('account deletion erases the profile, subcollections, referral and owned codes', async (t) => {
+test('account deletion erases the profile, subcollections, referral, owned codes and notification records', async (t) => {
   const api = await boot({
     ...account(UID),
     [`users/${UID}/progress/streak`]: { activeDays: 3 },
     [`referrals/${UID}`]: { referrerUid: 'x' },
     'referralCodes/MINE1234': { uid: UID },
+    // Notification records that carry the reader's name and questions.
+    [`notification_deliveries/camp1__${UID}`]: { uid: UID, campaignId: 'camp1' },
+    [`notification_copy/${UID}_${utcDateId()}`]: { items: [{ title: 'Priya, one for today' }] },
+    [`notification_copy/${UID}_2025-01-01`]: { uid: UID, items: [] },
   });
   t.after(api.close);
 

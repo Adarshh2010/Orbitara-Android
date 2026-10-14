@@ -25,7 +25,8 @@ async function getProkeralaToken() {
   const response = await fetch('https://api.prokerala.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body
+    body,
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     console.error('Prokerala token request failed:', response.status);
@@ -165,7 +166,11 @@ async function fetchProkeralaJson(path, params) {
 
   const base = path.startsWith('/horoscope') ? 'https://api.prokerala.com/v2' : PROKERALA_BASE;
   const url = `${base}${path}?${new URLSearchParams(params).toString()}`;
-  const upstream = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const upstream = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    // A slow provider must fail fast: the app gives up on a chart after 25 seconds.
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!upstream.ok) {
     if (upstream.status === 401) {
       prokeralaToken = null;
@@ -194,7 +199,11 @@ async function proxyProkerala(res, path, params) {
   }
 
   const url = `${PROKERALA_BASE}${validation.normalizedPath}?${new URLSearchParams(validation.sanitizedParams).toString()}`;
-  const upstream = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const upstream = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    // A slow provider must fail fast: the app gives up on a chart after 25 seconds.
+    signal: AbortSignal.timeout(15_000),
+  });
   const text = await upstream.text();
 
   if (!upstream.ok) {

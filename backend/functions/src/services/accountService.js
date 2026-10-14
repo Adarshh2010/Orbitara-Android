@@ -77,6 +77,17 @@ async function eraseAccountData(uid, { deleteAuthUser = true } = {}) {
   await Promise.all(jobs.docs.map((doc) => doc.ref.delete()));
   const grants = await db.collection('manual_grants').where('uid', '==', uid).get();
   await Promise.all(grants.docs.map((doc) => doc.ref.delete()));
+  // Push records and the day's written notification lines (which carry the reader's name and
+  // recent questions). Notification lines are keyed `${uid}_${date}`.
+  const deliveries = await db.collection('notification_deliveries').where('uid', '==', uid).get();
+  await Promise.all(deliveries.docs.map((doc) => doc.ref.delete()));
+  const copies = await db.collection('notification_copy').where('uid', '==', uid).get();
+  await Promise.all(copies.docs.map((doc) => doc.ref.delete()));
+  // Lines written before they carried a uid field: the recent days, by id.
+  for (let d = -8; d <= 2; d += 1) {
+    const day = new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+    await db.collection('notification_copy').doc(`${uid}_${day}`).delete().catch(() => {});
+  }
   const payments = await db.collection('payment_events').where('uid', '==', uid).get();
   const hashed = `erased:${uidHash(uid)}`;
   await Promise.all(payments.docs.map((doc) => doc.ref.set({ uid: hashed }, { merge: true })));

@@ -76,11 +76,20 @@ exports.dailyCreditRenewal = onSchedule({
   const startTime = Date.now();
   const maxExecutionTime = 270 * 1000; // 4.5 minutes
 
-  let query = db.collection('users').where('isPremium', '==', true).orderBy(FieldPath.documentId()).limit(500);
+  // Resume where the last run stopped. Without this, a run that hits the time limit starts
+  // from the first user again tomorrow, and the users at the end of the list are never
+  // reconciled once there are more Pro users than one run can cover.
+  const cursorRef = db.collection('system_state').doc('entitlement_reconcile');
+  const cursorSnap = await cursorRef.get().catch(() => null);
+  const resumeAfter = cursorSnap && cursorSnap.exists ? String(cursorSnap.data().lastUid || '') : '';
+  const base = () => db.collection('users').where('isPremium', '==', true).orderBy(FieldPath.documentId());
+  let query = resumeAfter ? base().startAfter(resumeAfter).limit(500) : base().limit(500);
+  let lastUid = '';
+  let finished = false;
 
   while (true) {
     const usersSnap = await query.get();
-    if (usersSnap.empty) break;
+    if (usersSnap.empty) { finished = true; break; }
 
     const docs = usersSnap.docs;
     
@@ -102,16 +111,20 @@ exports.dailyCreditRenewal = onSchedule({
       }));
     }
 
+    const lastVisible = docs[docs.length - 1];
+    lastUid = lastVisible.id;
+    if (docs.length < 500) { finished = true; break; }
     if (Date.now() - startTime > maxExecutionTime) {
       console.log('Time limit reached, stopping early to avoid Cloud Function timeout.');
       break;
     }
-
-    const lastVisible = docs[docs.length - 1];
-    query = db.collection('users').where('isPremium', '==', true).orderBy(FieldPath.documentId()).startAfter(lastVisible).limit(500);
+    query = base().startAfter(lastVisible).limit(500);
   }
 
-  console.log(`dailyEntitlementReconciliation: reconciled=${reconciled}, failed=${failed}`);
+  // Finished: the next run starts from the beginning. Stopped early: it resumes after lastUid.
+  await cursorRef.set({ lastUid: finished ? '' : lastUid, updatedAt: Date.now() }, { merge: true })
+    .catch((e) => console.error('Reconcile cursor save failed:', e.message));
+  console.log(`dailyEntitlementReconciliation: reconciled=${reconciled}, failed=${failed}, finished=${finished}`);
 });
 
 /**

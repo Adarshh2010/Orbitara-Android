@@ -791,7 +791,9 @@ function createApp() {
         } else if (quota.unavailable) {
           return quotaRefusal(res, quota, 'questions', account);
         } else {
-          // Past today's 15: a Pro reader's purchased questions carry on.
+          // Past today's 15: a Pro reader's purchased questions carry on. Spending needs the
+          // request id as its ledger key, so it must be a real one.
+          if (!REQUEST_ID_RE.test(requestId)) return res.status(400).json({ error: 'Invalid request id', account });
           const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK_PRO_EXTRA', requestId, tzOffset);
           if (outcome === 'insufficient') {
             return res.status(429).json({ error: PRO_CAP_MESSAGE, code: 'pro_daily_cap', account });
@@ -867,15 +869,16 @@ function createApp() {
         estimatedOutput: budgetService.estimateTokens(responseText),
       });
 
+      // From here the answer exists and has been paid for: bookkeeping must never cost the
+      // reader their answer. A failure below is logged, and the answer is still returned.
       if (charged || (account.isPremium && REQUEST_ID_RE.test(requestId))) {
-        await questionService.saveLedgerResponse(uid, requestId, {
-          responseText, modelTier: routing.tier, model: routing.modelId,
-        });
+        await questionService.saveLedgerResponse(uid, requestId, { responseText, modelTier: routing.tier })
+          .catch((e) => console.error('[ask] receipt save failed:', e.message));
       }
       await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
 
-      account = await accountState(uid, tzOffset);
-      return res.json({ responseText, modelTier: routing.tier, model: routing.modelId, account });
+      account = await accountState(uid, tzOffset).catch(() => account);
+      return res.json({ responseText, modelTier: routing.tier, account });
     } catch (error) {
       console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
       if (charged) {
@@ -1087,10 +1090,13 @@ function createApp() {
 
       const payload = { ...normalizePalmReading(parsed), modelTier };
 
+      // The reading exists and has been paid for: bookkeeping failures are logged, never
+      // turned into a refunded error that throws the reading away.
       if (charged || (account.isPremium && REQUEST_ID_RE.test(requestId))) {
-        await questionService.saveLedgerResponse(uid, requestId, payload);
+        await questionService.saveLedgerResponse(uid, requestId, payload)
+          .catch((e) => console.error('[palmistry] receipt save failed:', e.message));
       }
-      account = await accountState(uid, tzOffset);
+      account = await accountState(uid, tzOffset).catch(() => account);
       return res.json({ ...payload, account });
     } catch (error) {
       console.error('Palmistry error:', error.message);

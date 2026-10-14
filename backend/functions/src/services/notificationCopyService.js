@@ -201,6 +201,7 @@ async function handleNotificationCopy({ uid, body, db = null, generate = null, n
   if (items.length === 0) return { status: 503, body: { error: 'copy unavailable' } };
 
   await ref.set({
+    uid,
     items,
     createdAt: FieldValue.serverTimestamp(),
     // Read by a TTL policy on this collection; the copy is useless after the day it is for.
