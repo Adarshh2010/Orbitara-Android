@@ -795,7 +795,7 @@ private fun ToneCard(
             }
             Text(
                 text = when {
-                    locked -> "Unlock with Pro"
+                    locked -> "Open with Pro"
                     playing -> "Playing now"
                     selected -> "Selected"
                     else -> "Use this tone"

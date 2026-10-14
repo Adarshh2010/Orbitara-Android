@@ -630,6 +630,6 @@ internal fun LockedPlacementSheet(
         Spacer(modifier = Modifier.height(24.dp))
         TodayPrimaryPill(text = "Read it with Pro", onClick = onUnlockPro, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(10.dp))
-        TodaySecondaryPill(text = "Or unlock your birth chart once", onClick = onUnlockChart, modifier = Modifier.fillMaxWidth())
+        TodaySecondaryPill(text = "Or buy your birth chart once", onClick = onUnlockChart, modifier = Modifier.fillMaxWidth())
     }
 }

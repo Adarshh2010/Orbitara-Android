@@ -996,7 +996,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                             val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Or unlock it free on day 30 of your streak. You are on day $currentStreak.",
+                                text = "Or get it free on day 30 of your streak. You are on day $currentStreak.",
                                 style = TodayCaption.copy(fontSize = 12.sp),
                                 color = tc.gold,
                                 textAlign = TextAlign.Center,

@@ -147,8 +147,8 @@ fun ChartPrintStudioSheet(
             }
             is PurchaseResult.Success -> {
                 awaitingDelivery = !hasAccess
-                purchaseMessage = if (hasAccess) "Your report is unlocked. Download it below."
-                    else "Your purchase is being confirmed. Your report will unlock when confirmation arrives."
+                purchaseMessage = if (hasAccess) "Your report is ready. Download it below."
+                    else "Your purchase is being confirmed. Your report will be ready the moment it is."
                 if (hasAccess) billingManager?.consumePurchaseResult()
                 else com.orbitara.astrology.data.BackendApiClient.refreshAccountState(reconcilePurchases = true)
             }
@@ -736,7 +736,7 @@ private fun StudioFooter(
             }
             Text(
                 text = if (hasAccess) {
-                    "Unlocked. Download it as often as you like."
+                    "Yours. Download it as often as you like."
                 } else {
                     "Your written report and print-ready poster, as one PDF."
                 },

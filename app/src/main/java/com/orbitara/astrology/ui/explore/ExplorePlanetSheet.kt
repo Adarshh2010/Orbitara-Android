@@ -146,7 +146,7 @@ internal fun PlanetSheet(
                 }
                 Spacer(Modifier.height(24.dp))
                 if (locked) {
-                    TodayPrimaryPill(text = "Unlock ${story.name} with Pro", onClick = onUnlock)
+                    TodayPrimaryPill(text = "Read ${story.name}'s story with Pro", onClick = onUnlock)
                 } else {
                     TodayPrimaryPill(
                         text = "Ask about ${story.name}",
@@ -183,7 +183,7 @@ private fun planetAstronomyFact(planetId: String, isUpNow: Boolean): String {
         "uranus" -> "An ice giant planet; faint enough to require very dark skies or binoculars."
         "neptune" -> "The outermost major planet; always requires optical aid to resolve."
         "rahu", "ketu" -> return "Not a body but a point: where the Moon's orbit crosses the Sun's yearly path. Eclipses happen near it."
-        else -> "A major celestial body tracked in both astronomical ephemerides and ancient tradition."
+        else -> "Tracked from the real sky, minute by minute."
     }
     val horizon = if (isUpNow) " Visible above your horizon now." else " Currently below your horizon."
     return base + horizon

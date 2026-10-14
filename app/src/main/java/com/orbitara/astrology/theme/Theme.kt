@@ -355,8 +355,13 @@ fun CosmicPathTheme(
                 colorScheme = colorScheme,
                 typography = CosmicTypography,
                 shapes = CosmicShapes,
-                content = content,
-            )
+            ) {
+                // Every plain tappable surface dims under the thumb instead of rippling.
+                CompositionLocalProvider(
+                    androidx.compose.foundation.LocalIndication provides OrbitaraPressIndication,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -377,8 +382,12 @@ fun ForceDarkTheme(
             colorScheme = CosmicDarkColorScheme,
             typography = CosmicTypography,
             shapes = CosmicShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                androidx.compose.foundation.LocalIndication provides OrbitaraPressIndication,
+                content = content,
+            )
+        }
     }
 }
 

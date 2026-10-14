@@ -120,7 +120,7 @@ fun SetPartnerScreen(
                     text = if (existingPartner != null)
                         "Together with ${existingPartner.name}. Update their details or change your person anytime."
                     else
-                        "Add their birth details to unlock synastry aspects, planetary harmony, and ask questions about your bond.",
+                        "Add their birthday to read the two of you.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,

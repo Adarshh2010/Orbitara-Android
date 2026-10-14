@@ -357,7 +357,7 @@ fun NatalWheelScreen(
         }
 
         // This screen is its own route, outside the main screen that hosts the paywalls. Without
-        // a host here, "Unlock my chart PDF" in the studio raised a paywall nobody could see:
+        // a host here, "Get my chart PDF" in the studio raised a paywall nobody could see:
         // the button looked dead, and the unlock appeared later, out of nowhere, back on Main.
         com.orbitara.astrology.ui.components.PremiumOverlayDialogs()
 

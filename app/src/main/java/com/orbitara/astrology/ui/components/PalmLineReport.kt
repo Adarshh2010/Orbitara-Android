@@ -61,9 +61,9 @@ internal data class PalmArea(val id: String, val label: String, val trait: Strin
 
 internal val PalmAreas = listOf(
     PalmArea("heart", "Heart line", "Emotional depth", Color(0xFFA8514F), Color(0xFFF0A9A3)),
-    PalmArea("head", "Head line", "Focus & reasoning", Color(0xFF3F6A93), Color(0xFF9EC2E8)),
-    PalmArea("life", "Life line", "Energy & resilience", Color(0xFF9C7224), Color(0xFFF0CB7E)),
-    PalmArea("mounts", "Mounts", "Ambition & confidence", Color(0xFF6A5D98), Color(0xFFC3B7EC)),
+    PalmArea("head", "Head line", "Focus and reasoning", Color(0xFF3F6A93), Color(0xFF9EC2E8)),
+    PalmArea("life", "Life line", "Vitality and resilience", Color(0xFF9C7224), Color(0xFFF0CB7E)),
+    PalmArea("mounts", "Mounts", "Ambition and confidence", Color(0xFF6A5D98), Color(0xFFC3B7EC)),
 )
 
 /**
@@ -359,7 +359,7 @@ private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
         }
         Text("What the mounts of your palm say about your ambition and confidence is read in Orbitara Pro.",
             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
-        Text("Unlock with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
+        Text("Open with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
     }
 }
 

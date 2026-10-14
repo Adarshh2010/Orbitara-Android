@@ -1221,7 +1221,7 @@ private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(OrbitaraIcons.Eye, contentDescription = null, tint = AccentGold)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Celestial Revelation", color = LabelPrimary)
+                Text(text = "A reading you earned", color = LabelPrimary)
             }
         },
         text = {

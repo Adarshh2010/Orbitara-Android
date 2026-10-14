@@ -608,7 +608,7 @@ private fun ChangeConfirmDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Are you sure you want to change your soulmate?",
+                text = "Change your person?",
                 style = SerifHeadline.copy(fontSize = 26.sp, lineHeight = 32.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,

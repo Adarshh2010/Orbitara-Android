@@ -181,7 +181,7 @@ fun NotificationSettingsSheet(
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "To receive morning astrological guidance and celestial transit alerts, allow notifications in system settings.",
+                                        text = "Turn on notifications in system settings to get your morning reading.",
                                         color = LabelSecondary,
                                         fontSize = 13.sp,
                                         lineHeight = 17.sp
@@ -549,9 +549,9 @@ fun NotificationSettingsSheet(
                         }
                         Text(
                             text = when (privacyMode) {
-                                NotificationPrivacyMode.FULL -> "Personalized astrological guidance and names visible on lock screen."
-                                NotificationPrivacyMode.PRIVATE -> "Hides partner names and private questions from lock screen previews."
-                                NotificationPrivacyMode.MINIMAL -> "Only reveals 'A personal insight is ready' until unlocked."
+                                NotificationPrivacyMode.FULL -> "Your readings and names show on the lock screen."
+                                NotificationPrivacyMode.PRIVATE -> "Names and private questions stay off the lock screen."
+                                NotificationPrivacyMode.MINIMAL -> "The lock screen only says 'Your reading is ready'."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelTertiary,
@@ -577,7 +577,7 @@ fun NotificationSettingsSheet(
                             NotificationSoundMode.values().forEach { mode ->
                                 val selected = soundMode == mode
                                 val label = when (mode) {
-                                    NotificationSoundMode.ORBITARA_SOUND -> "Celestial"
+                                    NotificationSoundMode.ORBITARA_SOUND -> "Orbitara"
                                     NotificationSoundMode.SYSTEM_DEFAULT -> "Default"
                                     NotificationSoundMode.SILENT -> "Silent"
                                 }

@@ -536,19 +536,19 @@ private fun zodiacTease(signName: String): String = when (signName.lowercase()) 
 }
 
 private fun getArchetypeForSign(signName: String): String = when (signName.lowercase()) {
-    "aries" -> "the fiery pioneer"
-    "taurus" -> "the grounded anchor"
-    "gemini" -> "the curious heart"
-    "cancer" -> "the tender sanctuary"
-    "leo" -> "the radiant sovereign"
-    "virgo" -> "the devoted alchemist"
-    "libra" -> "the harmonic seeker"
-    "scorpio" -> "the intense mystic"
-    "sagittarius" -> "the boundless wanderer"
-    "capricorn" -> "the timeless architect"
-    "aquarius" -> "the visionary rebel"
-    "pisces" -> "the poetic dreamer"
-    else -> "the celestial seeker"
+    "aries" -> "the one who goes first"
+    "taurus" -> "the steady one"
+    "gemini" -> "the quick mind"
+    "cancer" -> "the protector"
+    "leo" -> "the warm centre of the room"
+    "virgo" -> "the one who notices"
+    "libra" -> "the peacemaker"
+    "scorpio" -> "the deep one"
+    "sagittarius" -> "the wanderer"
+    "capricorn" -> "the builder"
+    "aquarius" -> "the original"
+    "pisces" -> "the dreamer"
+    else -> "about to be read"
 }
 
 

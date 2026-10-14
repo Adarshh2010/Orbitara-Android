@@ -126,7 +126,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                 billingManager?.consumePurchaseResult()
                 android.widget.Toast.makeText(
                     context,
-                    "Your purchase is being confirmed. Your chart unlocks in a moment; you won't be charged again.",
+                    "Your purchase is being confirmed. Your chart will be ready in a moment; you won't be charged again.",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
             }
