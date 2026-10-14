@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbitara Voice</title>
+<meta name="viewport" content="width=1080">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,300;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500&display=block" rel="stylesheet">
+<!--
+  Play Store phone screenshot: the Ask voice sheet, 1080 x 1920 (9:16).
+  Colours are the app's dark palette (theme/Color.kt CelestialObsidianPalette, TodayDesign):
+  canvas #09090D, night #07070B, card #131318, ink #F5EFE6, secondary #9E9EA8,
+  muted #686872, gold #C8A96E, primary pill #F6F0E7 on #0F0E12.
+  The phone screen is laid out in dp (412 wide) and scaled, so it matches the real sheet:
+  ui/components/CelestialVoiceRecordingSheet.kt (Listening stage, live words shown).
+
+  ?t=<seconds> renders one frame of the loop (used for the video); no t = the still.
+-->
+<style>
+  :root {
+    --night: #07070B;
+    --canvas: #09090D;
+    --card: #131318;
+    --ink: #F5EFE6;
+    --ink2: #9E9EA8;
+    --muted: #686872;
+    --gold: #C8A96E;
+    --hair: rgba(237, 227, 208, 0.12);
+    --pill: #F6F0E7;
+    --pillInk: #0F0E12;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--night); }
+  body { position: relative; font-family: 'DM Sans', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  /* ── The canvas ── */
+  .sky { position: absolute; inset: 0; }
+  .headline {
+    position: absolute; left: 0; right: 0; top: 150px;
+    text-align: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 150px; line-height: 0.98; letter-spacing: -1.5px;
+  }
+  .headline .l1 { font-weight: 400; color: var(--ink); display: block; }
+  .headline .l2 { font-weight: 300; font-style: italic; color: var(--gold); display: block; letter-spacing: -0.5px; }
+
+  /* ── The phone ── */
+  .phone {
+    position: absolute; left: 240px; top: 560px; width: 600px; height: 1300px;
+    border-radius: 74px; background: #0B0B0E;
+    box-shadow: 0 0 0 2px #2A2A31, 0 0 0 3px #0A0A0C, 0 40px 90px rgba(0,0,0,0.55);
+  }
+  .phone::before { /* the metal edge catching a little light from above */
+    content: ""; position: absolute; inset: -2px; border-radius: 76px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 18%, rgba(255,255,255,0) 82%, rgba(255,255,255,0.05));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; padding: 2px;
+  }
+  .btn { position: absolute; right: -6px; width: 4px; border-radius: 0 3px 3px 0; background: #2A2A31; }
+  .screen {
+    position: absolute; left: 13px; top: 13px; width: 574px; height: 1274px;
+    border-radius: 62px; overflow: hidden; background: var(--canvas);
+  }
+  .dp { position: absolute; left: 0; top: 0; width: 412px; height: 914.5px; transform-origin: 0 0; transform: scale(1.3932); }
+  .punch { position: absolute; left: 50%; top: 13px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 1.5px #16161B; z-index: 9; }
+
+  /* status bar */
+  .status { position: absolute; left: 0; right: 0; top: 0; height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 4px 24px 0 26px; z-index: 8; }
+  .status .time { font-size: 14.5px; font-weight: 500; letter-spacing: 0.2px; color: var(--ink); }
+  .status svg { display: block; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+
+  /* the Ask screen behind the sheet */
+  .ask { position: absolute; inset: 0; padding: 52px 24px 0 24px; }
+  .eyebrow { font-size: 11.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .glyphdot { width: 14px; height: 14px; border-radius: 50%; background: #B4566B; opacity: .9; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; color: #fff; }
+  .title { font-family: 'Cormorant Garamond', serif; font-size: 46px; line-height: 1.05; margin-top: 10px; color: var(--ink); }
+  .sub { font-size: 15px; color: var(--ink2); margin-top: 6px; }
+  .moonline { font-size: 13px; color: var(--ink2); margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+  .moonline i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); display: inline-block; }
+  .deep { position: absolute; right: 22px; top: 52px; height: 34px; padding: 0 16px; border: 1px solid rgba(245,239,230,.25); border-radius: 17px; display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink); }
+  .count { position: absolute; right: 26px; top: 100px; font-size: 13px; color: var(--muted); }
+  .count b { font-family: 'Cormorant Garamond', serif; font-weight: 400; font-size: 17px; color: var(--ink2); }
+  .tabs { display: flex; gap: 26px; margin-top: 30px; font-family: 'Cormorant Garamond', serif; font-size: 22px; color: var(--muted); white-space: nowrap; }
+  .tabs .on { color: var(--ink); }
+  .rule { height: 1px; background: var(--hair); margin: 14px -24px 0; }
+  .intro { font-size: 16.5px; line-height: 1.55; color: var(--ink2); margin-top: 20px; }
+  .start { margin-top: 30px; font-size: 11px; letter-spacing: 3px; color: var(--gold); display: flex; gap: 10px; align-items: center; }
+  .q { margin-top: 14px; border-top: 1px solid var(--hair); }
+  .q div { font-family: 'Cormorant Garamond', serif; font-size: 22px; line-height: 1.3; color: var(--ink); padding: 18px 40px 18px 18px; border-bottom: 1px solid var(--hair); position: relative; }
+  .q div::after { content: "↗"; position: absolute; right: 14px; top: 22px; font-family: 'DM Sans'; font-size: 16px; color: var(--muted); }
+  .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.62); }
+
+  /* the voice sheet: CelestialVoiceRecordingSheet — canvas colour, hairline edge, 30dp top corners */
+  .sheet {
+    position: absolute; left: 0; right: 0; top: 527px; bottom: 0;
+    background: var(--canvas); border-radius: 30px 30px 0 0;
+    border: 0.8px solid var(--hair); border-bottom: 0;
+  }
+  .handle { position: absolute; left: 50%; top: 20px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(237,227,208,.20); }
+  .eb { position: absolute; left: 0; right: 0; top: 46px; text-align: center; font-size: 13px; letter-spacing: 4.2px; color: var(--gold); }
+  .words {
+    position: absolute; left: 22px; right: 22px; top: 94px; height: 96px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .ritual { font-family: 'Cormorant Garamond', serif; font-weight: 300; font-style: italic; font-size: 26px; line-height: 32px; letter-spacing: 0.1px; color: var(--ink); }
+  .hint { font-size: 13px; line-height: 18px; color: var(--muted); margin-top: 6px; }
+  .voiceline { position: absolute; left: 24px; top: 217px; width: 364px; height: 48px; }
+  .pills { position: absolute; left: 24px; right: 24px; top: 290px; display: flex; gap: 10px; }
+  .pills div { flex: 1; height: 54px; border-radius: 27px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 500; }
+  .sec { border: 1.2px solid rgba(245,239,230,.38); color: var(--ink); }
+  .pri { background: var(--pill); color: var(--pillInk); }
+  .gesture { position: absolute; left: 50%; bottom: 8px; width: 132px; height: 4px; margin-left: -66px; border-radius: 2px; background: rgba(245,239,230,.55); }
+</style>
+</head>
+<body>
+
+<svg class="sky" id="sky" width="1080" height="1920" viewBox="0 0 1080 1920" aria-hidden="true"></svg>
+
+<h1 class="headline"><span class="l1">Ask anything,</span><span class="l2">out loud.</span></h1>
+
+<div class="phone">
+  <div class="btn" style="top:300px;height:110px"></div>
+  <div class="btn" style="top:450px;height:64px"></div>
+  <div class="screen">
+    <div class="punch"></div>
+    <div class="dp" id="dp">
+      <div class="ask">
+        <div class="eyebrow"><span class="glyphdot">♓&#xFE0E;</span>Pisces sun</div>
+        <div class="title">Orbitara</div>
+        <div class="sub">Astrologer</div>
+        <div class="moonline"><i></i>Moon in Sagittarius · Waxing Crescent · 17% lit</div>
+        <div class="tabs"><span class="on">Love</span><span>Career</span><span>Money</span><span>Future</span><span>Health</span></div>
+        <div class="rule"></div>
+        <div class="intro">Ask about love, work, money or timing — or what to text back, what to decide, what to do next. Every answer is read from your own chart.</div>
+        <div class="start">
+          <svg width="16" height="10" viewBox="0 0 16 10"><ellipse cx="8" cy="5" rx="7" ry="2.6" transform="rotate(-24 8 5)" fill="none" stroke="#C8A96E" stroke-width="1"/><circle cx="12.6" cy="2.2" r="1.1" fill="#C8A96E"/></svg>
+          START HERE
+        </div>
+        <div class="q">
+          <div>When should I take a proper break or trip?</div>
+          <div>Will my parents finally support my decision?</div>
+        </div>
+      </div>
+      <div class="deep">
+        <svg width="11" height="13" viewBox="0 0 11 13"><rect x="1" y="5.5" width="9" height="6.5" rx="1.6" fill="none" stroke="#F5EFE6" stroke-width="1.1"/><path d="M3 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="#F5EFE6" stroke-width="1.1"/></svg>
+        Deep Reading
+      </div>
+      <div class="count"><b>176</b> questions</div>
+      <div class="scrim"></div>
+
+      <div class="status">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.2 15.4 3.4A10.6 10.6 0 0 0 .6 3.4Z" fill="#F5EFE6"/></svg>
+          <svg width="14" height="13" viewBox="0 0 14 13"><path d="M13 .5v12H1Z" fill="#F5EFE6"/></svg>
+          <svg width="9" height="15" viewBox="0 0 9 15"><rect x="2.8" y="0" width="3.4" height="1.6" rx=".5" fill="#F5EFE6"/><rect x=".5" y="1.4" width="8" height="13.1" rx="1.6" fill="none" stroke="#F5EFE6" stroke-width="1"/><rect x="2" y="4.2" width="5" height="8.8" rx=".7" fill="#F5EFE6"/></svg>
+        </span>
+      </div>
+
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="eb" id="eb">LISTENING</div>
+        <div class="words" id="words"><div class="ritual">Should I text them first, or wait?</div></div>
+        <svg class="voiceline" id="voiceline" width="364" height="48" viewBox="0 0 364 48"></svg>
+        <div class="pills" id="pills"><div class="sec" id="p1">Cancel</div><div class="pri" id="p2">Done</div></div>
+        <div class="gesture"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Geometry shared by the sheet's voice line and its continuation on the canvas ──
+  const SCALE = 574 / 412;                    // dp -> px inside the screen
+  const SCREEN_X = 240 + 13, SCREEN_Y = 560 + 13;
+  const SHEET_TOP_DP = 527;                   // .sheet top inside the screen
+  const LINE_DP = { left: 24, top: 217, width: 364, height: 48 };   // inside the sheet
+  const BARS = 31;
+  const GOLD = '#C8A96E';
+
+  const params = new URLSearchParams(location.search);
+  let T = params.has('t') ? parseFloat(params.get('t')) : null;   // seconds, for the video
+  const LOOP = 7;                                                  // seconds: 5 ripples of 1.4 s
+
+  // The sheet's real sequence, as the code runs it:
+  //   Listening, idle  -> "Ask anything, out loud." + an example
+  //   Listening, words -> the recogniser's partial results, a few words at a time
+  //   Heard you        -> the question in quotes, Edit / Send now, the line fills over 1.8 s
+  const QUESTION = 'Should I text them first, or wait?';
+  const WORDS = QUESTION.split(' ');
+  const WORD_AT = [0.55, 0.8, 1.05, 1.4, 1.8, 2.35, 2.65];
+  const HEARD_AT = 3.2, SEND_MS = 1.8, RESET_AT = 6.3, IDLE_AT = 6.65;
+
+  const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  // Content swap with the sheet's AnimatedContent timing: fade out 160 ms, in 220 ms.
+  function swap(t, at) {
+    if (t >= at - 0.16 && t < at) return 1 - ease((t - (at - 0.16)) / 0.16);
+    if (t >= at && t < at + 0.22) return ease((t - at) / 0.22);
+    return 1;
+  }
+
+  function stageAt(t) {
+    if (T === null) return 'words';
+    if (t < WORD_AT[0]) return 'idle';
+    if (t < HEARD_AT) return 'words';
+    if (t < IDLE_AT) return 'heard';
+    return 'idle';
+  }
+
+  // Voice level (rms, spring-smoothed in the app): talking while the words arrive.
+  function level(t) {
+    if (T === null) return 0.62;
+    const on = ease((t - 0.42) / 0.15) * (1 - ease((t - 2.95) / 0.3));
+    const flutter = 0.62 + 0.30 * Math.sin(t * 8.3) * Math.sin(t * 3.1 + 1.2) + 0.08 * Math.sin(t * 21);
+    return Math.max(0, on * flutter);
+  }
+
+  // VoiceLine in CelestialVoiceRecordingSheet.kt: centre-weighted envelope, a sine ripple
+  // travelling across, rest height = bar width; once heard, rest dots that fill left to right.
+  function sheetBars(phase, lvl, progress) {
+    const gap = LINE_DP.width / BARS;
+    const barW = Math.min(gap * 0.42, 4);
+    const out = [];
+    for (let i = 0; i < BARS; i++) {
+      const fromCentre = Math.abs(i - Math.floor(BARS / 2)) / (BARS / 2);
+      const envelope = 1 - fromCentre * 0.75;
+      const wave = 0.55 + 0.45 * Math.sin(phase + i * 0.55);
+      const h = progress != null ? barW : Math.max(barW, barW + (LINE_DP.height - barW) * envelope * (lvl * 0.85 + 0.15) * wave);
+      const lit = progress == null || i < progress * BARS;
+      out.push({ x: gap * (i + 0.5), h, lit });
+    }
+    return { out, barW };
+  }
+
+  function drawSheetLine(phase, lvl, progress) {
+    const svg = document.getElementById('voiceline');
+    const { out, barW } = sheetBars(phase, lvl, progress);
+    const mid = LINE_DP.height / 2;
+    svg.innerHTML = out.map((b) =>
+      `<line x1="${b.x}" y1="${mid - b.h / 2}" x2="${b.x}" y2="${mid + b.h / 2}" stroke="${GOLD}" stroke-opacity="${b.lit ? 1 : 0.25}" stroke-width="${barW}" stroke-linecap="round"/>`
+    ).join('');
+  }
+
+  // ── The canvas: orbits widening out from the voice, and the line carrying past the phone ──
+  function drawSky(phase, lvl, t) {
+    const svg = document.getElementById('sky');
+    const cy = SCREEN_Y + (SHEET_TOP_DP + LINE_DP.top + LINE_DP.height / 2) * SCALE;
+    const cx = 540;
+    let s = '';
+
+    // In the video each orbit widens and hands over to the next, so the sound travels outward.
+    const RINGS = 6, R0 = 330, STEP = 210;
+    const drift = T === null ? 0 : (t / LOOP) % 1;
+    for (let k = 0; k < RINGS; k++) {
+      const p = k + drift;
+      const r = R0 + STEP * p;
+      let a = Math.max(0, 0.20 * (1 - p / RINGS));
+      if (T !== null) a *= ease(p / 0.8);
+      s += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" fill="none" stroke="${GOLD}" stroke-opacity="${a.toFixed(3)}" stroke-width="1.3"/>`;
+    }
+    // One body, the logo's small planet, in the open sky right of the phone.
+    const ang = -64 * Math.PI / 180, rp = R0 + STEP * 3;
+    s += `<circle cx="${(cx + rp * Math.cos(ang)).toFixed(2)}" cy="${(cy + rp * Math.sin(ang)).toFixed(2)}" r="6.5" fill="${GOLD}" fill-opacity="0.85"/>`;
+
+    // The voice line continuing on both sides of the phone, fading to the edges.
+    const gapDp = LINE_DP.width / BARS;
+    const gapPx = gapDp * SCALE;
+    const barW = Math.min(gapDp * 0.42, 4) * SCALE;
+    const hMax = LINE_DP.height * SCALE;
+    const leftEdge = SCREEN_X + LINE_DP.left * SCALE;
+    const rightEdge = leftEdge + LINE_DP.width * SCALE;
+    const phoneL = 240 - 24, phoneR = 840 + 24;
+    for (const side of [-1, 1]) {
+      for (let j = 1; j < 40; j++) {
+        const x = side < 0 ? leftEdge - gapPx * (j - 0.5) : rightEdge + gapPx * (j - 0.5);
+        if (x < 24 || x > 1056) break;
+        if (x > phoneL && x < phoneR) continue;
+        const dist = side < 0 ? (phoneL - x) : (x - phoneR);
+        const fade = Math.max(0, 1 - dist / 210);
+        if (fade <= 0.03) continue;
+        const i = side < 0 ? -j : BARS - 1 + j;
+        const wave = 0.55 + 0.45 * Math.sin(phase + i * 0.55);
+        const h = Math.max(barW, barW + (hMax * 0.56 - barW) * (lvl * 0.85 + 0.15) * wave * fade);
+        s += `<line x1="${x.toFixed(2)}" y1="${(cy - h / 2).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(cy + h / 2).toFixed(2)}" stroke="${GOLD}" stroke-opacity="${(0.9 * fade).toFixed(3)}" stroke-width="${barW.toFixed(2)}" stroke-linecap="round"/>`;
+      }
+    }
+    svg.innerHTML = s;
+  }
+
+  function drawSheet(t, stage) {
+    const eb = document.getElementById('eb');
+    const words = document.getElementById('words');
+    const p1 = document.getElementById('p1'), p2 = document.getElementById('p2');
+    const heard = stage === 'heard';
+
+    eb.textContent = heard ? 'HEARD YOU' : 'LISTENING';
+    p1.textContent = heard ? 'Edit' : 'Cancel';
+    p2.textContent = heard ? 'Send now' : 'Done';
+
+    if (stage === 'idle') {
+      words.innerHTML = '<div class="ritual">Ask anything, out loud.</div><div class="hint">Like “Will my marriage be happy, or hard work?”</div>';
+    } else if (stage === 'words') {
+      const shown = T === null ? WORDS : WORDS.filter((_, i) => t >= WORD_AT[i]);
+      words.innerHTML = `<div class="ritual">${shown.join(' ')}</div>`;
+    } else {
+      words.innerHTML = `<div class="ritual">“${QUESTION}”</div>`;
+    }
+
+    if (T === null) return;
+    const a = Math.min(swap(t, HEARD_AT), swap(t, IDLE_AT));
+    // After the countdown the question rests, then the sheet clears for the next ask.
+    const out = t >= RESET_AT && t < IDLE_AT ? 1 - ease((t - RESET_AT) / (IDLE_AT - RESET_AT)) : 1;
+    words.style.opacity = (a * out).toFixed(3);
+    eb.style.opacity = a.toFixed(3);
+    document.getElementById('pills').style.opacity = a.toFixed(3);
+  }
+
+  function render(t) {
+    const stage = stageAt(t);
+    // One ripple per 1.4 s, as in the app; 5 per loop so the loop closes.
+    const phase = T === null ? 1.9 : (t / LOOP) * 5 * Math.PI * 2;
+    const lvl = level(t);
+    const progress = stage === 'heard' ? Math.min(1, (t - HEARD_AT) / SEND_MS) : null;
+    drawSheetLine(phase, lvl, progress);
+    drawSky(phase, stage === 'heard' ? 0 : lvl, t);
+    drawSheet(t, stage);
+  }
+
+  // For the frame grabber: window.frame(t) renders one moment of the loop.
+  window.frame = (t) => { T = t; render(t % LOOP); return true; };
+  render(T === null ? 0 : T % LOOP);
+</script>
+</body>
+</html>
