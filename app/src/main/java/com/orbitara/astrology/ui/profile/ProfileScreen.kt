@@ -86,8 +86,6 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.entrance
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -657,34 +655,6 @@ icon = OrbitaraIcons.Gem,
                                 onClick = { showSavedCompatibilityOverlay = true },
                             )
                         }
-                        // Restoring is rarely needed (a reinstall or a new phone), so it lives here,
-                        // quietly, rather than on the purchase pages. The result is reported plainly.
-                        ProfileRow(
-                            title = "Restore purchases",
-                            icon = OrbitaraIcons.Refresh,
-                            showChevron = false,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                val billing = SubscriptionManager.billingManager
-                                if (billing == null) {
-                                    com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning("Google Play isn't available right now")
-                                } else {
-                                    billing.restorePurchases()
-                                    coroutineScope.launch {
-                                        val done = withTimeoutOrNull(20_000) {
-                                            billing.purchaseState.first { it.surface == null && (it.result is com.orbitara.astrology.data.PurchaseResult.Success || it.result is com.orbitara.astrology.data.PurchaseResult.Error) }
-                                        }
-                                        when (val r = done?.result) {
-                                            is com.orbitara.astrology.data.PurchaseResult.Success ->
-                                                com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(r.message)
-                                            is com.orbitara.astrology.data.PurchaseResult.Error ->
-                                                com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning(r.message)
-                                            else -> com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning("Google Play didn't answer. Try again in a moment.")
-                                        }
-                                    }
-                                }
-                            },
-                        )
                         ProfileRow(
                             title = "Invite a friend",
                             icon = OrbitaraIcons.Gift,

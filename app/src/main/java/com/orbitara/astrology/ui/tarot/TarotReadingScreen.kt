@@ -170,22 +170,13 @@ fun TarotReadingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             com.orbitara.astrology.ui.components.IosNavigationBar(
-                title = if (spreadType == "daily") "Card of the Day" else "Three-Card Spread",
+                title = if (spreadType == "daily") "Card of the day" else "Three cards",
                 onBack = onNavigateBack,
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            if (!allFlipped) {
-                Text(
-                    text = if (drawnCards.size > 1) "Tap each card to turn it over." else "Tap the card to turn it over.",
-                    style = TodayBody,
-                    color = c.inkSecondary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-            }
 
             // ── Cards ──
             Row(
