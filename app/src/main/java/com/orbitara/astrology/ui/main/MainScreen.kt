@@ -304,13 +304,6 @@ fun MainScreen(
         // Dialog overlays
         PremiumOverlayDialogs()
 
-        // 4th-Open Add Widget Banner Popup with Cross
-        com.orbitara.astrology.ui.components.AddWidgetBannerPopup(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = if (!isKeyboardOpen) 96.dp else 16.dp, start = 16.dp, end = 16.dp)
-        )
-
         // Global Floating Toast Notification Host
         com.orbitara.astrology.ui.components.OrbitaraToastHost(
             modifier = Modifier.align(Alignment.TopCenter)

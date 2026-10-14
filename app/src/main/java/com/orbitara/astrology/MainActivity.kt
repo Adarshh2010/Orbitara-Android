@@ -166,22 +166,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Every 4th open, the spotlight above the tab bar: one offer chosen for what this
-        // reader does not have yet (chart PDF, a compatibility report, packs, Pro, the widget).
-        runCatching {
-            val subs = com.orbitara.astrology.data.SubscriptionManager
-            val prompts = com.orbitara.astrology.widget.WidgetPromptManager
-            prompts.recordAppOpen(
-                this,
-                com.orbitara.astrology.widget.WidgetPromptManager.FunnelState(
-                    isPro = subs.isPremiumUser.value,
-                    hasNatalChart = subs.hasNatalChartAccess,
-                    questionsRemaining = subs.questionsRemaining.intValue,
-                    hasWidget = prompts.hasWidgetPlaced(this),
-                ),
-            )
-        }
-
         // No screen_view is logged here. The Activity hosts every screen in the app, so a
         // view named after it fired once per launch and outranked every real screen in the
         // report — the onboarding steps and the five tabs each log their own, and Firebase
