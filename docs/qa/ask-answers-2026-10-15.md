@@ -46,7 +46,7 @@ The OpenRouter account ran out of credit during the after-run (purchased $11.00,
 
 ```bash
 cd backend/functions
-export OPENROUTER_API_KEY="$(grep '^OPENROUTER_API_KEY=' .env | head -1 | cut -d= -f2- | tr -d '"\r')"
+export OPENROUTER_API_KEY="$(firebase functions:secrets:access OPENROUTER_API_KEY --project astrocat-22bb8)"
 node scripts/ask-answer-test.js "$(git rev-parse --show-toplevel)" /tmp/after.json after
 ```
 
@@ -74,5 +74,10 @@ but I need to know whether you're building this with me.'"
 Follow-ups: "Will Rahul make this relationship official before October 2027?", "Should I ask him
 directly this week or give him more time?"
 
-Backend tests: 332 passing (new: language resolution and placement, hedge detection in English,
+Installed apps before 2.3.3 send the old rules and no language field; the server rewrites
+those lines and reads the language from their context (`upgradeLegacyContext`, fixtures in
+`src/services/testdata/`), so a backend deploy alone fixes answers and language for everyone.
+Only the India-only language list needs the new app.
+
+Backend tests: 335 passing (new: language resolution and placement, hedge detection in English,
 Hinglish and Hindi, the same-model retry, `/ask` passing the language).
