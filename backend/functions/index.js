@@ -1,5 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { defineSecret } = require('firebase-functions/params');
 const { getApps, initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 
@@ -9,6 +10,17 @@ if (!getApps().length) {
     credential: cert(JSON.parse(serviceAccount)),
   } : undefined);
 }
+
+// Secret keys live in Secret Manager, not in .env: a .env file is deployed with the code,
+// unencrypted. Each is exposed to the functions below as process.env.<NAME>, so the code that
+// reads them is unchanged. A secret must not also appear in .env (the deploy refuses).
+const SECRETS = [
+  'OPENROUTER_API_KEY',
+  'REVENUECAT_SECRET_KEY',
+  'REVENUECAT_WEBHOOK_SECRET',
+  'ASTROLOGY_CLIENT_SECRET',
+  'BACKEND_API_KEY',
+].map((name) => defineSecret(name));
 
 // Routes live in src/app.js so they can be exercised end to end in tests.
 const { createApp, buildHoroscopeDeps } = require('./src/app');
@@ -24,8 +36,11 @@ exports.api = onRequest({
   // Paid report writing runs several model calls in one request; the app waits 150 s.
   timeoutSeconds: 180,
   minInstances: 0,
-  maxInstances: 200,
+  // 80 instances x 80 concurrent requests is far above what 10k daily users need, and caps
+  // what a flood of requests can scale the bill to. Raise it with real traffic data.
+  maxInstances: 80,
   concurrency: 80,
+  secrets: SECRETS,
 }, createApp());
 
 exports.warmDailyHoroscopes = onSchedule({
@@ -34,6 +49,7 @@ exports.warmDailyHoroscopes = onSchedule({
   region: 'us-central1',
   memory: '512MiB',
   timeoutSeconds: 300,
+  secrets: SECRETS,
 }, async () => {
   await warmSharedHoroscopes(buildHoroscopeDeps());
 });
@@ -69,6 +85,7 @@ exports.dailyCreditRenewal = onSchedule({
   region: 'us-central1',
   memory: '512MiB',
   timeoutSeconds: 300,
+  secrets: SECRETS,
 }, async () => {
   const db = getFirestore();
   let reconciled = 0;
@@ -138,6 +155,7 @@ exports.adminMaintenance = onSchedule({
   region: 'us-central1',
   memory: '256MiB',
   timeoutSeconds: 300,
+  secrets: SECRETS,
 }, async () => {
   // eslint-disable-next-line global-require
   const { runAdminMaintenance } = require('./src/admin/maintenance');
@@ -156,6 +174,7 @@ exports.controlCenterScheduler = onSchedule({
   region: 'us-central1',
   memory: '512MiB',
   timeoutSeconds: 300,
+  secrets: SECRETS,
 }, async () => {
   // eslint-disable-next-line global-require
   const { runControlCenterTick } = require('./src/admin/scheduler');

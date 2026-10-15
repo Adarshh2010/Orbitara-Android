@@ -88,6 +88,8 @@ async function eraseAccountData(uid, { deleteAuthUser = true } = {}) {
     const day = new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
     await db.collection('notification_copy').doc(`${uid}_${day}`).delete().catch(() => {});
   }
+  // The per-minute burst counters (burstGuard).
+  await db.collection('rate_limits').doc(uid).delete().catch(() => {});
   const payments = await db.collection('payment_events').where('uid', '==', uid).get();
   const hashed = `erased:${uidHash(uid)}`;
   await Promise.all(payments.docs.map((doc) => doc.ref.set({ uid: hashed }, { merge: true })));

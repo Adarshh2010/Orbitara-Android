@@ -3,8 +3,20 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const PROKERALA_BASE = 'https://api.prokerala.com/v2/astrology';
 let prokeralaToken = null;
 let prokeralaTokenExpiry = 0;
+// One refresh at a time: when the token expires under load, every waiting request shares
+// the same token call instead of each sending its own.
+let prokeralaTokenInFlight = null;
 
 async function getProkeralaToken() {
+  const now = Date.now();
+  if (prokeralaToken && now < prokeralaTokenExpiry) return prokeralaToken;
+  if (!prokeralaTokenInFlight) {
+    prokeralaTokenInFlight = fetchProkeralaToken().finally(() => { prokeralaTokenInFlight = null; });
+  }
+  return prokeralaTokenInFlight;
+}
+
+async function fetchProkeralaToken() {
   const clientId = process.env.ASTROLOGY_CLIENT_ID;
   const clientSecret = process.env.ASTROLOGY_CLIENT_SECRET;
   if (!clientId || !clientSecret || clientId === 'NO_API_KEY' || clientSecret === 'NO_API_KEY') {

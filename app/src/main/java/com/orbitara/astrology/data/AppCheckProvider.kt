@@ -75,4 +75,23 @@ object AppCheckProvider {
             null
         }
     }
+
+    /**
+     * A single-use App Check token for calls that spend money (Ask, palm, paid writing).
+     * The backend consumes it, so the same request cannot be replayed. Null when one cannot
+     * be obtained; the backend applies its own policy, as for [token].
+     */
+    fun limitedUseToken(): String? {
+        if (!installed) return null
+        return try {
+            val token = Tasks.await(
+                FirebaseAppCheck.getInstance().limitedUseAppCheckToken,
+                TOKEN_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+            )
+            token?.token?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
+    }
 }

@@ -894,11 +894,53 @@ async function claimGeneration(ref, sign, dateId, db) {
  * should move to the next sign, not block. It is true for a user request, where waiting a few
  * seconds for the in-flight generation is better than serving that user a fallback.
  */
+/**
+ * Ready readings, held in instance memory for a few minutes, per Firestore instance.
+ *
+ * Every user who opens Today asks for one of twelve documents. Without this, each request
+ * ran a transaction on that document (claimGeneration), so a morning rush became thousands
+ * of contending transactions on a dozen hot documents. Now the common path is a memory hit,
+ * then a plain read, and only a reading that is not ready yet goes to the transaction.
+ * Keyed by the db object so tests with separate fakes never share entries.
+ */
+const READY_TTL_MS = 5 * 60 * 1000;
+const readyCaches = new WeakMap();
+
+function readyCacheFor(db) {
+  let cache = readyCaches.get(db);
+  if (!cache) {
+    cache = new Map();
+    readyCaches.set(db, cache);
+  }
+  return cache;
+}
+
+function rememberReady(db, id, data) {
+  const cache = readyCacheFor(db);
+  if (cache.size > 200) cache.clear();
+  cache.set(id, { data, expiresAt: Date.now() + READY_TTL_MS });
+}
+
 async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
-  const ref = deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign));
+  const id = docId(dateId, sign);
+  const ref = deps.db.collection('dailyHoroscopes').doc(id);
+
+  const hit = readyCacheFor(deps.db).get(id);
+  if (hit && hit.expiresAt > Date.now()) return publicShape(hit.data);
+
+  // A plain read first: almost always the reading is already there.
+  const existing = await ref.get();
+  const current = existing.exists ? existing.data() : null;
+  if (current?.status === 'ready' && current.text && !isCorruptedHoroscope(current)) {
+    rememberReady(deps.db, id, current);
+    return publicShape(current);
+  }
 
   const claim = await claimGeneration(ref, sign, dateId, deps.db);
-  if (claim.ready) return publicShape(claim.ready);
+  if (claim.ready) {
+    rememberReady(deps.db, id, claim.ready);
+    return publicShape(claim.ready);
+  }
   if (claim.unavailable) return null;
 
   if (claim.busy) {

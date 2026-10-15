@@ -90,7 +90,11 @@ async function boot(seed = {}, options = {}) {
   });
   stubModule('firebase-admin/app-check', {
     getAppCheck: () => ({
-      verifyToken: async (token) => {
+      verifyToken: async (token, opts = {}) => {
+        // Single-use tokens for replay protection: 'fresh-limited' is new, 'used-limited'
+        // has been consumed before.
+        if (opts.consume && token === 'fresh-limited') return { alreadyConsumed: false };
+        if (opts.consume && token === 'used-limited') return { alreadyConsumed: true };
         if (token !== 'valid-app-check') throw new Error('invalid app check');
         return {};
       },
@@ -136,7 +140,7 @@ async function boot(seed = {}, options = {}) {
         res.on('end', () => {
           let json = null;
           try { json = JSON.parse(raw); } catch (_) { /* non-JSON */ }
-          resolve({ status: res.statusCode, body: json });
+          resolve({ status: res.statusCode, body: json, headers: res.headers });
         });
       });
       req.on('error', reject);
@@ -874,3 +878,43 @@ test('Pro Ask replays the same answer and follow-ups without another quota unit 
   assert.equal(api.aiCalls.length, 1);
   assert.equal(api.fake.read(`users/${UID}/daily_limits/${utcDateId()}`).aiCount, 1);
 });
+
+// ── Replay protection and per-minute bursts (October 2026) ─────────────────
+
+test('replay protection is monitor-only until APPCHECK_REPLAY_REQUIRED is set', async (t) => {
+  delete process.env.APPCHECK_REPLAY_REQUIRED;
+  const api = await boot({ ...account(UID, { isPremium: true }) });
+  t.after(api.close);
+  const reused = await api.call('POST', '/ask', { body: { prompt: 'x' }, headers: { 'X-Firebase-AppCheck-Limited': 'used-limited' } });
+  assert.equal(reused.status, 200, 'a reused token is only logged while monitoring');
+  const none = await api.call('POST', '/ask', { body: { prompt: 'x' } });
+  assert.equal(none.status, 200, 'older app versions without the header keep working');
+});
+
+test('with replay protection on, a paid route refuses a reused or missing single-use token', async (t) => {
+  process.env.APPCHECK_REPLAY_REQUIRED = 'true';
+  t.after(() => { delete process.env.APPCHECK_REPLAY_REQUIRED; });
+  const api = await boot({ ...account(UID, { isPremium: true }) });
+  t.after(api.close);
+  const fresh = await api.call('POST', '/ask', { body: { prompt: 'x' }, headers: { 'X-Firebase-AppCheck-Limited': 'fresh-limited' } });
+  assert.equal(fresh.status, 200);
+  const reused = await api.call('POST', '/ask', { body: { prompt: 'x' }, headers: { 'X-Firebase-AppCheck-Limited': 'used-limited' } });
+  assert.equal(reused.status, 401);
+  const none = await api.call('POST', '/ask', { body: { prompt: 'x' } });
+  assert.equal(none.status, 401);
+  assert.equal(api.aiCalls.length, 1, 'refused requests never reach the model');
+});
+
+test('one account cannot burst past 8 questions a minute, whichever instance serves it', async (t) => {
+  const api = await boot({ ...account(UID, { isPremium: true }) });
+  t.after(api.close);
+  for (let i = 0; i < 8; i += 1) {
+    assert.equal((await api.call('POST', '/ask', { body: { prompt: `q${i}` } })).status, 200);
+  }
+  const ninth = await api.call('POST', '/ask', { body: { prompt: 'q8' } });
+  assert.equal(ninth.status, 429);
+  assert.ok(Number(ninth.headers['retry-after']) >= 1, 'tells the app when to try again');
+  assert.equal(api.aiCalls.length, 8);
+  assert.equal(api.fake.read(`rate_limits/${UID}`).ask.count, 8, 'the count lives in Firestore, shared by every instance');
+});
+

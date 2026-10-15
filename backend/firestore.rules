@@ -176,6 +176,8 @@ service cloud.firestore {
     match /notification_copy/{id} { allow read, write: if false; }
     // Server-only progress markers for scheduled jobs.
     match /system_state/{id} { allow read, write: if false; }
+    // Per-user burst counters (src/services/burstGuard.js): server only.
+    match /rate_limits/{uid} { allow read, write: if false; }
 
     match /{document=**} {
       allow read, write: if false;

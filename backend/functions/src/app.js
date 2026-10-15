@@ -15,6 +15,7 @@ const helmet = require('helmet');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { getAuth } = require('firebase-admin/auth');
 const { getAppCheck } = require('firebase-admin/app-check');
+const burstGuard = require('./services/burstGuard');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 
 const { QUESTION_COST } = require('./constants');
@@ -407,6 +408,35 @@ function createApp() {
     }
   }
 
+  // Replay protection for the routes that spend money, staged like App Check above.
+  // The app sends a single-use token in X-Firebase-AppCheck-Limited on those calls; it is
+  // verified with consume: true, so a captured request cannot be sent again. Monitor first
+  // (APPCHECK_REPLAY_REQUIRED unset): reused or missing tokens are logged and let through.
+  // With APPCHECK_REPLAY_REQUIRED === 'true' they are refused. Each check is one extra
+  // round trip to App Check, which is why only these routes pay it.
+  async function verifyReplayProtected(req, res, next) {
+    if (process.env.FUNCTIONS_EMULATOR === 'true') return next();
+    if (req.user?.isService) return next();
+    const enforce = process.env.APPCHECK_REPLAY_REQUIRED === 'true';
+    const token = req.header('X-Firebase-AppCheck-Limited');
+    if (!token) {
+      if (!enforce) return next();
+      return res.status(401).json({ error: 'App Check token missing' });
+    }
+    try {
+      const verdict = await getAppCheck().verifyToken(token, { consume: true });
+      if (verdict.alreadyConsumed) {
+        console.warn(`App Check token reused on ${req.path} (${enforce ? 'enforced' : 'monitor'})`);
+        if (enforce) return res.status(401).json({ error: 'App Check token already used' });
+      }
+      return next();
+    } catch (err) {
+      console.error(`App Check replay check failed on ${req.path} (${enforce ? 'enforced' : 'monitor'}):`, err.message);
+      if (!enforce) return next();
+      return res.status(401).json({ error: 'Invalid App Check token' });
+    }
+  }
+
   // Mirrors email and name onto users/{uid} for the console. Once per user per instance:
   // doing it on every request doubled the Firestore writes of every API call.
   const identitySynced = new Set();
@@ -541,7 +571,7 @@ function createApp() {
    * `mode: 'full'` spends one report entitlement, checked before generating and consumed
    * after, so a model failure can never swallow a paid report.
    */
-  app.post('/compatibility-report', ...userRoute, async (req, res) => {
+  app.post('/compatibility-report', ...userRoute, verifyReplayProtected, burstGuard.middleware('compatibilityReport'), async (req, res) => {
     const uid = req.user.uid;
     const body = req.body || {};
     const mode = body.mode === 'full' ? 'full' : 'preview';
@@ -687,7 +717,7 @@ function createApp() {
    * sends. One cheap model call per reader per day, cached; the app keeps its own lines on
    * any failure, so this never blocks a notification.
    */
-  app.post('/notification-copy', ...userRoute, async (req, res) => {
+  app.post('/notification-copy', ...userRoute, burstGuard.middleware('notificationCopy'), async (req, res) => {
     try {
       const result = await notificationCopyService.handleNotificationCopy({
         uid: req.user.uid,
@@ -701,7 +731,7 @@ function createApp() {
     }
   });
 
-  app.post('/report-writing', ...userRoute, async (req, res) => {
+  app.post('/report-writing', ...userRoute, verifyReplayProtected, burstGuard.middleware('reportWriting'), async (req, res) => {
     // A report job is recorded for writes that will really generate (not cached, valid
     // facts); outcomes that turn out not to be a generation (402, 409) put it back.
     const job = await startReportWritingJob(req.user.uid, req.body || {});
@@ -737,7 +767,7 @@ function createApp() {
    * Free: one question from the wallet per `requestId`. A replayed `requestId` returns
    * the answer produced the first time; it never generates again.
    */
-  app.post('/ask', ...userRoute, async (req, res) => {
+  app.post('/ask', ...userRoute, verifyReplayProtected, burstGuard.middleware('ask'), async (req, res) => {
     const uid = req.user.uid;
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
@@ -892,7 +922,7 @@ function createApp() {
     }
   });
 
-  app.post('/palmistry', ...userRoute, async (req, res) => {
+  app.post('/palmistry', ...userRoute, verifyReplayProtected, burstGuard.middleware('palmistry'), async (req, res) => {
     const uid = req.user.uid;
 
     let base64Image = typeof req.body?.base64Image === 'string' ? req.body.base64Image.trim() : '';

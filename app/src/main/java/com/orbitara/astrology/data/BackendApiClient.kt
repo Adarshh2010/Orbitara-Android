@@ -212,11 +212,14 @@ object BackendApiClient {
      * than faked when unavailable — an absent header is handled server-side, a
      * fabricated one would pool unrelated users under a single key.
      */
-    private suspend fun Request.Builder.withStandardHeaders(): Request.Builder {
+    private suspend fun Request.Builder.withStandardHeaders(limitedUse: Boolean = false): Request.Builder {
         if (API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
             addHeader("x-backend-api-key", API_KEY)
         }
         AppCheckProvider.token()?.let { addHeader("X-Firebase-AppCheck", it) }
+        // Calls that spend money also carry a single-use App Check token, which the backend
+        // consumes, so a captured request cannot be replayed (replay protection).
+        if (limitedUse) AppCheckProvider.limitedUseToken()?.let { addHeader("X-Firebase-AppCheck-Limited", it) }
         FirebaseAuthTokenProvider.token()?.let { addHeader("Authorization", "Bearer $it") }
         ClientIdProvider.current()?.let { addHeader("x-client-id", it) }
         val offsetMinutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / (60 * 1000)
@@ -310,7 +313,7 @@ object BackendApiClient {
 
         suspend fun buildRequest(body: JSONObject) = Request.Builder()
             .url("$BACKEND_URL/ask")
-            .withStandardHeaders()
+            .withStandardHeaders(limitedUse = true)
             .addHeader("content-type", "application/json")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
@@ -623,7 +626,7 @@ object BackendApiClient {
 
             val request = Request.Builder()
                 .url("$BACKEND_URL/palmistry")
-                .withStandardHeaders()
+                .withStandardHeaders(limitedUse = true)
                 .addHeader("content-type", "application/json")
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
@@ -959,7 +962,7 @@ object BackendApiClient {
 
             val request = Request.Builder()
                 .url("$BACKEND_URL/compatibility-report")
-                .withStandardHeaders()
+                .withStandardHeaders(limitedUse = true)
                 .addHeader("content-type", "application/json")
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
@@ -1048,7 +1051,7 @@ object BackendApiClient {
         try {
             val request = Request.Builder()
                 .url("$BACKEND_URL/report-writing")
-                .withStandardHeaders()
+                .withStandardHeaders(limitedUse = true)
                 .post(reportWritingBody(kind, facts, "write"))
                 .build()
             reportWritingClient.newCall(request).execute().use { response ->
@@ -1083,7 +1086,7 @@ object BackendApiClient {
         try {
             val request = Request.Builder()
                 .url("$BACKEND_URL/report-writing")
-                .withStandardHeaders()
+                .withStandardHeaders(limitedUse = true)
                 .post(reportWritingBody(kind, facts, "status"))
                 .build()
             client.newCall(request).execute().use { response ->
