@@ -223,18 +223,6 @@ internal fun AskLivingSky(
         val w = size.width
         val h = size.height
 
-        // Dawn: a soft gold light behind the header that swells while Orbitara reads.
-        val dawnAlpha = (if (a.isDark) 0.10f else 0.07f) + glow * (if (a.isDark) 0.14f else 0.10f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(a.gold.copy(alpha = dawnAlpha), Color.Transparent),
-                center = Offset(w * 0.5f, h * 0.02f),
-                radius = w * (0.95f + glow * 0.15f),
-            ),
-            radius = w * (0.95f + glow * 0.15f),
-            center = Offset(w * 0.5f, h * 0.02f),
-        )
-
         // Two orbits, turning in opposite directions, far slower than anyone will consciously see.
         val orbitAlpha = if (a.isDark) 0.07f else 0.06f
         rotate(degrees = -24f + t * 360f, pivot = Offset(w * 0.5f, h * 0.30f)) {
@@ -453,20 +441,6 @@ internal fun ThinkingRitual(
         }
     }
 
-    val shimmerX: Float
-    if (!motion.reduceMotion) {
-        val infinite = rememberInfiniteTransition(label = "ritual_shimmer")
-        val v by infinite.animateFloat(
-            initialValue = -1f,
-            targetValue = 2f,
-            animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
-            label = "ritual_shimmer_x",
-        )
-        shimmerX = v
-    } else {
-        shimmerX = 0.5f
-    }
-
     Column(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OrbitMark(size = 22.dp, spinning = true, color = a.gold)
@@ -496,18 +470,9 @@ internal fun ThinkingRitual(
                     .fillMaxWidth(frac)
                     .height(10.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .drawBehind {
-                        val base = a.ink.copy(alpha = if (a.isDark) 0.06f else 0.05f)
-                        drawRect(base)
-                        val x = shimmerX * size.width
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Transparent, a.gold.copy(alpha = 0.22f), Color.Transparent),
-                                startX = x - size.width * 0.35f,
-                                endX = x + size.width * 0.35f,
-                            ),
-                        )
-                    },
+                    // Plain unwritten lines: no light sweeping over them. The step above is the
+                    // one thing that moves while the reading is written.
+                    .background(a.ink.copy(alpha = if (a.isDark) 0.06f else 0.05f)),
             )
             Spacer(Modifier.height(9.dp))
         }

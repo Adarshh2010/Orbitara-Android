@@ -585,7 +585,7 @@ private fun JournalTonightCard(
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
-    TodayCard(modifier = modifier, ambientGlow = true, contentPadding = PaddingValues(24.dp)) {
+    TodayCard(modifier = modifier, contentPadding = PaddingValues(24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 TodayEyebrow(today.format(DateTimeFormatter.ofPattern("EEE d MMM")))

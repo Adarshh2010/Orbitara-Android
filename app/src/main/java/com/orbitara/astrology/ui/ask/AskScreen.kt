@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1242,53 +1243,71 @@ private fun AskEmptyHero(
                 translationY = (1f - appear.value) * 20.dp.toPx()
             },
     ) {
-        OrbitMark(size = 46.dp, spinning = true, color = a.gold)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(10.dp))
         val greeting = greetingForNow()
         Text(
             text = if (firstName.isNotBlank()) "$greeting, $firstName." else "$greeting.",
-            style = AskSerif.copy(fontSize = 32.sp, lineHeight = 38.sp),
+            style = AskSerif.copy(fontSize = 34.sp, lineHeight = 40.sp),
             color = a.ink,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "Ask about love, work, money or timing — or what to text back, what to decide, what to do next. Every answer is read from your own chart.",
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
 
+        // The openers, set as a numbered index like Today's: serif questions, no box, no arrows.
         if (openers.isNotEmpty()) {
-            Spacer(Modifier.height(26.dp))
-            AskFollowUpDeck(
-                questions = openers,
-                onPick = onOpener,
-                eyebrow = "START HERE",
-                indent = 0.dp,
-                initialDelayMs = 260L,
-            )
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
+            openers.forEachIndexed { i, question ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressable(haptic = HapticFeedbackType.Light, onClick = { onOpener(question) })
+                        .semantics { contentDescription = "Ask: $question" }
+                        .padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = "%02d".format(i + 1),
+                        style = AskSerif.copy(fontSize = 16.sp, lineHeight = 26.sp, fontStyle = FontStyle.Italic, fontFeatureSettings = "lnum, tnum"),
+                        color = a.gold,
+                        modifier = Modifier.width(36.dp),
+                    )
+                    Text(
+                        text = question,
+                        style = AskSerif.copy(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+                        color = a.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
         }
 
-        Spacer(Modifier.height(22.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeroChip(text = "Surprise me", filled = true, onClick = onSurprise)
-            HeroChip(text = "All questions", filled = false, onClick = onLibrary)
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            HeroLink(text = "Surprise me", onClick = onSurprise)
+            HeroLink(text = "Every question", onClick = onLibrary)
         }
     }
 }
 
+/** A plain gold link in the serif italic, in place of a pill. */
 @Composable
-private fun HeroChip(text: String, filled: Boolean, onClick: () -> Unit) {
+private fun HeroLink(text: String, onClick: () -> Unit) {
     val a = rememberAskPalette()
     Text(
         text = text,
-        style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
-        color = if (filled) (if (a.isDark) Color(0xFF14120F) else Color(0xFFFFFCF5)) else a.ink,
+        style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
+        color = a.gold,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (filled) a.gold else Color.Transparent)
-            .border(0.8.dp, if (filled) a.gold else a.hairline, RoundedCornerShape(50))
+            .heightIn(min = 44.dp)
             .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(vertical = 10.dp),
     )
 }
 
@@ -1300,8 +1319,6 @@ private fun AskPersonPrompt(
 ) {
     val a = rememberAskPalette()
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Text(text = "WHO'S ON YOUR MIND?", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
-        Spacer(Modifier.height(10.dp))
         Text(
             text = "Someone specific?",
             style = AskSerif.copy(fontSize = 32.sp, lineHeight = 38.sp),
@@ -1314,11 +1331,11 @@ private fun AskPersonPrompt(
             color = a.inkSecondary,
         )
         Spacer(Modifier.height(22.dp))
-        HeroChip(text = "Add someone", filled = true, onClick = onAdd)
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(text = "Add someone", onClick = onAdd)
 
         if (soloQuestions.isNotEmpty()) {
             Spacer(Modifier.height(30.dp))
-            Text(text = "OR, JUST YOU", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.inkMuted)
+            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic), color = a.inkMuted)
             Spacer(Modifier.height(4.dp))
             soloQuestions.forEach { q ->
                 Text(

@@ -265,7 +265,7 @@ private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: B
     LaunchedEffect(metrics) { if (!reducedMotion) progress.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
     val p = progress.value
 
-    TodayCard(modifier = Modifier.fillMaxWidth(), ambientGlow = true, contentPadding = PaddingValues(20.dp)) {
+    TodayCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
         TodayEyebrow("Palm signature", modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(14.dp))
         if (average != null && !isPro) {

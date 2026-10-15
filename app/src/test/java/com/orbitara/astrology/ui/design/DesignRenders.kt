@@ -120,6 +120,39 @@ class DesignRenders {
 
     @Test fun todayDark() = captureRoboImage(out("today_dark")) { Themed(dark = true) { TodayPage() } }
 
+    private val profile = com.orbitara.astrology.data.UserProfile(
+        name = "Marsh Rivera", birthDay = 8, birthMonth = 3, birthYear = "1996", birthTime = "06:40",
+        birthPlace = "London, UK", zodiacSign = com.orbitara.astrology.data.zodiacSigns.first { it.name == "Pisces" },
+        latitude = 51.5, longitude = -0.12,
+    )
+
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+    @Composable
+    private fun Screen(name: String, dark: Boolean) {
+        Themed(dark) {
+            Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas)) {
+                when (name) {
+                    "ask" -> com.orbitara.astrology.ui.ask.AskScreen(userProfile = profile, onNavigateToOrba = {})
+                    "explore" -> com.orbitara.astrology.ui.explore.ExploreScreen(userProfile = profile)
+                    "journal" -> com.orbitara.astrology.ui.journal.JournalScreen(onNavigateBack = {})
+                    "profile" -> com.orbitara.astrology.ui.profile.ProfileScreen(userProfile = profile)
+                    "pro" -> com.orbitara.astrology.ui.premium.PremiumScreen(onDismiss = {})
+                }
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h1800dp-xhdpi")
+    fun mainScreens() {
+        for (name in listOf("ask", "explore", "journal", "profile", "pro")) {
+            for (dark in listOf(true, false)) {
+                runCatching {
+                    captureRoboImage(out("${name}_${if (dark) "dark" else "light"}")) { Screen(name, dark) }
+                }.onFailure { println("RENDER FAILED $name: ${it.javaClass.simpleName}: ${it.message?.take(300)}") }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun questionsDark() = captureRoboImage(out("questions_dark")) {
         Themed(dark = true) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }

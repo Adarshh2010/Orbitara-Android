@@ -149,15 +149,13 @@ val TodayCaption: TextStyle = TextStyle(
 /**
  * The one surface Home is built from.
  *
- * 28dp continuous-looking corners, a hairline instead of a heavy border, and depth that
- * differs by theme: a translucent gradient over the sky in dark, an opaque card with a warm,
- * low shadow in light. [ambientGlow] adds two slow light sources that drift across the card —
- * reserved for the hero, so only one thing on screen is alive at a time.
+ * 28dp continuous-looking corners, a hairline instead of a heavy border, one flat fill, and
+ * depth that differs by theme: none over the dark sky, a warm low shadow on light paper. No
+ * gradient fill and no drifting glow: both read as generated.
  */
 @Composable
 fun TodayCard(
     modifier: Modifier = Modifier,
-    ambientGlow: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(22.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -178,40 +176,15 @@ fun TodayCard(
             .fillMaxWidth()
             .then(depth)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
+            .background(c.cardTop)
             .border(0.8.dp, c.hairline, shape),
     ) {
-        if (ambientGlow) AmbientGlow(Modifier.matchParentSize(), c)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(contentPadding),
             content = content,
         )
-    }
-}
-
-@Composable
-private fun AmbientGlow(modifier: Modifier, c: TodayColors) {
-    val motion = LocalMotionPreferences.current
-    val phase: State<Float> = if (motion.allowAmbientMotion) {
-        rememberInfiniteTransition(label = "today_glow").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(26_000, easing = LinearEasing)),
-            label = "today_glow_phase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0.18f) }
-    }
-    Canvas(modifier = modifier) {
-        val a = phase.value * 2f * PI.toFloat()
-        val warm = Offset(size.width * (0.80f + 0.10f * cos(a)), size.height * (0.10f + 0.08f * sin(a)))
-        val cool = Offset(size.width * (0.14f + 0.08f * sin(a)), size.height * (0.95f + 0.05f * cos(a)))
-        val warmR = size.width * 0.78f
-        val coolR = size.width * 0.72f
-        drawCircle(Brush.radialGradient(listOf(c.glowA, Color.Transparent), warm, warmR), warmR, warm)
-        drawCircle(Brush.radialGradient(listOf(c.glowB, Color.Transparent), cool, coolR), coolR, cool)
     }
 }
 

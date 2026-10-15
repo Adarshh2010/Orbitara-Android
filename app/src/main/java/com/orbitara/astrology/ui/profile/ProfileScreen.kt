@@ -832,17 +832,8 @@ icon = OrbitaraIcons.Gem,
                 Spacer(modifier = Modifier.navigationBarsPadding().height(112.dp))
             }
             }
-            // The floating tab bar sits over the list. Without a fade the last rows slide
-            // under it edge to edge; iOS dims what passes beneath a bar.
+            // A flat strip under the system navigation bar; the floating tab bar needs no fade.
             val page = profilePageColor()
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(96.dp)
-                    .background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page.copy(alpha = 0.92f)))),
-            )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -2158,42 +2149,32 @@ private val pGold: Color @Composable get() = rememberTodayColors().gold
 private val pHair: Color @Composable get() = rememberTodayColors().hairline
 private val pSheet: Color @Composable get() = if (OrbitaraTheme.colors.isDark) Color(0xFF1C1C23) else Color(0xFFFFFFFF)
 
-/** The grouped-list page colour, also used for the fade behind the floating tab bar. */
+/** The page colour: the app's own canvas, as on Today, Ask and Explore. */
 @Composable
-private fun profilePageColor(): Color =
-    if (OrbitaraTheme.colors.isDark) Color(0xFF0B0B10) else Color(0xFFF6F3EE)
+private fun profilePageColor(): Color = OrbitaraTheme.colors.canvas
 
-/** 34sp bold large title, the iOS navigation large-title size. */
+/** The name, set in the serif like every other page title. */
 private val ProfileLargeTitle: androidx.compose.ui.text.TextStyle
-    get() = TodayBody.copy(fontSize = 34.sp, lineHeight = 41.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp)
+    get() = OrbitaraHeroHeadline.copy(fontSize = 36.sp, lineHeight = 41.sp)
 
-/**
- * The page background, painted behind the whole scroll so the screen never ends in a flat
- * void: a soft night gradient in dark mode, warm grouped-list linen in light mode.
- */
+/** The page background: flat canvas. The engraving at the foot is drawn over it. */
 @Composable
-private fun profileBackgroundBrush(): Brush {
-    val dark = OrbitaraTheme.colors.isDark
-    val page = profilePageColor()
-    return remember(dark, page) {
-        if (dark) Brush.verticalGradient(0f to Color(0xFF14131B), 0.35f to page, 1f to page)
-        else Brush.verticalGradient(0f to Color(0xFFFBF8F3), 0.35f to page, 1f to page)
-    }
-}
+private fun profileBackgroundBrush(): Brush = androidx.compose.ui.graphics.SolidColor(profilePageColor())
 
 /** Grouped-cell fill: opaque, one step above the background in both themes. */
 @Composable
 private fun profileCardColor(): Color =
     if (OrbitaraTheme.colors.isDark) Color(0xFF17171E) else Color(0xFFFFFFFF)
 
+/** A section title in the serif italic, as Explore titles its sections. */
 @Composable
 private fun ProfileSectionHeader(text: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Text(
-        text = text.uppercase(),
-        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.4.sp),
-        color = c.inkSecondary,
-        modifier = modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp),
+        text = text.lowercase().replaceFirstChar { it.uppercase() },
+        style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+        color = c.ink,
+        modifier = modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
     )
 }
 
@@ -2225,8 +2206,8 @@ private fun ProfileCornerIcon(
 }
 
 /**
- * An iOS-style grouped list: an uppercase 13sp header above one rounded card, rows inside
- * separated by inset hairlines, and an optional footnote under it.
+ * A section as a ledger: a serif italic title, a hairline, then rows ruled by hairlines on the
+ * open page. No card, no fill: the same open type on canvas as Today and Explore.
  */
 @Composable
 private fun ProfileGroup(
@@ -2235,16 +2216,10 @@ private fun ProfileGroup(
     content: @Composable () -> Unit,
 ) {
     val c = rememberTodayColors()
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 28.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 34.dp)) {
         if (title != null) ProfileSectionHeader(title)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(profileCardColor())
-                .border(0.6.dp, c.hairline, RoundedCornerShape(12.dp)),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            Box(Modifier.fillMaxWidth().height(0.8.dp).background(c.hairline))
             content()
         }
         if (footer != null) {
@@ -2252,16 +2227,16 @@ private fun ProfileGroup(
                 text = footer,
                 style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 color = c.inkMuted,
-                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
             )
         }
     }
 }
 
 /**
- * One row inside a [ProfileGroup]: 17sp title, an optional value on the right, a chevron
- * when the row leads somewhere (or a lock when it is read-only), and an inset hairline
- * under it unless it is the last row.
+ * One row inside a [ProfileGroup]: the title, an optional value on the right, a chevron when
+ * the row leads somewhere (or a lock when it is read-only), and a hairline under it. [icon]
+ * and [divider] are accepted for the call sites and no longer drawn: the ledger has no tiles.
  */
 @Composable
 private fun ProfileRow(
@@ -2284,38 +2259,15 @@ private fun ProfileRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onClick)
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .heightIn(min = 56.dp)
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) {
-                // The iOS Settings tile, in the brand's one accent rather than a rainbow.
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            when {
-                                destructive -> DestructiveRed.copy(alpha = 0.14f)
-                                else -> c.gold.copy(alpha = if (c.isDark) 0.16f else 0.13f)
-                            }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (destructive) DestructiveRed else c.gold,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = TodayBody.copy(
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         lineHeight = 22.sp,
                         fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
                     ),
@@ -2342,7 +2294,7 @@ private fun ProfileRow(
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = value,
-                    style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 22.sp),
                     color = c.inkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2371,15 +2323,13 @@ private fun ProfileRow(
                 )
             }
         }
-        if (divider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = if (icon != null) 60.dp else 16.dp)
-                    .height(0.6.dp)
-                    .background(c.hairline),
-            )
-        }
+        // Every row is ruled, the last one too: the hairline closes the section.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.8.dp)
+                .background(c.hairline),
+        )
     }
 }
 
@@ -2667,7 +2617,6 @@ private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier,
     val c = rememberTodayColors()
     TodayCard(
         modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
-        ambientGlow = true,
     ) {
         TodayEyebrow(if (isPro) "Orbitara Pro · active" else "Orbitara Pro")
         Spacer(modifier = Modifier.height(10.dp))

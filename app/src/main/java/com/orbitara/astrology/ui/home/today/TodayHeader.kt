@@ -21,20 +21,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.OrbitaraTheme
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.ui.components.OrbitaraIcons
-import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.ui.components.CelestialThemeSwitch
 import com.orbitara.astrology.ui.components.UserAvatarView
 
 /**
- * Top of Today: the day/night button and the profile on one line, then the date and the
+ * Top of Today: the day/night switch and the profile on one line, then the date and the
  * greeting. The greeting is set a size below the reading's headline, so the day's line, not
  * the salutation, is what the page leads with.
  */
@@ -57,7 +48,14 @@ fun TodayLargeHeader(
                 .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ThemeGlyphButton(isDark = isDark, onToggle = onToggleTheme)
+            CelestialThemeSwitch(
+                isDark = isDark,
+                onToggle = onToggleTheme,
+                showLabel = false,
+                showReflection = false,
+                width = 56.dp,
+                height = 30.dp,
+            )
             Spacer(Modifier.weight(1f))
             UserAvatarView(
                 avatarId = avatarId,
@@ -104,30 +102,5 @@ fun TodayCompactBar(progress: Float, modifier: Modifier = Modifier) {
             color = c.ink,
         )
         TodayHairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = progress })
-    }
-}
-
-/**
- * Day or night: a hairline circle with the glyph for the mode a tap switches to. Plain line
- * icons, like the rest of the page, in place of the illustrated sky switch.
- */
-@Composable
-private fun ThemeGlyphButton(isDark: Boolean, onToggle: (Boolean) -> Unit) {
-    val c = rememberTodayColors()
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .border(0.8.dp, c.hairline.copy(alpha = if (c.isDark) 0.9f else 1f), CircleShape)
-            .pressable(haptic = HapticFeedbackType.Light, role = Role.Switch) { onToggle(!isDark) }
-            .semantics { contentDescription = if (isDark) "Switch to day colours" else "Switch to night colours" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (isDark) OrbitaraIcons.Sun else OrbitaraIcons.Moon,
-            contentDescription = null,
-            tint = c.inkSecondary,
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
