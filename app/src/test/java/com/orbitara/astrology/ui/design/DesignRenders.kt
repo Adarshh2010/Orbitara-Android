@@ -163,6 +163,30 @@ class DesignRenders {
         Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
     }
 
+    @Test @Config(qualifiers = "w412dp-h300dp-xhdpi")
+    fun logoMarks() {
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("logo_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+                    Column(
+                        Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp),
+                    ) {
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            com.orbitara.astrology.ui.ask.OrbitMark(size = 18.dp, spinning = false, color = c.gold)
+                            Spacer(Modifier.padding(4.dp))
+                            androidx.compose.material3.Text("Orbitara astrologer", color = c.inkSecondary)
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        com.orbitara.astrology.ui.components.OrbitaraLockup(iconSize = 22.dp, textColor = c.ink, markColor = c.ink)
+                        Spacer(Modifier.height(20.dp))
+                        com.orbitara.astrology.ui.components.OrbitaraBrandHeader(iconSize = 48.dp, textColor = c.ink, markColor = c.ink)
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h120dp-xhdpi")
     fun tabBar() = captureRoboImage(out("tabbar")) {
         Themed(dark = true) {

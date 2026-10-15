@@ -286,7 +286,8 @@ object ReportPdfRenderer {
         val markBase = noteTop - theme.spaceMd
         drawMark(canvas, theme, cx, markBase, centred = true)
 
-        var bottom = markBase - theme.sizeMicro - theme.spaceLg
+        // Room for the wordmark and the logo above it.
+        var bottom = markBase - theme.sizeMicro * 1.4f - theme.sizeMicro * 3.2f - theme.spaceLg
         val stats = cover.stats.filter { it.first.isNotBlank() || it.second.isNotBlank() }.take(5)
         if (stats.isNotEmpty()) {
             val statsH = theme.sizeMicro * 1.2f + theme.spaceXs + theme.sizeSub * 1.15f
@@ -497,12 +498,19 @@ object ReportPdfRenderer {
 
     // ── Ornament ──────────────────────────────────────────────────────────────
 
-    /** The ORBITARA wordmark: right-aligned to [x], or centred on it when [centred]. */
+    /**
+     * The ORBITARA wordmark: right-aligned to [x], or centred on it when [centred]. On the
+     * cover (centred) the real logo sits above the word.
+     */
     private fun drawMark(canvas: Canvas, theme: ReportTheme, x: Float, y: Float, centred: Boolean = false) {
         val p = theme.paint(theme.sizeMicro * 1.1f, theme.display, theme.accentPrimary, letterSpacingEm = 0.42f)
         val label = "ORBITARA"
         val lw = p.measureText(label)
         canvas.drawText(label, if (centred) x - lw / 2f else x - lw, y, p)
+        if (centred) {
+            val box = theme.sizeMicro * 3.2f
+            com.orbitara.astrology.utils.BrandLogo.draw(canvas, x, y - theme.sizeMicro * 1.4f - box / 2f, box, theme.accentPrimary)
+        }
     }
 
     /**

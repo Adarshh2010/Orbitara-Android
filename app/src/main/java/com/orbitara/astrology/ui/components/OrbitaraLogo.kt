@@ -65,34 +65,12 @@ enum class MarkFinish {
 }
 
 /**
- * Official Orbitara Brand Mark (Exact Monochrome Geometry).
- *
- * - Concentric outer and inner orbital rings.
- * - Axis diagonal through the inner ring, at 135deg / -45deg.
- * - Inner nodes at both axis endpoints, plus the core node at the centre.
- * - Outer orbiting nodes on the outer ring at 45deg / 225deg.
- *
- * The two diagonals are **perpendicular**: the axis runs upper-left to lower-right, the
- * orbit nodes sit upper-right and lower-left. This function previously placed the axis on
- * the same diagonal as the orbit nodes, which collapsed the mark into a single line and
- * did not match `ic_launcher_foreground.xml` — so the app icon and the in-app logo were
- * drawing two different marks. The launcher vector is the reference; the ratios below are
- * taken from it (stroke and node radius expressed against `outerRadius`, then rescaled
- * into fractions of the canvas) so the two can no longer disagree. Against the launcher's
- * 108pt viewport: outer ring 32.909, stroke 3.291, orbit node 4.091, axis node 3.825,
- * core 1.957. Keep this list in step with `ChartPrintRenderer.drawOrbitaraMark`.
- *
- * Every angle goes through [onCircle], which applies the screen-space y-flip once. Mixing
- * conventions inside one function is exactly how the original drift happened.
- *
- * **On the finish.** Every ratio here is still the launcher's, to the digit — what
- * [MarkFinish.Luminous] adds is optical, not geometric, so this mark and the icon and the
- * PDF remain diffable line by line. A single flat stroke of uniform alpha is what made the
- * mark read as a wireframe placeholder: real engraved and foiled marks vary in weight
- * around their circumference because a rim catches light on one side, and their nodes sit
- * in a faint bloom because ink and foil both spread. Both are cheap to draw and are the
- * whole difference between "vector clip-art" and "a brand".
+ * The Orbitara mark: the real logo (drawable-nodpi/orbitara_logo_white.png, cut from the
+ * approved logo file), tinted [strokeColor]. Earlier versions redrew the mark in code; the
+ * image is the logo itself, so the app shows exactly what is on the icon and the store.
+ * [accentNodeColor], [strokeWidthFactor] and [finish] are kept for the call sites.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun OrbitaraMark(
     modifier: Modifier = Modifier,
@@ -102,114 +80,13 @@ fun OrbitaraMark(
     strokeWidthFactor: Float = 0.044f,
     finish: MarkFinish = MarkFinish.Luminous,
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val cx = w / 2f
-        val cy = w / 2f
-        val center = Offset(cx, cy)
-
-        val outerRadius = w * 0.44f
-        // 0.2681 = 0.44 x (19.5 / 32), the launcher vector's authored inner/outer ratio.
-        val innerRadius = w * 0.2681f
-        // Launcher ratios: stroke = 0.100 x outerRadius, node = 0.125 x outerRadius.
-        // The pixel floors stop a hairline from antialiasing into grey at icon sizes.
-        val mainStrokeWidth = (w * strokeWidthFactor).coerceAtLeast(1.6f)
-        val nodeRadius = (w * 0.055f).coerceAtLeast(2.6f)
-        // The launcher draws its inner axis nodes at 3.825/108 and its outer orbit nodes
-        // at 4.091/108. The 7% difference is deliberate — the inner nodes are the accent
-        // elements, siblings of the core, and should read lighter than the planets on the
-        // outer ring. Collapsing them to one size is the drift the old code had; this is
-        // the launcher's actual authored asymmetry.
-        val innerNodeRadius = (nodeRadius * 0.935f).coerceAtLeast(2.4f)
-        val coreRadius = (w * 0.026f).coerceAtLeast(1.4f)
-
-        val luminous = finish == MarkFinish.Luminous
-
-        /** Polar to screen: math-convention degrees, y negated once, here only. */
-        fun onCircle(degrees: Double, radius: Float): Offset {
-            val rad = Math.toRadians(degrees)
-            return Offset(
-                cx + (radius * cos(rad)).toFloat(),
-                cy - (radius * sin(rad)).toFloat()
-            )
-        }
-
-        // One flat ink: the mark is printed, not lit.
-        val rim = androidx.compose.ui.graphics.SolidColor(strokeColor)
-
-        /** A soft falloff behind a node, so it reads as a light rather than a sticker. */
-        @Suppress("UNUSED_PARAMETER")
-        fun bloom(at: Offset, radius: Float, colour: Color) {
-            // No glow behind the nodes: a halo reads as generated.
-        }
-
-        // 1. Outer Ring
-        if (luminous) {
-            drawCircle(
-                brush = rim,
-                radius = outerRadius,
-                center = center,
-                style = Stroke(width = mainStrokeWidth),
-            )
-        } else {
-            drawCircle(
-                color = strokeColor,
-                radius = outerRadius,
-                center = center,
-                style = Stroke(width = mainStrokeWidth),
-            )
-        }
-
-        // 2. Inner Ring
-        if (luminous) {
-            drawCircle(
-                brush = rim,
-                radius = innerRadius,
-                center = center,
-                style = Stroke(width = mainStrokeWidth),
-            )
-        } else {
-            drawCircle(
-                color = strokeColor,
-                radius = innerRadius,
-                center = center,
-                style = Stroke(width = mainStrokeWidth),
-            )
-        }
-
-        // 3. Diagonal Axis Line (135 deg / -45 deg)
-        val p1 = onCircle(135.0, innerRadius)
-        val p2 = onCircle(-45.0, innerRadius)
-
-        drawLine(
-            color = strokeColor,
-            start = p1,
-            end = p2,
-            strokeWidth = mainStrokeWidth
-        )
-
-        // 4. Inner Axis Nodes
-        bloom(p1, innerNodeRadius, accentNodeColor)
-        bloom(p2, innerNodeRadius, accentNodeColor)
-        drawCircle(color = accentNodeColor, radius = innerNodeRadius, center = p1)
-        drawCircle(color = accentNodeColor, radius = innerNodeRadius, center = p2)
-
-        // 5. Core Node — the centre of the system. Roughly half the radius of the axis
-        // nodes, so it reads as the point being orbited rather than a third waypoint. Its
-        // bloom is given the axis nodes' radius rather than its own: the focal point of
-        // the mark should carry the most light, and at the core's true radius the falloff
-        // is too small to survive antialiasing.
-        bloom(center, nodeRadius, accentNodeColor)
-        drawCircle(color = accentNodeColor, radius = coreRadius, center = center)
-
-        // 6. Outer Orbit Nodes (45 deg / 225 deg) — the opposite diagonal.
-        val orbitA = onCircle(45.0, outerRadius)
-        val orbitB = onCircle(225.0, outerRadius)
-        bloom(orbitA, nodeRadius, strokeColor)
-        bloom(orbitB, nodeRadius, strokeColor)
-        drawCircle(color = strokeColor, radius = nodeRadius, center = orbitA)
-        drawCircle(color = strokeColor, radius = nodeRadius, center = orbitB)
-    }
+    Image(
+        painter = painterResource(id = R.drawable.orbitara_logo_white),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(strokeColor),
+    )
 }
 
 /**
@@ -231,20 +108,11 @@ fun OrbitaraBrandHeader(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // The mark, tinted, plus the wordmark as live text.
-        //
-        // This was the cream icon artwork pasted in as a bitmap, clipped to a rounded rect.
-        // Three things were wrong with that. It rendered an opaque cream card on this app's
-        // dark surfaces. It ignored both `markColor` and `textColor`, so every caller that
-        // passed a colour got the same navy-on-cream regardless. And it contradicted the
-        // reasoning written three composables further down this same file, which explains that
-        // a raster logo "would need a separate asset per density and would still soften on a
-        // tablet at 120dp".
-        //
-        // The vector is the same geometry as the launcher icon (see tools/generate_icons.py),
-        // so the identity is drawn once and only arranged differently here.
+        // The real logo: the white mark cut from the approved logo file
+        // (drawable-nodpi/orbitara_logo_white.png), tinted, plus the wordmark as live text.
+        // White on the night page; tint it ink on the day page.
         Image(
-            painter = painterResource(id = R.drawable.ic_splash_mark),
+            painter = painterResource(id = R.drawable.orbitara_logo_white),
             contentDescription = null,
             modifier = Modifier.size(iconSize * 1.6f),
             contentScale = ContentScale.Fit,
@@ -286,9 +154,8 @@ fun OrbitaraBrandHeader(
 }
 
 /**
- * Horizontal lockup (mark beside wordmark), for headers and bars where vertical space is
- * the constraint. Same geometry as [OrbitaraMark] — the identity never gets a second
- * drawing, only a second arrangement, so the two can never drift apart.
+ * Horizontal lockup (the real logo beside the wordmark), for headers and bars where vertical
+ * space is the constraint.
  *
  * Kept a notch heavier than [OrbitaraBrandHeader]: this one is printed small onto the
  * shareable report cards, which are PNG-compressed and then re-compressed by whatever
@@ -306,15 +173,10 @@ fun OrbitaraLockup(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Mark beside wordmark, which is what this composable claims to be and previously was
-        // not: it contained only the cream logo bitmap and no wordmark at all, so a "horizontal
-        // lockup" rendered as a single square card. Both colour parameters were ignored too.
-        //
-        // This variant is printed small onto the shareable report cards and then re-compressed
-        // by whatever messaging app carries them, which is why the weight is a notch heavier
-        // than the stacked header above — Light does not survive that round trip.
+        // The real logo beside the wordmark. Printed small onto shareable report cards, which
+        // is why the wordmark is a notch heavier than the stacked header's.
         Image(
-            painter = painterResource(id = R.drawable.ic_splash_mark),
+            painter = painterResource(id = R.drawable.orbitara_logo_white),
             contentDescription = null,
             modifier = Modifier.size(iconSize),
             contentScale = ContentScale.Fit,

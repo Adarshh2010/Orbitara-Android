@@ -538,17 +538,8 @@ object ChartPrintRenderer {
     }
 
     /**
-     * The Orbitara mark, in the identical proportions as the Compose [OrbitaraMark] and
-     * `ic_launcher_foreground.xml`: two concentric rings, an axis diagonal at 135/-45 with
-     * a node at each end, the core node at the centre, and two orbit nodes on the opposite
-     * diagonal at 45/225.
-     *
-     * Ratios are expressed against the diameter so the three implementations can be
-     * diffed against each other: stroke 0.044, orbit-node radius 0.055, axis-node radius
-     * 0.0514, core radius 0.026. The axis nodes are deliberately ~7% smaller than the
-     * orbit nodes — that asymmetry is authored into the launcher vector (3.825 against
-     * 4.091 in its 108pt viewport) and reads as the accent nodes being siblings of the
-     * core rather than a third pair of planets.
+     * The real Orbitara logo, tinted [markColor], fitted into a [diameter] box centred on
+     * ([centerX], [centerY]). Nothing is drawn when the logo has not been loaded.
      */
     private fun drawOrbitaraMark(
         canvas: Canvas,
@@ -556,50 +547,7 @@ object ChartPrintRenderer {
         centerY: Float,
         diameter: Float,
         markColor: Int,
-    ) {
-        val outerRadius = diameter * 0.44f
-        // 0.2681 = 0.44 x (19.5 / 32), the launcher vector's authored inner/outer ratio.
-        val innerRadius = diameter * 0.2681f
-
-        val ring = Paint().apply {
-            color = markColor
-            style = Paint.Style.STROKE
-            strokeWidth = diameter * 0.044f
-            strokeCap = Paint.Cap.ROUND
-            isAntiAlias = true
-        }
-        val node = Paint().apply {
-            color = markColor
-            style = Paint.Style.FILL
-            isAntiAlias = true
-        }
-
-        fun onCircle(degrees: Double, radius: Float): Pair<Float, Float> {
-            val rad = Math.toRadians(degrees)
-            return Pair(
-                centerX + (radius * kotlin.math.cos(rad)).toFloat(),
-                centerY - (radius * kotlin.math.sin(rad)).toFloat(),
-            )
-        }
-
-        canvas.drawCircle(centerX, centerY, outerRadius, ring)
-        canvas.drawCircle(centerX, centerY, innerRadius, ring)
-
-        val (x1, y1) = onCircle(135.0, innerRadius)
-        val (x2, y2) = onCircle(-45.0, innerRadius)
-        canvas.drawLine(x1, y1, x2, y2, ring)
-
-        val nodeRadius = diameter * 0.055f
-        val axisNodeRadius = nodeRadius * 0.935f
-        canvas.drawCircle(x1, y1, axisNodeRadius, node)
-        canvas.drawCircle(x2, y2, axisNodeRadius, node)
-        canvas.drawCircle(centerX, centerY, diameter * 0.026f, node)
-
-        val (ox1, oy1) = onCircle(45.0, outerRadius)
-        val (ox2, oy2) = onCircle(225.0, outerRadius)
-        canvas.drawCircle(ox1, oy1, nodeRadius, node)
-        canvas.drawCircle(ox2, oy2, nodeRadius, node)
-    }
+    ) = BrandLogo.draw(canvas, centerX, centerY, diameter, markColor)
 
     /** "18.52° N  ·  73.86° E", or null when the birth place never resolved. */
     private fun formatCoordinates(latitude: Double?, longitude: Double?): String? {

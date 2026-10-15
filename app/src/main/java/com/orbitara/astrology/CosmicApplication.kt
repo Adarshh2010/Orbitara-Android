@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 class CosmicApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The real logo for printed charts and report PDFs (a 320x248 PNG).
+        com.orbitara.astrology.utils.BrandLogo.prepare(this)
 
         // Global safety net: ensure non-fatal background thread crashes do not terminate the process,
         // and record any fatal exceptions to logcat and disk for post-mortem diagnostics.

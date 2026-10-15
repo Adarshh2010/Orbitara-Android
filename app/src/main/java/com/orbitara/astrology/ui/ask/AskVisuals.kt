@@ -258,8 +258,9 @@ internal fun AskLivingSky(
 // ───────────────────────────────────────────────────────────────────────────── orbit mark
 
 /**
- * Orbitara's own mark (a tilted orbit around a planet ring), with a small body that travels the
- * orbit while [spinning]. Used as the speaker mark on readings and in the thinking state.
+ * The real Orbitara logo (res/drawable-nodpi/orbitara_logo_white.png, cut from the approved
+ * logo file), tinted [color]. Used as the speaker mark on readings and in the thinking state;
+ * while [spinning] the logo turns slowly in place, the one sign that something is being written.
  */
 @Composable
 internal fun OrbitMark(
@@ -275,34 +276,20 @@ internal fun OrbitMark(
         val v by infinite.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
             label = "orbit_mark_angle",
         )
         angle = v
     } else {
-        angle = 38f
+        angle = 0f
     }
-    Canvas(modifier = modifier.size(size)) {
-        val c = Offset(this.size.width / 2f, this.size.height / 2f)
-        val rx = this.size.width * 0.46f
-        val ry = rx * 0.31f
-        val stroke = (this.size.width / 26f).coerceAtLeast(1f)
-        rotate(degrees = -26f, pivot = c) {
-            drawOval(
-                color = color,
-                topLeft = Offset(c.x - rx, c.y - ry),
-                size = Size(rx * 2f, ry * 2f),
-                style = Stroke(width = stroke),
-            )
-            val rad = Math.toRadians(angle.toDouble())
-            drawCircle(
-                color = color,
-                radius = stroke * 1.35f,
-                center = Offset(c.x + (rx * cos(rad)).toFloat(), c.y + (ry * sin(rad)).toFloat()),
-            )
-        }
-        drawCircle(color = color, radius = this.size.width * 0.23f, center = c, style = Stroke(width = stroke))
-    }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.orbitara.astrology.R.drawable.orbitara_logo_white),
+        contentDescription = null,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(color),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = modifier.size(size).graphicsLayer { rotationZ = angle },
+    )
 }
 
 // ───────────────────────────────────────────────────────────────────────────── live sky line
