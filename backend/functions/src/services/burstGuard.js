@@ -65,7 +65,7 @@ function middleware(key) {
     }
     if (verdict.allowed) return next();
     res.set('Retry-After', String(Math.max(1, Math.ceil(verdict.retryAfterMs / 1000))));
-    return res.status(429).json({ error: 'Too many requests in a minute. Try again shortly.', retryAfterMs: verdict.retryAfterMs });
+    return res.status(429).json({ error: "That's a lot at once. Try again in a minute.", retryAfterMs: verdict.retryAfterMs });
   };
 }
 

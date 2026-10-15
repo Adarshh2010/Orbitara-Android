@@ -152,21 +152,21 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         )
         is AskAuthConfigurationException -> AskFailureNotice(
             kind = SystemNoticeKind.AUTH_CONFIGURATION,
-            text = "Chat authentication failed (HTTP 401). Please try again; if it continues, " +
-                "contact support because app authentication is misconfigured.",
+            text = "We couldn't confirm it's you. Try again; if it keeps happening, " +
+                "sign out and back in.",
             balance = walletBalance,
         )
         is AskUpstreamException -> {
             if (error.statusCode == 429) {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                    text = error.message ?: "You've reached your daily question limit. Please come back tomorrow.",
+                    text = error.message ?: "That's a lot at once. Try again in a minute.",
                     balance = walletBalance,
                 )
             } else {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                    text = "Your astrologer couldn't answer just now (HTTP ${error.statusCode}). " +
+                    text = "Your astrologer couldn't answer just now. " +
                         "Tap Retry in a moment. You weren't charged.",
                     balance = walletBalance,
                 )
@@ -183,8 +183,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         )
         is AskClientRequestException -> AskFailureNotice(
             kind = SystemNoticeKind.REQUEST_FAILED,
-            text = "Orbitara couldn't complete that request${error.statusCode?.let { " (HTTP $it)" } ?: ""}. " +
-                "You weren't charged.",
+            text = "That didn't go through. Try again. You weren't charged.",
             balance = walletBalance,
         )
         else -> AskFailureNotice(
