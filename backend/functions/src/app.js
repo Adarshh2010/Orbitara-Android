@@ -774,8 +774,6 @@ function createApp() {
     const metered = req.body?.metered === true;
     const depth = req.body?.depth === 'deep';
     const category = cleanText(req.body?.category, 40);
-    // The reader's Ask language from Profile; the answer is written in it. Unknown values are ignored.
-    const answerLanguage = aiService.resolveAnswerLanguage(typeof req.body?.language === 'string' ? req.body.language : '');
 
     if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
     if (!metered && FREE_SYSTEM_CATEGORIES.has(category) && prompt.length > 1500) {
@@ -789,9 +787,15 @@ function createApp() {
     // Free app-initiated readings (FREE_SYSTEM_CATEGORIES) are short by design; clip them so
     // the free path cannot be used as an unmetered long-form generator.
     const isFreeSystemCall = !metered && FREE_SYSTEM_CATEGORIES.has(category);
-    const clientContext = typeof req.body?.systemOverride === 'string'
+    const sentContext = typeof req.body?.systemOverride === 'string'
       ? req.body.systemOverride.slice(0, isFreeSystemCall ? 6000 : 24000)
       : '';
+    // An app before 2.3.3 sends older answer rules and no language field: its context is
+    // brought up to the current rules, and its language setting read from it.
+    const { context: clientContext, language: contextLanguage } = aiService.upgradeLegacyContext(sentContext);
+    // The reader's Ask language from Profile; the answer is written in it. Unknown values are ignored.
+    const sentLanguage = typeof req.body?.language === 'string' && req.body.language.trim() ? req.body.language : contextLanguage;
+    const answerLanguage = aiService.resolveAnswerLanguage(sentLanguage || '');
     // The last few turns, for follow-up questions.
     const history = Array.isArray(req.body?.history)
       ? req.body.history.slice(-4)

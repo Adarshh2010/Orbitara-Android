@@ -415,6 +415,16 @@ test('Ask passes the reader\'s answer language to the model; unknown values are 
   assert.equal(api.aiCalls[1].answerLanguage, null);
 });
 
+test('an older app (no language field) is answered in the language its context names, under current rules', async (t) => {
+  const old = require('node:fs').readFileSync(require('node:path').join(__dirname, 'services/testdata/ask-context-e0d7c7c.txt'), 'utf8');
+  const api = await boot(account(UID));
+  t.after(api.close);
+  await api.call('POST', '/ask', { body: { prompt: 'When will I get married?', metered: true, requestId: REQUEST_1, systemOverride: old } });
+  assert.equal(api.aiCalls[0].answerLanguage, 'Hinglish');
+  assert.doesNotMatch(api.aiCalls[0].systemOverride, /interpret only patterns supported|Reply in the exact language/);
+  assert.match(api.aiCalls[0].systemOverride, /Verified Natal Chart/);
+});
+
 test('a failed reading is refunded and its request id cannot be replayed into a free answer', async (t) => {
   let fail = true;
   const api = await boot(account(UID), {

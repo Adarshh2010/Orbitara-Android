@@ -191,3 +191,37 @@ test('hedge lines are found in English, Hinglish and Hindi, with curly apostroph
   ];
   for (const t of clean) assert.equal(aiService.countHedges(t), 0, t);
 });
+
+// ── Installed apps before 2.3.3 ───────────────────────────────────────────────────────────
+// The fixtures are the Ask contexts those apps send (sample chart, Hinglish setting), built
+// from the shipped OrbitaraPrompt.kt and CosmicOracleManager.kt at each commit.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const fixture = (name) => fs.readFileSync(path.join(__dirname, 'testdata', name), 'utf8');
+
+test('an older app context loses its hedge, length and mirror-language rules; its language is read', () => {
+  for (const name of ['ask-context-91d8389-parent.txt', 'ask-context-e0d7c7c.txt']) {
+    const old = fixture(name);
+    assert.match(old, /interpret only patterns supported/, `${name} is an old context`);
+    const { context, language } = aiService.upgradeLegacyContext(old);
+    assert.equal(language, 'Hinglish', name);
+    for (const gone of [/interpret only patterns supported/, /Briefly acknowledge missing evidence/,
+      /never guess that person's chart\. Say what/, /Reply in the exact language and script/,
+      /two to four sentences/, /40 to 90 words/, /ONE REASON/, /app language is Hinglish/]) {
+      assert.doesNotMatch(context, gone, `${name}: ${gone}`);
+    }
+    assert.match(context, /Every question gets a lean/);
+    assert.match(context, /120 to 260 words in two messages/);
+    assert.match(context, /read that person and the bond through the user's own chart/);
+    assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
+  }
+});
+
+test('a current app context passes through the legacy upgrade unchanged', () => {
+  const current = fixture('ask-context-current.txt');
+  const { context, language } = aiService.upgradeLegacyContext(current);
+  assert.equal(context, current);
+  assert.equal(language, null);
+  assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
+});

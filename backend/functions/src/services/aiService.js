@@ -520,6 +520,52 @@ const LANGUAGE_REQUESTS = [
   ['Hinglish', /\b(?:in\s+hinglish|hinglish\s+(?:mein|me|main))\b/iu],
 ];
 
+/**
+ * Installed apps before 2.3.3 send a context whose rules ask for hedges ("interpret only
+ * patterns supported", "acknowledge missing evidence"), two-to-four-sentence answers and the
+ * question's own language, and they send no `language` field. Until those installs update,
+ * the known old lines are rewritten or dropped here (the server rules above them carry the new
+ * ones), and the reader's language setting is read from the old language block. Each rule
+ * matches a whole line from a shipped prompt, so a current context passes through unchanged.
+ */
+const LEGACY_LANGUAGE_LINE = /^- If they write in English and their app language is ([A-Za-z]+), reply in \1\.$/;
+const LEGACY_CONTEXT_RULES = [
+  [/^1\. ANSWER FIRST\./, (line) => line.replace(/For yes\/no questions, give a (?:tentative|clear) lean (?:only )?when the supplied evidence supports one\./, 'Every question gets a lean, even a hard one.')],
+  [/^2\. ONE REASON\./, null],
+  [/^3\. (?:STOP|LENGTH FITS THE QUESTION)\./, null],
+  [/^Other people\. When they ask what someone else thinks, feels or wants/, null],
+  [/^Be helpful without inventing an answer\./, 'Never cite an earlier generated answer as a verified chart fact.'],
+  [/^Honest about hard things: name a difficult placement or period plainly\./, 'Hard things: name a difficult placement or period plainly and kindly, say when it eases from the supplied dates, and what helps until then.'],
+  [/^- For a question about a specific person, never guess that person's chart\./, '- For a question about a specific person (does he love me, will my ex come back, is he the one, will my parents agree), read that person and the bond through the user\'s own chart: the 7th house and its lord, Venus and the 5th house, the Moon, the 4th and 9th for parents, and the running dasha and transits over them. Give a clear lean about the person and the bond. Never guess that person\'s own placements and never say you cannot read them. At most one short closing line: adding their name and date of birth under "Your person" lets you read the two charts together.'],
+  [/^- Astrology answer: one message(?: of 40 to 90 words|, length fitted to the question)/, '- Astrology answer: 120 to 260 words in two messages, never fewer than 120 words. A yes/no or quick question 120 to 180 words; a which, why, when or love question, or anything with stakes, 160 to 260. Message one: the answer and the chart story behind it. Message two: how it plays out in their life, the timing, and the one line they can use.'],
+  [/^- Astrology reading: two (?:or three )?messages, (?:usually )?(?:120 to 180|150 to 320) words in total\./, '- Astrology reading: two or three messages, 250 to 400 words in total.'],
+  [/^Message two: how it plays out in their real life and the timing window\. Advice only if they asked for it\./, '  Message two: how it plays out in their real life, and every timing window that applies. Message three, when it helps: what to do, say or watch for.'],
+  [/^One continuous reading, (?:usually )?(?:80 to 140|80 to 200) words, no message markers\./, 'One continuous reading, 140 to 240 words, no message markers.'],
+  [/^The answer first, then the chart reason and the timing\. Advice only if they asked for it\./, 'The answer first, then the chart story, how it plays out in their life, and the timing.'],
+  [/^- Reply in the exact language and script of the reader's latest message\./, null],
+  [/^- Hinglish means Hindi in Latin letters, exactly how people in India text each other/, null],
+  [/^- Offer different useful directions: an implication, a real-life example, a choice or action/, null],
+];
+
+/** Rewrites an older app's context to the current rules; returns it with the language it names. */
+function upgradeLegacyContext(context) {
+  if (typeof context !== 'string' || !context) return { context, language: null };
+  let language = null;
+  const lines = context.split('\n').flatMap((line) => {
+    const text = line.trim();
+    const lang = text.match(LEGACY_LANGUAGE_LINE);
+    if (lang) {
+      language = lang[1];
+      return [];
+    }
+    const rule = LEGACY_CONTEXT_RULES.find(([re]) => re.test(text));
+    if (!rule) return [line];
+    const out = typeof rule[1] === 'function' ? rule[1](text) : rule[1];
+    return out == null ? [] : [out];
+  });
+  return { context: lines.join('\n'), language };
+}
+
 /** The language to answer in: an explicit request in the question, else the reader's setting. */
 function resolveAnswerLanguage(answerLanguage, prompt = '') {
   const asked = LANGUAGE_REQUESTS.find(([, re]) => re.test(String(prompt || '')));
@@ -690,4 +736,5 @@ module.exports = {
   tidyAnswerDashes,
   ANSWER_LANGUAGES,
   resolveAnswerLanguage,
+  upgradeLegacyContext,
 };
