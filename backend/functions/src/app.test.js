@@ -406,6 +406,15 @@ test('Ask generates and replays answer-specific suggestions together in one call
   assert.equal(again.body.account.questions, 4);
 });
 
+test('Ask passes the reader\'s answer language to the model; unknown values are dropped', async (t) => {
+  const api = await boot(account(UID));
+  t.after(api.close);
+  await api.call('POST', '/ask', { body: { prompt: 'When will I get married?', metered: true, requestId: REQUEST_1, language: 'Hinglish' } });
+  await api.call('POST', '/ask', { body: { prompt: 'When will I get married?', metered: true, requestId: REQUEST_2, language: '<script>' } });
+  assert.equal(api.aiCalls[0].answerLanguage, 'Hinglish');
+  assert.equal(api.aiCalls[1].answerLanguage, null);
+});
+
 test('a failed reading is refunded and its request id cannot be replayed into a free answer', async (t) => {
   let fail = true;
   const api = await boot(account(UID), {

@@ -47,8 +47,9 @@ test('a paying free user is not capped at the free output ceiling', () => {
   assert.strictEqual(cls, 'report');
   // The bug this replaces: falling through to 'free' capped a six-page purchased
   // document at roughly two pages, for exactly the buyers most likely to pay for it.
+  // The free ceiling grew for longer Ask answers (Oct 2026); the report stays at twice it or more.
   assert.ok(
-    pricing.MAX_OUTPUT_TOKENS.report > pricing.MAX_OUTPUT_TOKENS.free * 3,
+    pricing.MAX_OUTPUT_TOKENS.report >= pricing.MAX_OUTPUT_TOKENS.free * 2,
     'report ceiling must be materially larger than the free tier',
   );
 });

@@ -1129,7 +1129,10 @@ icon = OrbitaraIcons.Gem,
 
     // ── 3. LANGUAGE DIALOG & CONFIRMATION ──
     if (showLanguageDialog) {
+        // Hinglish and Hindi are offered in India; a reader elsewhere who already chose one keeps it.
+        val inIndia = remember { UserManager.isInIndia(context) }
         val languages = listOf("English", "Hinglish", "Hindi", "Spanish", "French", "German", "Portuguese")
+            .filter { inIndia || it !in setOf("Hinglish", "Hindi") || it == selectedLanguage }
         AlertDialog(
             onDismissRequest = { showLanguageDialog = false },
             containerColor = pSheet,

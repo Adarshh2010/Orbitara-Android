@@ -144,8 +144,11 @@ const REPORT_MODEL = 'anthropic/claude-opus-5.5';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  free: 950,
-  standard: 1100,
+  // Answers run 120 to 260 words plus the follow-up line: about 600 tokens in English and 850
+  // in Devanagari Hindi, which takes about twice the tokens per word. 1250 leaves room for a
+  // Hindi answer without cutting it mid-sentence, and keeps every plan funding 50 Deep answers.
+  free: 1250,
+  standard: 1250,
   // Deep Reading may think first; thinking and the answer share this ceiling.
   deep: 2400,
   horoscope: 900,

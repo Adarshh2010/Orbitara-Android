@@ -192,3 +192,46 @@ test('every fallback, Gemini included, goes through OpenRouter with one key', as
   assert.equal(text, 'Your reading.');
   assert.deepEqual(requests, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL, pricing.FAILOVER_MODEL]);
 });
+
+test('an answer that says what the chart cannot tell gets one more try on the same model', async (t) => {
+  const calls = [];
+  t.mock.method(require('../telemetry/aiRecorder'), 'recordAiCall', () => {});
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => { if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = oldKey; });
+  const answers = [
+    'I can\u2019t tell from your chart alone whether he loves you.',
+    'It leans yes: Rahu in your 7th house makes this bond intense and real.',
+  ];
+  t.mock.method(global, 'fetch', async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({ model: body.model, system: body.messages[0].content });
+    const content = answers[calls.length - 1];
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
+  });
+  const text = await aiService.generateOracleResponse({ prompt: 'Does he love me?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  assert.equal(text, answers[1]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].model, calls[0].model, 'the retry stays on the same model');
+  assert.match(calls[1].system, /REWRITE NOTE/);
+});
+
+test('a clean answer is not retried, and a retry that hedges as much keeps the first answer', async (t) => {
+  t.mock.method(require('../telemetry/aiRecorder'), 'recordAiCall', () => {});
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => { if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = oldKey; });
+  let n = 0;
+  let reply = 'It leans yes, from October 2027.';
+  t.mock.method(global, 'fetch', async () => {
+    n += 1;
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: reply } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
+  });
+  assert.equal(await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' }), reply);
+  assert.equal(n, 1);
+
+  n = 0;
+  reply = 'Your chart cannot tell me what he feels.';
+  assert.equal(await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' }), reply);
+  assert.equal(n, 2);
+});

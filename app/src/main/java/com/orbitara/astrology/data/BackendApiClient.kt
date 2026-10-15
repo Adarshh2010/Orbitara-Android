@@ -249,6 +249,8 @@ object BackendApiClient {
         surfaceErrors: Boolean = false,
         /** Recent (question, answer) turns, oldest first, so follow-ups keep their context. */
         history: List<Pair<String, String>> = emptyList(),
+        /** The reader's Ask language from Profile; the answer is written in it, whatever the question's language. */
+        answerLanguage: String? = null,
     ): String? = withContext(Dispatchers.IO) {
         // /ask rejects systemOverride > 12_000 characters with a 400, and this used to collapse
         // into the same generic REQUEST_FAILED card as a timeout. Clamping at the transport
@@ -285,6 +287,7 @@ object BackendApiClient {
             // The reader's chart context. It was built on every question and never sent, so
             // the server answered without the chart it tells the model to cite.
             boundedSystemOverride?.let { put("systemOverride", it) }
+            answerLanguage?.trim()?.takeIf { it.isNotEmpty() }?.let { put("language", it) }
             if (history.isNotEmpty()) {
                 put("history", JSONArray().apply {
                     history.takeLast(4).forEach { (q, a) ->

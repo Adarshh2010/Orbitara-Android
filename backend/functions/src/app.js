@@ -774,6 +774,8 @@ function createApp() {
     const metered = req.body?.metered === true;
     const depth = req.body?.depth === 'deep';
     const category = cleanText(req.body?.category, 40);
+    // The reader's Ask language from Profile; the answer is written in it. Unknown values are ignored.
+    const answerLanguage = aiService.resolveAnswerLanguage(typeof req.body?.language === 'string' ? req.body.language : '');
 
     if (!prompt || prompt.length > 6000) return res.status(400).json({ error: 'Invalid prompt' });
     if (!metered && FREE_SYSTEM_CATEGORIES.has(category) && prompt.length > 1500) {
@@ -887,6 +889,7 @@ function createApp() {
           followUpContract: !isFreeSystemCall,
           userProfile: account.profile || {},
           uid, // new_ai_model flag bucketing (aiService.applyModelFlag)
+          answerLanguage,
         });
         return isFreeSystemCall ? rawResponse : aiService.normalizeAskFollowUps(rawResponse, prompt, history);
       });

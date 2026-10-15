@@ -127,6 +127,7 @@ object CosmicOracleManager {
             requestId = requestId,
             throwExceptions = true,
             history = history,
+            answerLanguage = context?.let { UserManager.getSelectedLanguage(it) },
         )
         // A canned identity or assistant reply ("Orbitara is a digital astrology service...",
         // "How can I assist you?") is a failed call, never an answer. The backend already
@@ -465,6 +466,7 @@ object CosmicOracleManager {
         requestId: String = java.util.UUID.randomUUID().toString(),
         throwExceptions: Boolean = false,
         history: List<Pair<String, String>> = emptyList(),
+        answerLanguage: String? = null,
     ): String {
         return withContext(Dispatchers.IO) {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
@@ -500,6 +502,7 @@ object CosmicOracleManager {
                     requestId = requestId,
                     surfaceErrors = throwExceptions,
                     history = history,
+                    answerLanguage = answerLanguage,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
                 enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {
@@ -541,6 +544,7 @@ object CosmicOracleManager {
         requestId: String = java.util.UUID.randomUUID().toString(),
         throwExceptions: Boolean = false,
         history: List<Pair<String, String>> = emptyList(),
+        answerLanguage: String? = null,
     ): String {
         return generateGeminiResponseRaw(
             prompt,
@@ -553,6 +557,7 @@ object CosmicOracleManager {
             requestId,
             throwExceptions,
             history,
+            answerLanguage,
         )
     }
 
@@ -671,7 +676,8 @@ object CosmicOracleManager {
                 Relationship: the reader has not added their person in the app.
                 LOVE & RELATIONSHIP RULE:
                 - For marriage timing, when they will meet someone, or what kind of partner suits them, answer straight from the user's own chart below.
-                - For a question about a specific person, never guess that person's chart. Say what the user's own chart shows about how they love, then add one short sentence that adding that person's name and date of birth under "Your person" gives a read of the two of them.
+                - For a question about a specific person (does he love me, will my ex come back, is he the one, will my parents agree), read that person and the bond through the user's own chart: the 7th house, its lord and any planet in it for a partner, Venus and the 5th house for romance, the Moon for feelings, the 4th and 9th for parents, and the running dasha, antardasha and Jupiter or Saturn transits over those houses. Give a clear lean about the person and the bond, with the reason and how it shows up. Never guess that person's own placements, and never say you cannot read them.
+                - At most one short closing line, and not when an earlier answer here already said it: adding their name and date of birth under "Your person" lets you read the two charts together.
                 """.trimIndent()
             }
         } else ""
@@ -730,7 +736,7 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: one message, length fitted to the question. A quick or yes/no question in two to four sentences; a which, why or how question as fully as it takes to satisfy (usually 80 to 200 words), with named specifics. The answer first, then the chart reason. A second message only if they asked what to do.
+            - Astrology answer: 120 to 260 words in two messages, never fewer than 120 words. A yes/no or quick question 120 to 180 words; a which, why, when or love question, or anything with stakes, 160 to 260. Message one: the answer and the chart story behind it. Message two: how it plays out in their life, the timing, and the one line they can use.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -740,17 +746,18 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: give the richest reading in the app.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: two or three messages, usually 150 to 320 words in total.
-              Message one: the answer and the two strongest chart facts behind it.
-              Message two: how it plays out in their real life and the timing window. Advice only if they asked for it.
+            - Astrology reading: two or three messages, 250 to 400 words in total.
+              Message one: the answer and the strongest chart facts behind it.
+              Message two: how it plays out in their real life, and every timing window that applies.
+              Message three, when it helps: what to do, say or watch for, specific to them.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, usually 80 to 200 words, no message markers.
-            The answer first, then the chart reason and the timing. Advice only if they asked for it.
+            One continuous reading, 140 to 240 words, no message markers.
+            The answer first, then the chart story, how it plays out in their life, and the timing.
             """.trimIndent()
         }
 
@@ -879,8 +886,8 @@ object CosmicOracleManager {
                 }
             }
             appendLine("Relationship guidance:")
-            appendLine("- For love questions about ${person.name}, use their name and only the placements and contacts above. Never invent another placement for them.")
-            append("- Be warm and honest about the two of them. No percentages or scores.")
+            appendLine("- For love questions about ${person.name}, use their name and only the placements and contacts above, together with the reader's 7th house, Venus, Moon and running dasha. Never invent another placement for them.")
+            append("- Give a clear lean about ${person.name} and the two of them, warm and honest. No percentages or scores.")
         }
     }
 
