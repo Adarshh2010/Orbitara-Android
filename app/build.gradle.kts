@@ -306,6 +306,14 @@ android {
             // anywhere in a code path under test fails the test for a reason that has
             // nothing to do with the behaviour being asserted.
             isReturnDefaultValues = true
+            // Robolectric needs the app's resources (fonts, drawables) for the screen renders
+            // in ui/design (Roborazzi). Renders are written only when asked for:
+            // ./gradlew :app:testDebugUnitTest --tests '*DesignRenders*' -Proborazzi.test.record=true
+            isIncludeAndroidResources = true
+            all { test ->
+                test.systemProperty("roborazzi.test.record", project.findProperty("roborazzi.test.record") ?: "false")
+                test.systemProperty("roborazzi.output.dir", project.rootDir.resolve("design_renders").absolutePath)
+            }
         }
     }
 
@@ -368,6 +376,13 @@ dependencies {
   testImplementation("org.mockito:mockito-inline:5.2.0")
   testImplementation("org.mockito.kotlin:mockito-kotlin:5.1.0")
   testImplementation("androidx.arch.core:core-testing:2.2.0")
+  // Screen renders on the JVM (no device): Robolectric's native graphics + Roborazzi.
+  testImplementation("org.robolectric:robolectric:4.17")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi:1.75.0")
+  testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.75.0")
+  testImplementation(platform(libs.androidx.compose.bom))
+  testImplementation(libs.androidx.compose.ui.test.junit4)
+  testImplementation(libs.androidx.test.core)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)

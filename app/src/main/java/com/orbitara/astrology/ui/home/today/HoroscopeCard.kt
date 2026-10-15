@@ -125,7 +125,6 @@ fun HoroscopeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TodayEyebrow("Today · $signName", Modifier.weight(1f))
-            TodayEyebrow(dateLabel, color = c.inkMuted)
             DataInfoButton(DataInfos.dailyHoroscope, Modifier.offset(x = 14.dp).requiredSize(48.dp))
         }
         Spacer(Modifier.height(16.dp))
@@ -140,10 +139,10 @@ fun HoroscopeCard(
         val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
         Text(
             text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 38.sp, lineHeight = 44.sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-0.6).sp),
             color = c.ink,
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             text = reading.text,
             style = TodayReading,

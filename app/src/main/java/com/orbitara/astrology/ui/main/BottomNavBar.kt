@@ -89,23 +89,8 @@ fun BottomNavBar(
     val isDark = OrbitaraTheme.colors.isDark
     val spotlightColor = OrbitaraTheme.colors.accentGold
     val navBg = if (isDark) Color(0xF2101015) else Color(0xF8FAF7F0)
-    val rimBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0x35FFFFFF),
-                Color(0x10FFFFFF)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFC4B8A2),
-                Color(0xFFDCD4C4)
-            )
-        )
-    }
-
-    val cachedBeamPath = remember { Path() }
+    // A flat hairline rim: no gradient, no glow.
+    val rim = if (isDark) Color(0x24FFFFFF) else Color(0xFFD3C9B6)
 
     Box(
         modifier = modifier
@@ -124,91 +109,27 @@ fun BottomNavBar(
                 .background(navBg)
                 .border(
                     width = 0.8.dp,
-                    brush = rimBrush,
+                    color = rim,
                     shape = RoundedCornerShape(32.dp)
                 )
         ) {
-            // ── 1. The Dynamic Top Spotlight & Downward Conical Light Beam ──
+            // ── 1. The selected tab: one short gold rule along the top edge, nothing else ──
+            // (It used to be a cone of light, a radial glow and a white-hot gradient bar.)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val totalWidth = size.width
-                val totalHeight = size.height
-                if (totalWidth <= 0f || totalHeight <= 0f) return@Canvas
-
+                if (totalWidth <= 0f || size.height <= 0f) return@Canvas
                 val tabWidth = totalWidth / tabCount
                 // Read fraction inside draw phase to completely avoid recomposition during swipes
                 val currentPos = currentFractionProvider?.invoke() ?: animatedTabPosition
                 val clampedPosition = currentPos.coerceIn(0f, (tabCount - 1).toFloat())
                 val centerX = (clampedPosition + 0.5f) * tabWidth
-
-                val topBeamWidth = 36.dp.toPx()
-                val bottomBeamWidth = 74.dp.toPx()
-                val beamHeight = totalHeight
-
-                // Reusable trapezoidal downward spotlight cone path
-                cachedBeamPath.reset()
-                cachedBeamPath.moveTo(centerX - topBeamWidth / 2f, 0f)
-                cachedBeamPath.lineTo(centerX + topBeamWidth / 2f, 0f)
-                cachedBeamPath.lineTo(centerX + bottomBeamWidth / 2f, beamHeight)
-                cachedBeamPath.lineTo(centerX - bottomBeamWidth / 2f, beamHeight)
-                cachedBeamPath.close()
-
-                // Draw the conical downward light beam with smooth luxury vertical fade
-                drawPath(
-                    path = cachedBeamPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            spotlightColor.copy(alpha = if (isDark) 0.10f else 0.07f),
-                            spotlightColor.copy(alpha = if (isDark) 0.03f else 0.02f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = beamHeight
-                    )
-                )
-
-                // Soft radiant glow emission at the top indicator root
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            spotlightColor.copy(alpha = if (isDark) 0.18f else 0.12f),
-                            spotlightColor.copy(alpha = if (isDark) 0.05f else 0.03f),
-                            Color.Transparent
-                        ),
-                        center = Offset(centerX, 0f),
-                        radius = 24.dp.toPx()
-                    ),
-                    radius = 24.dp.toPx(),
-                    center = Offset(centerX, 0f)
-                )
-
-                // ── 2. The Glowing Top Light Bar (Indicator Line / Pill) ──
-                val indicatorWidth = 34.dp.toPx()
-                val indicatorHeight = 3.5.dp.toPx()
-
-                // Outer illuminated indicator body
+                val ruleWidth = 26.dp.toPx()
+                val ruleHeight = 2.dp.toPx()
                 drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            spotlightColor.copy(alpha = 0.40f),
-                            Color.White.copy(alpha = 0.95f),
-                            spotlightColor.copy(alpha = 0.40f)
-                        ),
-                        startX = centerX - indicatorWidth / 2f,
-                        endX = centerX + indicatorWidth / 2f
-                    ),
-                    topLeft = Offset(centerX - indicatorWidth / 2f, 0f),
-                    size = Size(indicatorWidth, indicatorHeight),
-                    cornerRadius = CornerRadius(indicatorHeight / 2f, indicatorHeight / 2f)
-                )
-
-                // Intense incandescent white-hot core
-                val coreWidth = 16.dp.toPx()
-                val coreHeight = 2.0.dp.toPx()
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.95f),
-                    topLeft = Offset(centerX - coreWidth / 2f, 0f),
-                    size = Size(coreWidth, coreHeight),
-                    cornerRadius = CornerRadius(coreHeight / 2f, coreHeight / 2f)
+                    color = spotlightColor,
+                    topLeft = Offset(centerX - ruleWidth / 2f, 0f),
+                    size = Size(ruleWidth, ruleHeight),
+                    cornerRadius = CornerRadius(ruleHeight / 2f, ruleHeight / 2f),
                 )
             }
 

@@ -25,8 +25,8 @@ import com.orbitara.astrology.ui.components.sky.SkyPlate
 
 /**
  * Home's sky: the user's own constellation, its real stars traced over Hevelius's figure,
- * top right behind the greeting. The one thing that is theirs alone on the page is a quiet
- * wash in their element's colour (fire terracotta, earth sage, air dusty blue, water teal).
+ * top right behind the greeting, and Orion at the foot. Flat paper under both: no colour
+ * wash, no glow. The engravings are the page's only decoration, and they are real.
  */
 @Composable
 fun HomeBackdrop(
@@ -37,18 +37,15 @@ fun HomeBackdrop(
     val c = rememberTodayColors()
     val canvas = OrbitaraTheme.colors.canvas
     val plate = remember(signName) { SkyPlate.forSign(signName) }
-    val wash = remember(plate, c.isDark) { elementWash(plate, c.isDark) }
     val grainImage: ImageBitmap = ImageBitmap.imageResource(R.drawable.paper_grain)
     val grainBrush = remember(grainImage) {
         ShaderBrush(ImageShader(grainImage, TileMode.Repeated, TileMode.Repeated))
     }
     // Why the layers are split: EngravedSky turns its whole layer by a degree or so, slowly,
-    // about a pivot far off-screen. When the element wash and the paper grain lived on that
-    // layer, the turn pulled their edges in from the sides and top, and the bare canvas showed
-    // as dark wedges in the screen corners (most visible in dark mode, where the wash is the
-    // only warmth on the page). The canvas, wash and grain now sit on layers that never
-    // rotate and always cover the full window, status and navigation bars included; only the
-    // engraving and its stars turn.
+    // about a pivot far off-screen. When the paper grain lived on that layer, the turn pulled
+    // its edges in from the sides and top and the bare canvas showed as wedges in the screen
+    // corners. The canvas and grain sit on a layer that never rotates and always covers the
+    // full window, status and navigation bars included; only the engraving and its stars turn.
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(canvas)
@@ -56,29 +53,9 @@ fun HomeBackdrop(
                 drawRect(it, alpha = if (c.isDark) 0.035f else 0.05f, blendMode = if (c.isDark) BlendMode.Screen else BlendMode.Multiply)
             }
         }
-        // The wash drifts up with the page (the same 1/3 parallax as the engraving) and fades.
-        Canvas(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val scrolled = scroll.value
-                    translationY = -scrolled * 0.33f
-                    alpha = (1f - scrolled / 620.dp.toPx()).coerceIn(0f, 1f)
-                },
-        ) {
-            drawRect(
-                Brush.verticalGradient(
-                    0f to wash,
-                    0.42f to wash.copy(alpha = wash.alpha * 0.35f),
-                    0.75f to Color.Transparent,
-                ),
-            )
-        }
-        // The lower half: Orion, the hunter anyone can find, quietly at the foot, over the same
-        // element colour rising from the bottom edge.
+        // The lower half: Orion, the hunter anyone can find, quietly at the foot.
         com.orbitara.astrology.ui.components.sky.LowerSky(
             plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
-            wash = wash.copy(alpha = wash.alpha * 0.8f),
             dark = c.isDark,
         )
         EngravedSky(
@@ -86,20 +63,8 @@ fun HomeBackdrop(
             modifier = Modifier.fillMaxSize(),
             placement = SkyPlacement.HeaderEnd,
             scrollPx = { scroll.value },
-            wash = null,
             grain = false,
             dark = c.isDark,
         )
     }
-}
-
-private fun elementWash(plate: SkyPlate?, dark: Boolean): Color {
-    val (day, night) = when (plate) {
-        SkyPlate.ARIES, SkyPlate.LEO, SkyPlate.SAGITTARIUS -> Color(0xFFE2B49A) to Color(0xFF7A3B24)
-        SkyPlate.TAURUS, SkyPlate.VIRGO, SkyPlate.CAPRICORN -> Color(0xFFC9D2B4) to Color(0xFF3F4A2C)
-        SkyPlate.GEMINI, SkyPlate.LIBRA, SkyPlate.AQUARIUS -> Color(0xFFBFCCDD) to Color(0xFF2C3B55)
-        SkyPlate.CANCER, SkyPlate.SCORPIO, SkyPlate.PISCES -> Color(0xFFB9D0CF) to Color(0xFF1E4146)
-        else -> Color(0xFFE6D9C3) to Color(0xFF3A3024)
-    }
-    return if (dark) night.copy(alpha = 0.30f) else day.copy(alpha = 0.32f)
 }

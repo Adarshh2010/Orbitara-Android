@@ -80,7 +80,6 @@ fun EngravedSky(
     intensity: Float = 1f,
     scrollPx: (() -> Int)? = null,
     fadeOutAfterDp: Int = 620,
-    wash: Color? = null,
     grain: Boolean = true,
     dark: Boolean = OrbitaraTheme.colors.isDark,
 ) {
@@ -123,18 +122,11 @@ fun EngravedSky(
     val tint = remember(ink) { ColorFilter.tint(ink) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (wash != null || grainBrush != null) {
+        // Flat paper and grain only. The coloured wash that used to fade down from the top
+        // read as a generated gradient; the engraving carries the page on its own.
+        if (grainBrush != null) {
             Canvas(Modifier.fillMaxSize()) {
-                if (wash != null) {
-                    drawRect(
-                        Brush.verticalGradient(
-                            0f to wash,
-                            0.42f to wash.copy(alpha = wash.alpha * 0.35f),
-                            0.75f to Color.Transparent,
-                        ),
-                    )
-                }
-                grainBrush?.let {
+                grainBrush.let {
                     drawRect(it, alpha = if (dark) 0.035f else 0.05f, blendMode = if (dark) BlendMode.Screen else BlendMode.Multiply)
                 }
             }
@@ -224,40 +216,27 @@ fun EngravedSky(
 }
 
 /**
- * The lower half of a page: a quieter companion constellation near the foot, over a faint warm
- * glow rising from the bottom edge, so a tall screen never ends in bare paper. Fixed in place
- * (it does not scroll), drawn under the content, in both themes.
+ * The lower half of a page: a quieter companion constellation near the foot, so a tall screen
+ * never ends in bare paper. Fixed in place (it does not scroll), drawn under the content, in
+ * both themes. No glow under it: the warm gradient that used to rise from the bottom edge read
+ * as generated, and the engraving does the work by itself.
  */
 @Composable
 fun LowerSky(
     plate: SkyPlate,
     modifier: Modifier = Modifier,
     placement: SkyPlacement = SkyPlacement.FooterStart,
-    wash: Color? = null,
     intensity: Float = 0.55f,
     dark: Boolean = OrbitaraTheme.colors.isDark,
 ) {
-    val glow = wash ?: if (dark) Color(0xFF3A3122).copy(alpha = 0.32f) else Color(0xFFE4D3B3).copy(alpha = 0.38f)
-    Box(modifier = modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(
-                Brush.verticalGradient(
-                    0.48f to Color.Transparent,
-                    0.82f to glow.copy(alpha = glow.alpha * 0.55f),
-                    1f to glow,
-                ),
-            )
-        }
-        EngravedSky(
-            plate = plate,
-            modifier = Modifier.fillMaxSize(),
-            placement = placement,
-            intensity = intensity,
-            wash = null,
-            grain = false,
-            dark = dark,
-        )
-    }
+    EngravedSky(
+        plate = plate,
+        modifier = modifier.fillMaxSize(),
+        placement = placement,
+        intensity = intensity,
+        grain = false,
+        dark = dark,
+    )
 }
 
 /** Where the plate sits. Offsets are in plate widths; the sky around it follows. */

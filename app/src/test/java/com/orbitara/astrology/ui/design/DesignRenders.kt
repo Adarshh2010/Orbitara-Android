@@ -1,0 +1,146 @@
+package com.orbitara.astrology.ui.design
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.data.LocalMoon
+import com.orbitara.astrology.data.RecommendedQuestions
+import com.orbitara.astrology.theme.CelestialObsidianPalette
+import com.orbitara.astrology.theme.CosmicShapes
+import com.orbitara.astrology.theme.CosmicTypography
+import com.orbitara.astrology.theme.LocalOrbitaraColors
+import com.orbitara.astrology.theme.SolarParchmentPalette
+import com.orbitara.astrology.theme.ThemePreferences
+import com.orbitara.astrology.ui.home.today.DailyQuestionCard
+import com.orbitara.astrology.ui.home.today.HomeBackdrop
+import com.orbitara.astrology.ui.home.today.HoroscopeCard
+import com.orbitara.astrology.ui.home.today.MoonCard
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayLargeHeader
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.MotionPreferences
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Renders of real screens with sample data, for design review without a device.
+ * Writes PNGs to design_renders/ only when run with -Proborazzi.test.record=true.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h2400dp-xhdpi")
+class DesignRenders {
+
+    private fun out(name: String): String =
+        File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "$name.png").path
+
+    @Composable
+    private fun Themed(dark: Boolean, content: @Composable () -> Unit) {
+        ThemePreferences.isDarkState.value = dark
+        CompositionLocalProvider(
+            LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
+            LocalMotionPreferences provides MotionPreferences(reduceMotion = true, lowPowerDevice = false),
+        ) {
+            MaterialTheme(
+                colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
+                typography = CosmicTypography,
+                shapes = CosmicShapes,
+                content = content,
+            )
+        }
+    }
+
+    private val reading = CosmicOracleManager.DailyHoroscopeResult(
+        text = "Today feels thoughtful with the Moon in Virgo highlighting your personal relationships. " +
+            "It's a good day to address any lingering communication with a partner or close friend. " +
+            "At work, you may find yourself needing to clarify a misunderstanding.",
+        loveScore = 0.8f, mindScore = 0.7f, careerScore = 0.6f,
+        why = "The Moon in Virgo lights up close relationships.",
+        todo = "Call one friend you have not spoken to in a while.",
+        mood = "Focused", luckyColor = "Blue", luckyNumber = 6,
+        headline = "Focus on Close Bonds",
+        embrace = listOf("Listen to a friend", "Offer help", "Be patient"),
+        release = listOf("Impulsive spending", "Overthinking small issues", "Ignoring advice"),
+    )
+
+    @Composable
+    private fun TodayPage() {
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas)) {
+            HomeBackdrop(signName = "Pisces", scroll = scroll)
+            Column(Modifier.fillMaxSize().padding(top = 44.dp)) {
+                TodayLargeHeader(
+                    dateLine = "Thursday, 15 October",
+                    greeting = "Good evening, Marsh",
+                    avatarId = "",
+                    userName = "Marsh",
+                    isDark = ThemePreferences.isDarkState.value,
+                    onToggleTheme = {},
+                    onProfile = {},
+                )
+                Spacer(Modifier.height(28.dp))
+                Column(Modifier.padding(horizontal = 24.dp)) {
+                    HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {})
+                    Spacer(Modifier.height(40.dp))
+                    TodayHairline()
+                    Spacer(Modifier.height(32.dp))
+                    MoonCard(sky = LocalMoon.at(51.5, -0.12), hasLocalHorizon = true)
+                    Spacer(Modifier.height(40.dp))
+                    TodayHairline()
+                    Spacer(Modifier.height(32.dp))
+                    DailyQuestionCard(
+                        questions = RecommendedQuestions.forToday(dayOfYear = 288, isPremium = false, count = 8),
+                        onAsk = {},
+                        dayOfYear = 288,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test fun todayDark() = captureRoboImage(out("today_dark")) { Themed(dark = true) { TodayPage() } }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun questionsDark() = captureRoboImage(out("questions_dark")) {
+        Themed(dark = true) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun questionsLight() = captureRoboImage(out("questions_light")) {
+        Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h120dp-xhdpi")
+    fun tabBar() = captureRoboImage(out("tabbar")) {
+        Themed(dark = true) {
+            Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas)) {
+                com.orbitara.astrology.ui.main.BottomNavBar(
+                    selectedDestination = com.orbitara.astrology.ui.main.MainDestination.Home,
+                    onItemSelected = {},
+                )
+            }
+        }
+    }
+
+    @Test fun todayLight() = captureRoboImage(out("today_light")) { Themed(dark = false) { TodayPage() } }
+}
