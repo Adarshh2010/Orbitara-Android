@@ -134,37 +134,13 @@ fun OrbitaraMark(
             )
         }
 
-        // The rim light. Brightest at the upper left and recovering slightly at the lower
-        // right, which is how a curved metal edge actually behaves under one light source
-        // — a plain top-to-bottom fade would just look like the logo is being erased.
-        // Alphas are scaled by the caller's own alpha so a deliberately faded mark stays
-        // faded rather than being pushed back to full opacity by the gradient.
-        val rim = Brush.linearGradient(
-            colors = listOf(
-                strokeColor,
-                strokeColor.copy(alpha = strokeColor.alpha * 0.58f),
-                strokeColor.copy(alpha = strokeColor.alpha * 0.88f),
-            ),
-            start = Offset(0f, 0f),
-            end = Offset(w, w),
-        )
+        // One flat ink: the mark is printed, not lit.
+        val rim = androidx.compose.ui.graphics.SolidColor(strokeColor)
 
         /** A soft falloff behind a node, so it reads as a light rather than a sticker. */
+        @Suppress("UNUSED_PARAMETER")
         fun bloom(at: Offset, radius: Float, colour: Color) {
-            if (!luminous) return
-            val reach = radius * 2.7f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        colour.copy(alpha = colour.alpha * 0.38f),
-                        Color.Transparent,
-                    ),
-                    center = at,
-                    radius = reach,
-                ),
-                radius = reach,
-                center = at,
-            )
+            // No glow behind the nodes: a halo reads as generated.
         }
 
         // 1. Outer Ring
@@ -291,13 +267,7 @@ fun OrbitaraBrandHeader(
             Spacer(modifier = Modifier.height(8.dp))
             Canvas(modifier = Modifier.width(iconSize * 1.6f).height(1.dp)) {
                 drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            StardustGold.copy(alpha = 0.55f),
-                            Color.Transparent,
-                        )
-                    ),
+                    color = StardustGold.copy(alpha = 0.55f),
                     start = Offset(0f, size.height / 2f),
                     end = Offset(size.width, size.height / 2f),
                     strokeWidth = size.height,
@@ -370,15 +340,12 @@ fun OrbitaraLockup(
  * Drawn rather than imported. A raster logo would need a separate asset per density and
  * would still soften on a tablet at 120dp; this is resolution-independent by
  * construction, so it is exactly as crisp at 200dp as at 24dp on any screen ever
- * shipped. [ringSweepColors] runs the gold around the ring so the halo reads as light
- * catching a rim rather than as a flat printed circle.
+ * shipped. Printed, not lit: one gold ring, no halo and no light running round it.
+ * [animated] and [ringSweepColors] are kept for the call sites and no longer used.
  *
  * The bezel's twelve ticks are the signs, and the four long ones are the cardinal points.
  * They are the detail that makes this read as an instrument rather than a decoration —
- * which is the whole argument the two paywalls behind it are making. When [animated], the
- * gilded light travels the rim and the halo breathes; both are slow enough to register as
- * quality rather than as something demanding attention. Pass `false` anywhere the emblem
- * will be captured into a bitmap, where a frozen mid-animation frame is not what you want.
+ * which is the whole argument the two paywalls behind it are making.
  */
 @Composable
 fun OrbitaraEmblem(
@@ -394,53 +361,10 @@ fun OrbitaraEmblem(
         StardustGold.copy(alpha = 0.10f)
     )
 ) {
-    // Branched rather than computed-then-ignored: an InfiniteTransition keeps requesting
-    // frames for as long as it is composed, whether or not anything reads it. A static
-    // emblem must not quietly hold the display at its animation rate.
-    val sweepAngle: Float
-    val haloAlpha: Float
-    if (animated) {
-        val transition = rememberInfiniteTransition(label = "emblem")
-        val spin by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 11000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "emblem_spin",
-        )
-        val breath by transition.animateFloat(
-            initialValue = 0.04f,
-            targetValue = 0.11f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 3400, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "emblem_breath",
-        )
-        sweepAngle = spin
-        haloAlpha = breath
-    } else {
-        sweepAngle = 0f
-        haloAlpha = 0.05f
-    }
-
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(size)) {
             val w = this.size.width
             val center = Offset(w / 2f, w / 2f)
-
-            // Halo, then the ring itself. The halo is a wide, faint stroke rather than a
-            // blur: real blur would cost a render-node layer on every frame this appears,
-            // and Modifier.blur is a no-op below API 31 anyway, so half the install base
-            // would see a different emblem from the other half.
-            drawCircle(
-                color = StardustGold.copy(alpha = haloAlpha),
-                radius = w * 0.485f,
-                center = center,
-                style = Stroke(width = w * 0.055f)
-            )
 
             // The bezel: twelve signs, four cardinal points. Drawn inside the gilded ring
             // so the ring stays the outermost edge and the emblem keeps a clean silhouette
@@ -461,16 +385,13 @@ fun OrbitaraEmblem(
                 )
             }
 
-            // Rotating the sweep rather than re-authoring its stops each frame: the brush
-            // is a constant, and the transform is what moves the highlight around the rim.
-            rotate(degrees = sweepAngle, pivot = center) {
-                drawCircle(
-                    brush = Brush.sweepGradient(colors = ringSweepColors, center = center),
-                    radius = w * 0.478f,
-                    center = center,
-                    style = Stroke(width = w * 0.012f)
-                )
-            }
+            // The rim, printed once in gold: no highlight travelling round it.
+            drawCircle(
+                color = StardustGold.copy(alpha = 0.45f),
+                radius = w * 0.478f,
+                center = center,
+                style = Stroke(width = w * 0.012f)
+            )
         }
         // 0.60 keeps the mark's own outer ring clear of the gilded one; any larger and
         // the two circles crowd into a single thick band at small sizes.

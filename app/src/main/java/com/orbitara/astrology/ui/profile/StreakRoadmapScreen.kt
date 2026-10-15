@@ -392,15 +392,6 @@ private fun StreakHero(
         ),
         label = "flameAlpha",
     )
-    val halo by flame.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.26f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "halo",
-    )
 
     Column(
         modifier = Modifier
@@ -413,19 +404,6 @@ private fun StreakHero(
                 .size(208.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(176.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                AccentOrange.copy(alpha = halo),
-                                Color.Transparent,
-                            ),
-                        ),
-                    ),
-            )
             val trackColor = SystemDarkGrouped
             Canvas(modifier = Modifier.size(208.dp)) {
                 val stroke = 12.dp.toPx()
@@ -445,9 +423,7 @@ private fun StreakHero(
                 )
                 if (progress > 0f) {
                     drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(AccentOrange, AccentGold, AccentOrange),
-                        ),
+                        color = AccentGold,
                         startAngle = 130f,
                         sweepAngle = 280f * progress,
                         useCenter = false,
@@ -679,11 +655,7 @@ private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(AccentGold.copy(alpha = 0.24f), AccentOrange.copy(alpha = 0.10f)),
-                        ),
-                    ),
+                    .background(AccentGold.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

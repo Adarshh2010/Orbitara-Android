@@ -63,15 +63,8 @@ fun StatusBarScrim(
             // `windowInsetsTopHeight` would not add to it — the later constraint simply wins,
             // giving a 12dp scrim on a 48dp status bar.
             .windowInsetsTopHeight(WindowInsets.statusBars.add(WindowInsets(top = extend)))
-            .background(
-                Brush.verticalGradient(
-                    // Fully opaque for the top two thirds: partial opacity behind a white
-                    // status-bar glyph still leaves the text underneath legible through it,
-                    // which is the overlap this exists to remove rather than soften.
-                    0.0f to color,
-                    0.62f to color,
-                    1.0f to Color.Transparent,
-                )
-            )
+            // Flat and opaque: partial opacity behind a status-bar glyph still leaves the
+            // text underneath legible through it, which is the overlap this exists to remove.
+            .background(color)
     )
 }

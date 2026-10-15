@@ -176,15 +176,7 @@ fun CosmicFocusScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            scrimCanvas.copy(alpha = 0.88f),
-                            scrimCanvas,
-                        )
-                    )
-                )
+                .background(scrimCanvas)
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {

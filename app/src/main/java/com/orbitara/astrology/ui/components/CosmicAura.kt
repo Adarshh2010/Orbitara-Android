@@ -59,15 +59,6 @@ fun AnimatedCosmicAura(
                 y = center.y + (radius * 0.2f * kotlin.math.sin(Math.toRadians(rotation.toDouble()))).toFloat()
             )
             
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(color1, color2, Color.Transparent),
-                    center = gradientCenter,
-                    radius = radius
-                ),
-                radius = radius,
-                center = center
-            )
         }
     }
 }

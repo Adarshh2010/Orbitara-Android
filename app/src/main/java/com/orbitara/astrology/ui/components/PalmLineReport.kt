@@ -328,7 +328,7 @@ private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, 
         Spacer(Modifier.height(7.dp))
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.ink.copy(alpha = 0.08f))) {
             if (strength != null) Box(Modifier.fillMaxHeight().fillMaxWidth(strength / 100f * progress).clip(RoundedCornerShape(50))
-                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color))))
+                .background(color))
         }
         Spacer(Modifier.height(5.dp))
         Text(

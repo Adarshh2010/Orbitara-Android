@@ -33,7 +33,8 @@ import com.orbitara.astrology.theme.*
 // ═══════════════════════════════════════════════════════════
 
 /**
- * Liquid Glass Card - The core component for the new aesthetic
+ * The shared card: one flat fill one step above the page and a flat hairline edge. The name
+ * is historical; there is no glass, gradient rim or blur any more, which read as generated.
  */
 import com.orbitara.astrology.ui.components.glassmorphicBackground
 
@@ -59,24 +60,9 @@ fun LiquidGlassCard(
 
     val shape = RoundedCornerShape(cornerRadius)
     
-    val isDark = OrbitaraTheme.colors.isDark
-    val borderBrush = if (isDark) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = borderAlpha * 2),
-                Color.White.copy(alpha = 0f),
-                Color.White.copy(alpha = borderAlpha)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xFFC8BDAE),
-                Color(0xFFDDD5C6),
-                Color(0xFFC8BDAE)
-            )
-        )
-    }
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+    val edge = if (isDark) Color.White.copy(alpha = (borderAlpha * 1.4f).coerceAtMost(0.2f)) else Color(0xFFD3C9B6)
 
     val cardModifier = modifier
         .graphicsLayer {
@@ -85,13 +71,10 @@ fun LiquidGlassCard(
         }
         .fillMaxWidth()
         .clip(shape)
-        .glassmorphicBackground(
-            tint = SystemDarkGrouped.copy(alpha = if (isDark) 0.5f else 0.85f),
-            grainAlpha = 0.04f
-        )
+        .background(palette.card)
         .border(
             width = 0.8.dp,
-            brush = borderBrush,
+            color = edge,
             shape = shape
         )
         .then(

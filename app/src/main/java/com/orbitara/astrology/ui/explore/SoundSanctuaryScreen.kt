@@ -391,15 +391,11 @@ fun SoundSanctuaryScreen(
                     )
                 }
             }
-            // A soft vignette so text always reads over the sky.
+            // One even veil so text always reads over the sky: flat, not a vignette.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(palette.canvas.copy(alpha = 0.55f), palette.canvas.copy(alpha = 0.15f), palette.canvas.copy(alpha = 0.9f)),
-                        ),
-                    ),
+                    .background(palette.canvas.copy(alpha = 0.6f)),
             )
             EngravedSky(plate = SkyPlate.DRACO, placement = SkyPlacement.HeaderEnd, intensity = 0.45f, dark = true)
 
@@ -489,15 +485,6 @@ fun SoundSanctuaryScreen(
                     Canvas(modifier = Modifier.size(260.dp)) {
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val radius = size.minDimension / 2f * 0.80f * breathScale
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                listOf(gold.copy(alpha = if (isPlaying) 0.20f else 0.10f), Color.Transparent),
-                                center = center,
-                                radius = radius * 1.35f,
-                            ),
-                            radius = radius * 1.35f,
-                            center = center,
-                        )
                         drawCircle(color = gold.copy(alpha = 0.06f), radius = radius, center = center)
                         drawCircle(color = gold.copy(alpha = 0.6f), radius = radius, center = center, style = Stroke(width = 1.dp.toPx()))
                         // The tone as a wave around the circle: more ripples for higher tones.
@@ -724,11 +711,7 @@ private fun ToneCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1B1A22).copy(alpha = 0.95f), Color(0xFF111117).copy(alpha = 0.95f)),
-                ),
-            )
+            .background(Color(0xFF16151C).copy(alpha = 0.95f))
             .border(if (selected) 1.2.dp else 0.8.dp, if (selected) c.gold else c.hairline, RoundedCornerShape(26.dp))
             .padding(22.dp),
     ) {

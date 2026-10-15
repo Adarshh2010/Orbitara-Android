@@ -479,6 +479,5 @@ private fun ProCrossSell(enabled: Boolean, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Text(text = "See Pro", style = RowTitle.copy(fontSize = 15.sp), color = c.gold)
-        Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
     }
 }

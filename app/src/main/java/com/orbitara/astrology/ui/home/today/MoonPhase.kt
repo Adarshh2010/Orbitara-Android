@@ -26,8 +26,6 @@ import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.HapticFeedbackType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,7 +81,7 @@ private val EaseSettle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
  * northern hemisphere) and mirrored for a waning one.
  *
  * On first appearance the phase sweeps in from new to tonight's value — the only motion on
- * the disc besides a slow halo. Reduce Motion shows tonight's phase immediately.
+ * the disc. Reduce Motion shows tonight's phase immediately.
  */
 @Composable
 fun MoonPhaseDisc(
@@ -103,38 +101,12 @@ fun MoonPhaseDisc(
         else fraction.animateTo(target, tween(1700, easing = EaseSettle))
     }
 
-    // A faint halo: the scattered light a bright Moon really has, shimmering slowly the way
-    // moonlight does through moving air. The disc itself never moves.
-    val halo: State<Float> = if (motion.allowAmbientMotion) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "moon_halo").animateFloat(
-            initialValue = 0.45f,
-            targetValue = 0.8f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(9_000, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                androidx.compose.animation.core.RepeatMode.Reverse,
-            ),
-            label = "moon_halo_phase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0.6f) }
-    }
-
     Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
         val r = this.size.minDimension / 2f
         val center = this.center
 
-        val haloR = r * 1.6f
-        val haloAlpha = (if (c.isDark) 0.17f else 0.13f) * halo.value * (0.35f + 0.65f * fraction.value)
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFFF4EFE2).copy(alpha = haloAlpha), Color.Transparent),
-                center,
-                haloR,
-            ),
-            radius = haloR,
-            center = center,
-        )
-
+        // No halo around the disc: a glow reads as generated. The photographed Moon, its
+        // darkened limb and the true phase shadow are the whole picture.
         val disc = Path().apply { addOval(Rect(center, r)) }
         clipPath(disc) {
             drawImage(

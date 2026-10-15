@@ -46,28 +46,9 @@ import com.orbitara.astrology.theme.SystemDarkElevated
  * All existing loading UI is left untouched — these are additive.
  */
 
-/** Animated shimmer brush that sweeps left-to-right across the placeholder. */
+/** The placeholder fill: one flat tone. A sweeping shimmer read as generated. */
 @Composable
-private fun rememberShimmerBrush(): Brush {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val translate by transition.animateFloat(
-        initialValue = -2f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmer_translate"
-    )
-
-    // 400px sweep window, offset by the animated fraction.
-    val sweep = 400f
-    return Brush.linearGradient(
-        colors = listOf(GlassUltraThin, GlassThin, GlassUltraThin),
-        start = Offset(translate * sweep, 0f),
-        end = Offset((translate + 1f) * sweep, 0f)
-    )
-}
+private fun rememberShimmerBrush(): Brush = androidx.compose.ui.graphics.SolidColor(GlassThin)
 
 /**
  * A single shimmering block. Use for one line of text, an avatar, a thumbnail.

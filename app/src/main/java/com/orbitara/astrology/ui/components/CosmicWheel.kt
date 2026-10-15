@@ -257,21 +257,6 @@ fun CosmicWheel(
                 val planetOrbitRadius = size.width * 0.34f
                 val coreRadius = size.width * 0.18f
 
-                // ─── Background Glow ───
-                val sweepGlow = Brush.sweepGradient(
-                    colors = listOf(
-                        AccentBlue.copy(alpha = 0.05f),
-                        AccentPurple.copy(alpha = 0.1f),
-                        AccentBlue.copy(alpha = 0.05f)
-                    ),
-                    center = center
-                )
-                drawCircle(
-                    brush = sweepGlow,
-                    radius = outerRadius,
-                    center = center
-                )
-
                 // ─── 1. Outer Zodiac Boundary (Traditional Double Line) ───
                 drawCircle(
                     color = AccentIvory.copy(alpha = 0.8f),
@@ -425,13 +410,8 @@ fun CosmicWheel(
                         if (aspectColor != null) {
                             val startP = wheelPoint(center, coreRadius, p1.longitude, ascLongitude)
                             val endP = wheelPoint(center, coreRadius, p2.longitude, ascLongitude)
-                            val gradient = Brush.linearGradient(
-                                colors = listOf(aspectColor.copy(alpha = 0.1f), aspectColor.copy(alpha = 0.6f), aspectColor.copy(alpha = 0.1f)),
-                                start = startP,
-                                end = endP
-                            )
                             drawLine(
-                                brush = gradient,
+                                color = aspectColor.copy(alpha = 0.45f),
                                 start = startP,
                                 end = endP,
                                 strokeWidth = size.width * 0.0025f
@@ -501,20 +481,15 @@ fun CosmicWheel(
                     val planetColor = Color(getPlanetColor(planet.name))
 
                     val radius = if (isSelected) size.width * 0.022f else size.width * 0.016f
-                    val glowBrush = Brush.radialGradient(
-                        colors = listOf(
-                            (if (isSelected) AccentIvory else planetColor).copy(alpha = 0.9f),
-                            (if (isSelected) AccentIvory else planetColor).copy(alpha = 0.3f),
-                            Color.Transparent
-                        ),
-                        center = Offset(px, py),
-                        radius = radius * 2.5f
-                    )
-                    drawCircle(
-                        brush = glowBrush,
-                        radius = radius * 2.5f,
-                        center = Offset(px, py)
-                    )
+                    // A selected planet gets a ring, not a glow.
+                    if (isSelected) {
+                        drawCircle(
+                            color = AccentIvory.copy(alpha = 0.8f),
+                            radius = radius * 1.6f,
+                            center = Offset(px, py),
+                            style = Stroke(width = 1.2f)
+                        )
+                    }
                     drawCircle(
                         color = if (isSelected) AccentIvory else planetColor,
                         radius = radius * 0.6f,

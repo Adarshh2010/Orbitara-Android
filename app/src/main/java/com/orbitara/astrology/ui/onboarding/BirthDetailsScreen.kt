@@ -342,15 +342,7 @@ fun BirthDetailsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                OrbitaraTheme.colors.canvas.copy(alpha = 0.88f),
-                                OrbitaraTheme.colors.canvas,
-                            )
-                        )
-                    )
+                    .background(OrbitaraTheme.colors.canvas)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp),

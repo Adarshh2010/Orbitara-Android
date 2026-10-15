@@ -77,17 +77,6 @@ fun OrbitaraAstrolabeMark(
             val maxR = (this.size.minDimension / 2f) - 4.dp.toPx()
 
             // ── 1. Radiant Atmospheric Glow ──
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        AccentGold.copy(alpha = 0.35f * auraPulse),
-                        AccentPurple.copy(alpha = 0.15f * auraPulse),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = maxR * 1.25f
-                )
-            )
 
             // ── 2. Outer Meridian Ring with Celestial Ticks ──
             drawCircle(

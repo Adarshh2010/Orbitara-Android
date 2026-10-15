@@ -219,15 +219,7 @@ fun BirthTimeScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            bgCanvas.copy(alpha = 0.88f),
-                            bgCanvas,
-                        )
-                    )
-                )
+                .background(bgCanvas)
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {

@@ -75,7 +75,7 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  *
  * Set like the contents page of a printed almanac, not a menu: a serif title, the day's
  * question large in italic, the topics as an index of words with the chosen one underlined in
- * gold, and the questions numbered in the serif. No chips, no arrow rows.
+ * gold, and the questions as serif lines between hairlines. No chips, no numbers, no arrows.
  */
 @Composable
 fun DailyQuestionCard(
@@ -238,12 +238,6 @@ fun DailyQuestionCard(
                         verticalAlignment = Alignment.Top,
                     ) {
                         Text(
-                            text = "%02d".format(i + 1),
-                            style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 26.sp, fontFeatureSettings = "lnum, tnum"),
-                            color = c.gold,
-                            modifier = Modifier.width(36.dp),
-                        )
-                        Text(
                             text = question,
                             style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 26.sp),
                             color = c.ink,
@@ -257,7 +251,7 @@ fun DailyQuestionCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .pressable(role = Role.Button, onClick = { expanded = !open })
-                            .padding(start = 36.dp, top = 14.dp, bottom = 14.dp),
+                            .padding(top = 14.dp, bottom = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

@@ -89,14 +89,8 @@ fun CosmicBackground(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to PaywallTokens.GroundElevated,
-                        0.55f to PaywallTokens.Ground,
-                        1f to PaywallTokens.Ground,
-                    )
-                )
-                drawDriftingGlow(palette.glow, phase)
+                // Flat ground, no drifting bloom.
+                drawRect(color = PaywallTokens.Ground)
             }
     )
 }
@@ -115,20 +109,6 @@ private fun DrawScope.drawDriftingGlow(glow: Color, phase: Float) {
     )
     val radius = size.width * 1.05f
 
-    drawCircle(
-        brush = Brush.radialGradient(
-            // Four stops rather than two: a two-stop radial gradient has a visible edge
-            // where it meets the ground, which on a dark background reads as a grey disc.
-            0f to glow.copy(alpha = 0.55f),
-            0.35f to glow.copy(alpha = 0.26f),
-            0.7f to glow.copy(alpha = 0.07f),
-            1f to Color.Transparent,
-            center = centre,
-            radius = radius,
-        ),
-        radius = radius,
-        center = centre,
-    )
 }
 
 /**

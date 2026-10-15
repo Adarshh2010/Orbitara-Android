@@ -280,15 +280,7 @@ fun CosmicProfileBuildingScreen(
             Box(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                OrbitaraTheme.colors.canvas,
-                                OrbitaraTheme.colors.card,
-                                OrbitaraTheme.colors.canvas
-                            )
-                        )
-                    )
+                    .background(OrbitaraTheme.colors.canvas)
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
@@ -662,17 +654,6 @@ private fun LivingEngravedAstrolabe(
         val brassHairline = 0.9.dp.toPx()
 
         // ── Layer 0: Solar Atmospheric Aura ──
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    AccentGold.copy(alpha = 0.22f),
-                    Color(0xFF8B6C38).copy(alpha = 0.08f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = maxR * 1.05f * auraBreath
-            )
-        )
 
         // ── Layer 1: Concentric Brass Dials ──
         // Outermost boundary ring
@@ -786,17 +767,6 @@ private fun LivingEngravedAstrolabe(
         )
 
         // Starlight lens flare corona
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White,
-                    AccentGold.copy(alpha = 0.7f),
-                    Color.Transparent
-                ),
-                center = nodePos,
-                radius = 12.dp.toPx()
-            )
-        )
 
 
         // Solid golden core

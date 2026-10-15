@@ -1257,7 +1257,7 @@ private fun AskEmptyHero(
             color = a.inkSecondary,
         )
 
-        // The openers, set as a numbered index like Today's: serif questions, no box, no arrows.
+        // The openers, set like Today's: serif questions between hairlines, no box, no arrows.
         if (openers.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
             Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
@@ -1271,12 +1271,6 @@ private fun AskEmptyHero(
                         .padding(vertical = 16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Text(
-                        text = "%02d".format(i + 1),
-                        style = AskSerif.copy(fontSize = 16.sp, lineHeight = 26.sp, fontStyle = FontStyle.Italic, fontFeatureSettings = "lnum, tnum"),
-                        color = a.gold,
-                        modifier = Modifier.width(36.dp),
-                    )
                     Text(
                         text = question,
                         style = AskSerif.copy(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),

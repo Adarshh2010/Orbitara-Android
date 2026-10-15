@@ -194,15 +194,7 @@ fun ZodiacDetailSheet(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                OrbitaraTheme.colors.canvas.copy(alpha = 0.92f),
-                                OrbitaraTheme.colors.canvas,
-                            )
-                        )
-                    )
+                    .background(OrbitaraTheme.colors.canvas)
                     .padding(horizontal = 24.dp)
                     .padding(top = 14.dp, bottom = navBarBottom + 86.dp)
             ) {

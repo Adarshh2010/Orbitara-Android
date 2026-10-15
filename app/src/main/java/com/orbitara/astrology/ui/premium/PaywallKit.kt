@@ -165,11 +165,6 @@ fun PaywallOrrery(modifier: Modifier = Modifier, heightDp: Float = 220f) {
         positions.filter { it.third < 0f }.forEach { (o, p, _) -> drawPlanet(p, o.size, body, a, near = false) }
 
         val sunR = rx * 0.075f
-        drawCircle(
-            brush = Brush.radialGradient(listOf(gold.copy(alpha = 0.40f * a), Color.Transparent), center = Offset(cx, cy), radius = sunR * 4f),
-            radius = sunR * 4f,
-            center = Offset(cx, cy),
-        )
         drawCircle(color = gold.copy(alpha = a), radius = sunR, center = Offset(cx, cy))
 
         positions.filter { it.third >= 0f }.forEach { (o, p, _) -> drawPlanet(p, o.size, body, a, near = true) }
@@ -398,18 +393,6 @@ fun PaywallCtaButton(
     enabled: Boolean = true,
 ) {
     val c = rememberTodayColors()
-    val reduceMotion = LocalMotionPreferences.current.reduceMotion
-    val sweep = if (reduceMotion || loading || !enabled) {
-        remember { mutableFloatStateOf(-1f) }
-    } else {
-        rememberInfiniteTransition(label = "ctaSweep").animateFloat(
-            initialValue = -0.6f,
-            targetValue = 2.4f,
-            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-            label = "ctaSweepX",
-        )
-    }
-    val sheen = if (c.isDark) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -417,25 +400,7 @@ fun PaywallCtaButton(
             .pressable(enabled = !loading && enabled, haptic = null, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .clip(CircleShape)
-            .background(c.primaryFill)
-            .drawWithContent {
-                drawContent()
-                val x = sweep.value
-                if (x in -0.5f..1.5f) {
-                    val w = size.width
-                    rotate(18f, pivot = Offset(w * x, size.height / 2f)) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                listOf(Color.Transparent, sheen, Color.Transparent),
-                                startX = w * x - 60f,
-                                endX = w * x + 60f,
-                            ),
-                            topLeft = Offset(w * x - 60f, -size.height),
-                            size = Size(120f, size.height * 3f),
-                        )
-                    }
-                }
-            },
+            .background(c.primaryFill),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {

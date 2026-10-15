@@ -102,16 +102,6 @@ fun PremiumAuthScaffold(
     noticeMessage: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val transition = rememberInfiniteTransition(label = "auth_glow")
-    val glowAlpha by transition.animateFloat(
-        initialValue = 0.24f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "auth_glow_alpha",
-    )
 
     Box(
         modifier = modifier
@@ -119,24 +109,6 @@ fun PremiumAuthScaffold(
             .background(SystemDarkBackground)
     ) {
         StarfieldBackground()
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 34.dp)
-                .size(210.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            AccentBlue.copy(alpha = glowAlpha),
-                            AccentMint.copy(alpha = 0.12f),
-                            Color.Transparent,
-                        )
-                    )
-                )
-                .graphicsLayer { alpha = 0.55f }
-        )
 
         Column(
             modifier = Modifier

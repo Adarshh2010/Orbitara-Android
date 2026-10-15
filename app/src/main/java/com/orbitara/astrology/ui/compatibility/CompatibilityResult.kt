@@ -208,7 +208,7 @@ internal fun CompatibilityResultPane(
                 .fillMaxWidth()
                 .height(54.dp)
                 .clip(RoundedCornerShape(100.dp))
-                .background(Brush.horizontalGradient(listOf(love.rose, love.roseDeep)))
+                .background(love.rose)
                 .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
             contentAlignment = Alignment.Center,
         ) {
@@ -382,11 +382,7 @@ private fun HeartScore(
                 measure.getSegment(0f, length * progress.value, segment, true)
                 drawPath(
                     path = segment,
-                    brush = Brush.linearGradient(
-                        colors = listOf(love.rose, love.roseDeep),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height),
-                    ),
+                    color = love.rose,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
@@ -557,7 +553,7 @@ private fun SoftFacetBar(
                     .fillMaxWidth(fraction.coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(100.dp))
-                    .background(Brush.horizontalGradient(listOf(love.rose, love.roseDeep))),
+                    .background(love.rose),
             )
         }
     }

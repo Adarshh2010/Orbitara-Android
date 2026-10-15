@@ -447,18 +447,18 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit
                                 )
-                                // The text below the first page is the paid part: veiled, not shown.
+                                // The text below the first page is the paid part: covered by a flat
+                                // sheet of the report's paper from 40% down, a clean edge, no fade.
                                 if (index > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    0.25f to Color.Transparent,
-                                                    0.55f to Color(reportStock.paper).copy(alpha = 0.96f),
-                                                )
-                                            )
-                                    )
+                                    Column(Modifier.fillMaxSize()) {
+                                        Spacer(Modifier.weight(0.4f))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(0.6f)
+                                                .background(Color(reportStock.paper).copy(alpha = 0.97f)),
+                                        )
+                                    }
                                 }
                                 if (last && reportPages != null) {
                                     Text(

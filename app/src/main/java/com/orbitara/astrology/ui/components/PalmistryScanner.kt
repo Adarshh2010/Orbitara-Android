@@ -1165,10 +1165,6 @@ private fun ScanningContent(bitmap: Bitmap?) {
                 }
                 if (!reduceMotion) {
                     val y = size.height * (0.06f + 0.88f * sweep)
-                    drawRect(
-                        Brush.verticalGradient(listOf(Color.Transparent, gold.copy(alpha = 0.32f), Color.Transparent), startY = y - 60.dp.toPx(), endY = y + 6.dp.toPx()),
-                        topLeft = Offset(0f, y - 60.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 66.dp.toPx()),
-                    )
                     drawLine(gold, Offset(inset, y), Offset(size.width - inset, y), 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }

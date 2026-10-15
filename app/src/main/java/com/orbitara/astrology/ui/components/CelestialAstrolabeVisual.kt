@@ -102,19 +102,6 @@ fun CelestialAstrolabeVisual(
             val outerRadius = w * 0.44f
 
             // ── 1. Soft Ambient Radial Glow ──
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        goldPrimary.copy(alpha = 0.16f * pulseAlpha),
-                        goldPrimary.copy(alpha = 0.04f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = outerRadius * 1.15f
-                ),
-                radius = outerRadius * 1.15f,
-                center = center
-            )
 
             // ── 2. Outer Astrolabe Rim with Degree Ticks ──
             drawCircle(
@@ -212,19 +199,6 @@ fun CelestialAstrolabeVisual(
             drawCardinalDiamond(center = Offset(center.x + outerRadius * 0.86f, center.y), size = 3.5.dp.toPx(), color = goldPrimary)
 
             // ── 7. Center Zenith Star (Radiant Core) ──
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        goldPrimary.copy(alpha = 0.85f),
-                        goldPrimary.copy(alpha = 0.2f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = 8.dp.toPx() * pulseAlpha
-                ),
-                radius = 8.dp.toPx() * pulseAlpha,
-                center = center
-            )
             drawCircle(
                 color = starlightColor,
                 radius = 2.dp.toPx(),
@@ -388,19 +362,6 @@ fun CelestialCityBeaconVisual(
             }
 
             // 4. Glowing beacon core pinpoint
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentGoldLight.copy(alpha = 0.9f * coreGlowAlpha),
-                        goldColor.copy(alpha = 0.4f * coreGlowAlpha),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = 5.dp.toPx()
-                ),
-                radius = 5.dp.toPx(),
-                center = center
-            )
             // Tiny diamond starlight node
             drawCardinalDiamond(
                 center = center,
@@ -463,18 +424,6 @@ fun CelestialAvatarHaloVisual(
             val ringRadius = (w.coerceAtMost(h) / 2f) - 3.dp.toPx()
 
             // 1. Soft breathing radial aura
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        goldColor.copy(alpha = 0.18f * haloPulse),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = ringRadius * 1.15f
-                ),
-                radius = ringRadius * 1.15f,
-                center = center
-            )
 
             // 2. Rotating orbital hairline ring
             rotate(orbitAngle, pivot = center) {

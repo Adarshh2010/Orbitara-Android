@@ -94,19 +94,6 @@ fun LivingCosmicAura(
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension / 2f
 
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        primaryColor.copy(alpha = 0.28f),
-                        secondaryColor.copy(alpha = 0.12f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = radius
-                ),
-                center = center,
-                radius = radius
-            )
         }
     }
 }

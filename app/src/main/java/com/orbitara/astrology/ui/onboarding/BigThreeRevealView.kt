@@ -314,19 +314,6 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
         val radius = (size.minDimension / 2f) * 0.42f * pulse
 
         // Outer starlight aura
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFE5C378).copy(alpha = 0.25f),
-                    Color(0xFFE5C378).copy(alpha = 0.05f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = radius * 2.3f
-            ),
-            center = center,
-            radius = radius * 2.3f
-        )
 
         // Concentric sun rays
         rotate(rotation, pivot = center) {
@@ -352,17 +339,9 @@ private fun CanvasSunVisual(modifier: Modifier = Modifier) {
             }
         }
 
-        // Inner solid radiant orb
+        // The Sun: one flat gold disc.
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFF7E6),
-                    Color(0xFFF3C258),
-                    Color(0xFFC88C22)
-                ),
-                center = center - Offset(radius * 0.2f, radius * 0.2f),
-                radius = radius
-            ),
+            color = Color(0xFFF3C258),
             center = center,
             radius = radius
         )
@@ -397,19 +376,6 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = (size.minDimension / 2f) * 0.72f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        (if (isDark) Color(0xFFD6E3F8) else Color(0xFFD49E35)).copy(alpha = 0.32f),
-                        (if (isDark) Color(0xFF8CAECC) else Color(0xFFC88C22)).copy(alpha = 0.08f),
-                        Color.Transparent
-                    ),
-                    center = center,
-                    radius = radius * 1.35f
-                ),
-                center = center,
-                radius = radius * 1.35f
-            )
         }
 
         // ── 2. Photographic Moon with Real Lunar Shadow/Darkness Sweep ──
@@ -428,14 +394,7 @@ private fun RealMoonAnimatedVisual(modifier: Modifier = Modifier) {
                     val center = Offset(size.width / 2f, size.height / 2f)
 
                     // Velvety nocturnal earthshine for the unlit portion of the moon
-                    val earthshine = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF161524),
-                            Color(0xFF090812)
-                        ),
-                        center = Offset(center.x - radius * 0.35f, center.y - radius * 0.35f),
-                        radius = radius * 1.5f,
-                    )
+                    val earthshine = androidx.compose.ui.graphics.SolidColor(Color(0xFF100F1B))
 
                     val vignette = Brush.radialGradient(
                         colors = listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.55f)),
@@ -516,33 +475,9 @@ private fun RealRisingAnimatedVisual(modifier: Modifier = Modifier) {
         val center = Offset(size.width / 2f, size.height * 0.58f)
         val radius = (size.minDimension / 2f) * 0.65f
 
-        // Radiant dawn sunrise corona glow
+        // Rising Sun disc peeking over horizon: flat.
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFB347).copy(alpha = 0.45f * glow),
-                    Color(0xFFE5A96E).copy(alpha = 0.20f),
-                    Color(0xFFC88C22).copy(alpha = 0.05f),
-                    Color.Transparent
-                ),
-                center = center + Offset(0f, riseY.dp.toPx()),
-                radius = radius * 1.8f
-            ),
-            center = center + Offset(0f, riseY.dp.toPx()),
-            radius = radius * 1.8f
-        )
-
-        // Rising Sun disc peeking over horizon
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFF9E6),
-                    Color(0xFFFFD56B),
-                    Color(0xFFE5A96E)
-                ),
-                center = center + Offset(0f, riseY.dp.toPx() - radius * 0.18f),
-                radius = radius * 0.38f
-            ),
+            color = Color(0xFFFFD56B),
             center = center + Offset(0f, riseY.dp.toPx() - radius * 0.18f),
             radius = radius * 0.38f
         )

@@ -109,33 +109,8 @@ fun Modifier.celestialBreathingBorder(
     highlightColor: Color = Color.White,
     durationMs: Int = 6000
 ): Modifier = this.composed {
-    val motionPolicy = LocalMotionPolicy.current
-    if (motionPolicy.reduceMotion) {
-        return@composed this.border(0.5.dp, baseColor, shape)
-    }
-
-    val transition = rememberInfiniteTransition(label = "celestial_border")
-    val sweepProgress by transition.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMs, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "border_sweep"
-    )
-
-    val brush = Brush.linearGradient(
-        colors = listOf(
-            baseColor,
-            highlightColor.copy(alpha = 0.35f),
-            baseColor
-        ),
-        start = Offset(100f * (sweepProgress - 0.35f), 0f),
-        end = Offset(100f * (sweepProgress + 0.35f), 200f)
-    )
-
-    this.border(0.75.dp, brush, shape)
+    // A still hairline: no light running round the edge.
+    this.border(0.75.dp, baseColor, shape)
 }
 
 /**
@@ -182,11 +157,6 @@ fun SubtleCelestialHalo(
             }
             .clip(CircleShape)
             .drawWithContent {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(haloColor.copy(alpha = 0.4f), Color.Transparent)
-                    )
-                )
             }
     )
 }

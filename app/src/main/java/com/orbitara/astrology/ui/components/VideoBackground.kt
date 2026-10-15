@@ -46,15 +46,7 @@ fun VideoBackground(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        colors = listOf(
-                            SystemDarkBackground,
-                            Color(0xFF0C0A14),
-                            SystemDarkBackground
-                        )
-                    )
-                )
+                .background(SystemDarkBackground)
         ) {
             Box(
                 modifier = Modifier

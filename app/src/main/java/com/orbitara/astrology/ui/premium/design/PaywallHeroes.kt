@@ -474,16 +474,6 @@ private fun DrawScope.drawIdentityDisc(
     if (progress <= 0f || radius <= 0f) return
 
     drawCircle(
-        brush = Brush.radialGradient(
-            0f to accent.copy(alpha = 0.20f * progress),
-            1f to Color.Transparent,
-            center = centre,
-            radius = radius,
-        ),
-        radius = radius,
-        center = centre,
-    )
-    drawCircle(
         color = accent.copy(alpha = 0.55f * progress),
         radius = radius,
         center = centre,

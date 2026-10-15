@@ -378,16 +378,7 @@ fun SelfRatingScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            bg.copy(alpha = 0.85f),
-                            bg,
-                            bg
-                        )
-                    )
-                )
+                .background(bg)
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 12.dp)
         ) {

@@ -1636,17 +1636,10 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
                     strokeWidth = 0.8.dp.toPx(),
                 )
             }
-            // One bright arc travelling the outer ring: the only moving part, and it reads as
-            // work in progress without implying a fraction complete.
+            // One short gold arc travelling the outer ring: the only moving part, and it reads
+            // as work in progress without implying a fraction complete. Solid, no fade.
             drawArc(
-                brush = Brush.sweepGradient(
-                    listOf(
-                        Color.Transparent,
-                        Color.Transparent,
-                        castGold.copy(alpha = 0.85f),
-                    ),
-                    center = centre,
-                ),
+                color = castGold.copy(alpha = 0.85f),
                 startAngle = sweep,
                 sweepAngle = 84f,
                 useCenter = false,

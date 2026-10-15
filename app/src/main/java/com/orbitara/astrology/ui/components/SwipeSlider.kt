@@ -72,18 +72,6 @@ fun SwipeToUnlockSlider(
 
     val maxDragPx = (trackWidthPx - thumbSizePx - (paddingPx * 2)).coerceAtLeast(0f)
 
-    // Continuous starlight shimmer animation across text (classic iOS light beam sweep)
-    val infiniteTransition = rememberInfiniteTransition(label = "ios_slider_shimmer")
-    val shimmerPhase by infiniteTransition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmer"
-    )
-
     val progress = if (maxDragPx > 0f) (dragOffset.value / maxDragPx).coerceIn(0f, 1f) else 0f
     val isNearEnd = progress >= 0.80f || isCompleted
 
@@ -168,23 +156,9 @@ fun SwipeToUnlockSlider(
             ),
         contentAlignment = Alignment.CenterStart
     ) {
-        // Dynamic Glowing Fill Track Behind Thumb (Soft light trail)
+        // The track behind the thumb fills with one flat gold tint as it moves.
         if (dragOffset.value > 0f) {
-            val fillBrush = if (isDark) {
-                Brush.horizontalGradient(
-                    listOf(
-                        AccentGold.copy(alpha = 0.28f),
-                        AccentGold.copy(alpha = 0.08f)
-                    )
-                )
-            } else {
-                Brush.horizontalGradient(
-                    listOf(
-                        AccentGold.copy(alpha = 0.22f),
-                        AccentGold.copy(alpha = 0.04f)
-                    )
-                )
-            }
+            val fillBrush = androidx.compose.ui.graphics.SolidColor(AccentGold.copy(alpha = if (isDark) 0.18f else 0.14f))
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
@@ -232,22 +206,9 @@ fun SwipeToUnlockSlider(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            val shimmerBrush = Brush.horizontalGradient(
-                colors = if (isDark) {
-                    listOf(
-                        Color(0x85FFFFFF).copy(alpha = 0.55f * textAlpha),
-                        Color.White.copy(alpha = 1.0f * textAlpha),
-                        Color(0x85FFFFFF).copy(alpha = 0.55f * textAlpha),
-                    )
-                } else {
-                    listOf(
-                        Color(0xFF5A4C3A).copy(alpha = 0.70f * textAlpha),
-                        Color(0xFF140D04).copy(alpha = 1.0f * textAlpha),
-                        Color(0xFF5A4C3A).copy(alpha = 0.70f * textAlpha),
-                    )
-                },
-                startX = trackWidthPx * (shimmerPhase - 0.30f),
-                endX = trackWidthPx * (shimmerPhase + 0.30f)
+            // The label in one flat ink: no shine travelling across it.
+            val shimmerBrush = androidx.compose.ui.graphics.SolidColor(
+                if (isDark) Color.White.copy(alpha = 0.85f * textAlpha) else Color(0xFF140D04).copy(alpha = 0.9f * textAlpha),
             )
 
             Text(

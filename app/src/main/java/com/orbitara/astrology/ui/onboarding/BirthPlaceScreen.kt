@@ -570,15 +570,7 @@ fun BirthPlaceScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            if (isDark) Color(0xFF080808).copy(alpha = 0.92f) else Color(0xFFFAF7F2).copy(alpha = 0.88f),
-                            if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2),
-                        )
-                    )
-                )
+                .background(if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2))
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
@@ -742,15 +734,7 @@ private fun SelectedPlaceCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.12f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.25f)
-                                )
-                            )
-                        )
+                        .background(Color.Black.copy(alpha = 0.12f))
                 )
             }
 

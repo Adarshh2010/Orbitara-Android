@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import com.orbitara.astrology.theme.AccentBlue
 import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.AccentPurple
-import com.orbitara.astrology.theme.GradientDarkBottom
 import com.orbitara.astrology.theme.GradientDarkTop
 import com.orbitara.astrology.theme.StardustGold
 import com.orbitara.astrology.utils.DeviceCapabilityTier
@@ -147,24 +146,8 @@ fun CelestialOrbitSystem(
                 // circles at this radius would band visibly. Everything small enough for the
                 // banding to be invisible is drawn as stacked circles below, with no
                 // allocation at all.
-                val groundBrush = Brush.verticalGradient(
-                    0f to GradientDarkTop,
-                    1f to GradientDarkBottom,
-                )
-
-                val coreRadius = size.minDimension * 0.62f
-                val coreCentre = Offset(size.width * 0.5f, size.height * 0.30f)
-                val coreGlow = Brush.radialGradient(
-                    // Four stops. A two-stop radial gradient meets the ground at a visible
-                    // edge, which on a near-black background reads as a grey disc rather
-                    // than as light.
-                    0f to AccentPurple.copy(alpha = 0.16f),
-                    0.4f to AccentPurple.copy(alpha = 0.07f),
-                    0.72f to AccentBlue.copy(alpha = 0.03f),
-                    1f to Color.Transparent,
-                    center = coreCentre,
-                    radius = coreRadius,
-                )
+                // Flat ground and no glowing core: the stars and orbits carry the page.
+                val ground = GradientDarkTop
 
                 val orbitCentre = Offset(size.width * 0.5f, size.height * 0.34f)
                 val orbitUnit = size.minDimension
@@ -185,8 +168,7 @@ fun CelestialOrbitSystem(
                     val a = intensity.coerceIn(0f, 1f)
                     if (a <= 0f) return@onDrawBehind
 
-                    if (showGround) drawRect(brush = groundBrush)
-                    drawRect(brush = coreGlow, alpha = a)
+                    if (showGround) drawRect(color = ground)
 
                     // Parallax. The star layer lags the content, the orbit layer lags it
                     // further — depth cues, in the only order that reads correctly: things

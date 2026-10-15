@@ -126,16 +126,6 @@ fun CinematicContinueButton(
             )
             .clip(shape)
             .background(baseFillColor)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = highlightAlpha),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = 70f,
-                )
-            )
             .semantics { role = Role.Button }
             .clickable(
                 enabled = enabled && !isTransitioning,

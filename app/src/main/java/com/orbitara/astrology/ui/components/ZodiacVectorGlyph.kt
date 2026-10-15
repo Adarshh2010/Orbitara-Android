@@ -74,13 +74,6 @@ fun ZodiacVectorGlyph(
             val strokePx = strokeWidth.toPx()
 
             if (showGlow) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowColor, Color.Transparent),
-                        center = Offset(w / 2f, h / 2f),
-                        radius = w * 0.75f
-                    )
-                )
             }
 
             val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)

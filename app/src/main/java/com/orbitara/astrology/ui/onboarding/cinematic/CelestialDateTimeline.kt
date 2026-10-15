@@ -137,15 +137,7 @@ fun CelestialDateTimeline(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isDark) {
-                        listOf(Color(0xFF161826), Color(0xFF0F1019))
-                    } else {
-                        listOf(palette.cardElevated, palette.cardInset)
-                    }
-                )
-            )
+            .background(if (isDark) Color(0xFF131420) else palette.cardElevated)
             .border(
                 width = 1.dp,
                 color = AccentGold.copy(alpha = borderGlow),

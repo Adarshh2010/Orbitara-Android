@@ -228,23 +228,6 @@ private fun KundaliSquare(
             val centerOffset = Offset(originX + side * 0.5f, originY + side * 0.5f)
 
             // ── 1. Sacred Central Brahma Sthana Amber Radiant Glow ──
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (isDark) listOf(
-                        AccentGold.copy(alpha = 0.16f),
-                        AccentGold.copy(alpha = 0.05f),
-                        Color.Transparent
-                    ) else listOf(
-                        Color(0xFF9A7B38).copy(alpha = 0.14f),
-                        Color(0xFF9A7B38).copy(alpha = 0.04f),
-                        Color.Transparent
-                    ),
-                    center = centerOffset,
-                    radius = side * 0.46f
-                ),
-                center = centerOffset,
-                radius = side * 0.46f
-            )
 
             // ── 2. Lagna (House 1 / Ascendant) Royal Aura ──
             if (ascendantRashi != null) {
@@ -258,20 +241,10 @@ private fun KundaliSquare(
                     }
                     close()
                 }
-                // Ambient luminous fill radiating downward
+                // A flat tint marks the first house.
                 drawPath(
                     path = lagna,
-                    brush = Brush.verticalGradient(
-                        colors = if (isDark) listOf(
-                            AccentBlue.copy(alpha = 0.24f),
-                            AccentBlue.copy(alpha = 0.08f)
-                        ) else listOf(
-                            Color(0xFF38567A).copy(alpha = 0.16f),
-                            Color(0xFF38567A).copy(alpha = 0.04f)
-                        ),
-                        startY = originY,
-                        endY = originY + side * 0.5f
-                    )
+                    color = if (isDark) AccentBlue.copy(alpha = 0.14f) else Color(0xFF38567A).copy(alpha = 0.09f),
                 )
                 // Luminous subtle Lagna contour
                 drawPath(
@@ -295,17 +268,7 @@ private fun KundaliSquare(
                 }
                 drawPath(
                     path = selectedPoly,
-                    brush = Brush.radialGradient(
-                        colors = if (isDark) listOf(
-                            AccentGold.copy(alpha = 0.35f),
-                            AccentGold.copy(alpha = 0.14f)
-                        ) else listOf(
-                            Color(0xFF8C6826).copy(alpha = 0.22f),
-                            Color(0xFF8C6826).copy(alpha = 0.07f)
-                        ),
-                        center = centerOffset,
-                        radius = side * 0.5f
-                    )
+                    color = if (isDark) AccentGold.copy(alpha = 0.20f) else Color(0xFF8C6826).copy(alpha = 0.13f),
                 )
                 drawPath(
                     path = selectedPoly,

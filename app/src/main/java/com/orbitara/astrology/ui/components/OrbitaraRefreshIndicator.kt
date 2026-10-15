@@ -217,12 +217,7 @@ fun OrbitaraRefreshIndicator(
             .background(SystemDarkElevated.copy(alpha = 0.94f))
             .border(
                 width = 0.75.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        AccentGold.copy(alpha = 0.55f * currentAlpha),
-                        SeparatorColor.copy(alpha = 0.30f * currentAlpha)
-                    )
-                ),
+                color = AccentGold.copy(alpha = 0.45f * currentAlpha),
                 shape = CircleShape
             )
             .padding(7.dp)

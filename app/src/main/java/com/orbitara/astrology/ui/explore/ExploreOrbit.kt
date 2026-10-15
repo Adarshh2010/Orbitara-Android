@@ -432,10 +432,9 @@ internal object FeaturePlates {
     val journal = R.drawable.engraving_pegasus to R.drawable.engraving_pegasus_ink
 }
 
-/** One Explore group: a name, one line on what it is for, and its features. */
+/** One Explore group: a name and its features. The name stands alone, no line under it. */
 internal data class ExploreGroup(
     val title: String,
-    val line: String,
     val features: List<ExploreFeature>,
     /** Wellness moves at a slower, breathing tempo than the astrology groups. */
     val wellness: Boolean = false,
@@ -447,18 +446,11 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
     Column {
         Text(
             text = group.title,
-            style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp),
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = group.line,
-            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-            color = c.inkMuted,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         FeatureGrid(group.features, breathe = group.wellness)
     }
 }

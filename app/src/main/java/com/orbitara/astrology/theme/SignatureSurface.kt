@@ -89,17 +89,11 @@ fun Modifier.orbitaraGround(
     val isDark = OrbitaraTheme.colors.isDark
     val effectiveBase = base ?: currentCanvas
 
+    // Flat: the darkened-edge vignette read as a filter over the page, so [vignette] is no
+    // longer drawn. The parameter stays for the call sites.
     drawWithCache {
-        val vignetteColor = if (isDark) Color.Black else Color(0xFF8C857B)
-        val edge = Brush.radialGradient(
-            colors = listOf(Color.Transparent, vignetteColor.copy(alpha = if (isDark) vignette else vignette * 0.35f)),
-            center = Offset(size.width / 2f, size.height / 2f),
-            radius = max(size.width, size.height) * 0.72f,
-        )
-
         onDrawBehind {
             drawRect(color = effectiveBase)
-            if (vignette > 0f) drawRect(brush = edge)
         }
     }
 }

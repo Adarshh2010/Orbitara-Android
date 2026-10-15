@@ -177,15 +177,7 @@ fun DailyRitualScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            OrbitaraTheme.colors.canvas.copy(alpha = 0.9f),
-                            OrbitaraTheme.colors.canvas,
-                        )
-                    )
-                )
+                .background(OrbitaraTheme.colors.canvas)
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

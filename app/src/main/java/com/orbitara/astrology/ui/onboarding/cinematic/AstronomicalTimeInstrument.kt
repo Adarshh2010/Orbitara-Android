@@ -326,26 +326,10 @@ fun AstronomicalTimeInstrument(
                 modifier = Modifier
                     .size(260.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = if (isDark) {
-                                listOf(Color(0xFF191C2C), Color(0xFF0D0E17))
-                            } else {
-                                listOf(palette.cardElevated, palette.cardInset)
-                            },
-                        )
-                    )
+                    .background(if (isDark) Color(0xFF14151F) else palette.cardElevated)
                     .border(
                         width = 1.2.dp,
-                        brush = Brush.sweepGradient(
-                            listOf(
-                                AccentGold.copy(alpha = 0.6f),
-                                SeparatorColor,
-                                AccentGold.copy(alpha = 0.2f),
-                                SeparatorColor,
-                                AccentGold.copy(alpha = 0.6f),
-                            )
-                        ),
+                        color = AccentGold.copy(alpha = 0.45f),
                         shape = CircleShape,
                     )
                     .semantics {
@@ -505,28 +489,10 @@ fun AstronomicalTimeInstrument(
                     // ── Celestial Marker: Sun or Moon ──
                     if (isDaytime) {
                         // Golden Sun Marker
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(AccentGold, AccentGold.copy(alpha = 0.25f), Color.Transparent),
-                                center = tip,
-                                radius = 18.dp.toPx(),
-                            ),
-                            radius = 18.dp.toPx(),
-                            center = tip,
-                        )
                         drawCircle(color = AccentGold, radius = 5.dp.toPx(), center = tip)
                         drawCircle(color = Color.White, radius = 2.dp.toPx(), center = tip)
                     } else {
                         // Nocturnal Moon Marker
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(AccentIvory, AccentBlue.copy(alpha = 0.3f), Color.Transparent),
-                                center = tip,
-                                radius = 16.dp.toPx(),
-                            ),
-                            radius = 16.dp.toPx(),
-                            center = tip,
-                        )
                         drawCircle(color = AccentIvory, radius = 4.5.dp.toPx(), center = tip)
                         // Crescent shadow
                         drawCircle(

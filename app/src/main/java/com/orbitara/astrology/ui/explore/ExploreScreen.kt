@@ -277,7 +277,6 @@ fun ExploreScreen(
             val groups = listOf(
                 ExploreGroup(
                     title = "Your chart",
-                    line = "What the sky looked like when you were born, and what the year ahead holds.",
                     features = listOfNotNull(
                         ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                         if (forecast2027On) ExploreFeature(
@@ -288,7 +287,6 @@ fun ExploreScreen(
                 ),
                 ExploreGroup(
                     title = "Love and connection",
-                    line = "How you fit with the people who matter to you.",
                     features = listOfNotNull(
                         if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
                         intimacyTool,
@@ -296,7 +294,6 @@ fun ExploreScreen(
                 ),
                 ExploreGroup(
                     title = "Readings",
-                    line = "Cards, palms and numbers, for when you want a different angle.",
                     features = listOfNotNull(
                         if (tarotOn) ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
                         if (palmistryOn) ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
@@ -311,7 +308,6 @@ fun ExploreScreen(
                 ),
                 ExploreGroup(
                     title = "Orbitara Wellness",
-                    line = "Quiet places to rest your mind. No charts, no predictions.",
                     wellness = true,
                     features = listOfNotNull(
                         if (orbaOn) ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,

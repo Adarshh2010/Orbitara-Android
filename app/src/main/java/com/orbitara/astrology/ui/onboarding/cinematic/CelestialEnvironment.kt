@@ -122,11 +122,9 @@ fun CelestialEnvironment(
 
         drawRect(canvas)
         drawMoon(isDark, canvas, ink, skyP, camX)
-        drawDepth(isDark, blue, journeyP)
         drawStars(stars, isDark, ink, gold, camX, camY, d, t.roll, t.pitch, ambient)
         drawConstellation(isDark, ink, gold, skyP, camX, camY, t.roll, t.pitch)
         drawOrbitAndPlanet(isDark, gold, j, journeyP, travel, imp)
-        drawGroundVignette(isDark, canvas)
     }
 }
 
@@ -179,14 +177,6 @@ private val CONSTELLATION_SEGMENTS = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 4, 4 to
  * One still, barely-there gradient for depth — the sky is darker overhead than at the horizon.
  * Replaces two drifting coloured blobs (the "aurora" look nearly every generated app ships with).
  */
-private fun DrawScope.drawDepth(isDark: Boolean, blue: Color, p: Float) {
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, blue.copy(alpha = if (isDark) 0.05f + 0.02f * p else 0.03f)),
-        ),
-    )
-}
-
 @Suppress("unused")
 private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: Float, d: Float, roll: Float, pitch: Float) {
     val w = size.width
@@ -198,30 +188,12 @@ private fun DrawScope.drawNebula(isDark: Boolean, gold: Color, blue: Color, p: F
         h * (0.20f + 0.12f * p) + pitch * 10f * density
     )
     val warmRadius = w * 0.9f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(gold.copy(alpha = if (isDark) 0.10f else 0.15f), Color.Transparent),
-            center = warmCenter,
-            radius = warmRadius,
-        ),
-        radius = warmRadius,
-        center = warmCenter,
-    )
 
     val coolCenter = Offset(
         w * (0.10f + 0.26f * p) + roll * 10f * density,
         h * (0.80f - 0.20f * p) - sway * h * 0.015f + pitch * 8f * density
     )
     val coolRadius = w * 0.95f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(blue.copy(alpha = if (isDark) 0.09f else 0.06f), Color.Transparent),
-            center = coolCenter,
-            radius = coolRadius,
-        ),
-        radius = coolRadius,
-        center = coolCenter,
-    )
 }
 
 private fun DrawScope.drawStars(
@@ -367,37 +339,7 @@ private fun DrawScope.drawOrbitAndPlanet(
     val r = w * 0.04f * depthScale
     // Small and quiet; on Continue the orbit and planet brighten slightly — no burst.
     val glowR = r * 2.2f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                gold.copy(alpha = (if (isDark) 0.12f else 0.08f) + 0.10f * pulse),
-                Color.Transparent,
-            ),
-            center = pos,
-            radius = glowR,
-        ),
-        radius = glowR,
-        center = pos,
-    )
-    val light = Offset(pos.x - r * 0.38f, pos.y - r * 0.38f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(lerp(gold, Color.White, 0.5f), gold, lerp(gold, Color.Black, 0.45f)),
-            center = light,
-            radius = r * 1.5f,
-        ),
-        radius = r,
-        center = pos,
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (isDark) 0.5f else 0.28f)),
-            center = light,
-            radius = r * 1.7f,
-        ),
-        radius = r,
-        center = pos,
-    )
+    drawCircle(color = gold, radius = r, center = pos)
     rotate(-18f, pivot = pos) {
         drawOval(
             color = gold.copy(alpha = if (isDark) 0.5f else 0.6f),
@@ -435,12 +377,3 @@ private fun DrawScope.drawPulse(gold: Color, pulse: Float) {
 }
 
 /** Keeps the lower half calm so inputs and the CTA always read cleanly over the sky. */
-private fun DrawScope.drawGroundVignette(isDark: Boolean, canvas: Color) {
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.Transparent, canvas.copy(alpha = if (isDark) 0.6f else 0.45f)),
-            startY = size.height * 0.5f,
-            endY = size.height,
-        ),
-    )
-}
