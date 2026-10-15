@@ -213,10 +213,10 @@ private fun PlanetsDecodedList(chartData: NatalChartData?) {
 private fun AnglesDecodedList(chartData: NatalChartData?) {
     val items = remember {
         listOf(
-            DecodedItem("AC", "Ascendant (Rising / AC)", "The lens through which you meet reality and the energetic aura people first perceive when you enter a room.", ""),
-            DecodedItem("MC", "Midheaven (MC)", "Your public reputation, legacy, career calling, and the contribution you are destined to offer the world.", ""),
-            DecodedItem("DC", "Descendant (DC)", "Your relationship mirror. It shows the qualities you seek and attract in committed one-on-one partnerships.", ""),
-            DecodedItem("IC", "Imum Coeli (IC)", "Your emotional foundation, private sanctuary, ancestral roots, and what restores you in quiet solitude.", "")
+            DecodedItem("AC", "Ascendant (Rising / AC)", "How you come across: the first impression you make when you walk into a room.", ""),
+            DecodedItem("MC", "Midheaven (MC)", "Your public life: your career, your reputation and what you are known for.", ""),
+            DecodedItem("DC", "Descendant (DC)", "Who you are drawn to, and how you are in a committed partnership.", ""),
+            DecodedItem("IC", "Imum Coeli (IC)", "Home, family, where you come from and what restores you.", "")
         )
     }
 

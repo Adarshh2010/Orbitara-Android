@@ -591,7 +591,7 @@ fun OrbitaraEmptyState(
  */
 @Composable
 fun OrbitaraErrorState(
-    message: String = "Unable to connect to celestial telemetry.",
+    message: String = "Couldn't connect. Check your internet and try again.",
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {

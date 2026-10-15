@@ -1651,36 +1651,16 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
 
         Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
 
-        steps.forEachIndexed { index, (_, label) ->
-            val done = index < currentIndex
-            val active = index == currentIndex
-            Row(
-                modifier = Modifier.padding(vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                done -> pGold.copy(alpha = 0.55f)
-                                active -> pGold
-                                else -> LabelQuaternary
-                            }
-                        )
-                )
-                Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = when {
-                        active -> pInk
-                        done -> pInk2
-                        else -> pInk3
-                    },
-                )
-            }
+        // The step it is really on, as one quiet line: no checklist, no bullets.
+        androidx.compose.animation.AnimatedContent(
+            targetState = steps[currentIndex].second,
+            label = "chart_step",
+        ) { label ->
+            Text(
+                text = "$label…",
+                style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                color = pInk2,
+            )
         }
     }
 }

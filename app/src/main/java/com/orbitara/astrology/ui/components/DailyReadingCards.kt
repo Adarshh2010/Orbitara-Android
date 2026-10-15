@@ -74,7 +74,7 @@ fun readingSections(result: DailyHoroscopeResult): List<ReadingSection> = listOf
     ReadingSection("Do this today", result.todo, AccentMint).takeIf { result.todo.isNotBlank() },
     // Horoscope metadata — mood, focus, lucky color/number. Shown as a compact summary
     // so the daily reading feels complete rather than just 2-3 cards.
-    buildHoroscopeMeta(result)?.let { ReadingSection("Today's energy", it, AccentIndigo) },
+    buildHoroscopeMeta(result)?.let { ReadingSection("Today's mood", it, AccentIndigo) },
 )
 
 /**

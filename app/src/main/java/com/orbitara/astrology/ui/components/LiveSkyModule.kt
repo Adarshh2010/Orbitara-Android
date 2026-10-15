@@ -248,7 +248,7 @@ fun LiveSkyPlanetRow(
         Text(
             text = when (sky.source) {
                 LiveSkyState.Source.ON_DEVICE ->
-                    "Live sky \u00B7 Real-time celestial alignment"
+                    "Live sky \u00B7 Worked out on your phone, just now"
                 LiveSkyState.Source.EPHEMERIS_SERVICE ->
                     "Live sky \u00B7 Calculated now"
             },

@@ -509,7 +509,7 @@ internal fun thinkingSteps(question: String, hasChart: Boolean): List<String> {
         has("baby", "child", "kids", "pregnan", "bachcha") ->
             listOf("Checking your 5th house and Jupiter", "Reading this season's transits")
         has("health", "sleep", "tired", "stress", "anxiety", "burnout", "body", "weight") ->
-            listOf("Reading your 6th house of routines", "Checking your Moon for your energy levels")
+            listOf("Reading your 6th house of routines", "Checking your Moon for how you have been feeling")
         has("feel", "sad", "lonely", "lost", "angry", "upset", "cry", "overthink", "why do i", "why am i", "mood", "happy", "dil ") ->
             listOf("Reading your Moon sign", "Checking where the Moon is tonight")
         has("friend", "people", "social", "trust") ->

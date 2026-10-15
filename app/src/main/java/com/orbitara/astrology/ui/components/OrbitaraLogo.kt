@@ -275,7 +275,7 @@ fun OrbitaraBrandHeader(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "NAVIGATE YOUR COSMIC PATH",
+                text = "ASTROLOGY, MADE PERSONAL",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 letterSpacing = 2.sp,
