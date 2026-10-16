@@ -152,7 +152,7 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
   const opts = options && typeof options === 'object' ? options : {};
   const temperature = Number.isFinite(opts.temperature) ? opts.temperature : 0.7;
   const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 45_000;
-  const openrouterKey = process.env.OPENROUTER_API_KEY;
+  const openrouterKey = require('../envSecret').envSecret('OPENROUTER_API_KEY');
   if (!openrouterKey) throw new Error('OpenRouter API Key missing');
 
   const messages = [];

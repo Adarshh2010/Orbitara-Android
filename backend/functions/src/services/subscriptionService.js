@@ -52,7 +52,7 @@ function findEntitlement(entitlements, acceptedIds) {
 }
 
 async function fetchRevenueCatSubscriber(uid) {
-  const secret = process.env.REVENUECAT_SECRET_KEY;
+  const secret = require('../envSecret').envSecret('REVENUECAT_SECRET_KEY');
   if (!secret) throw new Error('RevenueCat server verification is not configured');
   const response = await fetch(
     `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`,

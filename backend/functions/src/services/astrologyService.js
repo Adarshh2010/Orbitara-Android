@@ -1,4 +1,5 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { envSecret } = require('../envSecret');
 
 const PROKERALA_BASE = 'https://api.prokerala.com/v2/astrology';
 let prokeralaToken = null;
@@ -17,8 +18,8 @@ async function getProkeralaToken() {
 }
 
 async function fetchProkeralaToken() {
-  const clientId = process.env.ASTROLOGY_CLIENT_ID;
-  const clientSecret = process.env.ASTROLOGY_CLIENT_SECRET;
+  const clientId = envSecret('ASTROLOGY_CLIENT_ID');
+  const clientSecret = envSecret('ASTROLOGY_CLIENT_SECRET');
   if (!clientId || !clientSecret || clientId === 'NO_API_KEY' || clientSecret === 'NO_API_KEY') {
     return null;
   }

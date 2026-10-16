@@ -72,7 +72,7 @@ function safeEqual(a, b) {
 
 /** True when the request carries the internal service key (cron, ops tooling). */
 function hasServiceKey(req) {
-  const expected = process.env.BACKEND_API_KEY;
+  const expected = require('./envSecret').envSecret('BACKEND_API_KEY');
   if (typeof expected !== 'string' || expected.length < 24) return false;
   return safeEqual(req.headers['x-backend-api-key'], expected);
 }
@@ -1070,7 +1070,7 @@ function createApp() {
       let responseText;
 
       if (base64Image && base64Image.length > 100) {
-        const openrouterKey = process.env.OPENROUTER_API_KEY;
+        const openrouterKey = require('./envSecret').envSecret('OPENROUTER_API_KEY');
         if (!openrouterKey) throw new Error('OpenRouter not configured');
 
         // PALM_MODEL reads the photo for about a tenth of a cent; a failed or unreadable reply
@@ -1393,7 +1393,7 @@ function createApp() {
 
   app.post('/revenuecat-webhook', async (req, res) => {
     try {
-      const webhookSecret = process.env.REVENUECAT_WEBHOOK_SECRET;
+      const webhookSecret = require('./envSecret').envSecret('REVENUECAT_WEBHOOK_SECRET');
       if (typeof webhookSecret !== 'string' || webhookSecret.length < 24) {
         return res.status(503).json({ error: 'Webhook not configured' });
       }

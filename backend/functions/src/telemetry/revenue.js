@@ -166,7 +166,7 @@ let rcCache = { at: 0, value: null };
  * The secret is only sent to api.revenuecat.com and never logged or returned.
  */
 async function revenueCatOverview({ now = Date.now(), fetchImpl = global.fetch } = {}) {
-  const secret = process.env.REVENUECAT_V2_SECRET;
+  const secret = require('../envSecret').envSecret('REVENUECAT_V2_SECRET');
   const project = process.env.REVENUECAT_PROJECT_ID;
   if (!secret || !project) return null;
   if (rcCache.value && now - rcCache.at < RC_CACHE_MS) return rcCache.value;

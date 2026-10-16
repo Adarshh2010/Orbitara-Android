@@ -19,7 +19,7 @@ class AskErrorMappingTest {
 
         assertEquals(SystemNoticeKind.AUTH_CONFIGURATION, notice.kind)
         assertNotEquals(SystemNoticeKind.REQUEST_FAILED, notice.kind)
-        assertTrue(notice.text.contains("401"))
+        assertTrue(notice.text.contains("couldn't confirm it's you", ignoreCase = true))
     }
 
     @Test
@@ -40,6 +40,6 @@ class AskErrorMappingTest {
         )
 
         assertEquals(SystemNoticeKind.UPSTREAM_UNAVAILABLE, notice.kind)
-        assertTrue(notice.text.contains("503"))
+        assertTrue(notice.text.contains("couldn't answer just now", ignoreCase = true))
     }
 }

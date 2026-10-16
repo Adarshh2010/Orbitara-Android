@@ -109,3 +109,28 @@ test('reconcile does not re-grant a refunded natal chart still listed by Revenue
   }
   assert.equal(fake.read('users/u6').natalChartUnlocked, false);
 });
+
+test('keys stored with a trailing newline are trimmed before they are sent', async (t) => {
+  const astrology = require('./astrologyService');
+  const subscription = require('./subscriptionService');
+  const saved = {};
+  for (const k of ['ASTROLOGY_CLIENT_ID', 'ASTROLOGY_CLIENT_SECRET', 'REVENUECAT_SECRET_KEY']) saved[k] = process.env[k];
+  t.after(() => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+  process.env.ASTROLOGY_CLIENT_ID = 'client-id\n';
+  process.env.ASTROLOGY_CLIENT_SECRET = 'client-secret\r\n';
+  process.env.REVENUECAT_SECRET_KEY = 'sk_revenuecat\n';
+  const seen = [];
+  t.mock.method(global, 'fetch', async (url, init) => {
+    seen.push({ url: String(url), body: init.body ? String(init.body) : '', auth: init.headers && init.headers.Authorization });
+    if (String(url).includes('prokerala.com/token')) {
+      return { ok: true, status: 200, json: async () => ({ access_token: 'tok', expires_in: 3600 }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ subscriber: {} }) };
+  });
+  assert.equal(await astrology.getProkeralaToken(), 'tok');
+  const token = seen.find((r) => r.url.includes('prokerala.com/token'));
+  assert.match(token.body, /client_id=client-id&/);
+  assert.match(token.body, /client_secret=client-secret$/);
+  await subscription.fetchRevenueCatSubscriber('uid1');
+  assert.equal(seen.find((r) => r.url.includes('revenuecat')).auth, 'Bearer sk_revenuecat');
+});
