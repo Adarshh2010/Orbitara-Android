@@ -384,7 +384,7 @@ fun ProfileScreen(
             intensity = 0.9f,
         )
         com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("profile_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS),
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
             intensity = 0.4f,
         )

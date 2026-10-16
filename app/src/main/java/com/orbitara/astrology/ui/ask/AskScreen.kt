@@ -616,19 +616,20 @@ fun AskScreen(
         askFromBank(q, topic)
     }
 
+    val askPlate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("ask")
     Box(modifier = modifier.fillMaxSize().background(a.canvas)) {
         // Leave long answers on quiet paper. Keep the celestial plate for the welcome state.
         if (chatMessages.isEmpty()) {
             AskLivingSky(thinking = askState == AskState.ANALYZING)
             com.orbitara.astrology.ui.components.sky.EngravedSky(
-                plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+                plate = askPlate,
                 placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
                 intensity = 0.5f,
             )
         } else {
             // In a conversation the words come first: only a faint, breathing swan near the foot.
             com.orbitara.astrology.ui.components.sky.LowerSky(
-                plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+                plate = askPlate,
                 placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
                 intensity = 0.28f,
             )

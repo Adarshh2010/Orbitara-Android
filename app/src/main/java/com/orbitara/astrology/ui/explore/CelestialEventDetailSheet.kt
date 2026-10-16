@@ -70,7 +70,7 @@ fun CelestialEventDetailSheet(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             EngravedSky(
-                plate = SkyPlate.ORION,
+                plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("sky_event"),
                 placement = SkyPlacement.HeaderEnd,
                 intensity = 0.6f,
                 scrollPx = { scrollState.value },

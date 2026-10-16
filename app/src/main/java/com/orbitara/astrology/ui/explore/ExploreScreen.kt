@@ -199,12 +199,12 @@ fun ExploreScreen(
     val isDarkExplore = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkExplore) OrbitaraTheme.colors.canvas else Color.Transparent)) {
         com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.DRACO,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("explore_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS),
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
             intensity = 0.4f,
         )
         com.orbitara.astrology.ui.components.sky.EngravedSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ARGO,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("explore_top"),
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderStart,
             // Half strength: the page's own engravings are the subject here.
             intensity = 0.5f,

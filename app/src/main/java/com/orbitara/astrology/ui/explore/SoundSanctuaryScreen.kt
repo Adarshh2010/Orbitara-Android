@@ -397,7 +397,7 @@ fun SoundSanctuaryScreen(
                     .fillMaxSize()
                     .background(palette.canvas.copy(alpha = 0.6f)),
             )
-            EngravedSky(plate = SkyPlate.DRACO, placement = SkyPlacement.HeaderEnd, intensity = 0.45f, dark = true)
+            EngravedSky(plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("sound"), placement = SkyPlacement.HeaderEnd, intensity = 0.45f, dark = true)
 
             Column(
                 modifier = Modifier

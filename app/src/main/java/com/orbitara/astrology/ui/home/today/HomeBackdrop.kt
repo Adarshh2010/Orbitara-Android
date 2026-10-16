@@ -36,8 +36,15 @@ fun HomeBackdrop(
 ) {
     val c = rememberTodayColors()
     val canvas = OrbitaraTheme.colors.canvas
-    val plate = remember(signName) { SkyPlate.forSign(signName) }
-    val wash = remember(plate, c.isDark) { elementWash(plate, c.isDark) }
+    // The wash stays the reader's own element; the constellation above it changes each launch
+    // (their own sign on an account's first open, then a fresh one; see SkyRotation).
+    val signPlate = remember(signName) { SkyPlate.forSign(signName) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val plate = remember(signPlate) { com.orbitara.astrology.ui.components.sky.SkyRotation.today(context, signPlate) }
+    val footPlate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate(
+        "today_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS,
+    )
+    val wash = remember(signPlate, c.isDark) { elementWash(signPlate, c.isDark) }
     val grainImage: ImageBitmap = ImageBitmap.imageResource(R.drawable.paper_grain)
     val grainBrush = remember(grainImage) {
         ShaderBrush(ImageShader(grainImage, TileMode.Repeated, TileMode.Repeated))
@@ -77,7 +84,7 @@ fun HomeBackdrop(
         // The lower half: Orion, the hunter anyone can find, quietly at the foot, over the same
         // element colour rising from the bottom edge.
         com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
+            plate = footPlate,
             wash = wash.copy(alpha = wash.alpha * 0.8f),
             dark = c.isDark,
         )

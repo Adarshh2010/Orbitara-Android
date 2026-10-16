@@ -87,7 +87,7 @@ fun SoulMetricsScreen(
             )
     ) {
         EngravedSky(
-            plate = SkyPlate.ORION,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("soul_metrics"),
             placement = SkyPlacement.HeaderEnd,
             intensity = 0.55f,
         )

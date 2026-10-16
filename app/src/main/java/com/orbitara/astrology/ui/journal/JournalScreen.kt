@@ -152,12 +152,12 @@ fun JournalScreen(
     val isDarkJournal = palette.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkJournal) palette.canvas else Color.Transparent)) {
         com.orbitara.astrology.ui.components.sky.EngravedSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.PEGASUS,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("journal_top"),
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
             intensity = 0.6f,
         )
         com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("journal_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS),
             intensity = 0.45f,
         )
         com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(

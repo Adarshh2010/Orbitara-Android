@@ -182,6 +182,7 @@ object AuthManager {
     suspend fun logout(context: Context) {
         UserManager.clear(context)
         ReferralManager.onSignedOut(context)
+        com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)
         SubscriptionManager.billingManager?.logOutCurrentUser()
         auth.signOut()
         AnalyticsManager.clearUserId()
@@ -223,6 +224,7 @@ object AuthManager {
             // account that still exists.
             UserManager.clear(context)
             ReferralManager.onSignedOut(context)
+        com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)
             SubscriptionManager.billingManager?.logOutCurrentUser()
             clearGoogleCredentialState(context)
             auth.signOut()

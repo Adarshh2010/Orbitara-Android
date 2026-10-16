@@ -154,7 +154,7 @@ fun TarotReadingScreen(
             .background(OrbitaraTheme.colors.canvas)
     ) {
         EngravedSky(
-            plate = SkyPlate.DRACO,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("tarot"),
             modifier = Modifier.fillMaxSize(),
             placement = SkyPlacement.Low,
             intensity = 0.5f,

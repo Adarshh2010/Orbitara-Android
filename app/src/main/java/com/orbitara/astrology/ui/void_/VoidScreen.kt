@@ -178,7 +178,7 @@ fun VoidScreen(
             }
 
             EngravedSky(
-                plate = SkyPlate.CASSIOPEIA,
+                plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("void"),
                 placement = SkyPlacement.Low,
                 intensity = 0.45f,
                 dark = true,

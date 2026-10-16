@@ -132,7 +132,7 @@ fun NatalWheelScreen(
             .background(OrbitaraTheme.colors.canvas)
     ) {
         EngravedSky(
-            plate = SkyPlate.ORION,
+            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("birth_chart"),
             placement = SkyPlacement.HeaderEnd,
             intensity = 0.6f,
             scrollPx = { scrollState.value },
