@@ -251,8 +251,13 @@ fun AskScreen(
         }
     }
 
+    // Whether the question being answered asked for Deep Reading (sets the timer's pace).
+    var sentDeep by remember { mutableStateOf(false) }
+
     fun submitQuestion(questionText: String) {
         if (questionText.trim().isEmpty() || askState != AskState.IDLE) return
+        // Read before sending: the switch turns itself off as the question goes out.
+        sentDeep = isPremium && SubscriptionManager.isDeepAnalysisActive
 
         // Only unmistakable safety cases stop here. Nuanced questions continue to Orba so a
         // broad word such as "health" or "money" never blocks a genuine astrology question.
@@ -933,7 +938,7 @@ fun AskScreen(
                 canSend = canSend,
                 busy = busy,
                 // About how long an answer takes, for the timer in the send button.
-                answerSeconds = if (isPremium && SubscriptionManager.isDeepAnalysisActive) 20 else 10,
+                answerSeconds = if (sentDeep) 20 else 10,
                 cooldownSeconds = if (isInCooldown) cooldownRemaining else 0,
                 cooldownProgress = if (isInCooldown) cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat() else 0f,
                 // The balance lives in the header meter; the composer only warns about length.

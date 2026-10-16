@@ -186,8 +186,31 @@ async function post(body) {
   return { status: res.status, data, ms: Date.now() - t0 };
 }
 
+// PIPELINE=1 runs the production path (generateOracleResponse: the model's settings, time
+// budget, hedge retry and fallbacks). DEPTH=deep sends a Pro Deep Reading.
+async function viaPipeline(q, chart) {
+  const pricing = require(path.join(ROOT, 'backend/functions/src/pricing.js'));
+  const deep = process.env.DEPTH === 'deep';
+  const t0 = Date.now();
+  const { result, usage } = await ai.withUsage(() => ai.generateOracleResponse({
+    prompt: q.text, category: 'Astrology', systemOverride: context(chart, q.lang || 'English'),
+    isPremium: true, modelOverride: deep ? pricing.DEEP_MODEL : pricing.STANDARD_MODEL,
+    depth: deep ? 'deep' : 'standard', taskType: 'chat', followUpContract: true, answerLanguage: q.lang || 'English',
+  }));
+  const calls = usage.calls || [];
+  const cost = calls.reduce((a, c) => a + pricing.estimateCallCost(c.modelId || usage.modelId, c.inputTokens || 0, c.outputTokens || 0), 0)
+    || pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens);
+  spent += cost;
+  return { status: 200, ms: Date.now() - t0, text: ai.normalizeAskFollowUps(result, q.text, []), models: calls.map((c) => c.modelId).filter(Boolean), cost };
+}
+
 async function ask(q) {
   const chart = q.chart === 'notime' ? CHART_NO_TIME : CHART;
+  if (process.env.PIPELINE) {
+    if (spent >= BUDGET) throw new Error('budget reached');
+    const r = await viaPipeline(q, chart);
+    return finish(q, r.status, r.ms, r.text, { models: r.models, costUsd: Number(r.cost.toFixed(5)) });
+  }
   const { system, query } = ai.buildOracleSystemPrompt({
     prompt: q.text, category: 'Astrology', systemOverride: context(chart, q.lang || 'English'),
     taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English',
@@ -197,6 +220,10 @@ async function ask(q) {
   let r = await post({ model: MODEL, messages, max_tokens: maxTokens, reasoning: { enabled: false } });
   if (r.status === 400) r = await post({ model: MODEL, messages, max_tokens: maxTokens });
   const text = r.data?.choices?.[0]?.message?.content || '';
+  return finish(q, r.status, r.ms, text, { costUsd: Number((Number(r.data?.usage?.cost) || 0).toFixed(5)) });
+}
+
+function finish(q, status, ms, text, extra) {
   const [visible, metaRaw = ''] = text.split('[[ORBITARA_META]]');
   const answer = visible.replace(/\[\[NEXT\]\]/g, '\n').trim();
   let followUps = [];
@@ -209,9 +236,9 @@ async function ask(q) {
   const got = detectLanguage(answer);
   const fuGot = followUps.length ? detectLanguage(followUps.join(' ')) : want;
   return {
-    id: q.id, topic: q.topic, question: q.text, status: r.status, ms: r.ms,
+    id: q.id, topic: q.topic, question: q.text, status, ms,
     language: { want, answer: got, followUps: fuGot, ok: got === want && fuGot === want },
-    costUsd: Number((Number(r.data?.usage?.cost) || 0).toFixed(5)),
+    ...extra,
     words: answer.split(/\s+/).filter(Boolean).length,
     hedges, serverHedges, banned: BANNED_LIST.filter((w) => lower.includes(w)),
     followUps, answer,

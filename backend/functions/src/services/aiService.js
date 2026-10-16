@@ -124,7 +124,13 @@ function openRouterSampling(modelId, temperature = 0.7) {
   if (/^anthropic\/claude-(?:fable|opus)-/.test(modelId)) {
     return { reasoning: { effort: 'low', exclude: true } };
   }
-  if (/^openai\/gpt-6(?:\.\d+)?-sol/.test(modelId) || /^anthropic\//.test(modelId)) {
+  // Deep Reading: light thinking. At the default depth a 300-word answer in Devanagari Hindi
+  // ran past the 40-second Ask budget and the reader got an error; light thinking keeps every
+  // language inside it.
+  if (/^openai\/gpt-6(?:\.\d+)?-sol/.test(modelId)) {
+    return { reasoning: { effort: 'low', exclude: true } };
+  }
+  if (/^anthropic\//.test(modelId)) {
     return { reasoning: { exclude: true } };
   }
   return /^openai\/gpt-5\.4(?:$|-)/.test(modelId)
