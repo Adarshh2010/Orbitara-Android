@@ -136,7 +136,8 @@ test('Ask requests carry no sampling settings; normal answers are written withou
 
   await aiService.callOpenRouter(pricing.DEEP_MODEL, 'q', 's', 4000);
   assert.equal(requests[1].model, 'openai/gpt-6.1-sol');
-  assert.deepEqual(requests[1].reasoning, { exclude: true });
+  // Deep Reading thinks lightly, so a Hindi answer still lands inside the Ask budget.
+  assert.deepEqual(requests[1].reasoning, { effort: 'low', exclude: true });
   assert.equal(requests[1].temperature, undefined);
 });
 
