@@ -191,9 +191,17 @@ function toWestern(planets, dateId) {
   });
 }
 
-/** Failed generations back off, and a sign gets a bounded number of attempts per day. */
+/** Failed generations back off, and a sign gets a bounded number of attempts in a row. */
 const FAILED_BACKOFF_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS_PER_DAY = 4;
+/**
+ * After this long with no new failure, a sign that used its attempts gets them back. A provider
+ * outage (the model account out of credit on 16 Oct) spent every sign's attempts in a few hours,
+ * and the cap then kept Libra and Pisces on the offline card for the whole of the next day after
+ * the provider was back. Failed calls are not billed, so this bounds spend at a few attempts
+ * every two hours rather than at zero for the day.
+ */
+const ATTEMPTS_RESET_MS = 2 * 60 * 60 * 1000;
 
 function utcDateId(offsetDays = 0) {
   const d = new Date();
@@ -877,10 +885,14 @@ async function claimGeneration(ref, sign, dateId, db) {
     }
     // Every claim is a paid AI call. Without a limit, a provider outage turned every user
     // request into another failed generation for the same document.
-    const attempts = Number(data?.attempts || 0);
+    let attempts = Number(data?.attempts || 0);
     if (data?.status === 'failed') {
-      if (attempts >= MAX_ATTEMPTS_PER_DAY) return { unavailable: true };
-      if (now - Number(data.failedAtMs || 0) < FAILED_BACKOFF_MS) return { unavailable: true };
+      const sinceFailure = now - Number(data.failedAtMs || 0);
+      if (sinceFailure < FAILED_BACKOFF_MS) return { unavailable: true };
+      if (attempts >= MAX_ATTEMPTS_PER_DAY) {
+        if (sinceFailure < ATTEMPTS_RESET_MS) return { unavailable: true };
+        attempts = 0;
+      }
     }
     tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now, attempts: attempts + 1 }, { merge: true });
     return { claimed: true };

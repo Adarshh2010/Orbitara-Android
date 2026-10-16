@@ -38,3 +38,28 @@ test('a reading that is not ready still goes through the generation claim', asyn
   assert.equal(result, null, 'busy elsewhere, and this caller does not wait');
   assert.equal(fake.stats.transactions, 1);
 });
+
+test('a sign that spent its attempts in an outage gets them back after two quiet hours', async () => {
+  const dateId = '2026-10-17';
+  const now = Date.now();
+  const fake = createFirestoreFake({
+    [`dailyHoroscopes/${dateId}_libra`]: { sign: 'libra', dateId, status: 'failed', attempts: 4, failedAtMs: now - 3 * 3600_000 },
+    [`dailyHoroscopes/${dateId}_pisces`]: { sign: 'pisces', dateId, status: 'failed', attempts: 4, failedAtMs: now - 30 * 60_000 },
+  });
+  const db = fake.module.getFirestore();
+  const { getSharedHoroscope } = require('../../dailyHoroscope');
+  let calls = 0;
+  const deps = {
+    db,
+    fetchProkeralaJson: async () => { throw new Error('offline'); },
+    generateOracleResponse: async () => {
+      calls += 1;
+      return JSON.stringify({ headline: 'Call one friend this evening', text: 'A warm day for an honest talk with someone close.', embrace: [], release: [] });
+    },
+  };
+  const libra = await getSharedHoroscope('libra', dateId, deps, { wait: false });
+  assert.equal(libra.text, 'A warm day for an honest talk with someone close.', 'three quiet hours: tried again');
+  const pisces = await getSharedHoroscope('pisces', dateId, deps, { wait: false });
+  assert.equal(pisces, null, 'thirty minutes after the fourth failure: still resting');
+  assert.equal(calls, 1);
+});
