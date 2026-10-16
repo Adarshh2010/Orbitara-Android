@@ -163,6 +163,19 @@ class DesignRenders {
         Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
     }
 
+    @Test @Config(qualifiers = "w412dp-h300dp-xhdpi")
+    fun askThinking() {
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("ask_thinking_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp)) {
+                        com.orbitara.astrology.ui.ask.ThinkingRitual(question = "When will I get married?", hasChart = true)
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h640dp-xhdpi")
     fun outOfQuestions() {
         for (dark in listOf(true, false)) {
@@ -192,7 +205,7 @@ class DesignRenders {
                         Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp),
                     ) {
                         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            com.orbitara.astrology.ui.ask.OrbitMark(size = 18.dp, spinning = false, color = c.gold)
+                            com.orbitara.astrology.ui.ask.OrbitMark(size = 18.dp, color = c.gold)
                             Spacer(Modifier.padding(4.dp))
                             androidx.compose.material3.Text("Orbitara astrologer", color = c.inkSecondary)
                         }

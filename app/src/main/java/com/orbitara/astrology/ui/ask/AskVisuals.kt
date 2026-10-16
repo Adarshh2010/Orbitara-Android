@@ -258,38 +258,70 @@ internal fun AskLivingSky(
 // ───────────────────────────────────────────────────────────────────────────── orbit mark
 
 /**
- * The real Orbitara logo (res/drawable-nodpi/orbitara_logo_white.png, cut from the approved
- * logo file), tinted [color]. Used as the speaker mark on readings and in the thinking state;
- * while [spinning] the logo turns slowly in place, the one sign that something is being written.
+ * Orbitara's real logo, still. It never turns: a spinning logo reads as a loading wheel. While
+ * something is being written, [OrbitLoader] moves instead.
  */
 @Composable
 internal fun OrbitMark(
     size: Dp,
-    spinning: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val motion = LocalMotionPreferences.current
-    val angle: Float
-    if (spinning && !motion.reduceMotion) {
-        val infinite = rememberInfiniteTransition(label = "orbit_mark")
-        val v by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-            label = "orbit_mark_angle",
-        )
-        angle = v
-    } else {
-        angle = 0f
-    }
     androidx.compose.foundation.Image(
         painter = androidx.compose.ui.res.painterResource(com.orbitara.astrology.R.drawable.orbitara_logo_white),
         contentDescription = null,
         colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(color),
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-        modifier = modifier.size(size).graphicsLayer { rotationZ = angle },
+        modifier = modifier.size(size),
     )
+}
+
+/**
+ * The working sign: a small planet travelling a tilted orbit around a ring, once every 2.4
+ * seconds. Shown only while an answer is being written; the planet rests when the reader has
+ * asked for less motion.
+ */
+@Composable
+internal fun OrbitLoader(
+    size: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalMotionPreferences.current
+    val angle: Float
+    if (!motion.reduceMotion) {
+        val infinite = rememberInfiniteTransition(label = "orbit_loader")
+        val v by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            label = "orbit_loader_angle",
+        )
+        angle = v
+    } else {
+        angle = 38f
+    }
+    Canvas(modifier = modifier.size(size)) {
+        val c = Offset(this.size.width / 2f, this.size.height / 2f)
+        val rx = this.size.width * 0.46f
+        val ry = rx * 0.31f
+        val stroke = (this.size.width / 26f).coerceAtLeast(1f)
+        rotate(degrees = -26f, pivot = c) {
+            drawOval(
+                color = color,
+                topLeft = Offset(c.x - rx, c.y - ry),
+                size = Size(rx * 2f, ry * 2f),
+                style = Stroke(width = stroke),
+            )
+            val rad = Math.toRadians(angle.toDouble())
+            drawCircle(
+                color = color,
+                radius = stroke * 1.35f,
+                center = Offset(c.x + (rx * cos(rad)).toFloat(), c.y + (ry * sin(rad)).toFloat()),
+            )
+        }
+        drawCircle(color = color, radius = this.size.width * 0.23f, center = c, style = Stroke(width = stroke))
+    }
 }
 
 // ───────────────────────────────────────────────────────────────────────────── live sky line
@@ -430,9 +462,13 @@ internal fun ThinkingRitual(
 
     Column(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OrbitMark(size = 22.dp, spinning = true, color = a.gold)
+            OrbitLoader(size = 22.dp, color = a.gold)
             Spacer(Modifier.width(10.dp))
-            Text(text = "ORBITARA", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+            Text(
+                text = AstrologerPersona.SPEAKER_LABEL,
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
+                color = a.inkSecondary,
+            )
         }
         Spacer(Modifier.height(12.dp))
         AnimatedContent(
@@ -596,7 +632,7 @@ internal fun AskAnswerBeat(
     ) {
         if (isFirstBeat) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OrbitMark(size = 14.dp, spinning = typing, color = a.gold)
+                if (typing) OrbitLoader(size = 16.dp, color = a.gold) else OrbitMark(size = 14.dp, color = a.gold)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = AstrologerPersona.SPEAKER_LABEL,
@@ -734,7 +770,7 @@ internal fun AskFollowUpDeck(
     if (shown.isEmpty()) return
     Column(modifier = modifier.fillMaxWidth().padding(start = indent)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OrbitMark(size = 12.dp, spinning = false, color = a.gold)
+            OrbitMark(size = 12.dp, color = a.gold)
             Spacer(Modifier.width(8.dp))
             Text(text = eyebrow, style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
         }

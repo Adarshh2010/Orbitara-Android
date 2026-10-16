@@ -931,6 +931,8 @@ fun AskScreen(
                 onValueChange = { inputQuery = it },
                 canSend = canSend,
                 busy = busy,
+                // About how long an answer takes, for the timer in the send button.
+                answerSeconds = if (isPremium && SubscriptionManager.isDeepAnalysisActive) 20 else 10,
                 cooldownSeconds = if (isInCooldown) cooldownRemaining else 0,
                 cooldownProgress = if (isInCooldown) cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat() else 0f,
                 // The balance lives in the header meter; the composer only warns about length.
@@ -988,7 +990,7 @@ fun AskScreen(
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OrbitMark(size = 14.dp, spinning = false, color = a.gold)
+                    OrbitMark(size = 14.dp, color = a.gold)
                     Spacer(Modifier.width(10.dp))
                     Text(text = msg, style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp), color = a.ink)
                 }
@@ -1356,6 +1358,7 @@ private fun AskComposer(
     onValueChange: (String) -> Unit,
     canSend: Boolean,
     busy: Boolean,
+    answerSeconds: Int,
     cooldownSeconds: Int,
     cooldownProgress: Float,
     caption: String?,
@@ -1370,6 +1373,19 @@ private fun AskComposer(
     // One quiet placeholder. The old rotating examples moved under the cursor and read as noise.
     val placeholder = "Ask about love, work, timing…"
     var focused by remember { mutableStateOf(false) }
+    // While an answer is written, the send button counts the seconds, with a ring that fills
+    // over about how long an answer takes. Counting up, never down: a countdown that reaches
+    // zero before the answer arrives would be a promise the app broke.
+    var busyMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(busy) {
+        busyMs = 0L
+        if (!busy) return@LaunchedEffect
+        val start = System.currentTimeMillis()
+        while (true) {
+            busyMs = System.currentTimeMillis() - start
+            delay(100)
+        }
+    }
     val borderColor by animateColorAsState(
         targetValue = if (focused) a.gold.copy(alpha = 0.7f) else a.hairline,
         animationSpec = tween(220),
@@ -1455,7 +1471,28 @@ private fun AskComposer(
                         contentAlignment = Alignment.Center,
                     ) {
                         when {
-                            busy -> OrbitMark(size = 20.dp, spinning = true, color = a.gold)
+                            busy -> {
+                                val seconds = (busyMs / 1000).toInt()
+                                val fill = (busyMs / (answerSeconds * 1000f)).coerceIn(0f, 1f)
+                                Canvas(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .semantics { contentDescription = "Writing your answer, $seconds seconds" },
+                                ) {
+                                    drawArc(
+                                        color = a.gold,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * fill,
+                                        useCenter = false,
+                                        style = Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                                    )
+                                }
+                                Text(
+                                    text = "${seconds}s",
+                                    style = AskSans.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                    color = a.gold,
+                                )
+                            }
                             cooldownSeconds > 0 -> {
                                 Canvas(modifier = Modifier.size(34.dp)) {
                                     drawArc(

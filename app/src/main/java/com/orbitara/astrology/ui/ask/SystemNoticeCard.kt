@@ -104,7 +104,7 @@ fun SystemNoticeCard(
             .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OrbitMark(size = 18.dp, spinning = false, color = accent)
+            OrbitMark(size = 18.dp, color = accent)
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = title,
