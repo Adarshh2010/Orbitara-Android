@@ -517,6 +517,8 @@ object BackendApiClient {
             } else null,
         ).let { it.copy(questionsAvailable = if (json.has("questionsAvailable")) json.optInt("questionsAvailable", it.questions).coerceAtLeast(0) else it.questions) }
         SubscriptionManager.applyAuthoritativeState(state)
+        // Invites the server has paid this account for; a rise means a friend joined.
+        runCatching { ReferralManager.onBonusesPaid(json.optInt("referralBonusesPaid", 0).coerceAtLeast(0)) }
         return state
     }
 

@@ -830,7 +830,7 @@ test('the RevenueCat webhook rejects a wrong secret', async (t) => {
 test('a referrer is paid when the referee first uses the product, not at sign-up', async (t) => {
   const REFERRER = 'referrer_b';
   const api = await boot({
-    ...account(UID),
+    ...account(UID, { createdAt: new Date() }),
     ...account(REFERRER),
     'referralCodes/ABCD1234': { uid: REFERRER },
   });
@@ -838,17 +838,61 @@ test('a referrer is paid when the referee first uses the product, not at sign-up
 
   const claim = await api.call('POST', '/referral/claim', { body: { code: 'abcd1234' } });
   assert.equal(claim.status, 200);
-  assert.equal(api.fake.read(`users/${UID}`).questions, 8, 'referee rewarded now');
+  assert.equal(claim.body.rewardQuestions, 5);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 10, 'referee rewarded now: 5 + 5');
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 5, 'referrer not yet');
 
   const again = await api.call('POST', '/referral/claim', { body: { code: 'ABCD1234' } });
   assert.equal(again.status, 409);
 
   await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } });
-  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 8, 'referrer paid after first reading');
+  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10, 'referrer paid after first reading');
+  assert.equal(api.fake.read(`users/${REFERRER}`).referralBonusesPaid, 1, 'the inviter app can tell a friend joined');
 
   await api.call('POST', '/ask', { body: { prompt: 'again', metered: true, requestId: REQUEST_2 } });
-  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 8, 'paid once');
+  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10, 'paid once');
+});
+
+test('an invite cannot be claimed by an account older than 30 days', async (t) => {
+  const REFERRER = 'referrer_b';
+  const api = await boot({
+    ...account(UID, { createdAt: new Date(Date.now() - 60 * 86_400_000) }),
+    ...account(REFERRER),
+    'referralCodes/ABCD1234': { uid: REFERRER },
+  });
+  t.after(api.close);
+  const claim = await api.call('POST', '/referral/claim', { body: { code: 'ABCD1234' } });
+  assert.equal(claim.status, 409);
+  assert.equal(claim.body.code, 'not_new_account');
+  assert.equal(api.fake.read(`users/${UID}`).questions, 5, 'no reward');
+  assert.equal(api.fake.read(`referrals/${UID}`), undefined, 'nothing recorded, nothing owed');
+});
+
+test('an app-initiated free reading does not pay the inviter; the first real question does, with a push', async (t) => {
+  const REFERRER = 'referrer_b';
+  const sent = [];
+  const messaging = require('firebase-admin/messaging');
+  const original = messaging.getMessaging;
+  messaging.getMessaging = () => ({ send: async (m) => { sent.push(m); return 'id'; } });
+  t.after(() => { messaging.getMessaging = original; });
+  const api = await boot({
+    ...account(UID, { createdAt: new Date() }),
+    ...account(REFERRER, { fcmToken: 'token-b' }),
+    'referralCodes/ABCD1234': { uid: REFERRER },
+  });
+  t.after(api.close);
+  assert.equal((await api.call('POST', '/referral/claim', { body: { code: 'ABCD1234' } })).status, 200);
+
+  await api.call('POST', '/ask', { body: { prompt: 'Word this transit', category: 'transit_notification' } });
+  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 5, 'a free system reading pays nobody');
+  assert.equal(sent.length, 0);
+
+  await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } });
+  assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].token, 'token-b');
+  assert.equal(sent[0].data.title, 'A friend joined with your invite');
+  assert.equal(sent[0].data.deep_link, 'orbitara://ask');
 });
 
 test('account deletion erases the profile, subcollections, referral, owned codes and notification records', async (t) => {

@@ -1179,8 +1179,8 @@ private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Know someone who'd love this?",
-                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp),
+                text = "Invite a friend: ${com.orbitara.astrology.data.ReferralManager.rewardQuestions} free questions each",
+                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontFeatureSettings = "lnum"),
                 color = a.ink,
                 modifier = Modifier.weight(1f),
             )
@@ -1192,7 +1192,7 @@ private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Share",
+                    text = "Invite",
                     style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
                     color = a.gold,
                 )
@@ -1584,7 +1584,6 @@ private fun DailyQuestionDepletedSheet(
     onDismiss: () -> Unit,
     onUpgradePro: () -> Unit,
 ) {
-    val haptic = rememberHapticFeedback()
     val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     val countdown = rememberMidnightCountdown()
 
@@ -1612,69 +1611,104 @@ private fun DailyQuestionDepletedSheet(
         },
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(top = 14.dp, bottom = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            com.orbitara.astrology.ui.home.today.TodayEyebrow("Today's question is used")
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Your next one opens in",
-                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
-                color = c.inkSecondary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = countdown,
-                style = CountdownNumerals,
-                color = c.ink,
-                modifier = Modifier.semantics { contentDescription = "Next question in $countdown" },
-            )
-            Spacer(Modifier.height(26.dp))
-            com.orbitara.astrology.ui.home.today.TodayHairline()
-            Spacer(Modifier.height(26.dp))
+        DailyQuestionDepletedContent(
+            countdown = countdown,
+            proPrice = proPrice,
+            packPrice = packPrice,
+            onDismiss = onDismiss,
+            onUpgradePro = onUpgradePro,
+        )
+    }
+}
 
-            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
-                text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
-                onClick = {
-                    haptic.play(HapticFeedbackType.Medium)
-                    onDismiss()
-                    onUpgradePro()
-                },
-                modifier = Modifier.fillMaxWidth(),
+/** The sheet's content, separate so it can be rendered for review without a device. */
+@Composable
+internal fun DailyQuestionDepletedContent(
+    countdown: String,
+    proPrice: String?,
+    packPrice: String?,
+    onDismiss: () -> Unit,
+    onUpgradePro: () -> Unit,
+) {
+    val haptic = rememberHapticFeedback()
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(top = 14.dp, bottom = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        com.orbitara.astrology.ui.home.today.TodayEyebrow("Today's question is used")
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Your next one opens in",
+            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = c.inkSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = countdown,
+            style = CountdownNumerals,
+            color = c.ink,
+            modifier = Modifier.semantics { contentDescription = "Next question in $countdown" },
+        )
+        Spacer(Modifier.height(26.dp))
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+        Spacer(Modifier.height(26.dp))
+
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+            text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+            onClick = {
+                haptic.play(HapticFeedbackType.Medium)
+                onDismiss()
+                onUpgradePro()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (proPrice != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Pro, from $proPrice a year",
+                style = com.orbitara.astrology.ui.home.today.TodayCaption,
+                color = c.inkMuted,
             )
-            if (proPrice != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Pro, from $proPrice a year",
-                    style = com.orbitara.astrology.ui.home.today.TodayCaption,
-                    color = c.inkMuted,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
-                text = if (packPrice != null) "A question pack, from $packPrice" else "A question pack",
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
+        }
+        Spacer(Modifier.height(14.dp))
+        com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
+            text = if (packPrice != null) "A question pack, from $packPrice" else "A question pack",
+            onClick = {
+                haptic.play(HapticFeedbackType.Selection)
+                onDismiss()
+                SubscriptionManager.showWalletDialog.value = true
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        // The free way forward: a friend joins, both readers get questions.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        Text(
+            text = "Or invite a friend: ${com.orbitara.astrology.data.ReferralManager.rewardQuestions} free questions each",
+            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontFeatureSettings = "lnum"),
+            color = c.gold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .pressable(haptic = HapticFeedbackType.Light, onClick = {
                     onDismiss()
-                    SubscriptionManager.showWalletDialog.value = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss)
-                    .padding(horizontal = 20.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Not now", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
-            }
+                    com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
+                })
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+        )
+        Box(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss)
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Not now", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
         }
     }
 }

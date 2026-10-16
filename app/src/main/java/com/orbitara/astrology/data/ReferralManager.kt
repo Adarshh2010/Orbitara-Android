@@ -73,20 +73,25 @@ object ReferralManager {
     private const val FIELD_CREATED_AT = "createdAt"
 
     /**
-     * Credits paid to each side, equal on purpose.
-     *
-     * Three questions' worth at [SubscriptionManager.QUESTION_COST]. Symmetric rewards are
-     * what make the offer describable in one line — "you both get three free questions" —
-     * and a sentence a user can repeat is the entire mechanism here.
+     * Questions paid to each side, equal on purpose: "you both get 5 free questions" is a
+     * sentence a reader can repeat, and that sentence is the entire mechanism here. The server
+     * pays it (REFERRAL_REWARD_QUESTIONS in backend app.js); this is only what the app says.
      */
-    const val REWARD_CREDITS = 90
+    const val REWARD_QUESTIONS = 5
 
     /** Referrals a single account can be paid for. Bounds farming; nobody honest reaches it. */
     private const val MAX_REWARDED_REFERRALS = 25
 
     /** Reward expressed the way the invite screen says it out loud. */
     val rewardQuestions: Int
-        get() = REWARD_CREDITS / 30
+        get() = REWARD_QUESTIONS
+
+    /** Payouts this account had already been told about, per uid (see [onBonusesPaid]). */
+    private const val KEY_BONUSES_SEEN = "bonuses_seen_"
+
+    /** For the account-state callback, which arrives without a context. */
+    @Volatile
+    private var appContext: Context? = null
 
     /**
      * Codes read aloud and retyped, so the alphabet drops the characters that get confused
@@ -130,6 +135,7 @@ object ReferralManager {
      */
     fun initialize(context: Context) {
         val app = context.applicationContext
+        appContext = app
         readInstallReferrerOnce(app)
 
         val uid = auth.currentUser?.uid
@@ -164,6 +170,39 @@ object ReferralManager {
 
         scope.launch { registerCode(context, uid) }
         return null
+    }
+
+    /**
+     * This user's code, registering it first when it is not cached yet. Used by the invite
+     * share, which waits a moment for it rather than sending a link that pays nobody.
+     */
+    suspend fun awaitShareCode(context: Context): String? {
+        val uid = auth.currentUser?.uid ?: return null
+        val store = prefs(context)
+        val cached = store.getString(KEY_MY_CODE, null)
+        if (cached != null && store.getString(KEY_MY_CODE_UID, null) == uid) return cached
+        return registerCode(context.applicationContext, uid)
+    }
+
+    /**
+     * Called with each account state from the server. When the count of paid invites has
+     * grown since this account last saw it, a friend joined: say so. The first count an install
+     * sees is only recorded, so an update never announces old payouts.
+     */
+    fun onBonusesPaid(count: Int) {
+        val context = appContext ?: return
+        val uid = auth.currentUser?.uid ?: return
+        val store = prefs(context)
+        val key = KEY_BONUSES_SEEN + uid
+        val seen = store.getInt(key, -1)
+        if (seen == count) return
+        store.edit().putInt(key, count).apply()
+        val joined = count - seen
+        if (seen < 0 || joined <= 0) return
+        com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(
+            title = if (joined == 1) "A friend joined with your invite" else "$joined friends joined with your invite",
+            subtitle = "${joined * REWARD_QUESTIONS} free questions are in your account.",
+        )
     }
 
     /**
@@ -351,6 +390,11 @@ object ReferralManager {
             BackendApiClient.ReferralClaimOutcome.Redeemed -> {
                 store.edit().remove(KEY_PENDING_CODE).putBoolean(KEY_REDEEMED, true).apply()
                 AnalyticsManager.logFeatureUsed("referral_redeemed")
+                // The new reader should know why they have more questions than they expected.
+                com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(
+                    title = "Your friend's invite worked",
+                    subtitle = "$REWARD_QUESTIONS free questions are in your account.",
+                )
             }
             BackendApiClient.ReferralClaimOutcome.Rejected -> {
                 // Unknown code, own code, or already redeemed: a final answer. Cleared so the

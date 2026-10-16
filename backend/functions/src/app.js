@@ -53,8 +53,12 @@ const REPORT_PREVIEWS_PER_DAY = 10;
  */
 const FREE_SYSTEM_CATEGORIES = new Set(['compat_insight', 'transit_notification', 'streak_reveal']);
 const FREE_SYSTEM_DAILY_CAP = 8;
-const REFERRAL_REWARD_QUESTIONS = 3;
+// "Invite a friend, you both get 5 questions." Matches ReferralManager.REWARD_QUESTIONS on the client.
+const REFERRAL_REWARD_QUESTIONS = 5;
 const MAX_REFERRER_PAYOUTS = 25;
+// Invites are for new readers: an account older than this cannot claim one (two existing
+// readers reinstalling through each other's links would otherwise pay both sides).
+const REFERRAL_NEW_ACCOUNT_DAYS = 30;
 const STREAK_RESTORE_COST = 4; // Matches StreakManager.RESTORE_COST on the client.
 
 /** Constant-time string comparison for shared secrets. */
@@ -273,6 +277,31 @@ async function settleReferrerPayout(refereeUid, account) {
     `referral_referrer_${refereeUid}`,
   );
   await db.collection('referrals').doc(refereeUid).set({ referrerPaid: true }, { merge: true });
+  // The count rides along in the account state, so the inviter's app can say a friend joined.
+  await db.collection('users').doc(referrerUid)
+    .set({ referralBonusesPaid: FieldValue.increment(1) }, { merge: true });
+  await notifyReferrer(db, referrerUid).catch((e) => console.warn('Referral push failed:', e.message));
+}
+
+/**
+ * Tells the inviter their friend joined. A plain data push, which every app version shows
+ * through its own notification pipeline (quiet hours and category settings apply there).
+ */
+async function notifyReferrer(db, referrerUid) {
+  const snap = await db.collection('users').doc(referrerUid).get();
+  const token = snap.exists ? snap.data().fcmToken : null;
+  if (typeof token !== 'string' || !token) return;
+  // eslint-disable-next-line global-require
+  await require('firebase-admin/messaging').getMessaging().send({
+    token,
+    data: {
+      title: 'A friend joined with your invite',
+      body: `${REFERRAL_REWARD_QUESTIONS} free questions are in your account. Ask the one you have been saving.`,
+      category: 'ASK',
+      deep_link: 'orbitara://ask',
+    },
+    android: { priority: 'high', ttl: 24 * 3600 * 1000, collapseKey: 'referral_joined' },
+  });
 }
 
 /** report_jobs entry for a compatibility report (names and signs only, no birth data). */
@@ -912,7 +941,10 @@ function createApp() {
         await questionService.saveLedgerResponse(uid, requestId, { responseText, modelTier: routing.tier })
           .catch((e) => console.error('[ask] receipt save failed:', e.message));
       }
-      await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
+      // Only a question the reader asked pays their inviter, never an app-initiated reading.
+      if (!isFreeSystemCall) {
+        await settleReferrerPayout(uid, account).catch((e) => console.error('Referral payout failed:', e.message));
+      }
 
       account = await accountState(uid, tzOffset).catch(() => account);
       return res.json({ responseText, modelTier: routing.tier, account });
@@ -1270,6 +1302,13 @@ function createApp() {
       const result = await db.runTransaction(async (t) => {
         const existing = await t.get(refereeDocRef);
         if (existing.exists) return { alreadyRedeemed: true };
+        const refereeUser = await t.get(refereeUserRef);
+        const created = refereeUser.exists ? refereeUser.data().createdAt : null;
+        const createdMs = created && typeof created.toMillis === 'function' ? created.toMillis()
+          : created instanceof Date ? created.getTime() : NaN;
+        if (Number.isFinite(createdMs) && Date.now() - createdMs > REFERRAL_NEW_ACCOUNT_DAYS * 86_400_000) {
+          return { notNew: true };
+        }
         const stats = await t.get(referrerStatsRef);
         await questionService.initializeUserDocSafe(t, refereeUserRef);
         const accepted = stats.exists ? Number(stats.data().accepted) || 0 : 0;
@@ -1293,6 +1332,9 @@ function createApp() {
       if (result.alreadyRedeemed) {
         const account = await accountState(uid);
         return res.status(409).json({ error: 'Referral code already redeemed', account });
+      }
+      if (result.notNew) {
+        return res.status(409).json({ error: 'Invites are for new accounts', code: 'not_new_account' });
       }
 
       await questionService.grantQuestions(

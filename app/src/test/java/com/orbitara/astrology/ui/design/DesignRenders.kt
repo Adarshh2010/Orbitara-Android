@@ -163,6 +163,25 @@ class DesignRenders {
         Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
     }
 
+    @Test @Config(qualifiers = "w412dp-h640dp-xhdpi")
+    fun outOfQuestions() {
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("out_of_questions_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(top = 24.dp)) {
+                        com.orbitara.astrology.ui.ask.DailyQuestionDepletedContent(
+                            countdown = "06:12:44",
+                            proPrice = "₹2,499.00",
+                            packPrice = "₹99.00",
+                            onDismiss = {},
+                            onUpgradePro = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h300dp-xhdpi")
     fun logoMarks() {
         for (dark in listOf(true, false)) {

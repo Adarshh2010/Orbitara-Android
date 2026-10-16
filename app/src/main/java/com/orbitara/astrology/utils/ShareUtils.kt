@@ -242,30 +242,48 @@ object ShareUtils {
      * before the code comes back.
      */
     fun shareInvite(context: Context) {
-        val code = ReferralManager.shareCode(context)
-        val reward = ReferralManager.rewardQuestions
+        shareScope.launch {
+            // A link without the code installs the app but pays nobody. The code is normally
+            // cached long before anyone taps Invite; right after a sign-in it may still be
+            // registering, so the share waits a moment for it instead of going out unpaid.
+            val code = ReferralManager.shareCode(context)
+                ?: kotlinx.coroutines.withTimeoutOrNull(4_000) {
+                    withContext(Dispatchers.IO) { ReferralManager.awaitShareCode(context) }
+                }
+            val language = runCatching { com.orbitara.astrology.data.UserManager.getSelectedLanguage(context) }
+                .getOrDefault("English")
+            val message = inviteMessage(language, ReferralManager.rewardQuestions, InviteLink.forInvite(code))
 
-        val message = buildString {
-            append("I've been using Orbitara for my birth chart and daily readings.")
-            append("\n\n")
-            append("Install it with my link and we each get $reward free questions:")
-            append("\n")
-            append(InviteLink.forInvite(code))
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Join me on Orbitara")
+                putExtra(Intent.EXTRA_TEXT, message)
+            }
+            // Coded vs uncoded rather than the code itself: one is a two-value dimension that
+            // says whether the loop is actually wired, the other is a unique string per user
+            // that would make the report unreadable and put an identifier in analytics.
+            AnalyticsManager.logShare(
+                contentType = "invite",
+                itemId = if (code != null) "coded" else "uncoded",
+            )
+            context.startActivity(Intent.createChooser(intent, "Invite a friend"))
         }
+    }
 
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Join me on Orbitara")
-            putExtra(Intent.EXTRA_TEXT, message)
-        }
-        // Coded vs uncoded rather than the code itself: one is a two-value dimension that
-        // says whether the loop is actually wired, the other is a unique string per user
-        // that would make the report unreadable and put an identifier in analytics.
-        AnalyticsManager.logShare(
-            contentType = "invite",
-            itemId = if (code != null) "coded" else "uncoded",
-        )
-        context.startActivity(Intent.createChooser(intent, "Invite Friends"))
+    /**
+     * The invite text, in the sender's Ask language: friends in India get it the way they
+     * text. It leads with what people actually ask, then the offer, then the link.
+     */
+    internal fun inviteMessage(language: String, reward: Int, link: String): String = when (language) {
+        "Hinglish" -> "Orbitara tumhari asli kundli padhkar har sawaal ka jawab deta hai: love, ex, shaadi, " +
+            "career, paisa. Planet positions NASA JPL se.\n\n" +
+            "Mere link se install karo, hum dono ko $reward free questions milenge:\n$link"
+        "Hindi" -> "Orbitara आपकी असली जन्म कुंडली पढ़कर हर सवाल का जवाब देता है: प्यार, एक्स, शादी, " +
+            "करियर, पैसा। ग्रहों की स्थिति NASA JPL से।\n\n" +
+            "मेरे लिंक से इंस्टॉल करें, हम दोनों को $reward मुफ़्त सवाल मिलेंगे:\n$link"
+        else -> "Orbitara reads your real birth chart and answers anything: love, your ex, marriage, " +
+            "career, money. Planet positions from NASA JPL.\n\n" +
+            "Install with my link and we both get $reward free questions:\n$link"
     }
 
     // ── Drawing helpers ──────────────────────────────────────────────────────
