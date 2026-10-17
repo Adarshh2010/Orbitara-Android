@@ -115,7 +115,7 @@ test('the paid-report model is the quality-first pick and is priced', () => {
   // `worstKnownRate()` in estimateCallCost, which would silently misreport the
   // margin above; and the report voice is specified against OpenAI models, so a
   // swap to another provider is a product decision, not a config tweak.
-  assert.equal(pricing.REPORT_MODEL, 'anthropic/claude-opus-5.5');
+  assert.equal(pricing.REPORT_MODEL, 'openai/gpt-6.1-sol');
   assert.ok(Object.prototype.hasOwnProperty.call(pricing.MODEL_COSTS, pricing.REPORT_MODEL),
     `REPORT_MODEL ${pricing.REPORT_MODEL} is missing from MODEL_COSTS and would be priced at the worst known rate`);
 });

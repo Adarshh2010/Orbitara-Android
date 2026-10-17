@@ -17,7 +17,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /Every question gets a lean/);
   assert.match(system, /THE CHART STORY/);
   assert.match(system, /THEIR REAL LIFE/);
-  assert.match(system, /THE LINE THEY KEEP/);
+  assert.match(system, /No closing paragraph of advice/);
   // "Your chart can't tell me that" is what the reader was getting on love questions.
   assert.match(system, /Never write that the chart, astrology or you cannot tell/);
   assert.match(system, /read them through the reader's own chart/);
@@ -57,8 +57,9 @@ test('the user question never lands in the system prompt', () => {
 test('deep answers keep the longer depth rule; standard answers keep the short one', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /250 to 400 words/);
-  assert.match(std, /never shorter than 120 words/);
+  assert.match(deep, /180 to 320 words/);
+  assert.match(deep, /a short paragraph of practical advice/);
+  assert.match(std, /yes\/no or quick question 60 to 110 words/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 
@@ -212,7 +213,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /Every question gets a lean/);
-    assert.match(context, /120 to 260 words in two messages/);
+    assert.match(context, /quick question 60 to 110 words/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   }

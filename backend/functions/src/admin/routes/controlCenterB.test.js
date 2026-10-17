@@ -144,8 +144,9 @@ test('new_ai_model flag swaps only the top-tier model, only when NEW_AI_MODEL is
     delete process.env.NEW_AI_MODEL;
     assert.equal(await aiService.applyModelFlag(pricing.DEEP_MODEL, 'u1'), pricing.DEEP_MODEL);
     process.env.NEW_AI_MODEL = 'vendor/new-model';
-    assert.equal(await aiService.applyModelFlag(pricing.DEEP_MODEL, 'u1'), 'vendor/new-model');
-    assert.equal(await aiService.applyModelFlag(pricing.STANDARD_MODEL, 'u1'), pricing.STANDARD_MODEL);
+    assert.equal(await aiService.applyModelFlag(pricing.DEEP_MODEL, 'u1', 'deep'), 'vendor/new-model');
+    // Deep and normal answers share a model now; only a Deep Reading is swapped.
+    assert.equal(await aiService.applyModelFlag(pricing.STANDARD_MODEL, 'u1', 'standard'), pricing.STANDARD_MODEL);
     assert.equal(await aiService.applyModelFlag(pricing.DEEP_MODEL, null), pricing.DEEP_MODEL);
   } finally {
     delete process.env.NEW_AI_MODEL;

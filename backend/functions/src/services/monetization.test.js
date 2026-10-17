@@ -74,16 +74,19 @@ test('free users are answered by the standard model on every path', () => {
   }
 });
 
-test('subscribers reach the deep model through Deep Reading and the shared horoscope', async () => {
+test('a Deep Reading is the deep tier on the deep model; the horoscope has its own writer', async () => {
   const { resolveModelForUser } = require('./budgetService');
-  assert.strictEqual((await resolveModelForUser({ uid: 'p', isPremium: true, deep: true })).modelId, pricing.DEEP_MODEL);
-  assert.strictEqual(aiService.resolveModel('horoscope', true), pricing.DEEP_MODEL);
+  const deep = await resolveModelForUser({ uid: 'p', isPremium: true, deep: true });
+  assert.strictEqual(deep.modelId, pricing.DEEP_MODEL);
+  assert.strictEqual(deep.tier, 'deep');
+  assert.strictEqual(aiService.resolveModel('horoscope', true), pricing.HOROSCOPE_MODEL);
 });
 
-test('the premium model really is the expensive one', () => {
+test('a Deep Reading costs more than a normal answer only by its length, and stays under a cent', () => {
   const deep = pricing.worstCaseCallCost(pricing.DEEP_MODEL, 'deep');
   const standard = pricing.worstCaseCallCost(pricing.STANDARD_MODEL, 'standard');
-  assert.ok(deep > standard * 10, 'routing would not be a meaningful margin lever');
+  assert.ok(deep >= standard, 'the longer ceiling never costs less');
+  assert.ok(deep < 0.01, `a worst-case Deep Reading must stay under a cent, was $${deep}`);
 });
 
 test('output ceilings are ordered free <= standard <= deep', () => {

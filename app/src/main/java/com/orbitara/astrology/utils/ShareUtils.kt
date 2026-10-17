@@ -250,9 +250,7 @@ object ShareUtils {
                 ?: kotlinx.coroutines.withTimeoutOrNull(4_000) {
                     withContext(Dispatchers.IO) { ReferralManager.awaitShareCode(context) }
                 }
-            val language = runCatching { com.orbitara.astrology.data.UserManager.getSelectedLanguage(context) }
-                .getOrDefault("English")
-            val message = inviteMessage(language, ReferralManager.rewardQuestions, InviteLink.forInvite(code))
+            val message = inviteMessage(ReferralManager.rewardQuestions, InviteLink.forInvite(code))
 
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -271,20 +269,14 @@ object ShareUtils {
     }
 
     /**
-     * The invite text, in the sender's Ask language: friends in India get it the way they
-     * text. It leads with what people actually ask, then the offer, then the link.
+     * The invite text, always in English whatever the sender's Ask language: it is read by
+     * someone who has not chosen a language yet. It leads with what people actually ask, then
+     * the offer, then the link.
      */
-    internal fun inviteMessage(language: String, reward: Int, link: String): String = when (language) {
-        "Hinglish" -> "Orbitara tumhari asli kundli padhkar har sawaal ka jawab deta hai: love, ex, shaadi, " +
-            "career, paisa. Planet positions NASA JPL se.\n\n" +
-            "Mere link se install karo, hum dono ko $reward free questions milenge:\n$link"
-        "Hindi" -> "Orbitara आपकी असली जन्म कुंडली पढ़कर हर सवाल का जवाब देता है: प्यार, एक्स, शादी, " +
-            "करियर, पैसा। ग्रहों की स्थिति NASA JPL से।\n\n" +
-            "मेरे लिंक से इंस्टॉल करें, हम दोनों को $reward मुफ़्त सवाल मिलेंगे:\n$link"
-        else -> "Orbitara reads your real birth chart and answers anything: love, your ex, marriage, " +
+    internal fun inviteMessage(reward: Int, link: String): String =
+        "Orbitara reads your real birth chart and answers anything: love, your ex, marriage, " +
             "career, money. Planet positions from NASA JPL.\n\n" +
             "Install with my link and we both get $reward free questions:\n$link"
-    }
 
     // ── Drawing helpers ──────────────────────────────────────────────────────
 

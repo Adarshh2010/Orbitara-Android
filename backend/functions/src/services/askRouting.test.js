@@ -6,10 +6,11 @@ const pricing = require('../pricing');
 const { resolveModel, normalizeAskFollowUps, buildOracleSystemPrompt } = require('./aiService');
 const { resolveModelForUser } = require('./budgetService');
 
-test('daily horoscope uses the deep model for everyone', () => {
-  assert.equal(resolveModel('horoscope', false), pricing.DEEP_MODEL);
-  assert.equal(resolveModel('horoscope', true), pricing.DEEP_MODEL);
-  assert.equal(pricing.DEEP_MODEL, 'openai/gpt-6.1-sol');
+test('the daily horoscope keeps the strongest writer for everyone; Deep Reading shares the answer model', () => {
+  assert.equal(resolveModel('horoscope', false), pricing.HOROSCOPE_MODEL);
+  assert.equal(resolveModel('horoscope', true), pricing.HOROSCOPE_MODEL);
+  assert.equal(pricing.HOROSCOPE_MODEL, 'openai/gpt-6.1-sol');
+  assert.equal(pricing.DEEP_MODEL, pricing.STANDARD_MODEL);
 });
 
 test('Ask: GPT-6 Luna answers everyone; only a Pro Deep Reading reaches GPT-6.1 Sol', async () => {
@@ -88,8 +89,8 @@ test('history metadata is never recycled into the model conversation', () => {
 
 
 test('Ask brevity does not truncate paid reports, horoscopes or structured outputs', () => {
-  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /an astrology answer 120 to about 260 words/);
-  assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /250 to about 400 words/);
+  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /60 to about 220 words for an astrology answer/);
+  assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /180 to about 320 words/);
   for (const args of [{taskType:'report'},{taskType:'horoscope'},{answerContract:false}]) {
     assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer:/);
   }

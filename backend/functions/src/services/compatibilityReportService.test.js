@@ -39,7 +39,7 @@ const SUBJECT = {
 test('a report resolves to the paid-report model for everyone', () => {
   assert.strictEqual(aiService.resolveModel('report', false), pricing.REPORT_MODEL);
   assert.strictEqual(aiService.resolveModel('report', true), pricing.REPORT_MODEL);
-  assert.equal(pricing.REPORT_MODEL, 'anthropic/claude-opus-5.5');
+  assert.equal(pricing.REPORT_MODEL, 'openai/gpt-6.1-sol');
 });
 
 test('a paying free user is not capped at the free output ceiling', () => {
@@ -65,8 +65,8 @@ test('preview mode is cheap and full mode is not', () => {
 test('report routing does not disturb chat or horoscope routing', () => {
   assert.strictEqual(aiService.resolveModel('chat', true), pricing.STANDARD_MODEL);
   assert.strictEqual(aiService.resolveModel('chat', false), pricing.STANDARD_MODEL);
-  // Shared per-sign horoscope: the deep model for everyone (12 calls a day in total).
-  assert.strictEqual(aiService.resolveModel('horoscope', false), pricing.DEEP_MODEL);
+  // Shared per-sign horoscope: the horoscope writer for everyone (12 calls a day in total).
+  assert.strictEqual(aiService.resolveModel('horoscope', false), pricing.HOROSCOPE_MODEL);
   assert.strictEqual(
     aiService.resolveResponseClass({ isPremium: true, taskType: 'chat', depth: 'deep' }),
     'deep',

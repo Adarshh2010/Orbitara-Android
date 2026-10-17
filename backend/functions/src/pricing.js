@@ -115,8 +115,13 @@ const MODEL_COSTS = {
  *   - STRUCTURED_MODEL: palm photo reading and report chapters, which must return strict JSON,
  *     stay on the model they were built and tested against.
  */
-const DEEP_MODEL = 'openai/gpt-6.1-sol';
+// Deep Reading is the same model as every answer, asked for a longer reading with advice
+// (Oct 2026): GPT-6.1 Sol cost about 30 times as much per answer, took 14 to 25 seconds, and
+// readers could not tell the difference in a reading. The daily horoscope keeps Sol: twelve
+// shared readings a day, about a quarter of a dollar in all.
+const DEEP_MODEL = 'openai/gpt-6-luna';
 const STANDARD_MODEL = 'openai/gpt-6-luna';
+const HOROSCOPE_MODEL = 'openai/gpt-6.1-sol';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 const STRUCTURED_MODEL = 'openai/gpt-5.4';
 /**
@@ -140,12 +145,14 @@ const FAILOVER_MODEL = 'google/gemini-2.5-flash';
  * STRUCTURED_MODEL the last retry. Never downgraded by who is asking, never billed against a
  * subscriber's ledger. Any replacement MUST be listed in MODEL_COSTS.
  */
-const REPORT_MODEL = 'anthropic/claude-opus-5.5';
+// GPT-6.1 Sol writes the paid reports: it scored level with Claude Sonnet 5.5 on our readings
+// at about half the price of Opus 5.5, and shares the GPT family with the JSON retry model.
+const REPORT_MODEL = 'openai/gpt-6.1-sol';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  // Answers run 120 to 260 words plus the follow-up line: about 600 tokens in English and 850
-  // in Devanagari Hindi, which takes about twice the tokens per word. 1250 leaves room for a
+  // Answers run up to about 220 words plus the follow-up line: about 550 tokens in English and
+  // 800 in Devanagari Hindi, which takes about twice the tokens per word. 1250 leaves room for a
   // Hindi answer without cutting it mid-sentence, and keeps every plan funding 50 Deep answers.
   free: 1250,
   standard: 1250,
@@ -453,6 +460,7 @@ function forecast2027Margin() {
 }
 
 module.exports = {
+  HOROSCOPE_MODEL,
   STORE_FEE_RATE,
   TARGET_GROSS_MARGIN,
   NON_MODEL_COGS_PER_MONTH,

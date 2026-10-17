@@ -106,9 +106,9 @@ test('estimateCallCost produces expected magnitude for known models', () => {
   const cost = pricing.estimateCallCost(pricing.STANDARD_MODEL, 1000, 500);
   assert.ok(cost > 0 && cost < 0.01, `unexpected cost: $${cost}`);
 
-  // Same tokens on gpt-4o should be meaningfully more expensive.
-  const deepCost = pricing.estimateCallCost(pricing.DEEP_MODEL, 1000, 500);
-  assert.ok(deepCost > cost * 5, 'deep model must cost meaningfully more than standard');
+  // The horoscope writer is the expensive one; it runs twelve times a day, not per reader.
+  const horoscopeCost = pricing.estimateCallCost(pricing.HOROSCOPE_MODEL, 1000, 500);
+  assert.ok(horoscopeCost > cost * 5, 'the horoscope model costs meaningfully more than the answer model');
 });
 
 // ── First-impression allowance ─────────────────────────────────────────────────

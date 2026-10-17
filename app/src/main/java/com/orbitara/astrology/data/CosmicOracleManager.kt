@@ -736,7 +736,7 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: 120 to 260 words in two messages, never fewer than 120 words. A yes/no or quick question 120 to 180 words; a which, why, when or love question, or anything with stakes, 160 to 260. Message one: the answer and the chart story behind it. Message two: how it plays out in their life, the timing, and the one line they can use.
+            - Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words; a why, which, when or love question 100 to 170; only a question asking for several things up to about 220. Message one: the answer and the chart story behind it. A second message only when how it plays out and when adds something. No closing advice.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -746,17 +746,17 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: give the richest reading in the app.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: two or three messages, 250 to 400 words in total.
+            - Astrology reading: three messages, 180 to 320 words in total, fitted to the question.
               Message one: the answer and the strongest chart facts behind it.
               Message two: how it plays out in their real life, and every timing window that applies.
-              Message three, when it helps: what to do, say or watch for, specific to them.
+              Message three: a short paragraph of practical advice for their situation: what to do, say or watch for.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 140 to 240 words, no message markers.
+            One continuous reading, 90 to 170 words, no message markers.
             The answer first, then the chart story, how it plays out in their life, and the timing.
             """.trimIndent()
         }

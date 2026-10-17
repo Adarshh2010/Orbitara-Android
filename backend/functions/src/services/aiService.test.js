@@ -134,9 +134,9 @@ test('Ask requests carry no sampling settings; normal answers are written withou
   assert.equal(usage.calls[0].modelId, 'openai/gpt-6-luna');
   assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
 
-  await aiService.callOpenRouter(pricing.DEEP_MODEL, 'q', 's', 4000);
+  await aiService.callOpenRouter(pricing.HOROSCOPE_MODEL, 'q', 's', 4000);
   assert.equal(requests[1].model, 'openai/gpt-6.1-sol');
-  // Deep Reading thinks lightly, so a Hindi answer still lands inside the Ask budget.
+  // Sol (the horoscope and report writer) thinks lightly, so it lands inside its deadlines.
   assert.deepEqual(requests[1].reasoning, { effort: 'low', exclude: true });
   assert.equal(requests[1].temperature, undefined);
 });
@@ -235,4 +235,36 @@ test('a clean answer is not retried, and a retry that hedges as much keeps the f
   reply = 'Your chart cannot tell me what he feels.';
   assert.equal(await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' }), reply);
   assert.equal(n, 2);
+});
+
+test('a slow model is joined by the cross-provider model and the first good answer wins', async (t) => {
+  t.mock.method(require('../telemetry/aiRecorder'), 'recordAiCall', () => {});
+  const saved = { key: process.env.OPENROUTER_API_KEY, hedge: process.env.ASK_HEDGE_AFTER_MS };
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  process.env.ASK_HEDGE_AFTER_MS = '60';
+  t.after(() => {
+    for (const [k, v] of [['OPENROUTER_API_KEY', saved.key], ['ASK_HEDGE_AFTER_MS', saved.hedge]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+  const calls = [];
+  let primaryDelay = 400;
+  t.mock.method(global, 'fetch', async (url, init) => {
+    const { model } = JSON.parse(init.body);
+    calls.push(model);
+    const wait = model === pricing.STANDARD_MODEL ? primaryDelay : 10;
+    await new Promise((r) => setTimeout(r, wait));
+    const content = model === pricing.STANDARD_MODEL ? 'It leans yes, from the model.' : 'It leans yes, from the backup.';
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
+  });
+  const slow = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  assert.equal(slow, 'It leans yes, from the backup.');
+  assert.deepEqual(calls, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL]);
+
+  calls.length = 0;
+  primaryDelay = 5;
+  const fast = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  assert.equal(fast, 'It leans yes, from the model.');
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(calls, [pricing.STANDARD_MODEL], 'a quick answer never wakes the backup');
 });
