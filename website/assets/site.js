@@ -776,5 +776,125 @@
     });
   }
   window.addEventListener('scroll', updateMobileDock, { passive: true });
+
+  // ------------------------------------------------------------------
+  // Mobile Navigation Drawer
+  // ------------------------------------------------------------------
+  const hamburger = $('#nav-hamburger');
+  const drawer = $('#mobile-nav-drawer');
+  const overlay = $('#mobile-nav-overlay');
+
+  function toggleDrawer(open) {
+    const isOpen = typeof open === 'boolean' ? open : !drawer.classList.contains('is-open');
+    hamburger.classList.toggle('is-open', isOpen);
+    hamburger.setAttribute('aria-expanded', String(isOpen));
+    drawer.classList.toggle('is-open', isOpen);
+    drawer.setAttribute('aria-hidden', String(!isOpen));
+    overlay.classList.toggle('is-open', isOpen);
+    overlay.setAttribute('aria-hidden', String(!isOpen));
+    document.body.classList.toggle('drawer-open', isOpen);
+  }
+
+  if (hamburger) {
+    hamburger.addEventListener('click', () => toggleDrawer());
+  }
+  if (overlay) {
+    overlay.addEventListener('click', () => toggleDrawer(false));
+  }
+  // Close drawer when a link inside is tapped
+  if (drawer) {
+    $$('a, button[data-open-dialog]', drawer).forEach((link) => {
+      link.addEventListener('click', () => {
+        toggleDrawer(false);
+      });
+    });
+  }
+  // Close drawer on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer && drawer.classList.contains('is-open')) {
+      toggleDrawer(false);
+      hamburger.focus();
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // Inline Form Validation
+  // ------------------------------------------------------------------
+  const VALIDATORS = {
+    name: { msg: 'Please enter your name.', test: (v) => v.trim().length >= 2 },
+    investor_name: { msg: 'Please enter the investor name or entity.', test: (v) => v.trim().length >= 2 },
+    phone_number: { msg: 'Please enter a valid phone number.', test: (v) => /^\+?[\d\s\-().]{7,}$/.test(v.trim()) },
+    email: { msg: 'Please enter a valid email address.', test: (v) => !v.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
+    reason: { msg: 'Tell us a bit about what excites you.', test: (v) => v.trim().length >= 10 },
+    amount: { msg: 'Please enter an investment amount.', test: (v) => v.trim().length >= 1 },
+  };
+
+  function validateField(input) {
+    const name = input.name;
+    const rule = VALIDATORS[name];
+    if (!rule) return true;
+    const val = input.value;
+    const field = input.closest('.orb-field');
+    const errEl = field ? field.querySelector('.orb-field-error') : null;
+    const valid = rule.test(val);
+
+    input.classList.toggle('is-invalid', !valid);
+    input.classList.toggle('is-valid', valid && val.trim().length > 0);
+    if (errEl) {
+      errEl.textContent = valid ? '' : rule.msg;
+      errEl.classList.toggle('is-visible', !valid);
+    }
+    return valid;
+  }
+
+  function clearFieldError(input) {
+    input.classList.remove('is-invalid');
+    const field = input.closest('.orb-field');
+    const errEl = field ? field.querySelector('.orb-field-error') : null;
+    if (errEl) {
+      errEl.classList.remove('is-visible');
+    }
+  }
+
+  // Attach blur validation and input clearing to all form fields
+  $$('.orb-form .orb-input, .orb-form .orb-textarea').forEach((input) => {
+    input.addEventListener('blur', () => {
+      if (input.value.trim()) validateField(input);
+    });
+    input.addEventListener('input', () => {
+      if (input.classList.contains('is-invalid')) {
+        clearFieldError(input);
+      }
+      // Mark valid on the fly for filled fields
+      const rule = VALIDATORS[input.name];
+      if (rule && input.value.trim() && rule.test(input.value)) {
+        input.classList.add('is-valid');
+      } else {
+        input.classList.remove('is-valid');
+      }
+    });
+  });
+
+  // Override form submit to run validation first
+  $$('.orb-form').forEach((form) => {
+    const originalHandler = form._orbSubmit;
+    form.addEventListener('submit', (ev) => {
+      const inputs = $$('.orb-input[required], .orb-textarea[required]', form);
+      let allValid = true;
+      let firstInvalid = null;
+      inputs.forEach((input) => {
+        if (!validateField(input)) {
+          allValid = false;
+          if (!firstInvalid) firstInvalid = input;
+        }
+      });
+      if (!allValid) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (firstInvalid) firstInvalid.focus();
+      }
+    }, true); // capture phase, runs before Web3Forms handler
+  });
+
 })();
 
