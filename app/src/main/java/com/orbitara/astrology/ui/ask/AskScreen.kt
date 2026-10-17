@@ -1483,7 +1483,7 @@ private fun AskComposer(
                                 Canvas(
                                     modifier = Modifier
                                         .size(34.dp)
-                                        .semantics { contentDescription = "Writing your answer, $seconds seconds" },
+                                        .semantics { contentDescription = "Reading your chart, $seconds seconds" },
                                 ) {
                                     drawArc(
                                         color = a.gold,

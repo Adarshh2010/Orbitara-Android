@@ -452,11 +452,22 @@ internal fun ThinkingRitual(
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
     val steps = remember(question, hasChart) { thinkingSteps(question, hasChart) }
-    var step by remember { mutableIntStateOf(0) }
+    // The first line opens the chart; then the chart steps shuffle and keep turning over until
+    // the answer arrives, so a slower answer never sits on one line.
+    var label by remember(steps) { mutableStateOf(steps.first()) }
     LaunchedEffect(steps) {
-        while (step < steps.lastIndex) {
-            delay(1300)
-            step++
+        val pool = steps.drop(1)
+        if (pool.isEmpty()) return@LaunchedEffect
+        var deck = pool.shuffled()
+        var i = 0
+        while (true) {
+            delay(1400)
+            if (i == deck.size) {
+                // Reshuffle without repeating the line just shown.
+                deck = pool.shuffled().let { if (it.first() == label && it.size > 1) it.drop(1) + it.first() else it }
+                i = 0
+            }
+            label = deck[i++]
         }
     }
 
@@ -472,7 +483,7 @@ internal fun ThinkingRitual(
         }
         Spacer(Modifier.height(12.dp))
         AnimatedContent(
-            targetState = steps[step.coerceIn(0, steps.lastIndex)],
+            targetState = label,
             transitionSpec = {
                 (slideInVertically(tween(motion.duration(360))) { it / 2 } + fadeIn(tween(motion.duration(360)))) togetherWith
                     (slideOutVertically(tween(motion.duration(260))) { -it / 2 } + fadeOut(tween(motion.duration(200))))
@@ -503,10 +514,11 @@ internal fun ThinkingRitual(
 }
 
 /**
- * The steps shown while a reading is written, chosen by what the question is about. Each names
- * the part of the chart the reading prompt actually asks for that kind of question (see
- * OrbitaraPrompt READING_CRAFT): Venus and the 7th for love, Saturn and the 10th for work, the
- * 2nd and 11th for money, the Moon for feelings. Nothing here claims a placement it has not got.
+ * The lines shown while a reading is written: the first opens the reader's data, the rest are
+ * the parts of the chart the reading prompt actually asks for this kind of question (see
+ * OrbitaraPrompt READING_CRAFT), with the chart's own basics, shuffled until the answer comes.
+ * Venus and the 7th for love, Saturn and the 10th for work, the 2nd and 11th for money, the Moon
+ * for feelings. Nothing here claims a placement it has not got.
  */
 internal fun thinkingSteps(question: String, hasChart: Boolean): List<String> {
     val q = " " + question.lowercase() + " "
@@ -516,37 +528,40 @@ internal fun thinkingSteps(question: String, hasChart: Boolean): List<String> {
 
     val topic: List<String> = when {
         has("love", "crush", "relationship", "partner", "boyfriend", "girlfriend", " ex ", " ex?", "marri", "wedding", "shaadi", "shadi", "pyaar", "pyar", "soulmate", "breakup", "date ", "dating", "husband", "wife", "miss me", "come back") ->
-            listOf("Checking Venus and your 7th house", "Reading your Moon for what your heart needs")
+            listOf("Reading your Venus", "Checking your 7th house of partners", "Reading your Moon for what your heart needs", "Looking at your 5th house of romance")
         has("job", "career", "boss", "promotion", "office", "interview", "naukri", "kaam", "business", "startup", "work", "salary hike", "appraisal") ->
-            listOf("Checking Saturn and your 10th house", "Reading Jupiter's transit for openings")
+            listOf("Reading your Saturn", "Checking your 10th house of career", "Reading Jupiter's transit for openings", "Looking at your 6th house of daily work")
         has("money", "paisa", "paise", "salary", "loan", "debt", "invest", "savings", "income", "finance", "rich", "kamai", "profit") ->
-            listOf("Checking your 2nd and 11th houses", "Reading where Jupiter sits for gains")
+            listOf("Checking your 2nd house of savings", "Reading your 11th house of gains", "Reading where Jupiter sits")
         has("exam", "study", "studies", "college", "result", "marks", "padhai", "university", "admission", "neet", "jee", "upsc") ->
-            listOf("Checking Mercury and your 5th house", "Reading Jupiter for learning")
+            listOf("Reading your Mercury", "Checking your 5th house of learning", "Reading Jupiter for study")
         has("abroad", "visa", "travel", "foreign", "relocat", "move to", "videsh", "settle in", "trip") ->
-            listOf("Checking your 9th and 12th houses", "Reading Rahu's position")
+            listOf("Checking your 9th house of long journeys", "Reading your 12th house of foreign lands", "Reading Rahu's position")
         has("house", "home", "flat", "property", "land", " car", "bike", "vehicle", "ghar", "gaadi", "gadi") ->
-            listOf("Checking your 4th house and Venus", "Reading Mars and Saturn for property")
+            listOf("Checking your 4th house of home", "Reading your Venus for vehicles", "Reading Mars and Saturn for property")
         has("mother", "father", "mom", "dad", "parents", "family", "sister", "brother", "maa ", "papa", "ghar wale") ->
-            listOf("Reading your Moon and 4th house", "Checking the Sun for the people who raised you")
+            listOf("Reading your Moon for family", "Checking your 4th house of home", "Reading the Sun for the people who raised you")
         has("baby", "child", "kids", "pregnan", "bachcha") ->
-            listOf("Checking your 5th house and Jupiter", "Reading this season's transits")
+            listOf("Checking your 5th house of children", "Reading your Jupiter")
         has("health", "sleep", "tired", "stress", "anxiety", "burnout", "body", "weight") ->
             listOf("Reading your 6th house of routines", "Checking your Moon for how you have been feeling")
         has("feel", "sad", "lonely", "lost", "angry", "upset", "cry", "overthink", "why do i", "why am i", "mood", "happy", "dil ") ->
             listOf("Reading your Moon sign", "Checking where the Moon is tonight")
         has("friend", "people", "social", "trust") ->
-            listOf("Checking your 11th house of friends", "Reading Mercury for how you connect")
-        else -> listOf("Reading your Sun, Moon and rising", "Checking this season's transits")
+            listOf("Checking your 11th house of friends", "Reading your Mercury")
+        else -> listOf("Reading your Moon sign", "Checking this season's transits")
     }
     val timing = has("when", "kab", "how long", "which month", "this year", "next year", "soon", "will i", "will my", "kya mera", "kya meri")
 
     return buildList {
-        add(if (hasChart) "Opening your birth chart" else "Reading your Sun sign")
+        add(if (hasChart) "Opening your astrology data" else "Reading your Sun sign")
+        if (hasChart) add("Reading your birth chart")
         addAll(topic)
-        if (hasChart && timing) add("Reading your current dasha period")
+        add("Reading your Sun sign")
+        if (hasChart) add("Checking your rising sign")
+        add("Looking at today's sky")
+        if (hasChart) add("Reading your current dasha period")
         if (timing) add("Finding the dated windows ahead")
-        add("Writing your answer")
     }.distinct()
 }
 
