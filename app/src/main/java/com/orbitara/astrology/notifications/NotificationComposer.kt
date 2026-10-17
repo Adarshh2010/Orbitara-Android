@@ -96,6 +96,7 @@ object NotificationComposer {
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_orbitara)
             .setColor(0xFFC8A96E.toInt())
+            .setLargeIcon(com.orbitara.astrology.utils.NotificationLogo.bitmap(context))
             .setContentTitle(notification.title)
             .setContentText(notification.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(notification.body))
