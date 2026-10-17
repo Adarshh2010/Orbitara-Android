@@ -163,6 +163,30 @@ class DesignRenders {
         Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
     }
 
+    @Test @Config(qualifiers = "w412dp-h560dp-xhdpi")
+    fun offers() {
+        val prices = mapOf(
+            com.orbitara.astrology.ui.home.today.OfferRotation.Offer.PRO to "From ₹2,499.00 a year",
+            com.orbitara.astrology.ui.home.today.OfferRotation.Offer.PACKS to "From ₹99.00",
+            com.orbitara.astrology.ui.home.today.OfferRotation.Offer.BIRTH_CHART to "₹499.00, yours to keep",
+            com.orbitara.astrology.ui.home.today.OfferRotation.Offer.COMPATIBILITY to "₹299.00 a report",
+            com.orbitara.astrology.ui.home.today.OfferRotation.Offer.NOTIFICATIONS to "Change it any time in Profile",
+        )
+        for (offer in com.orbitara.astrology.ui.home.today.OfferRotation.Offer.entries) {
+            for (dark in listOf(true, false)) {
+                captureRoboImage(out("offer_${offer.name.lowercase()}_${if (dark) "dark" else "light"}")) {
+                    Themed(dark) {
+                        Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(top = 20.dp)) {
+                            com.orbitara.astrology.ui.home.today.OfferContent(
+                                offer = offer, signName = "Libra", price = prices[offer], onDismiss = {}, onAccept = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h300dp-xhdpi")
     fun askThinking() {
         for (dark in listOf(true, false)) {

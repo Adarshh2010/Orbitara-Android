@@ -311,8 +311,8 @@ class MainActivity : ComponentActivity() {
     
     override fun onStop() {
         super.onStop()
-        // Leaving the app: the notification ask may show again on the next open.
-        if (!isChangingConfigurations) com.orbitara.astrology.ui.home.today.NotificationAsk.shownThisVisit = false
+        // Leaving the app: the next open is a new visit for the offer sheet.
+        if (!isChangingConfigurations) com.orbitara.astrology.ui.home.today.OfferVisit.counted = false
     }
 
     override fun onResume() {

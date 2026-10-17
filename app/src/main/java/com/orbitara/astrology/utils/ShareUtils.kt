@@ -264,6 +264,7 @@ object ShareUtils {
                 contentType = "invite",
                 itemId = if (code != null) "coded" else "uncoded",
             )
+            com.orbitara.astrology.ui.home.today.OfferRotation.markInvited(context)
             context.startActivity(Intent.createChooser(intent, "Invite a friend"))
         }
     }

@@ -374,8 +374,9 @@ fun HomeScreen(
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))
 
-        // Notifications: asked on each open until they are on, never again after.
-        com.orbitara.astrology.ui.home.today.NotificationAskHost(onGranted = {
+        // One offer sheet on a random second to fourth open, only for what this reader does not
+        // already have (notifications, Pro, packs, the chart PDF, compatibility, an invite).
+        com.orbitara.astrology.ui.home.today.OfferHost(signName = sign.name, onNotificationsGranted = {
             com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(context)
             com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)
             kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true) } }

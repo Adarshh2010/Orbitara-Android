@@ -294,6 +294,9 @@ enum class SkyPlacement(
     /** Middle of the page, where an empty conversation or a centred title sits. */
     Center(0.86f, 0.5f, 0f, 0.24f, 0),
 
+    /** The whole figure, small and centred, for a short strip such as an offer sheet's art. */
+    Vignette(0.40f, 0.5f, 0f, 0f, 6),
+
     /** Lower half: for screens whose top is busy. */
     Low(0.90f, 0.5f, 0.06f, 0.48f, 0),
 
