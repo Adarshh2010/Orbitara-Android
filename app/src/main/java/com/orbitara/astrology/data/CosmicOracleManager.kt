@@ -805,27 +805,10 @@ object CosmicOracleManager {
         context: android.content.Context?,
     ): String {
         if (context == null) return ""
-        val chart = try {
-            ChartCacheManager.getChart(context, userProfile)
-        } catch (e: Exception) {
-            null
-        } ?: return ""
-        val year = userProfile.birthYear.trim().toIntOrNull() ?: return ""
-        val birthDate = runCatching {
-            java.time.LocalDate.of(year, userProfile.birthMonth, userProfile.birthDay)
-        }.getOrNull() ?: return ""
-        val ayanamsa = runCatching {
-            PlanetaryTransitEngine.ayanamsaAt(com.orbitara.astrology.data.reports.WesternCharts.jdOf(birthDate, 12.0))
-        }.getOrNull() ?: return ""
-
-        fun tropicalSign(name: String): String? = chart.getPlanet(name)
-            ?.longitude
-            ?.takeIf { it != 0.0 && it.isFinite() }
-            ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it + ayanamsa) }
-
-        val sun = tropicalSign("Sun") ?: userProfile.zodiacSign?.name ?: return ""
-        val moon = tropicalSign("Moon")
-        val rising = if (userProfile.hasUnknownBirthTime()) null else tropicalSign("Ascendant")
+        val signs = WesternBigThree.of(context, userProfile) ?: return ""
+        val sun = signs.sun ?: return ""
+        val moon = signs.moon
+        val rising = signs.rising
 
         return buildString {
             append("Western big three (tropical): Sun $sun")

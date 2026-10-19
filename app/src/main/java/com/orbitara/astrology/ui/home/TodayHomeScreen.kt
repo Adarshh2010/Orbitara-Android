@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.home
 
+import androidx.compose.foundation.layout.heightIn
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -115,6 +116,7 @@ fun HomeScreen(
     var showRoadmap by remember { mutableStateOf(false) }
     var shareDraft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
     shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
+    var showDayCard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val dateKey = rememberTodayKey()
     val today = remember(dateKey) { LocalDate.now() }
 
@@ -129,28 +131,41 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) { StreakManager.initialize(context) }
 
+    // ── Sun or Rising ──
+    // Many readers read their horoscope for their rising sign. With a known birth time the
+    // reading can be for either; both are shared readings, cached per sign, so switching is free.
+    val risingSign = remember(userProfile) {
+        runCatching { com.orbitara.astrology.data.WesternBigThree.of(context, userProfile)?.rising }.getOrNull()
+            ?.let { r -> com.orbitara.astrology.data.zodiacSigns.firstOrNull { it.name.equals(r, ignoreCase = true) } }
+            ?.takeIf { it.name != sign.name }
+    }
+    val readPrefs = remember { context.getSharedPreferences("orbitara_today", android.content.Context.MODE_PRIVATE) }
+    var readRising by remember { mutableStateOf(readPrefs.getBoolean("read_rising", false)) }
+    val readSign = if (readRising && risingSign != null) risingSign else sign
+    val readProfile = remember(userProfile, readSign) { userProfile.copy(zodiacSign = readSign) }
+
     // ── Today's reading ──
     // Starts from the local cache, so a returning user sees today's reading on the first frame.
-    var reading by remember(sign.name, dateKey) {
+    var reading by remember(readSign.name, dateKey) {
         mutableStateOf<CosmicOracleManager.DailyHoroscopeResult?>(
-            DailyHoroscopeRepository.cached(context, sign.name, dateKey)
+            DailyHoroscopeRepository.cached(context, readSign.name, dateKey)
         )
     }
-    LaunchedEffect(sign.name, dateKey) {
+    LaunchedEffect(readSign.name, dateKey) {
         if (reading == null) {
             val fetched = withTimeoutOrNull(9_000) {
-                runCatching { DailyHoroscopeRepository.reading(context, userProfile) }.getOrNull()
+                runCatching { DailyHoroscopeRepository.reading(context, readProfile) }.getOrNull()
             }
             // Never leave the hero empty: the curated general reading is the last resort, and it
             // is labelled as general on the card.
             reading = fetched
-                ?: DailyHoroscopeRepository.cached(context, sign.name, dateKey)
-                ?: PreGeneratedContent.dailyHoroscope(userProfile, today).copy(isGeneralGuidance = true)
+                ?: DailyHoroscopeRepository.cached(context, readSign.name, dateKey)
+                ?: PreGeneratedContent.dailyHoroscope(readProfile, today).copy(isGeneralGuidance = true)
         }
         // Tomorrow's shared reading, fetched once now so the card turns over at local midnight
         // with nothing to wait for. Served from cache on every later visit.
         launch(Dispatchers.IO) {
-            runCatching { DailyHoroscopeRepository.reading(context, userProfile, today.plusDays(1)) }
+            runCatching { DailyHoroscopeRepository.reading(context, readProfile, today.plusDays(1)) }
         }
     }
 
@@ -168,7 +183,7 @@ fun HomeScreen(
 
     // The daily reading reached the screen: the "daily_card" step (OpsTelemetry dedupes per day).
     LaunchedEffect(reading != null, dateKey) {
-        if (reading != null) com.orbitara.astrology.data.AnalyticsManager.logHoroscopeViewed(sign.name)
+        if (reading != null) com.orbitara.astrology.data.AnalyticsManager.logHoroscopeViewed(readSign.name)
     }
 
     // If today's shared reading was not ready, look again a few times in the background and
@@ -177,7 +192,7 @@ fun HomeScreen(
         if (reading?.isGeneralGuidance != true) return@LaunchedEffect
         repeat(3) { attempt ->
             delay(20_000L * (attempt + 1))
-            val fresh = runCatching { DailyHoroscopeRepository.reading(context, userProfile) }.getOrNull()
+            val fresh = runCatching { DailyHoroscopeRepository.reading(context, readProfile) }.getOrNull()
             if (fresh != null && !fresh.isGeneralGuidance) {
                 reading = fresh
                 return@LaunchedEffect
@@ -214,7 +229,7 @@ fun HomeScreen(
         if (!isRefreshing) return@LaunchedEffect
         val fresh = withTimeoutOrNull(12_000) {
             runCatching {
-                DailyHoroscopeRepository.reading(context, userProfile, forceRefresh = true)
+                DailyHoroscopeRepository.reading(context, readProfile, forceRefresh = true)
             }.getOrNull()
         }
         if (fresh != null) reading = fresh
@@ -322,18 +337,37 @@ fun HomeScreen(
                 ) {
                     // Control Center announcement; renders nothing when there is none.
                     ControlCenterAnnouncement(modifier = Modifier.padding(bottom = 28.dp))
+                    if (risingSign != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Read for", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkMuted)
+                            Spacer(Modifier.width(14.dp))
+                            com.orbitara.astrology.ui.components.ShareWordChoice(
+                                options = listOf("Sun", "Rising"),
+                                selected = if (readRising) 1 else 0,
+                                onSelect = {
+                                    readRising = it == 1
+                                    readPrefs.edit().putBoolean("read_rising", readRising).apply()
+                                },
+                            )
+                        }
+                    }
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
-                            signName = sign.name,
+                            signName = readSign.name,
                             dateLabel = shortDate,
                             reading = reading,
+                            onShareStory = { showDayCard = true },
                             onShare = {
                                 reading?.let { r ->
                                     shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                        title = r.headline.ifBlank { "${sign.name} today" }, body = r.text,
+                                        title = r.headline.ifBlank { "${readSign.name} today" }, body = r.text,
                                         name = userProfile.name.substringBefore(' '),
                                         provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
-                                        sign = sign.name,
+                                        sign = readSign.name,
                                     )
                                 }
                             },
@@ -346,10 +380,10 @@ fun HomeScreen(
                             action = "Make my story card",
                             onClick = {
                                 shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                    title = r.headline.ifBlank { "${sign.name} today" }, body = r.text,
+                                    title = r.headline.ifBlank { "${readSign.name} today" }, body = r.text,
                                     name = userProfile.name.substringBefore(' '),
                                     provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
-                                    sign = sign.name,
+                                    sign = readSign.name,
                                 )
                             },
                             plate = com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign.name)
@@ -357,6 +391,54 @@ fun HomeScreen(
                             modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
                         )
                     }
+                    // A tense sky: one quiet line and a way to put it down, only on days that are.
+                    val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
+                    if (tension != null) {
+                        com.orbitara.astrology.ui.home.today.TodayHairline()
+                        Spacer(Modifier.height(18.dp))
+                        Text("A tense sky today", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp), color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(tension, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
+                        Text(
+                            "Take three quiet minutes in Orba",
+                            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp),
+                            color = colors.gold,
+                            modifier = Modifier.heightIn(min = 44.dp).pressable(onClick = onNavigateToVoid).padding(vertical = 10.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+
+                    // Your person, on the main page rather than in a sub-screen.
+                    val person by com.orbitara.astrology.data.partner.YourPerson.current
+                    LaunchedEffect(Unit) { com.orbitara.astrology.data.partner.YourPerson.load(context) }
+                    com.orbitara.astrology.ui.home.today.TodayHairline()
+                    Spacer(Modifier.height(18.dp))
+                    com.orbitara.astrology.ui.home.today.TodayEyebrow("Your person")
+                    Spacer(Modifier.height(8.dp))
+                    val who = person
+                    if (who != null) {
+                        Text("You and ${who.name}", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 26.sp), color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Every love answer reads the two of you together.", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
+                        Spacer(Modifier.height(14.dp))
+                        com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
+                            text = "Ask about the two of you",
+                            onClick = { ask("How are things between me and ${who.name} right now?") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text("Someone on your mind?", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 26.sp), color = colors.ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Add their birthday once. Every love answer then reads the two of you.", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
+                        Spacer(Modifier.height(14.dp))
+                        com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
+                            text = "Add your person",
+                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Spacer(Modifier.height(22.dp))
+
                     com.orbitara.astrology.ui.home.today.AddWidgetLink(
                         kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,
                         label = "Put today's reading on your home screen",
@@ -395,6 +477,25 @@ fun HomeScreen(
 
         // One offer sheet on a random second to fourth open, only for what this reader does not
         // already have (notifications, Pro, packs, the chart PDF, compatibility, an invite).
+        // Today's card as a story: the sign's constellation, the headline, Lean into and Let go of.
+        val dayReading = reading
+        if (showDayCard && dayReading != null) {
+            com.orbitara.astrology.ui.components.ShareStudio(
+                title = "Today's card",
+                subtitle = "For your story",
+                cardType = "daily_card",
+                caption = "My day, by the stars. What does yours say? Read yours on Orbitara.",
+                renderKey = Triple(readSign.name, dayReading.headline, dateKey),
+                onDismiss = { showDayCard = false },
+                render = {
+                    com.orbitara.astrology.utils.ShareCards.dayCard(
+                        context, readSign.name, shortDate,
+                        dayReading.headline.ifBlank { "${readSign.name} today" },
+                        dayReading.embrace, dayReading.release,
+                    )
+                },
+            )
+        }
         com.orbitara.astrology.ui.home.today.OfferHost(signName = sign.name, onNotificationsGranted = {
             com.orbitara.astrology.notifications.DailyNotificationManager.scheduleAllNotifications(context)
             com.orbitara.astrology.notifications.CosmicEventNotificationScheduler.scheduleAllEventNotifications(context)

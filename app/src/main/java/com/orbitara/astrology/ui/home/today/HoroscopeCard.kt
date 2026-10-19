@@ -83,6 +83,7 @@ fun HoroscopeCard(
     reading: CosmicOracleManager.DailyHoroscopeResult?,
     modifier: Modifier = Modifier,
     onShare: (() -> Unit)? = null,
+    onShareStory: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -195,7 +196,11 @@ fun HoroscopeCard(
             enter = fadeIn(tween(260, delayMillis = 60)) + expandVertically(),
             exit = fadeOut(tween(160)) + shrinkVertically(),
         ) {
-            ReadingDetails(reading, onShare = onShare?.takeIf { !reading.isGeneralGuidance })
+            ReadingDetails(
+                reading,
+                onShare = onShare?.takeIf { !reading.isGeneralGuidance },
+                onShareStory = onShareStory?.takeIf { !reading.isGeneralGuidance },
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -288,6 +293,7 @@ private fun DoTodayItem(text: String, key: String) {
 private fun ReadingDetails(
     reading: CosmicOracleManager.DailyHoroscopeResult,
     onShare: (() -> Unit)?,
+    onShareStory: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth()) {
@@ -373,8 +379,12 @@ private fun ReadingDetails(
             }
         }
 
-        if (onShare != null) {
+        if (onShareStory != null) {
             Spacer(Modifier.height(22.dp))
+            TodayPrimaryPill(text = "Share to your story", onClick = onShareStory, modifier = Modifier.fillMaxWidth())
+        }
+        if (onShare != null) {
+            Spacer(Modifier.height(if (onShareStory != null) 10.dp else 22.dp))
             TodaySecondaryPill(text = "Share today's reading", onClick = onShare)
         }
     }

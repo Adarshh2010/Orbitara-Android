@@ -140,6 +140,54 @@ internal object ShareCards {
         }
     }
 
+    // ── Today's card (for a story) ───────────────────────────────────────────
+
+    /** The day in one card: the sign's constellation, the headline, Lean into and Let go of. */
+    fun dayCard(
+        context: Context,
+        sign: String,
+        dateLabel: String,
+        headline: String,
+        embrace: List<String>,
+        release: List<String>,
+    ): Bitmap {
+        val f = ShareCardKit.fonts(context)
+        val m = ShareCardKit.Night
+        val (bitmap, canvas) = ShareCardKit.newCard()
+        ShareCardKit.paintStock(canvas, m, 23L, context,
+            com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign) ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+            plateTop = 340f, plateWidth = W * 0.56f, foot = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION)
+        ShareCardKit.masthead(canvas, f, m, dateLabel.ifBlank { "Today" })
+
+        var y = 900f
+        ShareCardKit.eyebrow(canvas, f, "${sign.ifBlank { "Your sign" }} today", W / 2f, y, m.accent, Paint.Align.CENTER)
+        y += 40f
+        y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(headline), f.display, m.ink, CONTENT_W, 220f, 84f, 54f, 3, CENTER, 1.04f), MARGIN, y)
+
+        val leans = embrace.filter { it.isNotBlank() }.take(3)
+        val lets = release.filter { it.isNotBlank() }.take(3)
+        if (leans.isNotEmpty() || lets.isNotEmpty()) {
+            y = maxOf(y + 70f, 1180f)
+            ShareCardKit.hairline(canvas, m, y - 40f)
+            val colW = (CONTENT_W - 60f) / 2f
+            val item = ShareCardKit.textPaint(f.display, 38f, m.ink)
+            listOf("Lean into" to leans, "Let go of" to lets).forEachIndexed { i, (title, items) ->
+                val x = MARGIN + i * (colW + 60f)
+                ShareCardKit.eyebrow(canvas, f, title, x, y, m.muted)
+                var iy = y + 58f
+                items.forEach { line ->
+                    canvas.drawText(ShareCardKit.ellipsize(ShareCardKit.plain(line), item, colW), x, iy, item)
+                    iy += 56f
+                }
+            }
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.faint; strokeWidth = 1.5f }
+            canvas.drawLine(W / 2f, y - 18f, W / 2f, y + 170f, p)
+        }
+
+        ShareCardKit.footer(canvas, f, m, "Read your sky free")
+        return bitmap
+    }
+
     // ── Daily horoscope ──────────────────────────────────────────────────────
 
     fun daily(
