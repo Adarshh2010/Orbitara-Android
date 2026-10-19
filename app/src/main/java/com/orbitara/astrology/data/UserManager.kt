@@ -682,6 +682,9 @@ object UserManager {
      */
     const val MIN_RESUMABLE_STEP = 1
 
+    /** The chart step: one tap before sign-up, where a profile without an account resumes. */
+    const val SIGNUP_RESUME_STEP = 5
+
     /** Drop the draft. Called once onboarding completes and the real profile is written. */
     fun clearOnboardingDraft(context: Context) {
         try {

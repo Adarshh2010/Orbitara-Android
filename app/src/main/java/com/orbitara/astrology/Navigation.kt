@@ -33,7 +33,36 @@ import androidx.compose.animation.togetherWith
 fun MainNavigation() {
     val context = LocalContext.current
     var isCheckingBackup by remember { mutableStateOf(false) }
-    var savedProfile by remember { mutableStateOf(try { UserManager.loadProfile(context) } catch (_: Throwable) { null }) }
+    var savedProfile by remember {
+        mutableStateOf(
+            try {
+                val local = UserManager.loadProfile(context)
+                // A profile on the phone is not an account. Without a signed-in account the app
+                // never opens: the birth details become the onboarding draft (nothing is asked
+                // twice) and the reader lands back at the step that asks them to sign up. This
+                // is the leftover-data path that let a failed sign-up walk into the app.
+                if (local != null && !AuthManager.isLoggedIn()) {
+                    UserManager.saveOnboardingDraft(
+                        context,
+                        UserManager.OnboardingDraft(
+                            step = UserManager.SIGNUP_RESUME_STEP,
+                            name = local.name,
+                            birthDay = local.birthDay,
+                            birthMonth = local.birthMonth,
+                            birthYear = local.birthYear,
+                            birthTime = local.birthTime,
+                            birthPlace = local.birthPlace,
+                            gender = local.gender,
+                            professionalStatus = local.professionalStatus,
+                            coreFocus = local.coreFocus,
+                            selfRating = -1,
+                        ),
+                    )
+                    null
+                } else local
+            } catch (_: Throwable) { null }
+        )
+    }
 
     LaunchedEffect(Unit) {
         if (savedProfile == null && (AuthManager.isLoggedIn() || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null)) {

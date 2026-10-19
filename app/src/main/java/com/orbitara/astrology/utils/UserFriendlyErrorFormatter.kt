@@ -13,7 +13,7 @@ object UserFriendlyErrorFormatter {
             // Google Sign-In specific messages
             lower.contains("orbitara account") || lower.contains("google sign-in isn't available") ||
                 lower.contains("email and password don't match") || lower.contains("doesn't look quite right") ||
-                lower.contains("too many attempts") ->
+                lower.contains("too many attempts") || lower.contains("already registered with orbitara") ->
                 rawError
 
             lower.contains("signing sha-1") || lower.contains("firebase console") || lower.contains("configuration error") ->

@@ -264,6 +264,8 @@ object AuthManager {
 
     private const val GENERIC_GOOGLE_ERROR =
         "We couldn't finish signing you in with Google. Please try again in a moment."
+    const val GOOGLE_ALREADY_REGISTERED =
+        "This Google account is already registered with Orbitara. Log in instead to open your account."
     private const val NO_ACCOUNT_FOR_GOOGLE =
         "There's no Orbitara account for this Google account yet. Go back and slide to begin to create yours; it only takes a minute."
 
@@ -329,8 +331,10 @@ object AuthManager {
                 try {
                     anonymousUser.linkWithCredential(authCredential).await()
                 } catch (collision: FirebaseAuthUserCollisionException) {
-                    // This Google account already has an Orbitara account: just sign in.
-                    auth.signInWithCredential(authCredential).await()
+                    // This Google account already has an Orbitara account. Sign-up must not
+                    // walk into it with the details just typed; it is a log in, said plainly.
+                    diagnosticsContext?.let { clearGoogleCredentialState(it) }
+                    return AuthResult.Error(GOOGLE_ALREADY_REGISTERED)
                 }
             } else {
                 auth.signInWithCredential(authCredential).await()
@@ -355,6 +359,15 @@ object AuthManager {
                 auth.signOut()
                 diagnosticsContext?.let { clearGoogleCredentialState(it) }
                 return AuthResult.Error(NO_ACCOUNT_FOR_GOOGLE)
+            }
+
+            // Sign-up with a Google account that already has an Orbitara account: say so and
+            // stay signed out. Carrying on used to open the old account straight from the
+            // sign-up step, under the birth details just typed for a new one.
+            if (isSignup && !isNewUser) {
+                auth.signOut()
+                diagnosticsContext?.let { clearGoogleCredentialState(it) }
+                return AuthResult.Error(GOOGLE_ALREADY_REGISTERED)
             }
 
             if (isNewUser) {
