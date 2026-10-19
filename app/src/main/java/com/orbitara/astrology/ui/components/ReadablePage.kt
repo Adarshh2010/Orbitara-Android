@@ -1,0 +1,236 @@
+package com.orbitara.astrology.ui.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.orbitara.astrology.data.readables.Readable
+import com.orbitara.astrology.data.readables.Readables
+import com.orbitara.astrology.theme.OrbitaraNoteFamily
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.theme.serifDisplayMedium
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+
+/** Opens the long-read index rather than one page. */
+const val READABLE_INDEX = "index"
+
+/**
+ * A long read, full screen: the engraving, the title, a line from an old book, the story in
+ * sections, then "Keep reading" with the pages that follow from it. Tapping one turns the page in
+ * place and Back turns it back, so a reader can wander from Venus to Libra to the 7th house and
+ * find their way home.
+ *
+ * [lead] is a personal opening paragraph for the first page only (a close angle in the reader's
+ * own chart, say).
+ */
+@Composable
+fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null) {
+    var stack by rememberSaveable(startId) { mutableStateOf(listOf(startId)) }
+    val back: () -> Unit = { if (stack.size > 1) stack = stack.dropLast(1) else onDismiss() }
+    Dialog(
+        onDismissRequest = back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BackHandler(onBack = back)
+        ReadableContent(
+            stack = stack,
+            lead = lead,
+            onOpen = { id -> if (id != stack.last()) stack = stack + id },
+            onClose = onDismiss,
+        )
+    }
+}
+
+@Composable
+internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String) -> Unit, onClose: () -> Unit) {
+    val c = rememberTodayColors()
+    Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+        AnimatedContent(
+            targetState = stack,
+            transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
+            label = "readable_page",
+        ) { pages ->
+            val id = pages.last()
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val kind = Readables.get(id)?.kind?.label ?: "Long reads"
+                    TodayEyebrow(kind, Modifier.weight(1f))
+                    Box(
+                        Modifier.heightIn(min = 48.dp).pressable(onClick = onClose).padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+                }
+                if (id == READABLE_INDEX) {
+                    ReadableIndex(onOpen)
+                } else {
+                    Readables.get(id)?.let { readable ->
+                        ReadableArticle(readable, lead.takeIf { pages.size == 1 }, onOpen)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 28.sp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+        val plate = readable.plate?.let { key -> SkyPlate.entries.firstOrNull { it.key == key } }
+        if (plate != null) {
+            Box(Modifier.fillMaxWidth().height(190.dp).clipToBounds()) {
+                EngravedSky(plate = plate, placement = SkyPlacement.Vignette, intensity = 0.9f)
+            }
+        } else {
+            Spacer(Modifier.height(28.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        TodayEyebrow(readable.eyebrow)
+        Spacer(Modifier.height(8.dp))
+        Text(readable.title, style = MaterialTheme.typography.serifDisplayMedium, color = c.ink)
+        Spacer(Modifier.height(6.dp))
+        Text("${readable.minutes} min read", style = TodayCaption, color = c.inkMuted)
+
+        if (lead != null) {
+            Spacer(Modifier.height(22.dp))
+            Text(lead, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.ink)
+        }
+
+        readable.quote?.let { quote ->
+            Spacer(Modifier.height(24.dp))
+            TodayHairline()
+            Spacer(Modifier.height(18.dp))
+            Text(quote.text, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.ink)
+            Spacer(Modifier.height(8.dp))
+            Text(quote.source, style = TodayCaption, color = c.inkMuted)
+            Spacer(Modifier.height(18.dp))
+            TodayHairline()
+        }
+
+        readable.sections.forEach { section ->
+            Spacer(Modifier.height(26.dp))
+            section.heading?.let {
+                TodayEyebrow(it, color = c.inkMuted)
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(section.body, style = body, color = c.ink)
+        }
+
+        val next = readable.related.mapNotNull { Readables.get(it) }
+        if (next.isNotEmpty()) {
+            Spacer(Modifier.height(36.dp))
+            TodayEyebrow("Keep reading")
+            Spacer(Modifier.height(10.dp))
+            TodayHairline()
+            next.forEach { ReadableRow(it, onOpen) }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "Every long read",
+            style = TodayCaption.copy(fontSize = 14.sp),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 48.dp).pressable { onOpen(READABLE_INDEX) }.padding(vertical = 14.dp),
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ReadableRow(readable: Readable, onOpen: (String) -> Unit) {
+    val c = rememberTodayColors()
+    Row(
+        Modifier.fillMaxWidth().pressable(scaleTo = 0.99f) { onOpen(readable.id) }.padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            readable.title,
+            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal),
+            color = c.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Text("${readable.minutes} min", style = TodayCaption, color = c.inkMuted)
+    }
+    TodayHairline()
+}
+
+@Composable
+private fun ReadableIndex(onOpen: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val groups = remember {
+        Readables.ids().mapNotNull { Readables.get(it) }.groupBy { it.kind }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(18.dp))
+        Text("Long reads", style = MaterialTheme.typography.serifDisplayMedium, color = c.ink)
+        Spacer(Modifier.height(6.dp))
+        Text("The stories behind the sky", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkSecondary)
+        Readable.Kind.entries.forEach { kind ->
+            val items = groups[kind].orEmpty()
+            if (items.isEmpty()) return@forEach
+            Spacer(Modifier.height(30.dp))
+            TodayEyebrow(kind.label)
+            Spacer(Modifier.height(10.dp))
+            TodayHairline()
+            items.forEach { ReadableRow(it, onOpen) }
+        }
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+/** A quiet gold line that opens a long read: "The story of Venus · 3 min". */
+@Composable
+fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = null, label: String? = null) {
+    val readable = id?.let { Readables.get(it) } ?: return
+    val c = rememberTodayColors()
+    var open by remember(id) { mutableStateOf(false) }
+    Text(
+        text = "${label ?: "The story of ${readable.shortName}"} · ${readable.minutes} min read",
+        style = TodayCaption.copy(fontSize = 14.sp),
+        color = c.gold,
+        modifier = modifier.heightIn(min = 44.dp).pressable { open = true }.padding(vertical = 12.dp),
+    )
+    if (open) ReadableDialog(startId = id, onDismiss = { open = false }, lead = lead)
+}

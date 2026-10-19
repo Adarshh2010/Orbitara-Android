@@ -116,6 +116,10 @@ fun NatalWheelScreen(
     // The first visit introduces the Sun, Moon and Rising in plain words, then the wheel draws.
     var showBigThree by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showWallpaper by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var openAngle by remember { mutableStateOf<Pair<String, String>?>(null) }
+    openAngle?.let { (id, lead) ->
+        com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { openAngle = null }, lead = lead)
+    }
     LaunchedEffect(westernChart != null) {
         if (westernChart != null && !BigThreeIntroSeen.get(context)) showBigThree = true
     }
@@ -351,7 +355,14 @@ fun NatalWheelScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .pressable { showOnWheel(aspect.planet1) }
+                                    .pressable {
+                                        // Each close angle opens its long read, starting with the reader's own pair.
+                                        val id = com.orbitara.astrology.data.readables.Readables.angleId(aspect.type.label)
+                                        if (id == null) showOnWheel(aspect.planet1)
+                                        else openAngle = id to com.orbitara.astrology.data.readables.ReadableAngles.pairLead(
+                                            aspect.type.label, aspect.planet1.name, aspect.planet2.name, aspect.orb,
+                                        )
+                                    }
                                     .padding(vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

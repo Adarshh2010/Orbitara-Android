@@ -359,6 +359,10 @@ fun ExploreScreen(
                 sunSign = livePlanets?.firstOrNull { it.name.equals("Sun", ignoreCase = true) }?.let { WesternSky.sign(it) },
             )
 
+            // ── Long reads: the stories behind the sky, three new ones a day ──
+            Spacer(Modifier.height(44.dp))
+            LongReadsSection(sign = sign?.name)
+
             Spacer(modifier = Modifier.height(130.dp))
         }
         }

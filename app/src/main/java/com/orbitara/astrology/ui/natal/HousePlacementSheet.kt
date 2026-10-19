@@ -169,7 +169,10 @@ fun HousePlacementSheet(
             )
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.houseId(house))
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         TodayPrimaryPill(
             text = "Ask about house $house",

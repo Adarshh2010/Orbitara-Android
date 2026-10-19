@@ -187,6 +187,8 @@ fun ZodiacDetailSheet(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+                com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.signId(sign.name))
             }
 
             // Fixed floating action button docked perfectly above the BottomNavBar

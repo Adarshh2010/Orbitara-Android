@@ -153,7 +153,11 @@ fun PlanetPlacementSheet(
             )
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.planetId(planet.name))
+        if (hasHouse) com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.houseId(planet.house))
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         TodayPrimaryPill(
             text = "Ask about your ${planet.name}",

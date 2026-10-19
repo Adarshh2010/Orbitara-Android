@@ -204,6 +204,31 @@ class DesignRenders {
         }
     }
 
+    @Test @Config(qualifiers = "w412dp-h2600dp-xhdpi")
+    fun longReads() {
+        val pages = mapOf(
+            "sign" to (listOf("sign_scorpio") to null),
+            "angle" to (listOf("angle_square") to com.orbitara.astrology.data.readables.ReadableAngles.pairLead("Square", "Venus", "Mars", 0.8)),
+            "index" to (listOf(com.orbitara.astrology.ui.components.READABLE_INDEX) to null),
+        )
+        for (dark in listOf(true, false)) {
+            for ((name, page) in pages) {
+                captureRoboImage(out("long_read_${name}_${if (dark) "dark" else "light"}")) {
+                    Themed(dark) {
+                        com.orbitara.astrology.ui.components.ReadableContent(stack = page.first, lead = page.second, onOpen = {}, onClose = {})
+                    }
+                }
+            }
+            captureRoboImage(out("explore_long_reads_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(top = 24.dp)) {
+                        com.orbitara.astrology.ui.explore.LongReadsSection(sign = "Libra")
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h1700dp-xhdpi")
     fun retrogradePage() {
         val event = com.orbitara.astrology.data.CosmicEventsRepository.allEvents.first { it.id == "rx_mercury_2026-10-24" }

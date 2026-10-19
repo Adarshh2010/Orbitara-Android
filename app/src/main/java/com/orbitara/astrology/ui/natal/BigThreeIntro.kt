@@ -159,7 +159,9 @@ private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignR
             )
             TodayHairline()
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(8.dp))
+        com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.signId(sign))
+        Spacer(Modifier.height(16.dp))
     }
 }
 

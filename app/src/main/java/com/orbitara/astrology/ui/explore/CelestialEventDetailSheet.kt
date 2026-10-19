@@ -247,4 +247,7 @@ internal fun RetrogradeGuideSection(guide: com.orbitara.astrology.data.Retrograd
     TodayEyebrow(text = "How often", color = c.inkMuted)
     Spacer(modifier = Modifier.height(8.dp))
     Text(text = guide.rhythm, style = note, color = c.inkSecondary)
+    Spacer(modifier = Modifier.height(8.dp))
+    com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.RETROGRADE)
+    com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.planetId(guide.planet))
 }
