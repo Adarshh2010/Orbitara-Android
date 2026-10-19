@@ -212,8 +212,7 @@ fun TarotReadingScreen(
                         asked = true
                     },
                 )
-                return@Column
-            }
+            } else {
 
             Spacer(modifier = Modifier.height(32.dp))
 
@@ -339,6 +338,7 @@ fun TarotReadingScreen(
                 }
 
                 Spacer(modifier = Modifier.height(80.dp))
+            }
             }
         }
     }

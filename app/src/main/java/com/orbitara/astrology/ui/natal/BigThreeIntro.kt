@@ -3,6 +3,9 @@ package com.orbitara.astrology.ui.natal
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,7 +90,11 @@ fun BigThreeIntro(
     val first = pages.indexOfFirst { it.first == startAt }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = first) { pages.size }
 
-    Box(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+    Box(
+        modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)
+            // Drawn over the birth chart: a tap on empty paper must not reach the screen below.
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
+    ) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
@@ -186,6 +193,7 @@ fun BigThreeDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        com.orbitara.astrology.ui.components.FullBleedDialogBars()
         BigThreeIntro(
             sun = sun, moon = moon, rising = rising,
             onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper,

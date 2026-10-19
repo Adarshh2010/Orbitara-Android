@@ -342,6 +342,20 @@ private fun ReadingDetails(
             }
         }
 
+        var luckyWhy by remember { mutableStateOf<Pair<String, String>?>(null) }
+        luckyWhy?.let { (title, body) ->
+            com.orbitara.astrology.ui.components.DataInfoSheet(
+                info = com.orbitara.astrology.ui.components.DataInfo(title, body),
+                onDismiss = { luckyWhy = null },
+                eyebrow = "Today's extras",
+                footer = {
+                    Spacer(Modifier.height(8.dp))
+                    com.orbitara.astrology.ui.components.ReadableLink(
+                        com.orbitara.astrology.data.LuckyWhy.lordOf(java.time.LocalDate.now()).readableId,
+                    )
+                },
+            )
+        }
         if (statRows.isNotEmpty()) {
             Spacer(Modifier.height(22.dp))
             TodayHairline()
@@ -358,7 +372,13 @@ private fun ReadingDetails(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         pair.forEach { stat ->
-                            Column(Modifier.weight(1f)) {
+                            // Colour and number open why they are today's; the mood is just a word.
+                            val why = when (stat.label) {
+                                "Colour" -> com.orbitara.astrology.data.LuckyWhy.colour(stat.value, java.time.LocalDate.now())
+                                "Number" -> stat.value.toIntOrNull()?.let { com.orbitara.astrology.data.LuckyWhy.number(it, java.time.LocalDate.now()) }
+                                else -> null
+                            }
+                            Column(Modifier.weight(1f).then(if (why != null) Modifier.pressable(scaleTo = 0.98f) { luckyWhy = why } else Modifier)) {
                                 TodayEyebrow(stat.label, color = c.inkMuted)
                                 Spacer(Modifier.height(6.dp))
                                 Text(

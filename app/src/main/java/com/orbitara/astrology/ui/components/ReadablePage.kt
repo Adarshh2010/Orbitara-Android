@@ -71,6 +71,7 @@ fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null)
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         BackHandler(onBack = back)
+        FullBleedDialogBars()
         ReadableContent(
             stack = stack,
             lead = lead,
@@ -233,4 +234,21 @@ fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = nul
         modifier = modifier.heightIn(min = 44.dp).pressable { open = true }.padding(vertical = 12.dp),
     )
     if (open) ReadableDialog(startId = id, onDismiss = { open = false }, lead = lead)
+}
+
+/**
+ * Status and navigation bar icons for a full-screen dialog drawn edge to edge: dark icons on
+ * the day page, light on the night page, so the clock never disappears into the paper.
+ */
+@Composable
+fun FullBleedDialogBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = OrbitaraTheme.colors.isDark
+    androidx.compose.runtime.SideEffect {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
 }

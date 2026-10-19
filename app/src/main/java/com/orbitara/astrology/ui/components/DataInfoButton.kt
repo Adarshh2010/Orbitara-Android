@@ -66,7 +66,12 @@ fun DataInfoButton(info: DataInfo, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DataInfoSheet(info: DataInfo, onDismiss: () -> Unit) {
+internal fun DataInfoSheet(
+    info: DataInfo,
+    onDismiss: () -> Unit,
+    eyebrow: String = "How this is made",
+    footer: @Composable () -> Unit = {},
+) {
     val colors = OrbitaraTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -83,7 +88,7 @@ private fun DataInfoSheet(info: DataInfo, onDismiss: () -> Unit) {
                 .padding(bottom = 32.dp)
                 .navigationBarsPadding(),
         ) {
-            com.orbitara.astrology.ui.home.today.TodayEyebrow("How this is made")
+            com.orbitara.astrology.ui.home.today.TodayEyebrow(eyebrow)
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = info.title,
@@ -117,6 +122,7 @@ private fun DataInfoSheet(info: DataInfo, onDismiss: () -> Unit) {
                 color = colors.textSecondary,
                 textAlign = TextAlign.Start,
             )
+            footer()
         }
     }
 }
@@ -133,9 +139,10 @@ object DataInfos {
             "today, calculated from astronomical ephemeris data, and read in the Western " +
             "(tropical) zodiac, the signs most people know. Your life-area scores " +
             "come from the same day's sky, so they move with it. The day's colour and number " +
-            "follow the Vedic rule of the planet that rules the day (Sunday the Sun, 1, orange; " +
-            "Monday the Moon, 2, white; and so on). Your personal dasha period is added from " +
-            "your own birth chart.",
+            "start from the planet that rules the day (Sunday the Sun, 1, orange; Monday the " +
+            "Moon, 2, white; and so on), and the house the Moon is passing through for your " +
+            "sign sets the shade and adds to the number, so neither repeats every week. Your " +
+            "personal dasha period is added from your own birth chart.",
     )
 
     /** AstrologyApiClient, KundliData, VimshottariDasha. */
