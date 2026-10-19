@@ -139,7 +139,7 @@
     <string name="accessibility_refresh">Refresh</string>
     <string name="accessibility_notifications">Notifications</string>
     <string name="accessibility_zodiac_sign">%s zodiac sign</string>
-    <string name="accessibility_energy_ring">%1$s energy: %2$d percent</string>
+    <string name="accessibility_energy_ring">%1$s score: %2$d percent</string>
     
     <!-- Zodiac Signs -->
     <string name="zodiac_aries">Aries</string>
