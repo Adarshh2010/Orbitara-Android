@@ -64,7 +64,7 @@ enum class LoopBeat(
  * | Just before they usually open the app | **Glance** — today's headline | Habit anchor. Same time, same place, every day: this is the cue half of cue → routine → reward. |
  * | Midday | **Card**, **Sky** or **Ask thread** | Variable reward. Which one arrives changes, and that unpredictability is what keeps a daily notification from going invisible. |
  * | Early evening | **Person**, **Ask thread**, tomorrow's **Sky** | Personal relevance: their person by name, their own unfinished question. |
- * | 9pm, only if they haven't opened today | **Streak** | Loss aversion, and a true deadline. Skipped entirely on days they already came. |
+ * | About 8pm, only if they haven't opened today | **Streak** | Loss aversion, and a true deadline, with time left to act on it. Skipped entirely on days they already came. |
  * | Sunday evening | **Week ahead** | Planning ritual for the week. |
  *
  * A reader who has been away for days gets one honest **Win-back** a day instead of the
@@ -243,9 +243,10 @@ object DailyLoop {
         // In order of value; the budget decides how far down the list today goes.
         add(morning, times.morning)                                              // 1. 7am, before they're up
         add(LoopBeat.ASK_HOOK, times.midday)                                     // 2. a question worth asking
-        // 3. night: the streak only when it is really about to end (re-checked when it fires),
-        //    otherwise a journal prompt.
-        add(if (facts.streak >= 2) LoopBeat.STREAK else LoopBeat.JOURNAL, times.night)
+        // 3. the streak at about 8pm when it is really at risk (re-checked when it fires), with
+        //    the rest of the evening still to keep it; otherwise a journal prompt at night.
+        val streakNight = facts.streak >= 2
+        if (streakNight) add(LoopBeat.STREAK, times.streak) else add(LoopBeat.JOURNAL, times.night)
         // 4. evening: their person or a compatibility check, or the open question, or the week.
         val evening = when {
             LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD) -> LoopBeat.WEEK_AHEAD
@@ -253,7 +254,8 @@ object DailyLoop {
             facts.person != null && date.dayOfYear % 2 == 0 && available(LoopBeat.PERSON) -> LoopBeat.PERSON
             else -> LoopBeat.MATCH
         }
-        add(evening, times.evening)
+        // On a streak night the 8pm slot is taken, so the evening beat moves to the night slot.
+        add(evening, if (streakNight) times.night else times.evening)
         // 5. afternoon: a real sky event, else whatever this reader opens most.
         add(if (facts.eventToday != null) LoopBeat.SKY else pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD)), times.afternoon)
         // 6. mid-morning: a second question.
@@ -275,6 +277,7 @@ object DailyLoop {
     private data class SlotTimes(
         val morning: LocalTime, val lateMorning: LocalTime, val noon: LocalTime, val midday: LocalTime,
         val midAfternoon: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime,
+        val streak: LocalTime,
     )
 
     /**
@@ -306,8 +309,10 @@ object DailyLoop {
             midAfternoon = jitter(LocalTime.of(15, 0), 6),
             afternoon = jitter(LocalTime.of(17, 0), 6),
             evening = jitter(evening, 8),
-            // The journal prompt (or a real streak warning) lands between 9:40 and 9:50 pm.
+            // The journal prompt lands between 9:40 and 9:50 pm.
             night = jitter(LocalTime.of(21, 45), 5),
+            // A streak warning comes at about 8pm, while there is still an evening left to keep it.
+            streak = jitter(LocalTime.of(20, 0), 5),
         )
     }
 
