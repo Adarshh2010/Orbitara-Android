@@ -157,6 +157,37 @@ function dayLordExtras(dateId) {
   return DAY_LORD_EXTRAS[Number.isInteger(weekday) && weekday >= 0 ? weekday : 0];
 }
 
+/**
+ * Four shades of each day lord's colour. The day lord picks the family (Mars is always a red),
+ * the Moon's house for the sign picks the shade, so two Tuesdays are both red but rarely the
+ * same red.
+ */
+const DAY_LORD_SHADES = [
+  ['Orange', 'Saffron', 'Amber', 'Copper'],
+  ['White', 'Pearl', 'Silver', 'Cream'],
+  ['Red', 'Crimson', 'Coral', 'Maroon'],
+  ['Green', 'Emerald', 'Sage', 'Mint'],
+  ['Yellow', 'Gold', 'Mustard', 'Lemon'],
+  ['Pink', 'Rose', 'Blush', 'Magenta'],
+  ['Navy', 'Indigo', 'Charcoal', 'Midnight blue'],
+];
+
+/** The Moon's house counted from [sign] in today's sky, or null when the sky is not known. */
+function moonHouseFor(sign, planets) {
+  const signIndex = ZODIAC_SIGNS.indexOf(sign);
+  const moon = Array.isArray(planets) ? planets.find((p) => String(p.name).toLowerCase() === 'moon') : null;
+  if (signIndex < 0 || !moon || !Number.isInteger(moon.signIndex)) return null;
+  return houseFrom(signIndex, moon.signIndex);
+}
+
+/** Today's colour: the day lord's family, the shade set by the Moon's house. */
+function dailyLuckyColour(dateId, moonHouse) {
+  const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
+  const shades = DAY_LORD_SHADES[Number.isInteger(weekday) && weekday >= 0 ? weekday : 0];
+  if (!Number.isInteger(moonHouse) || moonHouse < 1) return shades[0];
+  return shades[(moonHouse - 1) % shades.length];
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -607,9 +638,16 @@ function daySeed(sign, dateId, salt = '') {
   return h >>> 0;
 }
 
-/** Today's number: the day lord's number (see DAY_LORD_EXTRAS). `sign` is kept for callers. */
-function dailyLuckyNumber(sign, dateId) {
-  return dayLordExtras(dateId).number;
+/**
+ * Today's number: the day lord's number (see DAY_LORD_EXTRAS) moved by the Moon's house from the
+ * sign, folded into 1 to 9. The day lord alone gave every Tuesday a 9 all year; the Moon changes
+ * house every two to three days, so the number moves with the real sky. Without a known sky it
+ * is the day lord's own number.
+ */
+function dailyLuckyNumber(sign, dateId, moonHouse = null) {
+  const lord = dayLordExtras(dateId).number;
+  if (!Number.isInteger(moonHouse) || moonHouse < 1) return lord;
+  return ((lord + moonHouse) % 9) || 9;
 }
 
 const BEST_TIME_WINDOWS = [
@@ -693,7 +731,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '- Write it like a real daily horoscope someone reads with their morning coffee: warm,',
     '  clear, and about the day ahead. Open with how today is likely to feel.',
     '- Simple English for readers everywhere, including people who speak English as a second',
-    '  language. Short sentences, around 8 to 14 words. One idea per sentence.',
+    '  language. One idea per sentence. Vary the rhythm like a person talking: mostly short',
+    '  sentences, a few very short ones (4 to 6 words), now and then a longer one (up to about',
+    '  20 words). Never three sentences of the same length in a row.',
     '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
     '  flow", "on the same page". Say the plain thing instead.',
     '- The "text" field must be strictly between 70 and 100 words in length.',
@@ -851,9 +891,9 @@ function publicShape(data) {
     why: data.why || '',
     todo: data.todo || '',
     mood: data.mood || seeded.mood,
-    luckyColor: dayLordExtras(data.dateId).colour,
+    luckyColor: dailyLuckyColour(data.dateId, data.moonHouse),
     // Always derived, never read back: documents written before this fix all hold 7.
-    luckyNumber: dailyLuckyNumber(data.sign, data.dateId),
+    luckyNumber: dailyLuckyNumber(data.sign, data.dateId, data.moonHouse),
     focus: data.focus || '',
     // Not shown until it can be computed from the reader's own sunrise.
     bestTime: '',
@@ -1019,8 +1059,9 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       why: generated?.why || '',
       todo: generated?.todo || '',
       mood: freshPick(generated?.mood, previous?.recentMoods, SIMPLE_MOODS, daySeed(sign, dateId, 'mood')),
-      luckyColor: dayLordExtras(dateId).colour,
-      luckyNumber: dailyLuckyNumber(sign, dateId),
+      moonHouse: moonHouseFor(sign, planets),
+      luckyColor: dailyLuckyColour(dateId, moonHouseFor(sign, planets)),
+      luckyNumber: dailyLuckyNumber(sign, dateId, moonHouseFor(sign, planets)),
       focus: generated?.focus || '',
       bestTime: '',
       scores: scores || null,
@@ -1175,6 +1216,8 @@ function registerDailyHoroscopeRoutes(app, deps) {
 
 module.exports = {
   isArchiveDate,
+  dailyLuckyColour,
+  moonHouseFor,
   ZODIAC_SIGNS,
   CATEGORY_HOUSES,
   registerDailyHoroscopeRoutes,

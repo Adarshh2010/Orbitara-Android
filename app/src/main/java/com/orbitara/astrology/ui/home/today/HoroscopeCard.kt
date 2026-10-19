@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import kotlin.math.roundToInt
@@ -248,6 +249,41 @@ private data class StatRowData(
     val value: String,
 )
 
+/**
+ * One thing to do, with "Mark done": a soft haptic, the line written to the journal, and the
+ * link quietly becoming "Done, in your journal". Remembered for the day.
+ */
+@Composable
+private fun DoTodayItem(text: String, key: String) {
+    val c = rememberTodayColors()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
+    var done by remember(key) { mutableStateOf(com.orbitara.astrology.data.DailyPractice.isDone(context, key)) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text,
+            style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+            color = if (done) c.inkMuted else c.ink,
+        )
+        Text(
+            if (done) "Done, in your journal" else "Mark done",
+            style = TodayCaption.copy(fontSize = 14.sp),
+            color = if (done) c.inkMuted else c.gold,
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .pressable(enabled = !done) {
+                    haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Success)
+                    com.orbitara.astrology.data.DailyPractice.markDone(context, key, text)
+                    done = true
+                    com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(
+                        "Logged to your journal", "One small thing, done today.",
+                    )
+                }
+                .padding(top = 6.dp, bottom = 4.dp),
+        )
+    }
+}
+
 @Composable
 private fun ReadingDetails(
     reading: CosmicOracleManager.DailyHoroscopeResult,
@@ -258,12 +294,18 @@ private fun ReadingDetails(
         Spacer(Modifier.height(22.dp))
         TodayHairline()
 
+        // The reading's own suggestion, then today's small practice for this reader. Each can be
+        // marked done, which writes it to the journal.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val practice = remember { com.orbitara.astrology.data.DailyPractice.forToday(context) }
+        Spacer(Modifier.height(20.dp))
+        TodayEyebrow("One thing to do")
         if (reading.todo.isNotBlank()) {
-            Spacer(Modifier.height(20.dp))
-            TodayEyebrow("One thing to do")
             Spacer(Modifier.height(8.dp))
-            Text(reading.todo, style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = c.ink)
+            DoTodayItem(text = reading.todo, key = "reading")
         }
+        Spacer(Modifier.height(12.dp))
+        DoTodayItem(text = practice, key = "practice")
 
         val statRows = buildList {
             if (reading.mood.isNotBlank()) {
@@ -365,23 +407,32 @@ private val GLANCE_AREAS = listOf(
 )
 
 /**
- * The shared reading's life-area scores, as shown on Today.
- *
  * The server scores each area from the day's real transits on 0.12..0.96 (its clamp in
  * scoresForSign). Shown raw, a quiet day read as 23%, which people take as a verdict on their
- * day rather than a comparison. The display maps that range linearly onto 65..98: the same
- * order, the same relative gaps, the same number for every reader of the sign, and it moves
- * only when the sky does.
+ * day. Mapped straight onto 65..98, every ordinary day sat in the 80s and the five bars looked
+ * the same. The display now spreads each day's five scores around that day's own average (the
+ * same order, the gaps widened) onto 45..98, so the strongest and the weakest areas of the day
+ * are plain to see, and it still moves only when the sky does.
  */
 internal object TodayScoreScale {
     private const val RAW_MIN = 0.12f
     private const val RAW_MAX = 0.96f
-    const val DISPLAY_MIN = 65
+    const val DISPLAY_MIN = 45
     const val DISPLAY_MAX = 98
+    private const val SPREAD = 2.2f
 
     fun display(raw: Float): Int {
         val t = ((raw - RAW_MIN) / (RAW_MAX - RAW_MIN)).coerceIn(0f, 1f)
         return (DISPLAY_MIN + t * (DISPLAY_MAX - DISPLAY_MIN)).roundToInt()
+    }
+
+    /** The day's areas together: each pushed away from the day's average, order unchanged. */
+    fun displayAll(scores: Map<String, Float>): Map<String, Int> {
+        if (scores.isEmpty()) return emptyMap()
+        val mean = scores.values.average().toFloat()
+        return scores.mapValues { (_, raw) ->
+            display((mean + (raw - mean) * SPREAD).coerceIn(RAW_MIN, RAW_MAX))
+        }
     }
 }
 
@@ -399,9 +450,10 @@ private fun TodayAtAGlance(
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
-    // Display percent (65..98) from the shared transit score; the bar fills to the same percent.
+    // Display percent (45..98), spread around the day's own average; the bar fills to it.
+    val shown = remember(scores) { TodayScoreScale.displayAll(scores.filterKeys { k -> GLANCE_AREAS.any { it.first == k } }) }
     val items = GLANCE_AREAS.mapNotNull { (key, label) ->
-        scores[key]?.let { Triple(key, label, TodayScoreScale.display(it) / 100f) }
+        shown[key]?.let { Triple(key, label, it / 100f) }
     }
     if (items.isEmpty()) return
 

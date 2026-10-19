@@ -9,7 +9,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getSharedHoroscope, ZODIAC_SIGNS, dailyLuckyNumber, freshPick } = require('../../dailyHoroscope');
+const { getSharedHoroscope, ZODIAC_SIGNS, dailyLuckyNumber, dailyLuckyColour, freshPick } = require('../../dailyHoroscope');
 
 function fakeDb() {
   const store = new Map();
@@ -112,7 +112,8 @@ test('every field a reader sees is stored once and served identically', async ()
   const r = await getSharedHoroscope('leo', DATE, d);
   assert.equal(r.headline, 'A message worth sending');
   assert.equal(r.bestTime, '', 'best time is not shown until it can be computed');
-  assert.equal(r.luckyNumber, dailyLuckyNumber('leo', DATE));
+  const stored = (await d.db.collection('dailyHoroscopes').doc(`${DATE}_leo`).get()).data();
+  assert.equal(r.luckyNumber, dailyLuckyNumber('leo', DATE, stored.moonHouse));
   assert.deepEqual(r.embrace, ['Ask for advice']);
   assert.ok(r.scores && typeof r.scores.relationship === 'number', 'percentages come from the shared sky');
 });
@@ -156,4 +157,19 @@ test('a mood, colour or time repeated from the last three days is replaced', () 
   assert.equal(freshPick('Teal', ['Red'], ['Red', 'Teal'], 0), 'Teal');
   assert.equal(freshPick('Teal', ['teal', 'Red'], ['Red', 'Teal', 'Gold'], 0), 'Gold');
   assert.equal(freshPick('', [], ['Red', 'Teal'], 1), 'Teal');
+});
+
+test('two Tuesdays differ: the Moon\'s house moves the number and the shade of the day lord\'s colour', () => {
+  // 2026-09-29 and 2026-10-06 are both Tuesdays (Mars: 9, a red).
+  assert.equal(dailyLuckyNumber('leo', '2026-09-29', 3), 3);
+  assert.equal(dailyLuckyNumber('leo', '2026-10-06', 7), 7);
+  assert.equal(dailyLuckyNumber('leo', '2026-10-06', 9), 9, 'a multiple of nine folds to 9, never 0');
+  assert.equal(dailyLuckyColour('2026-09-29', 1), 'Red');
+  assert.equal(dailyLuckyColour('2026-10-06', 2), 'Crimson');
+  assert.equal(dailyLuckyColour('2026-10-06', 8), 'Maroon');
+  for (let h = 1; h <= 12; h += 1) {
+    assert.ok(['Red', 'Crimson', 'Coral', 'Maroon'].includes(dailyLuckyColour('2026-10-06', h)), 'always a Mars red');
+    const n = dailyLuckyNumber('leo', '2026-10-06', h);
+    assert.ok(n >= 1 && n <= 9);
+  }
 });
