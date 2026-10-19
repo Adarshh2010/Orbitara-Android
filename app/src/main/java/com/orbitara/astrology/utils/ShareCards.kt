@@ -488,12 +488,22 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 41L, context,
+        ShareCardKit.paintStock(canvas, m, 41L)
+        // The sky thins out above the three signs, so they always sit on clean paper.
+        val skyEnd = 1330f
+        val layer = canvas.saveLayer(0f, 0f, W.toFloat(), skyEnd, null)
+        ShareSky.draw(canvas, context,
             com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sun) ?: com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
-            plateTop = 560f, plateWidth = W * 0.92f, intensity = 0.9f)
+            left = W * 0.1f, top = 520f, width = W * 0.8f, ink = m.ink, dark = m.dark, intensity = 0.9f)
+        canvas.drawRect(0f, skyEnd - 170f, W.toFloat(), skyEnd, Paint().apply {
+            shader = android.graphics.LinearGradient(0f, skyEnd - 170f, 0f, skyEnd,
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP)
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+        })
+        canvas.restoreToCount(layer)
 
         val placements = listOfNotNull("Sun" to sun, moon?.let { "Moon" to it }, rising?.let { "Rising" to it })
-        val top = 1380f
+        val top = 1420f
         val colW = CONTENT_W.toFloat() / placements.size
         placements.forEachIndexed { i, (label, value) ->
             val cx = MARGIN + colW * i + colW / 2f
@@ -506,9 +516,9 @@ internal object ShareCards {
             }
         }
 
-        BrandLogo.draw(canvas, W / 2f, 1640f, 40f, m.accent)
+        BrandLogo.draw(canvas, W / 2f, 1650f, 40f, m.accent)
         val word = ShareCardKit.textPaint(f.mark, 24f, m.accent, spacing = 0.34f).apply { textAlign = Paint.Align.CENTER }
-        canvas.drawText("ORBITARA", W / 2f, 1700f, word)
+        canvas.drawText("ORBITARA", W / 2f, 1710f, word)
         return bitmap
     }
 

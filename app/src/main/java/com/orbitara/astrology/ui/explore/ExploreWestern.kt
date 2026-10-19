@@ -135,6 +135,7 @@ internal fun BigThreeRow(
     bigThree: BigThree,
     modifier: Modifier = Modifier,
     onOpenChart: (() -> Unit)? = null,
+    onOpenPoint: ((com.orbitara.astrology.data.SignReadings.Point) -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     // The birth chart wheel reads the same zodiac (see westernView), so these three always
@@ -162,11 +163,18 @@ internal fun BigThreeRow(
                 }
                 .padding(vertical = 18.dp),
         ) {
-            Placement("Sun", bigThree.sun, Modifier.weight(1f))
+            // Each placement opens its own page in plain words.
+            fun open(point: com.orbitara.astrology.data.SignReadings.Point) =
+                if (onOpenPoint == null) Modifier else Modifier.pressable(scaleTo = 0.98f, role = Role.Button) { onOpenPoint(point) }
+            Placement("Sun", bigThree.sun, Modifier.weight(1f).then(open(com.orbitara.astrology.data.SignReadings.Point.SUN)))
             Divider()
-            Placement("Moon", bigThree.moon, Modifier.weight(1f))
+            Placement("Moon", bigThree.moon, Modifier.weight(1f).then(open(com.orbitara.astrology.data.SignReadings.Point.MOON)))
             Divider()
-            Placement("Rising", bigThree.rising ?: "Add birth time", Modifier.weight(1f), muted = bigThree.rising == null)
+            Placement(
+                "Rising", bigThree.rising ?: "Add birth time",
+                Modifier.weight(1f).then(if (bigThree.rising != null) open(com.orbitara.astrology.data.SignReadings.Point.RISING) else Modifier),
+                muted = bigThree.rising == null,
+            )
         }
         TodayHairline()
     }

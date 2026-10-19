@@ -120,6 +120,7 @@ class ShareExperienceTest {
                 "match" to ShareCards.synastry(context, "Me", "Pisces", "You", "Cancer", 87, "Trine", "120°", "An easy understanding", listOf("Communication" to 82, "Connection" to 91), "Start with a conversation."),
                 "streak" to ShareCards.streak(context, "", 7, 14),
                 "tarot" to ShareCards.tarot(context, "", "The Star", "XVII", "Major Arcana", "Hope, renewal and a clearer perspective.", "Make room for the things that restore you."),
+                "wallpaper" to ShareCards.wallpaper(context, "Libra", "Pisces", "Virgo"),
                 "reflection" to ShareCards.reflection(context, "You do not have to have it all figured out to take the next step.", "Today", "Write down one small step and take it before noon.", "19 October"),
             )
             for ((name, bitmap) in images) {

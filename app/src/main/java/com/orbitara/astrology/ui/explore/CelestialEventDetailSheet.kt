@@ -59,6 +59,20 @@ fun CelestialEventDetailSheet(
     val c = rememberTodayColors()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val guide = remember(event) { com.orbitara.astrology.data.RetrogradeGuide.forEvent(event) }
+    val forYou by produceState<String?>(null, event) {
+        if (guide == null) return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val profile = com.orbitara.astrology.data.UserManager.loadProfile(context) ?: return@runCatching null
+                val signs = com.orbitara.astrology.data.WesternBigThree.of(context, profile)
+                com.orbitara.astrology.data.RetrogradeGuide.forYou(
+                    guide, event, signs?.sun ?: profile.zodiacSign?.name, signs?.rising,
+                )
+            }.getOrNull()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -163,6 +177,8 @@ fun CelestialEventDetailSheet(
                     )
                 }
 
+                if (guide != null) RetrogradeGuideSection(guide, forYou)
+
                 Spacer(modifier = Modifier.height(32.dp))
 
                 TodayPrimaryPill(
@@ -184,4 +200,51 @@ fun CelestialEventDetailSheet(
             }
         }
     }
+}
+
+/**
+ * The rest of a retrograde page: where it lands for this reader, what the planet looks after,
+ * what the weeks are good for and what to hold off on, as plain ruled lines.
+ */
+@Composable
+internal fun RetrogradeGuideSection(guide: com.orbitara.astrology.data.RetrogradeGuide.Guide, forYou: String?) {
+    val c = rememberTodayColors()
+    val note = androidx.compose.ui.text.TextStyle(
+        fontFamily = OrbitaraNoteFamily, fontSize = 16.sp, lineHeight = 25.sp,
+    )
+    if (forYou != null) {
+        Spacer(modifier = Modifier.height(28.dp))
+        TodayEyebrow(text = "For you")
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = forYou, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.ink)
+    }
+    Spacer(modifier = Modifier.height(28.dp))
+    TodayEyebrow(text = "What ${guide.planet} looks after", color = c.inkMuted)
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(text = guide.rules, style = note, color = c.ink)
+
+    @Composable
+    fun Ledger(title: String, lines: List<String>) {
+        Spacer(modifier = Modifier.height(28.dp))
+        TodayEyebrow(text = title, color = c.inkMuted)
+        Spacer(modifier = Modifier.height(10.dp))
+        TodayHairline()
+        lines.forEach { line ->
+            Text(
+                text = line,
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = c.ink,
+                modifier = Modifier.padding(vertical = 13.dp),
+            )
+            TodayHairline()
+        }
+    }
+    Ledger("Good for", guide.goodFor)
+    Ledger("Hold off on", guide.waitOn)
+    Ledger("In real life", guide.inLife)
+
+    Spacer(modifier = Modifier.height(28.dp))
+    TodayEyebrow(text = "How often", color = c.inkMuted)
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(text = guide.rhythm, style = note, color = c.inkSecondary)
 }

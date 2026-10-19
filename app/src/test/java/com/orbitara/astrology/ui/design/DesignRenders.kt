@@ -189,6 +189,37 @@ class DesignRenders {
         }
     }
 
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun bigThree() {
+        for (dark in listOf(true, false)) {
+            for (point in com.orbitara.astrology.data.SignReadings.Point.entries) {
+                captureRoboImage(out("big_three_${point.name.lowercase()}_${if (dark) "dark" else "light"}")) {
+                    Themed(dark) {
+                        com.orbitara.astrology.ui.natal.BigThreeIntro(
+                            sun = "Libra", moon = "Pisces", rising = "Virgo", onDone = {}, startAt = point, onWallpaper = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h1700dp-xhdpi")
+    fun retrogradePage() {
+        val event = com.orbitara.astrology.data.CosmicEventsRepository.allEvents.first { it.id == "rx_mercury_2026-10-24" }
+        val guide = com.orbitara.astrology.data.RetrogradeGuide.forEvent(event)!!
+        val forYou = com.orbitara.astrology.data.RetrogradeGuide.forYou(guide, event, "Libra", "Leo")
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("retrograde_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Column(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp)) {
+                        com.orbitara.astrology.ui.explore.RetrogradeGuideSection(guide, forYou)
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h560dp-xhdpi")
     fun offers() {
         val prices = mapOf(

@@ -98,6 +98,7 @@ internal fun TonightCard(
     mercury: MercuryStatus? = null,
     live: LiveSky? = null,
     userSign: String? = null,
+    onOpenMercury: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     Column(modifier.padding(horizontal = 20.dp)) {
@@ -149,7 +150,7 @@ internal fun TonightCard(
                             Text(upNowLine(live.upNow), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("All planets  \u2192", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
+                        Text("All planets", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
                     }
                 }
             }
@@ -159,7 +160,7 @@ internal fun TonightCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenSky)
+                    .pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenMercury ?: onOpenSky)
                     .padding(vertical = 15.dp),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -176,12 +177,6 @@ internal fun TonightCard(
                         color = c.ink,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "An optical effect: Earth overtakes Mercury, so it appears to move backwards for about three weeks.",
-                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = c.inkSecondary,
-                    )
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Tradition: Double-check travel, contracts and messages.",
                         style = TodayCaption.copy(

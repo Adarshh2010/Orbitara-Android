@@ -120,6 +120,7 @@ fun ExploreScreen(
     }
 
     var activeFeatureDetail by remember { mutableStateOf<ExploreFeatureDetail?>(null) }
+    var bigThreeAt by remember { mutableStateOf<com.orbitara.astrology.data.SignReadings.Point?>(null) }
 
     // A notification about the sky lands on the sky: one event when it names one, else the list.
     val openSky by com.orbitara.astrology.data.DeepLinkRouter.openSky
@@ -262,9 +263,22 @@ fun ExploreScreen(
                 mercury = mercury,
                 live = live,
                 userSign = sign?.name,
+                // The Mercury line opens Mercury's own retrograde page: now, or the next one.
+                onOpenMercury = CosmicEventsRepository.allEvents
+                    .firstOrNull { it.type == CosmicEventsRepository.EventType.RETROGRADE && it.title.startsWith("Mercury") && it.isUpcoming }
+                    ?.let { rx -> { selectedCelestialEvent = rx } },
             )
             bigThree?.let { b ->
-                BigThreeRow(bigThree = b)
+                BigThreeRow(bigThree = b, onOpenPoint = { bigThreeAt = it })
+                bigThreeAt?.let { point ->
+                    com.orbitara.astrology.ui.natal.BigThreeDialog(
+                        sun = b.sun, moon = b.moon, rising = b.rising,
+                        startAt = point,
+                        onDismiss = { bigThreeAt = null },
+                        doneLabel = "See your whole chart",
+                        onDone = { bigThreeAt = null; onNavigateToNatalWheel() },
+                    )
+                }
             }
 
             // ── The tools, in four plain groups ──
