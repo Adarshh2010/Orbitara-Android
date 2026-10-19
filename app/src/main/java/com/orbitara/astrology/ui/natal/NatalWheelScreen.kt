@@ -113,6 +113,19 @@ fun NatalWheelScreen(
             }, sun = westernChart.sunSign, moon = westernChart.moonSign, rising = westernChart.ascendant,
         ) },
     )
+    // The first visit introduces the Sun, Moon and Rising in plain words, then the wheel draws.
+    var showBigThree by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showWallpaper by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(westernChart != null) {
+        if (westernChart != null && !BigThreeIntroSeen.get(context)) showBigThree = true
+    }
+    val risingSign = westernChart?.ascendant?.takeIf { !userProfile.hasUnknownBirthTime() && it.isNotBlank() }
+    if (showWallpaper && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
+        title = "Your big three, on your lock screen", subtitle = "Wallpaper",
+        cardType = "wallpaper", caption = "My big three.",
+        renderKey = westernChart, onDismiss = { showWallpaper = false }, wallpaper = true,
+        render = { com.orbitara.astrology.utils.ShareCards.wallpaper(context, westernChart.sunSign, westernChart.moonSign.takeIf { it.isNotBlank() }, risingSign) },
+    )
     val plottedPlanets = remember(westernChart) { westernChart?.plottableBodies().orEmpty() }
     val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
     // Rahu and Ketu are always exactly opposite, so listing them says nothing about this chart.
@@ -238,7 +251,8 @@ fun NatalWheelScreen(
                     Text(
                         text = bigThree,
                         style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                        color = c.gold
+                        color = c.gold,
+                        modifier = Modifier.pressable { showBigThree = true }
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -306,6 +320,8 @@ fun NatalWheelScreen(
                         }
                     }
                 }
+            } else if (showBigThree) {
+                Spacer(modifier = Modifier.height(360.dp))
             } else {
                 NatalChartExplorer(
                     chart = chartData,
@@ -370,6 +386,17 @@ fun NatalWheelScreen(
                     Spacer(modifier = Modifier.height(64.dp))
                 }
             }
+        }
+
+        if (showBigThree && westernChart != null) {
+            BigThreeIntro(
+                sun = westernChart.sunSign,
+                moon = westernChart.moonSign,
+                rising = risingSign,
+                onDone = { BigThreeIntroSeen.mark(context); showBigThree = false },
+                onWallpaper = { BigThreeIntroSeen.mark(context); showBigThree = false; showWallpaper = true },
+            )
+            androidx.activity.compose.BackHandler { BigThreeIntroSeen.mark(context); showBigThree = false }
         }
 
         // This screen is its own route, outside the main screen that hosts the paywalls. Without

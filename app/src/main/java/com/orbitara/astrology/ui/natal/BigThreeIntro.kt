@@ -1,0 +1,200 @@
+package com.orbitara.astrology.ui.natal
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.orbitara.astrology.data.SignReadings
+import com.orbitara.astrology.theme.OrbitaraNoteFamily
+import com.orbitara.astrology.theme.OrbitaraRitual
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.theme.serifHero
+import com.orbitara.astrology.ui.components.sky.EngravedSky
+import com.orbitara.astrology.ui.components.sky.SkyPlacement
+import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberHapticFeedback
+import kotlinx.coroutines.launch
+
+/**
+ * The reader's Sun, Moon and Rising, one page each, before the wheel.
+ *
+ * A wheel of glyphs means nothing to most people the first time; three pages in plain words
+ * ("how people meet you") do. Each page carries its sign's own engraving and three moments
+ * from ordinary life. Shown once on the first visit to the birth chart, and again whenever the
+ * reader taps their big three.
+ */
+@Composable
+fun BigThreeIntro(
+    sun: String?,
+    moon: String?,
+    rising: String?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    startAt: SignReadings.Point = SignReadings.Point.SUN,
+    doneLabel: String = "See your whole chart",
+    onWallpaper: (() -> Unit)? = null,
+) {
+    val pages = remember(sun, moon, rising) {
+        listOf(SignReadings.Point.SUN to sun, SignReadings.Point.MOON to moon, SignReadings.Point.RISING to rising)
+            .mapNotNull { (point, sign) ->
+                val reading = SignReadings.of(point, sign) ?: return@mapNotNull null
+                Triple(point, sign!!.trim().lowercase().replaceFirstChar { it.uppercase() }, reading)
+            }
+    }
+    if (pages.isEmpty()) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    val c = rememberTodayColors()
+    val haptic = rememberHapticFeedback()
+    val scope = rememberCoroutineScope()
+    val first = pages.indexOfFirst { it.first == startAt }.coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = first) { pages.size }
+
+    Box(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TodayEyebrow("Your big three", Modifier.weight(1f))
+                Box(
+                    Modifier.heightIn(min = 48.dp).pressable(onClick = onDone).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+            }
+            HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
+                val (point, sign, reading) = pages[index]
+                BigThreePage(point, sign, reading)
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+                val last = pager.currentPage >= pages.lastIndex
+                val next = pages.getOrNull(pager.currentPage + 1)?.first
+                TodayPrimaryPill(
+                    text = if (last || next == null) doneLabel else "Your ${next.label}",
+                    onClick = {
+                        haptic.play(HapticFeedbackType.Light)
+                        if (last) onDone()
+                        else scope.launch {
+                            pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(420, easing = FastOutSlowInEasing))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (last && onWallpaper != null) {
+                    Spacer(Modifier.height(10.dp))
+                    TodaySecondaryPill("Make it my wallpaper", onClick = onWallpaper, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignReadings.Reading) {
+    val c = rememberTodayColors()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(210.dp).clipToBounds()) {
+            EngravedSky(plate = SkyPlate.forSign(sign), placement = SkyPlacement.Vignette, intensity = 0.95f)
+        }
+        Spacer(Modifier.height(8.dp))
+        TodayEyebrow("${point.label} · ${point.meaning}")
+        Spacer(Modifier.height(6.dp))
+        Text(sign, style = androidx.compose.material3.MaterialTheme.typography.serifHero, color = c.ink)
+        Spacer(Modifier.height(10.dp))
+        Text(reading.line, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp), color = c.ink)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            reading.body,
+            style = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 16.sp, lineHeight = 25.sp),
+            color = c.inkSecondary,
+        )
+        Spacer(Modifier.height(26.dp))
+        TodayEyebrow("In real life")
+        Spacer(Modifier.height(10.dp))
+        TodayHairline()
+        reading.inLife.forEach { moment ->
+            Text(
+                moment,
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                color = c.ink,
+                modifier = Modifier.padding(vertical = 13.dp),
+            )
+            TodayHairline()
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** [BigThreeIntro] over any screen, full bleed, dismissed by Back or its own Close. */
+@Composable
+fun BigThreeDialog(
+    sun: String?,
+    moon: String?,
+    rising: String?,
+    onDismiss: () -> Unit,
+    startAt: SignReadings.Point = SignReadings.Point.SUN,
+    doneLabel: String = "Done",
+    onDone: () -> Unit = onDismiss,
+    onWallpaper: (() -> Unit)? = null,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BigThreeIntro(
+            sun = sun, moon = moon, rising = rising,
+            onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper,
+        )
+    }
+}
+
+/** Whether the birth chart has introduced the big three yet. */
+internal object BigThreeIntroSeen {
+    private const val PREFS = "orbitara_natal"
+    private const val KEY = "big_three_seen"
+
+    fun get(context: android.content.Context): Boolean =
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun mark(context: android.content.Context) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
+    }
+}

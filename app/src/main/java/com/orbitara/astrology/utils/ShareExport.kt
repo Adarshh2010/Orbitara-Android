@@ -93,6 +93,29 @@ object ShareExport {
         false
     }
 
+    /**
+     * Hands the image to Android's "Use as" picker, where the reader chooses the wallpaper app
+     * and crops it themselves. Needs no wallpaper permission.
+     */
+    suspend fun setAsWallpaper(context: Context, bitmap: Bitmap): Boolean = try {
+        val file = withContext(Dispatchers.IO) { write(context, bitmap) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_ATTACH_DATA).apply {
+                setDataAndType(uri, "image/png")
+                putExtra("mimeType", "image/png")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "Set as wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            AnalyticsManager.logFeatureUsed("wallpaper_opened")
+        }
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
     internal fun write(context: Context, bitmap: Bitmap): File {
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
         val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L

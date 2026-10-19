@@ -85,6 +85,7 @@ fun ShareStudio(
     canRender: Boolean = true,
     primary: ShareExport.Destination = ShareExport.Destination.INSTAGRAM,
     editor: @Composable () -> Unit = {},
+    wallpaper: Boolean = false,
 ) {
     val context = LocalContext.current
     val c = rememberTodayColors()
@@ -137,6 +138,28 @@ fun ShareStudio(
             } catch (_: Exception) { error = "Couldn't save the card. Please try again."
             } finally { busy = false; saveSourcePath = null }
         } else { saveSourcePath = null; busy = false }
+    }
+    fun saveImage() {
+        val selected = bitmap
+        if (selected != null) scope.launch {
+            busy = true
+            try {
+                saveSourcePath = withContext(Dispatchers.IO) { ShareExport.write(context, selected).absolutePath }
+                save.launch("Orbitara-${cardType}-${System.currentTimeMillis()}.png")
+            } catch (cancelled: CancellationException) { throw cancelled
+            } catch (_: Exception) { busy = false; error = "Couldn't prepare the download. Please try again." }
+        }
+    }
+    fun setWallpaper() {
+        val image = bitmap ?: return
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                if (!ShareExport.setAsWallpaper(context, image)) error = "Couldn't open your wallpaper settings. Save the image instead."
+            } finally { busy = false }
+        }
     }
     fun share(destination: ShareExport.Destination) {
         val image = bitmap ?: return
@@ -202,8 +225,9 @@ fun ShareStudio(
                             modifier = Modifier.pressable { retry++ })
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    ShareWordChoice(ShareFormat.entries.map { it.label }, ShareFormat.entries.indexOf(format), { format = ShareFormat.entries[it] }, !busy)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (wallpaper) Arrangement.Center else Arrangement.SpaceBetween) {
+                    // A wallpaper is always the phone's own shape.
+                    if (!wallpaper) ShareWordChoice(ShareFormat.entries.map { it.label }, ShareFormat.entries.indexOf(format), { format = ShareFormat.entries[it] }, !busy)
                     ShareWordChoice(listOf("Night", "Day"), if (night) 0 else 1, { night = it == 0 }, !busy)
                 }
                 editor()
@@ -215,6 +239,7 @@ fun ShareStudio(
                             .padding(vertical = 12.dp),
                     )
                 }
+                if (!wallpaper) {
                 Spacer(Modifier.height(6.dp))
                 TodayEyebrow("Your message")
                 Spacer(Modifier.height(6.dp))
@@ -228,8 +253,18 @@ fun ShareStudio(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
                 TodayHairline()
+                }
                 Spacer(Modifier.height(14.dp))
             }
+            if (wallpaper) {
+                TodayPrimaryPill("Set as wallpaper", onClick = { setWallpaper() }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && !busy)
+                Spacer(Modifier.height(10.dp))
+                TodaySecondaryPill("Save to photos", onClick = { if (bitmap != null && !busy) saveImage() }, modifier = Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    ShareLink("Share to your story", bitmap != null && !busy) { share(ShareExport.Destination.INSTAGRAM) }
+                    ShareLink("More apps", bitmap != null && !busy) { share(ShareExport.Destination.MORE) }
+                }
+            } else {
             TodayPrimaryPill(labelFor(primary), onClick = { share(primary) }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && !busy)
             Spacer(Modifier.height(10.dp))
             TodaySecondaryPill(labelFor(secondary), onClick = { if (bitmap != null && !busy) share(secondary) }, modifier = Modifier.fillMaxWidth())
@@ -238,23 +273,14 @@ fun ShareStudio(
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ShareLink("More apps", bitmap != null && !busy) { share(ShareExport.Destination.MORE) }
-                ShareLink("Save image", bitmap != null && !busy) {
-                    val selected = bitmap
-                    if (selected != null) scope.launch {
-                        busy = true
-                        try {
-                            saveSourcePath = withContext(Dispatchers.IO) { ShareExport.write(context, selected).absolutePath }
-                            save.launch("Orbitara-${cardType}-${System.currentTimeMillis()}.png")
-                        } catch (cancelled: CancellationException) { throw cancelled
-                        } catch (_: Exception) { busy = false; error = "Couldn't prepare the download. Please try again." }
-                    }
-                }
+                ShareLink("Save image", bitmap != null && !busy) { saveImage() }
                 ShareLink("Copy link", true) {
                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("share_link_copied_$cardType")
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Orbitara", ShareExport.link(context, cardType)))
                     com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess("Link copied", "Paste it as a link sticker on your story.")
                 }
+            }
             }
             error?.let { Text(it, style = TodayCaption, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp)) }
             Spacer(Modifier.height(10.dp))

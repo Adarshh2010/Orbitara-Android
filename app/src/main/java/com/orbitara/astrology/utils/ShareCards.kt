@@ -477,6 +477,41 @@ internal object ShareCards {
         return bitmap
     }
 
+    // ── Wallpaper ────────────────────────────────────────────────────────────
+
+    /**
+     * The reader's big three as a phone wallpaper: the Sun sign's constellation in the middle,
+     * the top third left empty for the lock-screen clock, Sun, Moon and Rising low down, and the
+     * logo small at the foot. No link and no call to action: it is theirs, not an advert.
+     */
+    fun wallpaper(context: Context, sun: String, moon: String?, rising: String?): Bitmap {
+        val f = ShareCardKit.fonts(context)
+        val m = ShareCardKit.Night
+        val (bitmap, canvas) = ShareCardKit.newCard()
+        ShareCardKit.paintStock(canvas, m, 41L, context,
+            com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sun) ?: com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
+            plateTop = 560f, plateWidth = W * 0.92f, intensity = 0.9f)
+
+        val placements = listOfNotNull("Sun" to sun, moon?.let { "Moon" to it }, rising?.let { "Rising" to it })
+        val top = 1380f
+        val colW = CONTENT_W.toFloat() / placements.size
+        placements.forEachIndexed { i, (label, value) ->
+            val cx = MARGIN + colW * i + colW / 2f
+            ShareCardKit.eyebrow(canvas, f, label, cx, top, m.muted, Paint.Align.CENTER)
+            val v = ShareCardKit.textPaint(f.display, 60f, m.ink).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText(ShareCardKit.ellipsize(value, v, colW - 16f), cx, top + 74f, v)
+            if (i > 0) {
+                val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.faint; strokeWidth = 1.5f }
+                canvas.drawLine(MARGIN + colW * i, top - 30f, MARGIN + colW * i, top + 92f, rule)
+            }
+        }
+
+        BrandLogo.draw(canvas, W / 2f, 1640f, 40f, m.accent)
+        val word = ShareCardKit.textPaint(f.mark, 24f, m.accent, spacing = 0.34f).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText("ORBITARA", W / 2f, 1700f, word)
+        return bitmap
+    }
+
     // ── Tarot ────────────────────────────────────────────────────────────────
 
     fun tarot(
