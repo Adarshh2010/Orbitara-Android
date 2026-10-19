@@ -347,9 +347,9 @@ object YearForecast2027DocumentBuilder {
 
         sections.add(lifeAreaSection(
             id = "energy-2027",
-            title = "Energy and rhythm",
+            title = "Vitality and rhythm",
             eyebrow = "Life areas",
-            lead = "This is about pacing and rhythm across the year, where your energy is likely " +
+            lead = "This is about pacing and rhythm across the year, where your vitality is likely " +
                 "to be plentiful and where it may need protecting. It is not medical guidance, " +
                 "makes no claims about your health, and is not a substitute for a doctor.",
             body = energyNarrative(sky),
@@ -1113,7 +1113,7 @@ object YearForecast2027DocumentBuilder {
         }.map { MONTH_NAMES[it - 1] }
         return buildString {
             append(
-                "Energy across a year is not evenly distributed, and planning as though it is is " +
+                "Vitality across a year is not evenly spread, and planning as though it is is " +
                     "how people arrive at December depleted. "
             )
             if (heavy.isNotEmpty()) {
@@ -1175,7 +1175,7 @@ object YearForecast2027DocumentBuilder {
             add("Reading a returning theme as failure. Saturn crossing back is a second pass, not " +
                 "a verdict.")
         }
-        add("Planning the year as though energy were flat. Look at which months carry the most " +
+        add("Planning the year as though your stamina were flat. Look at which months carry the most " +
             "and commit less in those.")
         add("Reading twelve months at once looking for good news. It turns a planning document " +
             "into a horoscope, which is a worse use of it.")

@@ -167,7 +167,7 @@ object AskQuestionBank {
     // Wellbeing, not medicine: nothing here asks the answer to diagnose or treat anything.
     private val health = listOf(
         "Why am I so tired all the time lately?",
-        "When will my energy finally come back?",
+        "When will I finally feel like myself again?",
         "When will this stressful phase end?",
         "Am I heading for burnout?",
         "What's draining me most: work, love or home?",

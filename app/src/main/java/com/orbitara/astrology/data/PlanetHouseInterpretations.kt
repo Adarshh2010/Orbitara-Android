@@ -81,7 +81,7 @@ object PlanetHouseInterpretations {
         9 -> HouseOverview(
             sanskrit = "Dharma Bhava",
             title = "Higher Wisdom, Good Luck & Travel",
-            summary = "The 9th House brings good fortune, spiritual wisdom, advice from mentors, higher education, and rewarding foreign journeys.",
+            summary = "The 9th House brings good fortune, spiritual wisdom, advice from mentors, higher education, and rewarding travel abroad.",
             keyThemes = listOf("Good Luck", "Higher Studies", "Mentors", "Foreign Travel")
         )
         10 -> HouseOverview(
@@ -122,11 +122,11 @@ object PlanetHouseInterpretations {
         val overview = getHouseOverview(house)
         return PlanetHouseInsight(
             title = "$p in House $house • ${overview.title}",
-            prediction = "$p brings its natural energy into your House $house (${overview.sanskrit}). This gives you special focus in ${overview.keyThemes.joinToString(", ")}, helping you learn and succeed here.",
+            prediction = "$p brings its nature into your House $house (${overview.sanskrit}). This gives you special focus in ${overview.keyThemes.joinToString(", ")}, helping you learn and succeed here.",
             superpower = "Natural talent with $p in House $house.",
             watchOut = "Keeping balance so other life areas are not neglected.",
             wealthAndCareer = "Good career growth through steady work in this area.",
-            karmicAdvice = "Use $p's energy with patience and simple daily focus."
+            karmicAdvice = "Use $p's strengths with patience and simple daily focus."
         )
     }
 
@@ -269,7 +269,7 @@ object PlanetHouseInterpretations {
         put("ketu_11", PlanetHouseInsight(
             title = "The Detached Achiever",
             prediction = "Wealth and opportunities arrive smoothly when you work with detached focus. You don't hoard money anxiously. You connect with eccentric, visionary, and spiritual people who think differently from the crowd.",
-            superpower = "Easy manifestation through calm focus and meaningful friendships.",
+            superpower = "Wishes come true through calm focus and meaningful friendships.",
             watchOut = "Cutting off friends abruptly or ignoring good professional networks.",
             wealthAndCareer = "Decentralized tech, humanitarian funds, and independent advisory.",
             karmicAdvice = "Use your financial gains to help good causes; wealth flows when shared."
@@ -277,7 +277,7 @@ object PlanetHouseInterpretations {
 
         put("ketu_12", PlanetHouseInsight(
             title = "The Liberated Soul (Moksha Karaka)",
-            prediction = "The premier Vedic mark of spiritual liberation and deep inner wisdom. You have natural peace of mind and don't crave temporary status. Quiet meditation, travel abroad, and peaceful sleep recharge your energy.",
+            prediction = "The premier Vedic mark of spiritual liberation and deep inner wisdom. You have natural peace of mind and don't crave temporary status. Quiet meditation, travel abroad, and peaceful sleep recharge you.",
             superpower = "Spiritual peace, deep intuitive dreams, and rising above stress.",
             watchOut = "Daydreaming or ignoring practical daily responsibilities.",
             wealthAndCareer = "Foreign work, retreat leadership, spiritual teaching, and remote research.",
@@ -340,7 +340,7 @@ object PlanetHouseInterpretations {
 
         put("ketu_8", PlanetHouseInsight(
             title = "The Occult Master",
-            prediction = "You have natural mastery over subtle sciences, research, psychology, and hidden energies. You see through worldly illusions easily. Crises that shake others only make your mind calmer and clearer.",
+            prediction = "You have natural mastery over subtle sciences, research, psychology, and what is hidden. You see through worldly illusions easily. Crises that shake others only make your mind calmer and clearer.",
             superpower = "Deep psychological insight, occult mastery, and courage in the unknown.",
             watchOut = "Feeling disconnected from practical everyday routines.",
             wealthAndCareer = "Deep research, forensic investigations, psychology, and spiritual teaching.",
@@ -358,11 +358,11 @@ object PlanetHouseInterpretations {
 
         put("mars_1", PlanetHouseInsight(
             title = "The Dynamic Trailblazer",
-            prediction = "You have high physical energy, courage, and a proactive personality. You don't wait around for permission; you take initiative and get moving. You love sports, action, and leading from the front.",
+            prediction = "You have strong physical stamina, courage, and a proactive personality. You don't wait around for permission; you take initiative and get moving. You love sports, action, and leading from the front.",
             superpower = "Instant initiative, physical drive, and fearless confidence.",
             watchOut = "Getting angry quickly or rushing into decisions without thinking.",
             wealthAndCareer = "Entrepreneurship, fitness, surgery, engineering, and defense.",
-            karmicAdvice = "Channel your fiery energy with cool patience; strategic action brings lasting victory."
+            karmicAdvice = "Channel your fire with cool patience; strategic action brings lasting victory."
         ))
 
         put("mars_10", PlanetHouseInsight(
@@ -376,7 +376,7 @@ object PlanetHouseInterpretations {
 
         put("mars_11", PlanetHouseInsight(
             title = "The High Achiever",
-            prediction = "Mars in the 11th house is a powerhouse for making money and hitting big life targets. You surround yourself with ambitious people. You turn your energy into growing businesses, multiple income streams, and real wealth.",
+            prediction = "Mars in the 11th house is a powerhouse for making money and hitting big life targets. You surround yourself with ambitious people. You turn your drive into growing businesses, multiple income streams, and real wealth.",
             superpower = "Hitting financial targets and scaling profitable projects.",
             watchOut = "Arguments with older friends or treating friendships only as business.",
             wealthAndCareer = "Tech startups, real estate projects, venture funds, and scaling businesses.",
@@ -421,8 +421,8 @@ object PlanetHouseInterpretations {
 
         put("mars_5", PlanetHouseInsight(
             title = "The Passionate Creator",
-            prediction = "You bring high energy and passion to your creative projects, hobbies, and sports. You hate boring, repetitive work and love competitive challenges where you can prove your skill and speed.",
-            superpower = "Fast creative execution, competitive gaming/trading, and energetic drive.",
+            prediction = "You bring drive and passion to your creative projects, hobbies, and sports. You hate boring, repetitive work and love competitive challenges where you can prove your skill and speed.",
+            superpower = "Fast creative execution, competitive gaming or trading, and lively drive.",
             watchOut = "Rushing into risky financial bets or arguing in romance.",
             wealthAndCareer = "Tech products, trading, sports, cinema, and modern business.",
             karmicAdvice = "Pair your bold ideas with solid research; patience makes courage profitable."
@@ -434,12 +434,12 @@ object PlanetHouseInterpretations {
             superpower = "Winning over competition and solving high-stress challenges.",
             watchOut = "Working until exhaustion or creating unnecessary friction.",
             wealthAndCareer = "Litigation, surgery, corporate dispute resolution, and cybersecurity.",
-            karmicAdvice = "Fight only battles that truly matter; save your energy for what builds your future."
+            karmicAdvice = "Fight only battles that truly matter; save your strength for what builds your future."
         ))
 
         put("mars_7", PlanetHouseInsight(
             title = "The Dynamic Partner",
-            prediction = "You bring passion and energy into your relationships and business deals. You need an equally ambitious, active partner. In business, you are a tough negotiator who works hard to secure the best deal.",
+            prediction = "You bring passion and drive into your relationships and business deals. You need an equally ambitious, active partner. In business, you are a tough negotiator who works hard to secure the best deal.",
             superpower = "Tough negotiation and dynamic joint business.",
             watchOut = "Quick tempers in partnerships or competing with your partner.",
             wealthAndCareer = "Contract law, business partnerships, commercial brokerage, and trade.",
@@ -457,7 +457,7 @@ object PlanetHouseInterpretations {
 
         put("mars_9", PlanetHouseInsight(
             title = "The Principled Crusader",
-            prediction = "You are passionate about justice, fairness, and your core life principles. You take bold action to defend what is right. You love adventure sports, long-distance road trips, and challenging journeys.",
+            prediction = "You are passionate about justice, fairness, and your core life principles. You take bold action to defend what is right. You love adventure sports, long-distance road trips, and challenging travel.",
             superpower = "Passionate advocacy, courage of conviction, and ethical drive.",
             watchOut = "Getting into heated debates over beliefs or clashing with teachers.",
             wealthAndCareer = "International law, investigative work, engineering projects, and leadership.",
@@ -668,12 +668,12 @@ object PlanetHouseInterpretations {
             superpower = "Deep intuition, emotional healing, and spotting hidden truths.",
             watchOut = "Overthinking or worrying about things going wrong.",
             wealthAndCareer = "Research, data analysis, psychology, wealth management, and astrology.",
-            karmicAdvice = "Trust the journey of life; every big change makes room for a better chapter."
+            karmicAdvice = "Trust the way your life is unfolding; every big change makes room for a better chapter."
         ))
 
         put("moon_9", PlanetHouseInsight(
             title = "The Hopeful Traveler",
-            prediction = "You have a hopeful, philosophical outlook on life. You love foreign travel, learning about different cultures, and seeking life wisdom. Good luck often comes through mentors, journeys, and keeping a positive attitude.",
+            prediction = "You have a hopeful, philosophical outlook on life. You love foreign travel, learning about different cultures, and seeking life wisdom. Good luck often comes through mentors, travel, and keeping a positive attitude.",
             superpower = "Positive outlook, spiritual wisdom, and good travel fortune.",
             watchOut = "Daydreaming too much instead of taking practical action.",
             wealthAndCareer = "Higher education, travel, publishing, consulting, and mentoring.",
@@ -749,7 +749,7 @@ object PlanetHouseInterpretations {
             superpower = "Quick thinking, digital skills, and fearless initiative.",
             watchOut = "Arguments with close peers or doing too many things at once.",
             wealthAndCareer = "Startups, media, IT, digital marketing, and sales.",
-            karmicAdvice = "Focus your energy on one big goal at a time to get real results."
+            karmicAdvice = "Focus your effort on one big goal at a time to get real results."
         ))
 
         put("rahu_4", PlanetHouseInsight(
@@ -812,7 +812,7 @@ object PlanetHouseInterpretations {
             superpower = "Rock-solid discipline and long-term patience.",
             watchOut = "Being too hard on yourself or worrying too much.",
             wealthAndCareer = "Engineering, management, administration, law, and building long-term business.",
-            karmicAdvice = "Celebrate small wins; life is a journey to enjoy, not just a duty to carry."
+            karmicAdvice = "Celebrate small wins; life is there to enjoy, not just a duty to carry."
         ))
 
         put("saturn_10", PlanetHouseInsight(
@@ -839,7 +839,7 @@ object PlanetHouseInterpretations {
             superpower = "Working well in solitude and staying calm during quiet phases.",
             watchOut = "Isolating yourself too much when feeling low.",
             wealthAndCareer = "Research labs, foreign institutions, hospitals, and silent investments.",
-            karmicAdvice = "Quiet time is your strength; use it to recharge your energy every week."
+            karmicAdvice = "Quiet time is your strength; use it to recharge every week."
         ))
 
         put("saturn_2", PlanetHouseInsight(
@@ -916,7 +916,7 @@ object PlanetHouseInterpretations {
 
         put("sun_1", PlanetHouseInsight(
             title = "The Natural Leader",
-            prediction = "You have a bright aura, natural authority, and a proud sense of self-respect. You hate being micro-managed and love taking the lead. People instinctively look to you for direction when decisions need to be made.",
+            prediction = "You have a bright presence, natural authority, and a proud sense of self-respect. You hate being micro-managed and love taking the lead. People instinctively look to you for direction when decisions need to be made.",
             superpower = "Strong leadership, dignified presence, and clear decision-making.",
             watchOut = "Being too proud or getting impatient with slower colleagues.",
             wealthAndCareer = "Business owner, executive manager, administrative head, and public roles.",
@@ -961,7 +961,7 @@ object PlanetHouseInterpretations {
 
         put("sun_3", PlanetHouseInsight(
             title = "The Brave Initiator",
-            prediction = "You have huge courage, energy, and a bold communication style. You don't wait for luck to strike, you take initiative and get things done. You do very well in competitive work where quick decisions bring success.",
+            prediction = "You have huge courage, drive, and a bold communication style. You don't wait for luck to strike, you take initiative and get things done. You do very well in competitive work where quick decisions bring success.",
             superpower = "Taking bold initiative and inspiring people with words.",
             watchOut = "Getting impatient or dominating close peers.",
             wealthAndCareer = "Media, digital content, sales leadership, sports, and business ventures.",
@@ -1132,17 +1132,17 @@ object PlanetHouseInterpretations {
 
         put("neptune_1", PlanetHouseInsight(
             title = "The Luminous Chameleon",
-            prediction = "You possess an ethereal, magnetic aura that people find quietly enchanting. Your empathy is boundless; you absorb the feelings of any room you enter. Others easily project their highest ideals onto you.",
+            prediction = "You have a gentle, magnetic presence that people find quietly enchanting. Your empathy is boundless; you absorb the feelings of any room you enter. Others easily project their highest ideals onto you.",
             superpower = "Artistic charisma, telepathic empathy, and inspiring poetic presence.",
             watchOut = "Losing your personal identity in other people's expectations.",
             wealthAndCareer = "Cinema, fine arts, photography, brand storytelling, and compassionate leadership.",
-            karmicAdvice = "Establish clear energetic boundaries; you can care deeply without losing yourself."
+            karmicAdvice = "Set clear emotional boundaries; you can care deeply without losing yourself."
         ))
 
         put("neptune_2", PlanetHouseInsight(
             title = "The Intuitive Resource Weaver",
-            prediction = "You view money not as cold numbers, but as an energetic exchange aligned with your ideals. You can attract resources through creative and spiritual channels, but you benefit from rigorous practical bookkeeping.",
-            superpower = "Manifesting through creative inspiration, generosity, and valuing intangible beauty.",
+            prediction = "You view money not as cold numbers, but as an exchange that should match your ideals. You can attract resources through creative and spiritual channels, but you benefit from rigorous practical bookkeeping.",
+            superpower = "Gains through creative inspiration, generosity, and valuing intangible beauty.",
             watchOut = "Vague financial boundaries or neglecting practical budgets.",
             wealthAndCareer = "Creative arts, music production, nonprofit fundraising, and holistic wellness retail.",
             karmicAdvice = "Clarity with money honors your creative talent; keep clear ledgers."
@@ -1159,7 +1159,7 @@ object PlanetHouseInterpretations {
 
         put("neptune_4", PlanetHouseInsight(
             title = "The Sanctuary of Calm",
-            prediction = "Your home is a sacred retreat from the noise of the world. You have a tender emotional core and a deep spiritual connection to your living space, often preferring soft lighting, music, and proximity to water.",
+            prediction = "Your home is a private retreat from the noise of the world. You have a tender emotional core and a deep spiritual connection to your living space, often preferring soft lighting, music, and proximity to water.",
             superpower = "Creating deeply peaceful sanctuaries, emotional sensitivity, and domestic grace.",
             watchOut = "Retreating into seclusion when external challenges arise.",
             wealthAndCareer = "Interior sanctuary design, spiritual retreat hosting, coastal properties, and writing.",
@@ -1204,7 +1204,7 @@ object PlanetHouseInterpretations {
 
         put("neptune_9", PlanetHouseInsight(
             title = "The Universal Pilgrim",
-            prediction = "You are drawn to mystical spirituality, ancient philosophy, and journeys that dissolve cultural borders. You seek a truth that embraces all humanity, feeling deep reverence for sacred arts and cosmic unity.",
+            prediction = "You are drawn to mystical spirituality, ancient philosophy, and travel that crosses cultural borders. You seek a truth that embraces all humanity, feeling deep reverence for spiritual arts and the oneness of all life.",
             superpower = "Spiritual vision, cross-cultural empathy, and inspiring philosophical grace.",
             watchOut = "Following charismatic spiritual teachers without healthy discernment.",
             wealthAndCareer = "Spiritual literature, documentary filmmaking, global pilgrimages, and comparative religion.",
@@ -1424,7 +1424,7 @@ object PlanetHouseInterpretations {
             superpower = "Workplace friendliness, neat organization, and resolving team issues.",
             watchOut = "Sacrificing your needs for others or avoiding necessary confrontations.",
             wealthAndCareer = "Human resources, aesthetic medicine, client wellness, and care roles.",
-            karmicAdvice = "Keep firm, polite boundaries; saying no politely protects your energy."
+            karmicAdvice = "Keep firm, polite boundaries; saying no politely protects your peace."
         ))
 
         put("venus_7", PlanetHouseInsight(

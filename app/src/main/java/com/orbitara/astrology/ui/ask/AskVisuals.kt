@@ -536,7 +536,7 @@ internal fun thinkingSteps(question: String, hasChart: Boolean): List<String> {
         has("exam", "study", "studies", "college", "result", "marks", "padhai", "university", "admission", "neet", "jee", "upsc") ->
             listOf("Reading your Mercury", "Checking your 5th house of learning", "Reading Jupiter for study")
         has("abroad", "visa", "travel", "foreign", "relocat", "move to", "videsh", "settle in", "trip") ->
-            listOf("Checking your 9th house of long journeys", "Reading your 12th house of foreign lands", "Reading Rahu's position")
+            listOf("Checking your 9th house of travel abroad", "Reading your 12th house of foreign lands", "Reading Rahu's position")
         has("house", "home", "flat", "property", "land", " car", "bike", "vehicle", "ghar", "gaadi", "gadi") ->
             listOf("Checking your 4th house of home", "Reading your Venus for vehicles", "Reading Mars and Saturn for property")
         has("mother", "father", "mom", "dad", "parents", "family", "sister", "brother", "maa ", "papa", "ghar wale") ->

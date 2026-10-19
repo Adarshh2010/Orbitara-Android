@@ -51,7 +51,7 @@ object DailyEpigramCatalog {
         DailyEpigram(18, "Clean your workspace before you start worrying about your life purpose.", "Tangible Order", "Spend ten minutes clearing clutter from the physical desk before you."),
         DailyEpigram(19, "Consistency is more impressive than intensity.", "Steady Craft", "Do twenty minutes of honest work rather than planning four hours you won't do."),
         DailyEpigram(20, "Stop explaining your decisions to people who are committed to misunderstanding you.", "Self-Sovereignty", "Say less. A clean boundary does not need a bibliography."),
-        DailyEpigram(21, "The thing you keep postponing is taking up more energy than doing it would.", "Initiative", "Spend five minutes starting the unpleasant task right now."),
+        DailyEpigram(21, "The thing you keep postponing is taking up more of you than doing it would.", "Initiative", "Spend five minutes starting the unpleasant task right now."),
         DailyEpigram(22, "Forgiveness does not mean forgetting; it means refusing to carry their debt.", "Release", "Acknowledge the hurt, and choose not to let it dictate today's mood."),
         DailyEpigram(23, "You are allowed to change your mind when new information arrives.", "Mental Flexibility", "Release the pressure to defend a position you outgrew last year."),
         DailyEpigram(24, "Pay attention to who makes you feel steady versus who makes you feel hyperactive.", "Nervous System", "Invest twenty minutes in the relationship that lowers your heart rate."),

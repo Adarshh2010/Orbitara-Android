@@ -706,11 +706,11 @@ private fun ChartStatChip(label: String, value: String, symbol: String) {
  * Returns a short, insightful interpretation for each planet in its sign.
  */
 private fun getPlanetInsight(planet: PlanetPosition): String {
-    val retro = if (planet.isRetrograde) " Since ${planet.name} is retrograde here, its energy is deeply internalized." else ""
+    val retro = if (planet.isRetrograde) " Since ${planet.name} is retrograde here, it works inwardly and its results can come late." else ""
     return when (planet.name.lowercase()) {
         "sun" -> "Your Sun in ${planet.rasiName} defines your core identity and life force. It reveals your deepest sense of self and how you radiate confidence.$retro"
         "moon" -> "Your Moon in ${planet.rasiName} governs your emotional landscape and subconscious mind. This is your inner world and instinctive reactions.$retro"
-        "mars" -> "Mars in ${planet.rasiName} drives your ambition, courage, and physical energy. It shows how you take action and assert yourself.$retro"
+        "mars" -> "Mars in ${planet.rasiName} drives your ambition, courage, and physical drive. It shows how you take action and assert yourself.$retro"
         "mercury" -> "Mercury in ${planet.rasiName} shapes how you think, communicate, and process information. It's your intellectual signature.$retro"
         "jupiter" -> "Jupiter in ${planet.rasiName} reveals where you find growth, wisdom, and abundance. It's your natural path to expansion.$retro"
         "venus" -> "Venus in ${planet.rasiName} defines your approach to love, beauty, and pleasure. It reveals what and whom you're attracted to.$retro"
@@ -718,6 +718,6 @@ private fun getPlanetInsight(planet: PlanetPosition): String {
         "rahu" -> "Rahu in ${planet.rasiName} points to your deepest desires and obsessions in this lifetime. It's the direction your soul is being pulled toward."
         "ketu" -> "Ketu in ${planet.rasiName} represents your past-life mastery and spiritual detachment. It shows what comes naturally but must be released."
         "ascendant" -> "Your Ascendant in ${planet.rasiName} is the mask you show the world. It defines your physical appearance, first impressions, and outer personality."
-        else -> "${planet.name} in ${planet.rasiName} at ${planet.degree} influences your ${planet.nakshatraName} nakshatra energy.$retro"
+        else -> "${planet.name} in ${planet.rasiName} at ${planet.degree} colours the ${planet.nakshatraName} nakshatra in your chart.$retro"
     }
 }

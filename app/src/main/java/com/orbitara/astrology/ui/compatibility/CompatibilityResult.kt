@@ -252,7 +252,7 @@ internal fun CompatibilityResultPane(
         Spacer(Modifier.height(14.dp))
 
         com.orbitara.astrology.ui.components.ShareMomentCard(
-            title = "Send them your cosmic chemistry",
+            title = "Send them your chemistry",
             body = "The best part is their reaction. Share your result and ask: does this feel like us?",
             action = "Make a card for my partner",
             onClick = { haptic.play(HapticFeedbackType.Medium); showShareStudio = true },

@@ -4,7 +4,7 @@ object UserFriendlyErrorFormatter {
 
     fun format(rawError: String?): String {
         if (rawError.isNullOrBlank()) {
-            return "The cosmic connection is taking a brief moment. Please try again."
+            return "This is taking longer than usual. Please try again."
         }
 
         val lower = rawError.lowercase()

@@ -351,7 +351,7 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Sun", "Venus") ->
                 "Radiant adoration and warmth. You feel genuinely cherished and aesthetically celebrated in each other's company; affection flows with polite grace."
             isPair(b1, b2, "Sun", "Mars") ->
-                "Dynamic kinetic energy and shared ambition. You motivate each other into bold action, though competitive ego flares must be redirected into joint projects."
+                "Restless drive and shared ambition. You motivate each other into bold action, though competitive ego flares must be redirected into joint projects."
             isPair(b1, b2, "Sun", "Jupiter") ->
                 "Optimism and generosity. Being together tends to widen what you both think is possible, with plenty of laughter and quick forgiveness."
             isPair(b1, b2, "Sun", "Saturn") ->
@@ -389,7 +389,7 @@ object CompatibilitySynastryEngine {
             isPair(b1, b2, "Venus", "Pluto") ->
                 "Strong attraction and a deep bond. Passionate, and it tends to strip away pretence."
             isPair(b1, b2, "Mars", "Mars") ->
-                "Synchronized physical drive and stamina. You tackle goals with shared intensity, requiring clear shared targets so energy doesn't turn inward."
+                "Synchronized physical drive and stamina. You tackle goals with shared intensity, requiring clear shared targets so the drive doesn't turn inward."
             b1 == "Saturn" || b2 == "Saturn" ->
                 "A serious, responsible contact in $s1. It tends to bring maturity and staying power."
             b1 == "Pluto" || b2 == "Pluto" ->

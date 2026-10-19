@@ -103,11 +103,11 @@ fun TeaserReadingScreen(
     )
 
     val lockedInsights = listOf(
-        InsightItem(null, "01", "Career Destiny Path", "Your cosmic career blueprint", true),
+        InsightItem(null, "01", "Career Destiny Path", "Your career blueprint", true),
         InsightItem(null, "02", "Love & Relationship Blueprint", "Soul connections decoded", true),
         InsightItem(null, "03", "Hidden Talents & Strengths", "Powers you haven't unlocked", true),
         InsightItem(null, "04", "Past Life Connections", "Karmic bonds from other lifetimes", true),
-        InsightItem(null, "05", "Monthly Cosmic Forecast", "Personalized monthly guidance", true),
+        InsightItem(null, "05", "Monthly forecast", "Personalized monthly guidance", true),
         InsightItem(null, "06", "Rituals & Meditations", "Tailored spiritual practices", true),
     )
 

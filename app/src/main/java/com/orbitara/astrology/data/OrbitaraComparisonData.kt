@@ -25,7 +25,7 @@ import androidx.compose.ui.graphics.Color
  *  - **Invented scale.** "1 in 8.2 billion" is arithmetically wrong: two people born the same
  *    minute in the same city share a chart. The true claim — birth *minute* and *place*, not
  *    birth month — is both accurate and more impressive than the fake one.
- *  - **Words that mean nothing.** "Cosmic operating system", "All Celestial Modalities in One
+ *  - **Words that mean nothing.** "Your whole chart in one place", "All Celestial Modalities in One
  *    Compass". Every competitor listing is full of these, which is precisely why they carry
  *    no information.
  *
@@ -106,7 +106,7 @@ object OrbitaraComparisonData {
             technicalCitation = "Chitrapaksha Sidereal Ayanamsa & Western Placidus/Whole-Sign Dual Coordinate Engines",
         ),
         ComparisonDimension(
-            title = "Real-Time Celestial Transit Engine",
+            title = "Real-time transit engine",
             description = "Monitoring live planetary movements as they happen.",
             orbitaraAdvantage = "Continuous on-device live transit solver. Retrograde stations detected on the exact day via centered difference geometry.",
             chatGptFlaw = "Cannot see where the planets are today.",
@@ -136,7 +136,7 @@ object OrbitaraComparisonData {
             technicalCitation = "Encrypted in transit, deletable from one screen, and never passed to a data broker",
         ),
         ComparisonDimension(
-            title = "The All-in-One Celestial Super-App",
+            title = "The all-in-one astrology app",
             description = "Breadth of tools unified under one coherent interface.",
             orbitaraAdvantage = "North/South Indian Kundali, Western Natal Wheel, Tarot spreads, Void-of-Course Moon, Live Sky radar, and Journal.",
             chatGptFlaw = "Raw text only. No interactive wheel, no graphical Kundali, no visual ephemeris.",
@@ -150,8 +150,8 @@ object OrbitaraComparisonData {
     /**
      * The brand story, per `BRAND.md` §3.
      *
-     * This replaces a version that opened "Your Final Cosmic Destiny" and described the app as
-     * a "precision-calculated cosmic operating system" for souls "unique to 1 in 8.2 billion".
+     * This replaces a version that opened "Everything in one place" and described the app as
+     * a "precision-calculated astrology app" for souls "unique to 1 in 8.2 billion".
      * Three things were wrong with it, and they are worth naming so it does not come back.
      *
      * It made *us* the subject. Every sentence was about how impressive the engine is, which
@@ -172,7 +172,7 @@ object OrbitaraComparisonData {
      */
     object BrandStory {
         const val HEADLINE = "The last astrology super-app you'll ever need."
-        const val SUBHEADLINE = "Everything unified under one precision celestial engine."
+        const val SUBHEADLINE = "Everything calculated by one precise engine."
 
         const val THE_PROBLEM =
             "Orbitara began with a bad reading. Not an unkind one. A vague one. " +
@@ -229,7 +229,7 @@ object OrbitaraComparisonData {
         TrustMetric(
             value = "Offline",
             label = "Live Transits",
-            detail = "Planetary motion and retrograde stations calculated with real-time celestial precision",
+            detail = "Planetary motion and retrograde stations calculated in real time with astronomical precision",
         ),
         TrustMetric(
             value = "1 screen",

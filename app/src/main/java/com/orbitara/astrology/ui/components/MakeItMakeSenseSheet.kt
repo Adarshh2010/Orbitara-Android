@@ -257,7 +257,7 @@ private fun HousesDecodedList() {
             Triple("VI", "6th House", "Daily work, routines, health habits, and problems you have to solve."),
             Triple("VII", "7th House", "Marriage, partners, business partnerships and contracts."),
             Triple("VIII", "8th House", "Shared money, loans, inheritance, intimacy and big changes."),
-            Triple("IX", "9th House", "Higher studies, long journeys, travel abroad, beliefs and teachers."),
+            Triple("IX", "9th House", "Higher studies, long trips, travel abroad, beliefs and teachers."),
             Triple("X", "10th House", "Career, reputation, your boss and how the world sees your work."),
             Triple("XI", "11th House", "Income, gains, friends, networks and the goals you're working toward."),
             Triple("XII", "12th House", "Sleep, expenses, time alone, foreign places and letting go.")

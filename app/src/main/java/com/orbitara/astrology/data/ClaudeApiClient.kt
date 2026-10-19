@@ -61,7 +61,7 @@ object ClaudeApiClient {
         val prompt = "You are a world-class, esoteric astrologer. Your tone is direct, brutally honest, authoritative, and slightly mysterious. " +
                 "Based on the user's details (Name: ${userProfile.name}, Sign: ${userProfile.zodiacSign?.name}), " +
                 "generate a 4-6 line 'hidden secret mystery' about their destiny or personality. " +
-                "Do NOT sugarcoat. Speak with absolute cosmic authority. Keep it highly personalized and premium."
+                "Do NOT sugarcoat. Speak with calm authority. Keep it highly personalized. Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
 
         ask(prompt, "Hidden Mystery") ?: PreGeneratedContent.hiddenMystery(userProfile)
     }
@@ -74,7 +74,7 @@ object ClaudeApiClient {
         score: Int
     ): String = withContext(Dispatchers.IO) {
         val prompt = "You are an elite, brutally honest astrologer. The user ($userName, $userZodiac) is checking compatibility with their partner ($partnerName, $partnerZodiac). " +
-                "Their compatibility score is $score%. Write a poetic, mystical, but authoritative 3-line paragraph describing their dynamic based on their zodiac elements and score. " +
+                "Their compatibility score is $score%. Write a warm, specific 3-line paragraph describing their dynamic based on their zodiac elements and score. " +
                 "Do NOT sugarcoat. If the score is low, warn them. If high, praise the alignment. Do NOT include the score number in the text. Make it highly viral and shareable."
 
         ask(prompt, "Compatibility") ?: PreGeneratedContent.compatibilityInsight(userZodiac, partnerZodiac)
@@ -85,17 +85,17 @@ object ClaudeApiClient {
                 "Provide a brutally honest, premium Vastu insight for them. " +
                 "Format the response exactly as 'Ideal Direction|Description|Decor Tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
-                "Keep it concise, authoritative, and mystical."
+                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
 
         ask(prompt, "Vastu") ?: PreGeneratedContent.vastuInsight(userProfile)
     }
 
     suspend fun getGemstoneRecommendations(userProfile: UserProfile): String? = withContext(Dispatchers.IO) {
-        val prompt = "You are an elite, esoteric crystal healer. The user is a ${userProfile.zodiacSign?.name ?: "Unknown"}. " +
+        val prompt = "You are an experienced Vedic astrologer who recommends gemstones from the ruling planets. The user is a ${userProfile.zodiacSign?.name ?: "Unknown"}. " +
                 "Recommend a single, powerful gemstone for them. " +
                 "Format the response exactly as 'Gemstone Name|Why it works for them|Brutal Warning or Tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
-                "Keep it concise, authoritative, and mystical."
+                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
 
         ask(prompt, "Gemstone") ?: PreGeneratedContent.gemstoneRecommendation(userProfile)
     }

@@ -193,7 +193,7 @@ object LocalEnergyScores {
                 "career" -> "$topPlanet in your ${ordinal(topHouse)} house can make routines feel demanding; pace your commitments."
                 "finances" -> "$topPlanet in your ${ordinal(topHouse)} house cautions against impulse choices; prioritize essentials."
                 "health" -> "$topPlanet in your ${ordinal(topHouse)} house asks you to listen to your body and protect rest."
-                "mind" -> "$topPlanet in your ${ordinal(topHouse)} house can stir restless energy; pause before reacting."
+                "mind" -> "$topPlanet in your ${ordinal(topHouse)} house can stir restlessness; pause before reacting."
                 else -> "$topPlanet in your ${ordinal(topHouse)} house asks for mindful pacing today."
             }
         }

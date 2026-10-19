@@ -407,7 +407,7 @@ internal object WesternSky {
             .sortedBy { ORDER.indexOf(it.name.lowercase()) }
 
     private val MEANS = mapOf(
-        "sun" to "your energy and what you put first",
+        "sun" to "your drive and what you put first",
         "moon" to "your mood and what you need to feel safe",
         "mercury" to "talking, plans, messages and short trips",
         "venus" to "love, friendship, money and what you enjoy",

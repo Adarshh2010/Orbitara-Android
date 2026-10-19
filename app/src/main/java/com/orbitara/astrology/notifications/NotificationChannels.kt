@@ -55,7 +55,7 @@ object NotificationChannels {
             "Daily Guidance",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Morning horoscope, daily celestial card, and daily reflections"
+            description = "Morning horoscope, the daily card, and daily reflections"
             enableVibration(true)
             setSound(soundUri, audioAttributes)
             setShowBadge(true)
@@ -76,7 +76,7 @@ object NotificationChannels {
         // 3. Celestial & Sky Events (High importance: real transits, full moon, direct stations)
         val celestialChannel = NotificationChannel(
             CHANNEL_CELESTIAL,
-            "Celestial & Sky Events",
+            "Sky events",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Rare planetary transits, lunar phases, and sky events affecting your chart"

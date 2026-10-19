@@ -178,7 +178,7 @@ object CompatibilityPoetry {
     fun elementStory(elemA: String, elemB: String): String = when {
         elemA == elemB -> when (elemA) {
             "Fire" ->
-                "Two fires together. The energy in the room when you are both present " +
+                "Two fires together. The heat in the room when you are both present " +
                     "is unmistakable: it is loud and bright and occasionally too much for " +
                     "everyone else. The work is making sure the flames warm rather than consume."
             "Earth" ->
@@ -199,7 +199,7 @@ object CompatibilityPoetry {
 
         (elemA == "Fire" && elemB == "Air") || (elemA == "Air" && elemB == "Fire") ->
             "Fire and Air: the accelerant and the breath. You ignite each other: ideas " +
-                "turn into passionate momentum quickly, and the energy between you can fill " +
+                "turn into passionate momentum quickly, and the spark between you can fill " +
                 "a room or burn through a plan in a single evening. The gift is velocity; " +
                 "the discipline is knowing when to let the fire bank down to embers."
 
@@ -328,8 +328,8 @@ object CompatibilityPoetry {
             holdOnto = "The depth of what you learn from each other. No one else will show " +
                 "you the world from this particular angle, and the things you discover through " +
                 "this person cannot be discovered any other way.",
-            watchFor = "Exhaustion from translating. The adjustment is constant and it costs " +
-                "energy. Build rest into the relationship, time apart is not distance, " +
+            watchFor = "Exhaustion from translating. The adjustment is constant and it " +
+                "wears you out. Build rest into the relationship, time apart is not distance, " +
                 "it is maintenance."
         )
         "Opposition" -> HoldAndWatch(

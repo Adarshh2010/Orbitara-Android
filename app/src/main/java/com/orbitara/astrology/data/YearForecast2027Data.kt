@@ -174,7 +174,7 @@ data class MoneyGuide2027(
 ) : Serializable
 
 data class EnergyGuide2027(
-    val title: String = "Your Energy, Pace & Seasonal Capacity",
+    val title: String = "Your Vitality, Pace & Seasonal Capacity",
     val subtitle: String = "Protecting physical vitality without medical prescription",
     val seasonalArc: String = "",
     val restPeriods: String = "",

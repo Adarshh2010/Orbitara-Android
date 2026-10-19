@@ -168,7 +168,7 @@ fun StoryPage(
         if (story.backgroundImageRes != 0) {
             Image(
                 painter = painterResource(id = story.backgroundImageRes),
-                contentDescription = "Cosmic Background",
+                contentDescription = "In the sky",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -405,7 +405,7 @@ fun StoryPage(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Unlock deep cosmic insights for ${story.name} and all other planetary transits.",
+                            text = "Read ${story.name} and every planet's transit in full with Pro.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = Color.White.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center,

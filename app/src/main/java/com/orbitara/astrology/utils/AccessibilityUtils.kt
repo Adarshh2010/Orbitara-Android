@@ -123,7 +123,7 @@ object SemanticLabels {
     fun questionCard(question: String) = "Quick question: $question"
     fun zodiacCard(sign: String) = "$sign zodiac sign card"
     fun energyRing(type: String, score: Float) = 
-        "$type energy ring, ${(score * 100).toInt()} percent"
+        "$type score ring, ${(score * 100).toInt()} percent"
     fun planetCard(planet: String) = "$planet planet information"
     fun streakMilestone(day: Int) = "Streak milestone at $day days"
 }

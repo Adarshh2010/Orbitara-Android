@@ -42,7 +42,7 @@
     
     <!-- Home Screen -->
     <string name="home_daily_horoscope">Daily Horoscope</string>
-    <string name="home_cosmic_weather">Cosmic Weather</string>
+    <string name="home_cosmic_weather">Sky Today</string>
     <string name="home_quick_questions">Quick Questions</string>
     <string name="home_reveal_horoscope">Reveal Today\'s Horoscope</string>
     <string name="home_streak_title">%d Day Streak</string>
@@ -121,10 +121,10 @@
     <string name="error_insufficient_tokens">Not enough questions. Get more or upgrade.</string>
     
     <!-- Loading States -->
-    <string name="loading_horoscope">Loading your cosmic insights…</string>
+    <string name="loading_horoscope">Loading your reading…</string>
     <string name="loading_answer">Reading your chart…</string>
     <string name="loading_chart">Calculating planetary positions…</string>
-    <string name="loading_compatibility">Checking cosmic compatibility…</string>
+    <string name="loading_compatibility">Comparing your charts…</string>
     
     <!-- Success Messages -->
     <string name="success_saved">Saved successfully</string>

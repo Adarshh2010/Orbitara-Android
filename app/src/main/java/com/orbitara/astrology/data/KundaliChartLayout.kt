@@ -409,7 +409,7 @@ object KundaliChartLayout {
             houseNumber = 3,
             sanskritName = "Sahaja Bhava",
             englishTitle = "House of Courage & Drive",
-            significance = "Willpower, communication skills, siblings, short journeys, and self-made initiative.",
+            significance = "Willpower, communication skills, siblings, short trips, and self-made initiative.",
             primaryDomains = listOf("Initiative & Courage", "Writing & Media", "Siblings & Peers", "Hands-on Skills"),
             naturalKaraka = "Mars"
         ),
@@ -458,7 +458,7 @@ object KundaliChartLayout {
             sanskritName = "Dharma Bhava",
             englishTitle = "House of Fortune & Higher Wisdom",
             significance = "Spiritual purpose, father and mentors, fortune (bhagya), higher philosophy, and long-distance travel.",
-            primaryDomains = listOf("Divine Fortune", "Higher Philosophy", "Spiritual Mentors", "Expansive Journeys"),
+            primaryDomains = listOf("Divine Fortune", "Higher Philosophy", "Spiritual Mentors", "Long-Distance Travel"),
             naturalKaraka = "Jupiter"
         ),
         VedicHouseInfo(

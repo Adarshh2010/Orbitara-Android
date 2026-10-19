@@ -1258,7 +1258,7 @@ internal fun LegacyHomeScreen(
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Unlock your full personalized daily horoscope, celestial transits & timing guidance with Orbitara Pro.",
+                                    text = "Unlock your full personalized daily horoscope, transits and timing guidance with Orbitara Pro.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = LabelSecondary,
                                     textAlign = TextAlign.Center,
@@ -1335,7 +1335,7 @@ internal fun LegacyHomeScreen(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "DAILY CELESTIAL ALIGNMENT",
+                                    text = "TODAY'S SKY",
                                     style = OrbitaraEyebrow,
                                     color = AccentGold,
                                     fontWeight = FontWeight.SemiBold,

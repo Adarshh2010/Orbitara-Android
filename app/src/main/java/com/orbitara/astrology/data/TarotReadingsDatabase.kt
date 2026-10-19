@@ -29,7 +29,7 @@ object TarotReadingsDatabase {
         val base = getReading(cardId)
         val positionIntro = when (position.lowercase()) {
             "past" -> "In the position of the Past, this card illuminates the forces that shaped your path to this moment.\n\n"
-            "present" -> "In the position of the Present, this card reveals the energies actively surrounding you now.\n\n"
+            "present" -> "In the position of the Present, this card shows what is actively around you now.\n\n"
             "future" -> "In the position of the Future, this card shows the currents gathering on the horizon ahead.\n\n"
             else -> ""
         }

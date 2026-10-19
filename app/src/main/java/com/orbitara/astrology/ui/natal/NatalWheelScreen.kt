@@ -102,10 +102,10 @@ fun NatalWheelScreen(
     var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showShareStudio && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
         title = "Your sky, your signature", subtitle = "Let your friends meet your Sun, Moon and Rising.",
-        cardType = "natal_chart", caption = "My cosmic signature. Send me yours so we can compare.",
+        cardType = "natal_chart", caption = "My Sun, Moon and Rising. Send me yours so we can compare.",
         renderKey = westernChart, onDismiss = { showShareStudio = false }, allowNames = true,
         render = { names -> com.orbitara.astrology.utils.ShareCards.natal(
-            context, if (names) userProfile.name else "My cosmic signature",
+            context, if (names) userProfile.name else "My birth chart",
             drawChart = { canvas, cx, cy, radius ->
                 val layout = com.orbitara.astrology.utils.NatalWheelRenderer.layout(westernChart, cx, cy, radius / 1.08f)
                 com.orbitara.astrology.utils.NatalWheelRenderer.draw(canvas, layout,
@@ -390,7 +390,7 @@ fun NatalWheelScreen(
 
                     com.orbitara.astrology.ui.components.ShareMomentCard(
                         title = "More than just your Sun sign",
-                        body = "Share your cosmic signature. Ask your friends to send theirs back.",
+                        body = "Share your Sun, Moon and Rising. Ask your friends to send theirs back.",
                         action = "Make my chart card", onClick = { showShareStudio = true },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
                     )

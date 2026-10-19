@@ -116,7 +116,7 @@ object CalculationProvenance {
                 "placements. Stations are caught on the day they happen because each body's " +
                 "daily motion is measured as a centred difference either side of now, so the " +
                 "moment its speed changes sign is detected rather than inferred a day late.",
-            source = "Calculated with astronomical precision, maintaining continuous celestial tracking offline",
+            source = "Calculated with astronomical precision, tracking the sky continuously, even offline",
             implementedBy = "PlanetaryTransitEngine.detectEvents, currentPositions",
         ),
         Method(
@@ -204,7 +204,7 @@ object CalculationProvenance {
                 "equation from those elements for every planet and for Earth, then differences " +
                 "the two to get the geocentric position. Your natal chart is cast through a " +
                 "dedicated ephemeris service for the exact minute and coordinates of your " +
-                "birth. The Sun and Moon are calculated with celestial precision, so the live sky keeps " +
+                "birth. The Sun and Moon are calculated with astronomical precision, so the live sky keeps " +
                 "working with no signal at all.",
         ),
         Faq(

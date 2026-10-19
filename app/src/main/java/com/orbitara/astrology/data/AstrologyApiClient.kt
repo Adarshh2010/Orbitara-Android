@@ -354,7 +354,8 @@ object AstrologyApiClient {
             return@withContext PreGeneratedContent.transitSummary(userProfile)
         }
 
-        val sb = java.lang.StringBuilder("Current Live Cosmic Transits: ")
+        // The Ask prompt already labels this line "Sky now", so the list starts bare.
+        val sb = java.lang.StringBuilder()
         chartData.planets.forEach { p ->
             if (p.name != "Ascendant" && p.name != "Midheaven") {
                 sb.append("${p.name} in ${p.rasiName}")

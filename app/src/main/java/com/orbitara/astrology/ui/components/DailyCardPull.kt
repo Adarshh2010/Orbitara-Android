@@ -41,7 +41,7 @@ fun DailyCardPull(
         "Checking today's planetary conjunction...",
         "Analyzing Jupiter's alignment...",
         "Reading the lunar nodes...",
-        "Decoding cosmic signals..."
+        "Shuffling the deck..."
     )
     var loadingTextIndex by remember { mutableIntStateOf(0) }
 

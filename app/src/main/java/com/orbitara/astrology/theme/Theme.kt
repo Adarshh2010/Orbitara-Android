@@ -46,7 +46,7 @@ enum class ThemeMode(val storageKey: String, val title: String, val subtitle: St
     CIRCADIAN(
         storageKey = "circadian",
         title = "Circadian Flow (Recommended)",
-        subtitle = "Solar Parchment by day (7 AM – 7 PM), Celestial Obsidian by night"
+        subtitle = "Parchment by day (7 AM – 7 PM), Obsidian by night"
     ),
     SOLAR_PARCHMENT(
         storageKey = "solar_parchment",
@@ -55,7 +55,7 @@ enum class ThemeMode(val storageKey: String, val title: String, val subtitle: St
     ),
     CELESTIAL_OBSIDIAN(
         storageKey = "celestial_obsidian",
-        title = "Celestial Obsidian Sanctuary",
+        title = "Obsidian Night",
         subtitle = "Deep space starlight and candlelight ivory. Intimate night reverie"
     ),
     SYSTEM(

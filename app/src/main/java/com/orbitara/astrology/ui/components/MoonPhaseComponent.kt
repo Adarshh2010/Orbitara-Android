@@ -106,12 +106,12 @@ private fun LocalMoonSky.toMoonPhaseData(hasObserver: Boolean): MoonPhaseData = 
 
 private fun manifestationTipFor(phaseName: String): String = when (phaseName) {
     "New Moon" -> "New Moon Portal: The ideal phase for setting bold new intentions, starting fresh projects, and planting seeds of growth."
-    "Waxing Crescent" -> "Building Momentum: Focus on taking early steps toward your goals while confidence and mental energy build."
+    "Waxing Crescent" -> "Building Momentum: Focus on taking early steps toward your goals while confidence and focus build."
     "First Quarter" -> "Overcoming Obstacles: Channel physical drive to push past doubts and make decisive progress."
     "Waxing Gibbous" -> "Refining Details: Fine-tune your plans, trust your intuition, and prepare for culmination."
-    "Full Moon" -> "Full Moon Culmination: Peak energy for releasing emotional clutter, celebrating progress, and manifestation."
+    "Full Moon" -> "Full Moon Culmination: The peak of the month for releasing emotional clutter and celebrating progress."
     "Waning Gibbous" -> "Gratitude & Sharing: Express appreciation for your wins, give back, and share wisdom with others."
-    "Last Quarter", "Third Quarter" -> "Clearing & Forgiveness: Release old habits, forgive past missteps, and make room for fresh energy."
+    "Last Quarter", "Third Quarter" -> "Clearing & Forgiveness: Release old habits, forgive past missteps, and make room for a fresh start."
     else -> "Rest & Restoration: Recharge your mind and body, engage in quiet reflection, and prepare for the next cycle."
 }
 
@@ -431,7 +431,7 @@ fun MoonPhaseComponent(
                         val signClause = moonSign?.let { " in $it" }.orEmpty()
                         val questionPrompt = "How does today's ${moonData.phaseName} " +
                             "(${moonData.illuminationPercent}% illuminated$signClause) " +
-                            "affect my energy, decisions, and emotions today?"
+                            "affect my mood, decisions, and emotions today?"
                         SubscriptionManager.autoCategory.value = "Astrology"
                         SubscriptionManager.autoSubmitQuestion.value = questionPrompt
                         onNavigateToAsk?.invoke(questionPrompt)

@@ -342,7 +342,7 @@ object NatalReportBuilder {
         "Fire" to "You run on enthusiasm and momentum. You start fast, inspire others and feel most alive when something is moving. Rest and follow-through are where you grow.",
         "Earth" to "You run on steadiness and results. You trust what you can see and build things that last. Leaving room for play and spontaneity is where you grow.",
         "Air" to "You run on ideas and conversation. You see patterns, connect people and think things through. Staying with feelings, not only thoughts, is where you grow.",
-        "Water" to "You run on feeling and intuition. You read people and rooms quickly and care deeply. Protecting your energy and naming your needs is where you grow.",
+        "Water" to "You run on feeling and intuition. You read people and rooms quickly and care deeply. Protecting your peace and naming your needs is where you grow.",
     )
 
     /** First impression, everyday life, one move. Plain language, one set per rising sign. */

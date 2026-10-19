@@ -189,25 +189,25 @@ object AspectEngine {
         10 -> "Career, Fame & Public Legacy"
         11 -> "Aspirations, Networks & Great Gains"
         12 -> "Subconscious, Transcendence & Liberation"
-        else -> "Cosmic Alignment"
+        else -> "Your chart"
     }
 
     /**
      * Detailed life domain explanation.
      */
     fun getHouseDomainDescription(house: Int): String = when (house) {
-        1 -> "The First House defines your physical presence, aura, and the foundational lens through which you experience the universe."
-        2 -> "The Second House governs material resources, personal finances, inner self-worth, and what you hold sacred."
+        1 -> "The First House defines your physical presence, first impression, and the lens through which you meet the world."
+        2 -> "The Second House governs material resources, personal finances, inner self-worth, and what you hold dear."
         3 -> "The Third House fuels your curiosity, communication skills, mental agility, and everyday initiative."
-        4 -> "The Fourth House represents your inner sanctuary, ancestral roots, motherly energy, and heart-centered foundation."
+        4 -> "The Fourth House represents your inner sanctuary, ancestral roots, mothering, and heart-centred foundation."
         5 -> "The Fifth House sparks your creative fire, romantic magnetism, joyful self-expression, and soul intelligence."
         6 -> "The Sixth House channels discipline into daily routines, physical health, problem-solving, and service."
         7 -> "The Seventh House mirrors your soul in one-on-one relationships, business alliances, and lifelong commitments."
         8 -> "The Eighth House initiates profound psychic transformations, shared finances, vulnerability, and spiritual rebirth."
-        9 -> "The Ninth House elevates your worldview through higher learning, distant journeys, spiritual philosophy, and destiny."
+        9 -> "The Ninth House elevates your worldview through higher learning, long-distance travel, spiritual philosophy, and destiny."
         10 -> "The Tenth House elevates your highest social standing, professional achievement, and the legacy you leave to the world."
         11 -> "The Eleventh House connects you to collective movements, supportive friendships, visionary goals, and sudden windfalls."
-        12 -> "The Twelfth House connects you to cosmic intuition, dreams, solitude, meditation, and ultimate karmic release."
+        12 -> "The Twelfth House connects you to intuition, dreams, solitude, meditation, and ultimate karmic release."
         else -> "Influences your personal planetary alignment."
     }
 

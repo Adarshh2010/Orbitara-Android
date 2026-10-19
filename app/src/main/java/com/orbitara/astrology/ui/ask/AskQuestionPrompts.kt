@@ -107,7 +107,7 @@ private fun lookOf(topic: Topic): TopicLook = when (topic) {
     Topic.MONEY -> TopicLook(SkyPlate.TAURUS, "The car, the house, when money finally eases")
     Topic.FUTURE -> TopicLook(SkyPlate.AQUARIUS, "What the next six months are carrying")
     Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Parents, children, peace at home")
-    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Energy, stress, when you feel like you again")
+    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Stamina, stress, when you feel like you again")
     Topic.GROWTH -> TopicLook(SkyPlate.SAGITTARIUS, "Why you keep doing that, and what's next")
     Topic.INTIMACY -> TopicLook(SkyPlate.SCORPIO, "What you rarely say out loud")
 }

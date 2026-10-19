@@ -15,7 +15,7 @@ object DailyNotificationManager {
 
     const val CHANNEL_ID         = "orbitara_daily_cosmic_channel"
     const val CHANNEL_ID_TRANSIT = "orbitara_transit_alert_channel"   // heads-up priority
-    private const val CHANNEL_NAME         = "Daily Cosmic Forecasts"
+    private const val CHANNEL_NAME         = "Daily horoscope"
     private const val CHANNEL_NAME_TRANSIT = "Planetary Transit Alerts"
     private const val CHANNEL_DESC         = "Morning astrological guidance and planetary transit alerts"
     private const val CHANNEL_DESC_TRANSIT = "Real-time alerts when rare planetary events affect your chart"
@@ -125,7 +125,7 @@ object DailyNotificationManager {
         Slot(TYPE_MORNING_TAROT, ALARM_REQ_CODE_TAROT, 9, 0,
             "Daily card", "A reminder to draw your card for the day", defaultEnabled = false),
         Slot(TYPE_COSMIC_WEATHER, ALARM_REQ_CODE_COSMIC_WEATHER, 12, 0,
-            "Cosmic weather", "When the sky shifts, sign changes, retrogrades, and rare alignments", defaultEnabled = false),
+            "Sky changes", "When the sky shifts, sign changes, retrogrades, and rare alignments", defaultEnabled = false),
         Slot(TYPE_AFTERNOON_VENUS, ALARM_REQ_CODE_AFTERNOON, 13, 30,
             "Afternoon window", "Afternoon window on personal alignment", defaultEnabled = false),
         Slot(TYPE_EVENING_MARS, ALARM_REQ_CODE_EVENING, 17, 30,

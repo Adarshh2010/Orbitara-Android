@@ -74,7 +74,7 @@ object CosmicOracleManager {
 
     fun initialize(userProfile: UserProfile?) {
         val sign = userProfile?.zodiacSign?.name ?: "Unknown"
-        val element = userProfile?.zodiacSign?.element ?: "Cosmic Energy"
+        val element = userProfile?.zodiacSign?.element ?: "Unknown"
         
         systemInstructionText = """
             User: ${userProfile?.name ?: "a reader"} ($sign sign, element: $element).
@@ -238,7 +238,7 @@ object CosmicOracleManager {
         val deepProfile = buildDeepProfileContext(userProfile, context, includeFollowUps = false)
         val transits = transitsContext.ifBlank { "Planetary transits favoring personal growth and clarity" }
         
-        val prompt = "Provide today's direct, personal cosmic insight and guiding message for ${userProfile.name} based on active transits: $transits. Speak directly to them in second person ('You...')."
+        val prompt = "Provide today's direct, personal insight and guidance for ${userProfile.name} based on active transits: $transits. Speak directly to them in second person ('You...')."
         val systemOverride = """
             $SAFETY_INSTRUCTION
             $deepProfile 
@@ -327,7 +327,7 @@ object CosmicOracleManager {
         """.trimIndent()
 
         val fallback = if (isDaily) {
-            "${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\nGuidance: Step into this energy with conscious presence. Focus on what is within your control and act with clarity."
+            "${drawnCards[0].name}\n\n${drawnCards[0].detailedMeaning}\n\nGuidance: Take this card into your day. Focus on what is within your control and act with clarity."
         } else {
             buildString {
                 append("Past: ${drawnCards[0].name}\n${drawnCards[0].detailedMeaning}\n\n")

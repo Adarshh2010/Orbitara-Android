@@ -28,11 +28,11 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
     // ═══════════════════════════════════════════════════════════
     val majorArcana = listOf(
         Triple("The Fool", "New beginnings, innocence, spontaneity, and leaping into the unknown with an open heart.", "Recklessness, fear of taking a risk, holding back, or foolish impulse."),
-        Triple("The Magician", "Manifestation, resourcefulness, willpower, and aligning divine inspiration with action.", "Untapped power, manipulation, poor planning, or blocked potential."),
-        Triple("The High Priestess", "Intuition, sacred mysteries, the subconscious mind, and divine inner knowing.", "Secrets, disconnected from intuition, surface noise, and withdrawal."),
-        Triple("The Empress", "Abundance, fertility, sensual beauty, nurturing creation, and maternal nature.", "Creative blockage, over-dependence, neglect of self, or smothering energy."),
+        Triple("The Magician", "Making it happen, resourcefulness, willpower, and turning inspiration into action.", "Untapped power, manipulation, poor planning, or blocked potential."),
+        Triple("The High Priestess", "Intuition, hidden knowledge, the subconscious mind, and quiet inner knowing.", "Secrets, disconnected from intuition, surface noise, and withdrawal."),
+        Triple("The Empress", "Abundance, fertility, sensual beauty, nurturing creation, and maternal nature.", "Creative blockage, over-dependence, neglect of self, or smothering care."),
         Triple("The Emperor", "Authority, structural foundation, protective discipline, and sovereign leadership.", "Domination, rigid inflexibility, misuse of power, or chaotic lack of discipline."),
-        Triple("The Hierophant", "Spiritual wisdom, sacred tradition, higher learning, and esoteric mentorship.", "Challenging dogma, personal truth, unconventional beliefs, and personal freedom."),
+        Triple("The Hierophant", "Spiritual wisdom, tradition, higher learning, and a trusted teacher.", "Challenging dogma, personal truth, unconventional beliefs, and personal freedom."),
         Triple("The Lovers", "Harmonious union, deep connection, alignment of core values, and decisive soul choices.", "Disharmony, misalignment of values, internal conflict, or relational imbalance."),
         Triple("The Chariot", "Triumph, determined willpower, focused ambition, and conquering opposition through discipline.", "Loss of control, self-discipline collapse, aggressive force, or lack of direction."),
         Triple("Strength", "Gentle courage, compassionate influence, mastering base instincts, and enduring inner fortitude.", "Raw emotion, self-doubt, vulnerability, inner weakness, or suppressed anger."),
@@ -41,14 +41,14 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Triple("Justice", "Truth, karmic fairness, objective clarity, cause and effect, and ethical integrity.", "Unfairness, dishonesty, escaping accountability, or harsh self-condemnation."),
         Triple("The Hanged Man", "Surrender, enlightened pause, releasing control, and seeing the world through new perspectives.", "Futile resistance, stalling, unnecessary martyrdom, or fear of sacrifice."),
         Triple("Death", "Profound transformation, necessary endings, shedding the obsolete, and fertile rebirth.", "Fear of change, stagnation, lingering in dead situations, or resisting natural release."),
-        Triple("Temperance", "Alchemical balance, patient moderation, inner peace, and divine timing.", "Imbalance, excess, conflicting energies, impatience, or inner turbulence."),
+        Triple("Temperance", "Alchemical balance, patient moderation, inner peace, and divine timing.", "Imbalance, excess, pulling in two directions, impatience, or inner turbulence."),
         Triple("The Devil", "Shadow integration, material bondage, unhealthy attachments, and breaking psychological chains.", "Releasing limiting beliefs, reclaiming personal power, detachment, and freedom from illusions."),
         Triple("The Tower", "Sudden breakthrough, radical upheaval, tearing down false structures, and lightning awakening.", "Averting disaster, delaying inevitable collapse, fear of suffering, or personal crisis."),
-        Triple("The Star", "Renewed hope, spiritual faith, celestial inspiration, peace, and serenity after the storm.", "Despair, loss of faith, disillusionment, fatigue, or self-doubt."),
+        Triple("The Star", "Renewed hope, spiritual faith, quiet inspiration, peace, and serenity after the storm.", "Despair, loss of faith, disillusionment, fatigue, or self-doubt."),
         Triple("The Moon", "Intuitive illumination, navigating subconscious fears, dream realms, and uncovering the unseen.", "Lifting of illusions, emerging from confusion, repressed anxiety, or clarity returning."),
         Triple("The Sun", "Radiant joy, vitality, success, authentic warmth, and sovereign celebration.", "Temporary clouds, over-optimism, inner child wounds, or blocked joy."),
         Triple("Judgement", "Spiritual awakening, answering the higher calling, absolution, and karmic rebirth.", "Self-criticism, ignoring the call, lingering regret, or fear of stepping forward."),
-        Triple("The World", "Cosmic completion, wholeness, evolutionary mastery, triumphant integration, and travel.", "Seeking personal closure, delayed milestones, shortcuts, or unfinished lessons.")
+        Triple("The World", "Completion, wholeness, evolutionary mastery, triumphant integration, and travel.", "Seeking personal closure, delayed milestones, shortcuts, or unfinished lessons.")
     )
 
     val majorActions = listOf(
@@ -66,14 +66,14 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         "Be completely honest and fair in one difficult conversation or financial matter." to "Am I looking at this situation with objective clarity and self-accountability?",
         "Step back from pushing an outcome and view the problem from the opposite angle." to "What happens if I stop trying to control this and simply observe?",
         "Clear out one physical, digital, or emotional thing you have outgrown." to "What chapter am I ready to peacefully close so something new can begin?",
-        "Practice moderation in your speech, spending, and energy expenditure today." to "Where is balance needed between what I give and what I keep for myself?",
+        "Practice moderation in your speech, spending and effort today." to "Where is balance needed between what I give and what I keep for myself?",
         "Notice a compulsive habit today without judgment, and choose one conscious pause." to "What belief or attachment is keeping me feeling stuck or restricted?",
         "Embrace a sudden change as clearing the way for a more honest foundation." to "What outdated assumption is ready to be completely dismantled?",
         "Do one hopeful, generous act that restores your sense of peace and optimism." to "What gives me quiet faith when things feel uncertain?",
         "Pay close attention to your gut feelings; delay signing until clarity arrives." to "What subconscious fear might be clouding my perception right now?",
         "Celebrate a small win openly and share your warmth with someone nearby." to "Where can I bring more honest joy and lightness into my day?",
         "Forgive yourself for a past misstep and answer the calling to start fresh." to "What is my higher self asking me to step up and claim?",
-        "Acknowledge a completed cycle or project with genuine gratitude today." to "How has this past journey shaped the person I am today?",
+        "Acknowledge a completed cycle or project with genuine gratitude today." to "How has this chapter shaped the person I am today?",
     )
 
     majorArcana.forEachIndexed { index, data ->
@@ -107,10 +107,10 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Competition, creative friction, conflicting ambitions, and dynamic sparring.", "Avoiding conflict, harmony restored, resolution of disputes, or intense hostility."),
         Pair("Public triumph, victory, recognition, acclaim, and justified self-confidence.", "Ego downfall, lack of recognition, private fall from grace, or imposter syndrome."),
         Pair("Standing your ground, defending your integrity, resilience, and unwavering conviction.", "Overwhelmed by opposition, giving up, compromised principles, or defensive burnout."),
-        Pair("Swift momentum, rapid alignment, sudden news, fast travel, and direct acceleration.", "Delays, frustrating halts, scattered energy, miscommunication, or acting too fast."),
+        Pair("Swift momentum, rapid alignment, sudden news, fast travel, and direct acceleration.", "Delays, frustrating halts, scattered effort, miscommunication, or acting too fast."),
         Pair("Resilience, last stand, grit, protective boundaries, and nearing the finish line.", "Exhaustion, defensive paranoia, dropping your shield, or chronic fatigue."),
         Pair("Heavy burden, carrying excessive responsibility, duty overload, and burnout.", "Releasing burdens, delegating, collapse under pressure, or carrying what is not yours."),
-        Pair("Enthusiastic messenger, creative exploration, fresh ideas, and playful spirit.", "Restless energy, unreliability, childish outbursts, or lack of commitment."),
+        Pair("Enthusiastic messenger, creative exploration, fresh ideas, and playful spirit.", "Restlessness, unreliability, childish outbursts, or lack of commitment."),
         Pair("Passionate action, bold adventure, daring initiative, and charismatic drive.", "Recklessness, hot temper, scattered impulsiveness, or burning out too quickly."),
         Pair("Vibrant confidence, magnetic warmth, fierce independence, and creative sovereignty.", "Jealousy, insecurity, demanding control, or fiery temper."),
         Pair("Visionary leadership, entrepreneurial mastery, inspiring authority, and creative honor.", "Autocratic tyranny, unrealistic demands, impulsive aggression, or arrogance.")
@@ -125,9 +125,9 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Grief, emotional sorrow, focusing on spilled cups, and mourning what was lost.", "Emotional healing, acceptance, forgiving the past, and seeing the remaining cups."),
         Pair("Nostalgia, childhood innocence, reunion, sweet memories, and pure kindness.", "Stuck in the past, childishness, rose-tinted illusions, or releasing old baggage."),
         Pair("Multitude of choices, fantasy, illusion, daydreaming, and creative possibilities.", "Clarity of vision, dispelling illusions, reality check, and decisive commitment."),
-        Pair("Walking away, seeking higher truth, leaving the familiar behind, and sacred pilgrimage.", "Fear of leaving, wandering aimlessly, stagnation, or clinging to what no longer serves."),
+        Pair("Walking away, seeking higher truth, leaving the familiar behind, and pilgrimage.", "Fear of leaving, wandering aimlessly, stagnation, or clinging to what no longer serves."),
         Pair("Emotional contentment, wish fulfillment, sensual satisfaction, and gratitude.", "Smugness, superficial happiness, unfulfilled desires, or over-indulgence."),
-        Pair("Divine love, family harmony, emotional peace, lasting joy, and sacred home.", "Broken harmony, family conflict, domestic strain, or shattered ideals."),
+        Pair("Divine love, family harmony, emotional peace, lasting joy, and a happy home.", "Broken harmony, family conflict, domestic strain, or shattered ideals."),
         Pair("Intuitive whisper, poetic message, creative inspiration, and gentle curiosity.", "Emotional immaturity, creative blocks, hypersensitivity, or neglected intuition."),
         Pair("Romantic pursuit, poetic charm, following the heart's calling, and heartfelt invitation.", "Moodiness, unrealistic romanticism, manipulation, or broken promises."),
         Pair("Deep empathy, psychic intuition, compassionate grace, and emotional security.", "Emotional codependency, martyrdom, overwhelming mood swings, or emotional burnout."),
@@ -139,9 +139,9 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Mental breakthrough, sharp truth, intellectual clarity, and cutting through illusion.", "Confusion, distorted perception, harsh cruelty, or intellectual arrogance."),
         Pair("Stalemate, difficult choice, weighing opposites, and protective detachment.", "Indecision paralysis, truth revealed, emotional overwhelm, or broken deadlock."),
         Pair("Heartbreak, emotional grief, painful truth, sorrow, and necessary release.", "Healing, forgiveness, releasing pain, and moving through the storm."),
-        Pair("Rest, sacred retreat, sanctuary, mental restoration, and quiet recuperation.", "Restlessness, exhaustion, forced burnout, or emerging from isolation."),
+        Pair("Rest, retreat, sanctuary, mental restoration, and quiet recuperation.", "Restlessness, exhaustion, forced burnout, or emerging from isolation."),
         Pair("Hollow victory, prideful conflict, deceitful competition, and winning at too high a cost.", "Reconciliation, moving past conflict, letting go of pride, or cutting losses."),
-        Pair("Transition to calmer waters, leaving distress behind, recovery, and journey.", "Emotional baggage carried forward, turbulent crossing, or resisting healing."),
+        Pair("Transition to calmer waters, leaving distress behind, recovery, and moving on.", "Emotional baggage carried forward, turbulent crossing, or resisting healing."),
         Pair("Tactical strategy, stealth, self-reliance, clever ingenuity, and acting discreetly.", "Secrets exposed, imposter syndrome, confessing truth, or self-deception."),
         Pair("Trapped by limiting beliefs, mental prison, perceived helplessness, and anxiety.", "Opening eyes to freedom, breaking mental chains, and stepping into empowerment."),
         Pair("Nightmare, insomnia, mental anguish, obsessive worry, and despair in the dark.", "Reaching for help, dawn after night, dispelling irrational dread, and recovery."),
@@ -164,7 +164,7 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Diligence, apprenticeship, technical mastery, craftsmanship, and dedicated focus.", "Lack of ambition, shortcuts, burnout from repetitive work, or poor quality."),
         Pair("Self-reliance, material refinement, luxury, independent fruit of your labors, and grace.", "Superficial status, over-spending, loneliness at the top, or material traps."),
         Pair("Generational legacy, ancestral wealth, lasting family security, and holistic prosperity.", "Family disputes over wealth, financial ruin, loss of legacy, or broken tradition."),
-        Pair("Practical ambition, grounded study, financial news, and manifest potential.", "Lack of follow-through, missed financial lessons, laziness, or bad money news."),
+        Pair("Practical ambition, grounded study, financial news, and real potential.", "Lack of follow-through, missed financial lessons, laziness, or bad money news."),
         Pair("Steadfast reliability, methodical routine, dedicated work, and unwavering persistence.", "Stubborn inflexibility, boring stagnation, laziness, or working without soul."),
         Pair("Nurturing abundance, financial security, down-to-earth luxury, and domestic warmth.", "Financial imbalance, over-indulgence, neglect of responsibilities, or smothering."),
         Pair("Enterprise mastery, financial abundance, worldly authority, security, and provider.", "Greed, financial corruption, material arrogance, or stubborn authoritarianism.")
@@ -172,15 +172,15 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
 
     val minorActions: Map<Pair<TarotSuit, Int>, Pair<String, String>> = mapOf(
         // ── Wands ──
-        (TarotSuit.WANDS to 1) to ("Channel fresh creative energy into one bold beginning." to "What idea genuinely lights me up right now?"),
+        (TarotSuit.WANDS to 1) to ("Put fresh creative drive into one bold beginning." to "What idea genuinely lights me up right now?"),
         (TarotSuit.WANDS to 2) to ("Plan your next move with a long-term perspective." to "Where is fear of the unknown keeping me too small?"),
         (TarotSuit.WANDS to 3) to ("Keep momentum steady while waiting for recent efforts to mature." to "What signs of progress can I celebrate today?"),
         (TarotSuit.WANDS to 4) to ("Celebrate harmony at home or with close friends tonight." to "Who creates a sense of safe belonging for me?"),
-        (TarotSuit.WANDS to 5) to ("Pick your battles carefully and stay grounded in disputes." to "Is this conflict worth my energy or better walked away from?"),
+        (TarotSuit.WANDS to 5) to ("Pick your battles carefully and stay grounded in disputes." to "Is this conflict worth my time, or better walked away from?"),
         (TarotSuit.WANDS to 6) to ("Acknowledge your progress with healthy confidence." to "Can I receive genuine recognition without defensiveness?"),
         (TarotSuit.WANDS to 7) to ("Stand up calmly for your boundaries without aggression." to "What core principle is non-negotiable for me today?"),
         (TarotSuit.WANDS to 8) to ("Act swiftly on clear news and clear out lingering messages." to "Where is prompt action needed to clear the path?"),
-        (TarotSuit.WANDS to 9) to ("Draw on your quiet resilience; you are closer than you feel." to "How can I protect my energy while finishing this stretch?"),
+        (TarotSuit.WANDS to 9) to ("Draw on your quiet resilience; you are closer than you feel." to "How can I protect my strength while finishing this stretch?"),
         (TarotSuit.WANDS to 10) to ("Delegate or drop one unnecessary responsibility today." to "What heavy expectation am I carrying that isn't mine?"),
         (TarotSuit.WANDS to 11) to ("Explore a playful new curiosity with an open mind." to "What would I try if I wasn't worried about looking clumsy?"),
         (TarotSuit.WANDS to 12) to ("Direct your drive toward one tangible target without rushing." to "Is my enthusiasm focused, or scattered across too much?"),

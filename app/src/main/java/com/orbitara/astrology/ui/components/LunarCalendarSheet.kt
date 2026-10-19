@@ -88,7 +88,7 @@ fun LunarCalendarSheet(
         listOf(
             LunarPhaseEvent("Full Moon", today.plusDays(4).format(formatter), 4, 100, "Pisces", "Harvest, Illumination & Intuition Peak"),
             LunarPhaseEvent("Last Quarter", today.plusDays(11).format(formatter), 11, 50, "Gemini", "Release, Integration & Introspection"),
-            LunarPhaseEvent("New Moon", today.plusDays(19).format(formatter), 19, 0, "Virgo", "Sowing Intentions & Fresh Cosmic Slate"),
+            LunarPhaseEvent("New Moon", today.plusDays(19).format(formatter), 19, 0, "Virgo", "Sowing Intentions & a Fresh Slate"),
             LunarPhaseEvent("First Quarter", today.plusDays(26).format(formatter), 26, 50, "Sagittarius", "Action, Overcoming Hurdles & Momentum")
         )
     }
@@ -155,7 +155,7 @@ fun LunarCalendarSheet(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Align your intentions with the celestial breathing of the Moon.",
+                text = "Set your intentions by the Moon's monthly rhythm.",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary
             )

@@ -11,7 +11,7 @@ object JournalPrompts {
     val all: List<String> = listOf(
         "What stayed with you today?",
         "What made you smile, even for a second?",
-        "What took more energy than you expected?",
+        "What took more out of you than you expected?",
         "Who did you think about today, and why?",
         "What is one thing you handled well?",
         "What would you like tomorrow to feel like?",

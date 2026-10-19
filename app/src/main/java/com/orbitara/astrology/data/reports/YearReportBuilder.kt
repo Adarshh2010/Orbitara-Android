@@ -530,8 +530,8 @@ object YearReportBuilder {
             "Jupiter" -> if (h.tone == Tone.CARE) "too much of a good thing; choose carefully" else "a door opens; say yes"
             "Saturn" -> if (h.tone == Tone.GOOD) "hard work starts paying off" else "a test of what is solid; go steady"
             "Venus" -> "warmth, affection and ease"
-            "Mars" -> if (h.tone == Tone.GOOD) "energy and courage to act" else "heat and impatience; pause before reacting"
-            else -> "visibility and energy"
+            "Mars" -> if (h.tone == Tone.GOOD) "drive and courage to act" else "heat and impatience; pause before reacting"
+            else -> "visibility and vitality"
         }
         val where = when (h.natalPoint) {
             "Sun" -> "your sense of direction"

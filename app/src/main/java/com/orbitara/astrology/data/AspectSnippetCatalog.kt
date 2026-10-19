@@ -34,7 +34,7 @@ object AspectSnippetCatalog {
                 title = "$p1 Conjunct $p2: Concentrated Fusion",
                 dynamic = "$p1 and $p2 merge into a single, unified force where conscious identity and instinctual impulse act as one.",
                 inDailyLife = "You do not experience these two drives separately; when one is activated, the other responds instantly.",
-                growthEdge = "Learn to distinguish between the two energies so one does not overpower the nuanced gifts of the other."
+                growthEdge = "Learn to tell the two apart so one does not overpower the nuanced gifts of the other."
             )
             AspectType.SQUARE -> AspectInterpretation(
                 title = "$p1 Square $p2: Catalytic Friction",
@@ -191,7 +191,7 @@ object AspectSnippetCatalog {
         ),
         "mars_saturn_trine" to AspectInterpretation(
             title = "Mars Trine Saturn: Precision Execution",
-            dynamic = "Mastery of timing: knowing exactly when to strike and when to conserve energy.",
+            dynamic = "Mastery of timing: knowing exactly when to strike and when to conserve your strength.",
             inDailyLife = "You turn complex plans into tangible execution with zero wasted movement. Your work ethic is dependable and admired.",
             growthEdge = "Allow spontaneous play that serves no productive purpose. Rest is not a reward to be earned; it is maintenance for your machine."
         ),
@@ -225,7 +225,7 @@ object AspectSnippetCatalog {
         "mars_sun_conjunction" to AspectInterpretation(
             title = "Sun Conjunct Mars: Pure Solar Force",
             dynamic = "Uncompromising vitality, direct initiative, and an instinctive hunger to lead from the front.",
-            inDailyLife = "You do not wait for things to happen; you make them happen. You have high energy and zero patience for passive hesitation.",
+            inDailyLife = "You do not wait for things to happen; you make them happen. You have strong drive and zero patience for passive hesitation.",
             growthEdge = "Channel raw drive into strategic patience. Blasting through obstacles works until the obstacle is a delicate relationship."
         ),
         "mars_sun_square" to AspectInterpretation(
@@ -286,11 +286,11 @@ object AspectSnippetCatalog {
             title = "Moon Square Jupiter: The Restless Seeker",
             dynamic = "Emotional restlessness and an appetite for grand emotional experiences that outpaces ordinary daily routines.",
             inDailyLife = "You swing between overflowing emotional generosity and needing complete space to roam free. Routine can feel stifling.",
-            growthEdge = "Find the sacred in the mundane. You don't need a grand drama or cross-country move to feel emotional aliveness."
+            growthEdge = "Find the beauty in the ordinary. You don't need a grand drama or cross-country move to feel emotional aliveness."
         ),
         "jupiter_moon_trine" to AspectInterpretation(
             title = "Moon Trine Jupiter: Emotional Serenity",
-            dynamic = "Natural emotional resilience, joyful domestic instincts, and a comforting aura that puts others at ease.",
+            dynamic = "Natural emotional resilience, joyful domestic instincts, and a comforting presence that puts others at ease.",
             inDailyLife = "You handle stress with calm perspective, knowing intuitively that difficult emotional seasons always pass.",
             growthEdge = "Channel emotional buoyancy into steady support for those who find optimism harder to access."
         ),
@@ -324,7 +324,7 @@ object AspectSnippetCatalog {
         ),
         "mars_mercury_square" to AspectInterpretation(
             title = "Mercury Square Mars: The Debater's Fire",
-            dynamic = "Restless, combative mental energy that is quick to challenge assumptions and debate every point.",
+            dynamic = "A restless, combative mind that is quick to challenge assumptions and debate every point.",
             inDailyLife = "You can speak faster than you edit, occasionally saying blunt truths that wound more than intended.",
             growthEdge = "Ask yourself: does this need to be said, does it need to be said by me, and does it need to be said right now?"
         ),
