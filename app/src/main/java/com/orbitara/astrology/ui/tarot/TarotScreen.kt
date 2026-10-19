@@ -111,9 +111,9 @@ fun TarotScreen(
                 eyebrow = "Daily \u00B7 Free",
                 title = "Card of the day",
                 body = if (canDrawDaily) {
-                    "One card each day. Tap to draw today\u2019s."
+                    "One card each day, with its meaning and one thing to do with it."
                 } else {
-                    "You\u2019ve drawn today\u2019s card. Tap to read it again."
+                    "Today\u2019s card is drawn and waiting for you."
                 },
                 cardCount = 1,
                 onClick = { onNavigateToReading("daily") },

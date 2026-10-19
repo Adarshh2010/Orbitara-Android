@@ -144,6 +144,12 @@ internal fun PlanetSheet(
                         }
                     }
                 }
+                if (!locked) {
+                    Spacer(Modifier.height(10.dp))
+                    com.orbitara.astrology.ui.components.ReadableLink(
+                        com.orbitara.astrology.data.readables.Readables.planetId(story.id),
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
                 if (locked) {
                     TodayPrimaryPill(text = "Read ${story.name}'s story with Pro", onClick = onUnlock)
@@ -161,7 +167,7 @@ internal fun PlanetSheet(
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     Text(
-                        text = "${page + 1} of ${stories.size} · swipe for the next planet",
+                        text = "${page + 1} of ${stories.size}",
                         style = TodayCaption.copy(fontSize = 12.sp),
                         color = c.inkMuted,
                     )
