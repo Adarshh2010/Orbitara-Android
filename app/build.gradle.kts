@@ -55,6 +55,9 @@ val mapsSdkApiKey = localProperties.getProperty("MAPS_SDK_API_KEY") ?: ""
 // Accounts that may open the hidden admin panel (5 taps on the Profile avatar) in release
 // builds. Comma-separated emails, kept in local.properties so it never enters git.
 val adminEmailsPlain = localProperties.getProperty("ADMIN_EMAILS") ?: ""
+// Meta app id for Instagram's direct "Add to Story" share. Public, not a secret, but kept in
+// local.properties with the rest of the account ids. Empty means Instagram's own share sheet.
+val metaAppId = localProperties.getProperty("META_APP_ID") ?: ""
 // Shipped as salted SHA-256 hashes, not addresses: a decompiled APK must not hand out the
 // list of accounts worth phishing. AdminAccess hashes the signed-in email the same way.
 val adminEmails = adminEmailsPlain.split(',')
@@ -168,6 +171,7 @@ android {
         versionName = findProperty("versionName")?.toString()
             ?: localProperties.getProperty("VERSION_NAME")
             ?: "2.2.6"
+        buildConfigField("String", "META_APP_ID", quoteBuildConfig(metaAppId))
     }
 
     signingConfigs {

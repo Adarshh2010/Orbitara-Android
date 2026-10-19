@@ -280,6 +280,8 @@ private fun DoTodayItem(text: String, key: String) {
                     haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Success)
                     com.orbitara.astrology.data.DailyPractice.markDone(context, key, text)
                     done = true
+                    // A small thing done is a good moment; the prompter's own limits keep it rare.
+                    com.orbitara.astrology.utils.ReviewPrompter.requestReview(context, "practice_done")
                     com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(
                         "Logged to your journal", "One small thing, done today.",
                     )

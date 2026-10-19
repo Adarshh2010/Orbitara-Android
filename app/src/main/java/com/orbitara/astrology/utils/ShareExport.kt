@@ -63,8 +63,9 @@ object ShareExport {
                 Destination.INSTAGRAM -> listOf("com.instagram.android")
                 Destination.MORE -> emptyList()
             }
-            var opened = false
+            var opened = destination == Destination.INSTAGRAM && openStoryComposer(context, uri, buildLink(cardType, code))
             for (pkg in packages) {
+                if (opened) break
                 try {
                     context.startActivity(Intent(intent).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     opened = true
@@ -91,6 +92,37 @@ object ShareExport {
         throw cancelled
     } catch (_: Exception) {
         false
+    }
+
+    /**
+     * Instagram's story composer with the card as the background, one tap from the share sheet
+     * to a ready story. Instagram requires a Meta app id for this since 2023; without one, or
+     * when Instagram can't take it, the caller falls back to Instagram's own share sheet.
+     */
+    private fun openStoryComposer(context: Context, uri: android.net.Uri, link: String): Boolean {
+        val appId = com.orbitara.astrology.BuildConfig.META_APP_ID
+        if (appId.isBlank()) return false
+        val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
+            setDataAndType(uri, "image/png")
+            putExtra("source_application", appId)
+            setPackage("com.instagram.android")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(intent)
+            // A story can't carry the link itself; it goes on the clipboard for a link sticker.
+            runCatching {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Orbitara", link))
+                android.widget.Toast.makeText(context, "Link copied. Add it as a link sticker.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            true
+        } catch (_: android.content.ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     /**

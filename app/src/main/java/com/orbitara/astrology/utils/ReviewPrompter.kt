@@ -158,6 +158,20 @@ object ReviewPrompter {
     }
 
     /** Install time in epoch millis, or 0 when it cannot be read. */
+    /**
+     * The Play listing, for a reader who chose to rate from Profile. Their own tap, so it is
+     * outside the ask budget; the Play app when present, the website otherwise.
+     */
+    fun openListing(context: Context) {
+        val id = context.packageName
+        val market = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$id"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        val web = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$id"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(market) }.recoverCatching { context.startActivity(web) }
+        AnalyticsManager.logFeatureUsed("rate_from_profile")
+    }
+
     private fun installTime(context: Context): Long {
         return try {
             context.packageManager

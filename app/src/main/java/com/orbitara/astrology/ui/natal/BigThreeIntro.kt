@@ -83,6 +83,7 @@ fun BigThreeIntro(
     val c = rememberTodayColors()
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val first = pages.indexOfFirst { it.first == startAt }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = first) { pages.size }
 
@@ -109,7 +110,11 @@ fun BigThreeIntro(
                     text = if (last || next == null) doneLabel else "Your ${next.label}",
                     onClick = {
                         haptic.play(HapticFeedbackType.Light)
-                        if (last) onDone()
+                        if (last) {
+                            // Read all three to the end: the moment the chart felt like theirs.
+                            com.orbitara.astrology.utils.ReviewPrompter.requestReview(context, "big_three_finished")
+                            onDone()
+                        }
                         else scope.launch {
                             pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(420, easing = FastOutSlowInEasing))
                         }

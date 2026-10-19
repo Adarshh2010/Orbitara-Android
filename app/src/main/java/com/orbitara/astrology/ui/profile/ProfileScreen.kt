@@ -810,6 +810,7 @@ icon = OrbitaraIcons.Gem,
 
                     ProfileGroup(title = "Support") {
                         ProfileRow(title = "Help", icon = OrbitaraIcons.Mail, onClick = { showSupportDialog = true })
+                        ProfileRow(title = "Rate Orbitara", icon = OrbitaraIcons.Star, onClick = { com.orbitara.astrology.utils.ReviewPrompter.openListing(context) })
                         ProfileRow(title = "How it's calculated", icon = OrbitaraIcons.Compass, onClick = { showMethodology = true })
                         ProfileRow(title = "Terms & privacy", icon = OrbitaraIcons.Shield, onClick = { showPrivacyDialog = true })
                         ProfileRow(title = "Credits", icon = OrbitaraIcons.Info, onClick = { showImageCredits = true }, divider = false)
