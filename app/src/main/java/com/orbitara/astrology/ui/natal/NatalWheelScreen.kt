@@ -120,8 +120,16 @@ fun NatalWheelScreen(
     openAngle?.let { (id, lead) ->
         com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { openAngle = null }, lead = lead)
     }
+    var bigThreeStart by remember { mutableStateOf(SignReadings.Point.SUN) }
     LaunchedEffect(westernChart != null) {
-        if (westernChart != null && !BigThreeIntroSeen.get(context)) showBigThree = true
+        if (westernChart == null) return@LaunchedEffect
+        // A notification about the reader's Moon or Rising opens straight on that page.
+        val linked = DeepLinkRouter.pendingBigThree.value?.let { key -> SignReadings.Point.entries.firstOrNull { it.name.equals(key, true) } }
+        if (linked != null) {
+            DeepLinkRouter.pendingBigThree.value = null
+            bigThreeStart = linked
+            showBigThree = true
+        } else if (!BigThreeIntroSeen.get(context)) showBigThree = true
     }
     val risingSign = westernChart?.ascendant?.takeIf { !userProfile.hasUnknownBirthTime() && it.isNotBlank() }
     if (showWallpaper && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
@@ -404,7 +412,8 @@ fun NatalWheelScreen(
                 sun = westernChart.sunSign,
                 moon = westernChart.moonSign,
                 rising = risingSign,
-                onDone = { BigThreeIntroSeen.mark(context); showBigThree = false },
+                startAt = bigThreeStart,
+                onDone = { BigThreeIntroSeen.mark(context); showBigThree = false; bigThreeStart = SignReadings.Point.SUN },
                 onWallpaper = { BigThreeIntroSeen.mark(context); showBigThree = false; showWallpaper = true },
             )
             androidx.activity.compose.BackHandler { BigThreeIntroSeen.mark(context); showBigThree = false }

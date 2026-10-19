@@ -53,7 +53,43 @@ internal object LoopCopy {
          * my own house?"), for days with no thread to pick up. Never a private topic.
          */
         val curiosity: String? = null,
+        /** Today's colour and number from the reading, when it has arrived. */
+        val luckyColor: String? = null,
+        val luckyNumber: Int? = null,
+        /** Today's one small thing (DailyPractice), the same line Today shows. */
+        val practice: String? = null,
+        /** The reader's Western Sun, Moon and Rising, from their own chart. */
+        val bigSun: String? = null,
+        val bigMoon: String? = null,
+        val bigRising: String? = null,
+        /** A tense sky today, in plain words (SkyTension), or null on an ordinary day. */
+        val tension: String? = null,
     )
+
+    /**
+     * Which of the reader's Sun, Moon and Rising today's chart line is about, and which of its
+     * three real-life moments: a different pairing each day, cycling through all nine.
+     */
+    internal fun selfPick(f: Facts): Triple<com.orbitara.astrology.data.SignReadings.Point, String, Int>? {
+        val options = listOfNotNull(
+            f.bigMoon?.let { com.orbitara.astrology.data.SignReadings.Point.MOON to it },
+            f.bigRising?.let { com.orbitara.astrology.data.SignReadings.Point.RISING to it },
+            f.bigSun?.let { com.orbitara.astrology.data.SignReadings.Point.SUN to it },
+        ).filter { (point, sign) -> com.orbitara.astrology.data.SignReadings.of(point, sign) != null }
+        if (options.isEmpty()) return null
+        val day = f.date.toEpochDay().toInt()
+        val (point, sign) = options[Math.floorMod(day, options.size)]
+        return Triple(point, sign.trim().lowercase().replaceFirstChar { it.uppercase() }, Math.floorMod(day / options.size, 3))
+    }
+
+    /** The long read for today: the planet that rules the weekday, or the reader's own sign on Sundays. */
+    internal fun readFor(f: Facts): com.orbitara.astrology.data.readables.Readable? {
+        val lord = com.orbitara.astrology.data.LuckyWhy.lordOf(f.date)
+        val id = if (f.date.dayOfWeek == DayOfWeek.SUNDAY && f.sign != null)
+            com.orbitara.astrology.data.readables.Readables.signId(f.sign) ?: lord.readableId
+        else lord.readableId
+        return com.orbitara.astrology.data.readables.Readables.get(id)
+    }
 
     private val MOON_LINES = mapOf(
         "Aries" to "Short fuses, fast starts. A good day to begin, a bad one to argue.",
@@ -80,19 +116,75 @@ internal object LoopCopy {
             LoopBeat.GLANCE -> buildList {
                 val h = f.headline?.trim()?.trimEnd('.')?.takeIf { it.length in 8..90 }
                 if (h != null) {
-                    add(Line("Your Today glance is ready", if (f.hasTodo) "“$h”, and the one thing to do about it." else "“$h”. The reason is in your chart."))
-                    if (sign != null) add(Line("$sign, today has a headline", "“$h”. Tap for the why."))
-                    add(Line("Today, in one line", "$h. Here's why it's yours."))
+                    add(Line(if (sign != null) "$sign, today in one line" else "Today, in one line", "“$h”. The reason is in your chart."))
+                    add(Line("Your Today glance is ready", if (f.hasTodo) "“$h”, and the one thing to do about it." else "“$h”. Here's why it's yours."))
                 }
-                if (f.moonSign != null && sign != null) {
-                    add(Line(if (name != null) "Good morning, $name" else "Good morning", "The Moon is in ${f.moonSign} today. Here's what that means for a $sign."))
+                val moonLine = f.moonSign?.let { MOON_LINES[it] }
+                if (f.moonSign != null && moonLine != null) {
+                    add(Line(if (name != null) "$name, the Moon is in ${f.moonSign}" else "The Moon is in ${f.moonSign}", moonLine))
                 }
-                add(Line(if (name != null) "Good morning, $name" else "Good morning", "Today has one good opening. Your chart shows where."))
-                add(Line("Today could surprise you", "See which part of your day your chart lights up."))
+                val colour = f.luckyColor?.trim()?.takeIf { it.isNotEmpty() }?.replaceFirstChar { it.uppercase() }
+                if (colour != null) {
+                    add(Line(if (name != null) "Good morning, $name" else "Good morning", "Your colour today is $colour. Your reading says what to do with the day."))
+                }
                 if (sign != null) add(Line("$sign, today is worth reading", "One thing to lean into, one to let go. Thirty seconds."))
                 add(Line("Before your day starts", "See what today holds for love, work and money."))
-                add(Line("Something lines up today", "Your reading says where to look first."))
-                add(Line("Before you check anything else", "Your chart has one thing to say about today."))
+            }
+
+            LoopBeat.LUCKY -> buildList {
+                val colour = f.luckyColor?.trim()?.takeIf { it.isNotEmpty() }?.replaceFirstChar { it.uppercase() } ?: return emptyList()
+                val n = f.luckyNumber?.takeIf { it in 1..9 } ?: return emptyList()
+                val lord = com.orbitara.astrology.data.LuckyWhy.lordOf(f.date)
+                val planet = lord.planet.replaceFirstChar { it.uppercase() }
+                add(Line("Your colour today: $colour", "Your number is $n. ${lord.day} belongs to $planet; here's why."))
+                if (sign != null) add(Line("$sign, wear $colour today", "And keep $n in mind. Both come from $planet and today's Moon."))
+                add(Line("Today's number is $n", "Your colour is $colour. See what they mean for your day."))
+            }
+
+            LoopBeat.PRACTICE -> {
+                val p = f.practice?.trim()?.takeIf { it.length in 8..110 } ?: return emptyList()
+                listOf(
+                    Line(if (name != null) "$name, one small thing today" else "One small thing for today", p),
+                    Line("Today's one thing", p),
+                    Line("A small thing that changes the day", p),
+                )
+            }
+
+            LoopBeat.SELF -> {
+                val (point, s, moment) = selfPick(f) ?: return emptyList()
+                val reading = com.orbitara.astrology.data.SignReadings.of(point, s) ?: return emptyList()
+                val life = reading.inLife.getOrNull(moment)?.trim() ?: return emptyList()
+                val why = "That's why " + life.replaceFirstChar { it.lowercase() }
+                val title = when (point) {
+                    com.orbitara.astrology.data.SignReadings.Point.SUN -> "You're a $s Sun"
+                    com.orbitara.astrology.data.SignReadings.Point.MOON -> "Your Moon is in $s"
+                    com.orbitara.astrology.data.SignReadings.Point.RISING -> "Your Rising sign is $s"
+                }
+                listOf(
+                    Line(title, clip(why, 110)),
+                    Line("${point.label} in $s, in real life", clip(life, 110)),
+                )
+            }
+
+            LoopBeat.TENSE -> {
+                val t = f.tension?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
+                listOf(
+                    Line("A tense sky today", clip(t, 110)),
+                    Line(if (name != null) "Go gently today, $name" else "Go gently today", clip(t, 110)),
+                )
+            }
+
+            LoopBeat.READ -> {
+                val r = readFor(f) ?: return emptyList()
+                val day = f.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+                val quote = r.quote?.text?.let { clip("“${it.trim()}”", 110) }
+                buildList {
+                    if (r.kind == com.orbitara.astrology.data.readables.Readable.Kind.PLANET && quote != null) {
+                        add(Line("$day is ${r.shortName}'s day", quote))
+                    }
+                    if (quote != null) add(Line("The story of ${r.shortName}", quote))
+                    add(Line("The story of ${r.shortName}", "The old myth, the real stars, and what it means in your chart. ${r.minutes} min."))
+                }
             }
 
             LoopBeat.CARD -> listOf(
@@ -253,7 +345,7 @@ internal object LoopCopy {
 
     private val BANNED = listOf(
         "cosmic", "universe", "energy", "energies", "vibe", "journey", "unlock", "delve",
-        "manifest", "embrace", "celestial", "divine", "destiny awaits", "the stars say",
+        "embrace", "celestial", "divine", "destiny awaits", "the stars say",
         "don't miss", "dont miss", "act now", "limited time", "!", "{", "}",
     )
 

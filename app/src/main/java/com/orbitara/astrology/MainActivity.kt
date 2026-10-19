@@ -79,7 +79,13 @@ class MainActivity : ComponentActivity() {
             }.getOrDefault(false)
         }
         super.onCreate(restorableState)
+        // Edge-to-edge the supported way (Android 15 makes it the default): transparent bars,
+        // content drawn behind them, insets handled per screen. The theme only sets icon colour.
         enableEdgeToEdge()
+        // No grey scrim behind 3-button navigation: the pages draw their own paper there.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         com.orbitara.astrology.data.askSession.onActivityCreated(restorableState != null)
 
         // Initialize Analytics and Crashlytics

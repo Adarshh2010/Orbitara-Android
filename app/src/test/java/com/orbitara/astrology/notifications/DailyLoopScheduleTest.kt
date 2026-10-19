@@ -13,12 +13,12 @@ class DailyLoopScheduleTest {
         privateMode = false,
     )
 
-    @Test fun `three to eight a day, most on Sunday and fewest on Monday`() {
+    @Test fun `four to eight a day, most on Sunday and fewest on Monday`() {
         val week = (0L until 7L).map { LocalDate.of(2026, 10, 12).plusDays(it) } // Monday onwards
         val counts = week.associate { it.dayOfWeek to DailyLoop.weekdayCount(it) }
-        assertTrue(counts.values.all { it in 3..8 })
+        assertTrue(counts.values.all { it in 4..8 })
         assertEquals(8, counts[java.time.DayOfWeek.SUNDAY])
-        assertEquals(3, counts[java.time.DayOfWeek.MONDAY])
+        assertEquals(4, counts[java.time.DayOfWeek.MONDAY])
     }
 
     @Test fun `every ask hook carries the question its tap sends`() {

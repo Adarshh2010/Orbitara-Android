@@ -49,6 +49,16 @@ enum class LoopBeat(
     ASK_HOOK(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY, "Ask it"),
     /** Compatibility: opens the matcher, which is free to run. */
     MATCH(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS, "See your match"),
+    /** Today's colour and number, and the planet behind them. */
+    LUCKY(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY, "See why"),
+    /** The one small thing Today suggests, in full on the lock screen. */
+    PRACTICE(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS, "Open Today"),
+    /** One real-life moment from the reader's own Sun, Moon or Rising; opens that page. */
+    SELF(NotificationCategory.NATAL, NotificationChannels.CHANNEL_DAILY, "Read about you"),
+    /** Only on a genuinely tense sky (Moon or Mars against Saturn or Mars). */
+    TENSE(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL, "Go gently"),
+    /** The day's long read: the weekday's planet, or the reader's sign on Sunday. */
+    READ(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_DAILY, "Read the story"),
 }
 
 /**
@@ -112,7 +122,11 @@ object DailyLoop {
     private const val MIN_SPACING_MS = 90 * 60 * 1000L
 
     /** Beats whose words are tied to what the tap does; the server never rewrites them. */
-    private val HandWritten = setOf(LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.JOURNAL)
+    private val HandWritten = setOf(
+        LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.JOURNAL,
+        // Built from the reader's own facts; a rewrite could drop the fact that is the hook.
+        LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.SELF, LoopBeat.TENSE, LoopBeat.READ,
+    )
 
     /** Beats whose tap opens Ask and sends the question straight away. */
     private val SendsOnTap = setOf(LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD, LoopBeat.PERSON, LoopBeat.WEEK_AHEAD)
@@ -193,10 +207,10 @@ object DailyLoop {
         return minOf(weekdayCount(date), cap)
     }
 
-    /** Monday 3 rising through the week to Sunday 8. */
+    /** Monday 4 rising through the week to Sunday 8. */
     internal fun weekdayCount(date: LocalDate): Int = when (date.dayOfWeek) {
-        java.time.DayOfWeek.MONDAY -> 3
-        java.time.DayOfWeek.TUESDAY -> 4
+        java.time.DayOfWeek.MONDAY -> 4
+        java.time.DayOfWeek.TUESDAY -> 5
         java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY -> 5
         java.time.DayOfWeek.FRIDAY -> 6
         java.time.DayOfWeek.SATURDAY -> 7
@@ -211,6 +225,8 @@ object DailyLoop {
         val yesterday = prefs(context).getString(KEY_YESTERDAY_BEATS, "").orEmpty().split(",").toSet()
 
         fun available(beat: LoopBeat): Boolean = when (beat) {
+            // A long read only for someone who has opened the app in the last week.
+            LoopBeat.READ -> facts.daysAway < 7
             LoopBeat.CARD -> com.orbitara.astrology.data.RemoteAppConfig.isEnabled("tarot")
             else -> true
         } && NotificationPreferenceManager.isCategoryEnabled(context, beat.category) && LoopCopy.lines(beat, facts).isNotEmpty()
@@ -218,6 +234,8 @@ object DailyLoop {
         // A real event or an unfinished question outranks the bandit; yesterday's beat loses a little.
         fun bonus(beat: LoopBeat): Double = when {
             beat == LoopBeat.SKY && facts.eventToday != null -> 1.0
+            beat == LoopBeat.TENSE && facts.tension != null -> 0.8
+            beat == LoopBeat.SELF -> 0.1
             beat == LoopBeat.ASK_THREAD && facts.openLoop != null -> 0.35
             beat == LoopBeat.ASK_THREAD && facts.recentQuestion != null -> 0.15
             else -> 0.0
@@ -256,12 +274,19 @@ object DailyLoop {
         }
         // On a streak night the 8pm slot is taken, so the evening beat moves to the night slot.
         add(evening, if (streakNight) times.night else times.evening)
-        // 5. afternoon: a real sky event, else whatever this reader opens most.
-        add(if (facts.eventToday != null) LoopBeat.SKY else pick(listOf(LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD)), times.afternoon)
-        // 6. mid-morning: a second question.
-        add(LoopBeat.ASK_HOOK, times.lateMorning)
+        // 5. afternoon: a real sky event, else a tense sky, else whatever this reader opens most.
+        add(
+            when {
+                facts.eventToday != null -> LoopBeat.SKY
+                facts.tension != null && available(LoopBeat.TENSE) -> LoopBeat.TENSE
+                else -> pick(listOf(LoopBeat.SELF, LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD, LoopBeat.READ))
+            },
+            times.afternoon,
+        )
+        // 6. mid-morning: today's colour and number, the one small thing, or a second question.
+        add(pick(listOf(LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.ASK_HOOK)), times.lateMorning)
         // 7. mid-afternoon: something different from the rest of the day.
-        add(pick(listOf(LoopBeat.CARD, LoopBeat.MATCH, LoopBeat.SKY, LoopBeat.PERSON)), times.midAfternoon)
+        add(pick(listOf(LoopBeat.SELF, LoopBeat.READ, LoopBeat.CARD, LoopBeat.MATCH, LoopBeat.SKY, LoopBeat.PERSON)), times.midAfternoon)
         // 8. late morning, Sundays: a third question.
         add(LoopBeat.ASK_HOOK, times.noon)
 
@@ -332,7 +357,9 @@ object DailyLoop {
     private fun linkFor(beat: LoopBeat, facts: LoopCopy.Facts): String {
         fun ask(q: String?) = if (q.isNullOrBlank()) "orbitara://ask" else "orbitara://ask?prefill=" + Uri.encode(q)
         return when (beat) {
-            LoopBeat.GLANCE, LoopBeat.STREAK, LoopBeat.WIN_BACK -> "orbitara://today"
+            LoopBeat.GLANCE, LoopBeat.STREAK, LoopBeat.WIN_BACK, LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.TENSE -> "orbitara://today"
+            LoopBeat.SELF -> LoopCopy.selfPick(facts)?.let { "orbitara://natal?bigthree=" + it.first.name.lowercase() } ?: "orbitara://natal"
+            LoopBeat.READ -> LoopCopy.readFor(facts)?.let { "orbitara://read?id=" + Uri.encode(it.id) } ?: "orbitara://explore"
             LoopBeat.CARD -> "orbitara://tarot"
             LoopBeat.SKY -> (facts.eventToday ?: facts.eventTomorrow)?.let { "orbitara://sky?event=" + Uri.encode(it.id) } ?: "orbitara://sky"
             LoopBeat.JOURNAL -> "orbitara://journal"
@@ -355,6 +382,7 @@ object DailyLoop {
             runCatching { DailyHoroscopeRepository.cached(context, it, DailyHoroscopeRepository.dateKeyOf(date)) }.getOrNull()
         }
         val (moonNow, moonLater) = moonSigns(date)
+        val big = profile?.let { runCatching { com.orbitara.astrology.data.WesternBigThree.of(context, it) }.getOrNull() }
         val events = CosmicEventsRepository.allEvents
         return LoopCopy.Facts(
             date = date,
@@ -373,8 +401,21 @@ object DailyLoop {
             daysAway = NotificationSignals.daysSinceLastOpen(context),
             privateMode = NotificationPreferenceManager.getPrivacyMode(context) != NotificationPrivacyMode.FULL,
             curiosity = curiosityFor(profile?.coreFocus.orEmpty(), date),
+            luckyColor = reading?.luckyColor?.takeIf { it.isNotBlank() },
+            luckyNumber = reading?.luckyNumber?.takeIf { it in 1..9 },
+            practice = runCatching { com.orbitara.astrology.data.DailyPractice.forToday(context, date) }.getOrNull(),
+            bigSun = big?.sun,
+            bigMoon = big?.moon,
+            bigRising = big?.rising,
+            tension = tensionOn(date),
         )
     }
+
+    /** A tense sky in the afternoon of [date], when the slot for it fires; null on an ordinary day. */
+    private fun tensionOn(date: LocalDate): String? = runCatching {
+        val ms = date.atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        com.orbitara.astrology.data.SkyTension.today(PlanetaryTransitEngine.julianDay(ms))
+    }.getOrNull()
 
     /**
      * Today's real-life question for the reader's goal, stable for the day. Health and intimacy

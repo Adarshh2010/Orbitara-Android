@@ -42,6 +42,12 @@ object DeepLinkRouter {
     /** A tool inside Explore to open ("palm", "numerology"). Consumed by Explore. */
     val pendingExploreTool = mutableStateOf<String?>(null)
 
+    /** A long read to open in Explore ("planet_jupiter"), from a notification. */
+    val pendingReadable = mutableStateOf<String?>(null)
+
+    /** Which Big Three page the birth chart should open on ("sun", "moon", "rising"). */
+    val pendingBigThree = mutableStateOf<String?>(null)
+
     /**
      * @return true when the link was recognised. A false means the URI was not ours (or
      *   names something this version does not have) and the app simply opens normally,
@@ -69,9 +75,15 @@ object DeepLinkRouter {
                 if (uri.pathSegments.firstOrNull() == "pdf" && !SubscriptionManager.hasNatalChartAccess) {
                     SubscriptionManager.showNatalChartUnlock.value = true
                 } else {
+                    pendingBigThree.value = uri.getQueryParameter("bigthree")?.lowercase()?.takeIf { it in setOf("sun", "moon", "rising") }
                     openNatalWheel.value = true
                 }
                 true
+            }
+
+            "read" -> {
+                pendingReadable.value = uri.getQueryParameter("id")?.takeIf { com.orbitara.astrology.data.readables.Readables.get(it) != null }
+                goTo(DeepLinkTab.Explore)
             }
 
             "ask" -> {

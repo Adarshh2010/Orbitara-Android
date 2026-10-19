@@ -322,17 +322,10 @@ fun CosmicPathTheme(
             activity?.window?.let { window ->
                 val barColor = palette.canvas.toArgb()
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barColor))
-                window.statusBarColor = android.graphics.Color.TRANSPARENT
-                window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                    window.isStatusBarContrastEnforced = false
-                }
-                
-                // Enable edge-to-edge
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                
+                // Edge-to-edge and transparent bars come from enableEdgeToEdge() in MainActivity,
+                // the supported path on Android 15+. Setting bar colours or decor-fits on the
+                // window here used Android 15's deprecated APIs, which Play Console flags; only
+                // the icon colour follows the app's own theme.
                 WindowCompat.getInsetsController(window, view).apply {
                     isAppearanceLightStatusBars = !isDark
                     isAppearanceLightNavigationBars = !isDark

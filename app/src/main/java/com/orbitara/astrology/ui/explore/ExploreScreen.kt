@@ -90,6 +90,17 @@ fun ExploreScreen(
         if (!soundOn) showSoundSanctuary = false
         if (!compatibilityOn) showCompatibility = false
     }
+    // A long read asked for by a notification.
+    val pendingRead by com.orbitara.astrology.data.DeepLinkRouter.pendingReadable
+    var linkedRead by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingRead) {
+        if (pendingRead != null) {
+            linkedRead = pendingRead
+            com.orbitara.astrology.data.DeepLinkRouter.pendingReadable.value = null
+        }
+    }
+    linkedRead?.let { com.orbitara.astrology.ui.components.ReadableDialog(startId = it, onDismiss = { linkedRead = null }) }
+
     // A tool asked for from elsewhere (an Ask suggestion, a link): palm or numerology.
     val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
     LaunchedEffect(pendingTool) {
