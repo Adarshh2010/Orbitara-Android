@@ -172,7 +172,7 @@ fun AskScreen(
         }
     }
     var savingReadingId by remember { mutableStateOf<String?>(null) }
-    var shareDraft by remember { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
+    var shareDraft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
     shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
 
     val haptic = rememberHapticFeedback()
@@ -572,7 +572,13 @@ fun AskScreen(
 
     // Readings completed today, and the milestone acknowledgement.
     var readingsToday by remember { mutableIntStateOf(AskSessionStats.readingsToday(context)) }
-    var showSharePrompt by remember { mutableStateOf(false) }
+    var showSharePrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
+    if (showSharePrompt) com.orbitara.astrology.ui.components.ShareMomentDialog(
+        onShare = { showSharePrompt = false },
+        onDismiss = { showSharePrompt = false; SharePromptPolicy.recordDismissed(context) },
+    )
     var rewardMessage by remember { mutableStateOf<String?>(null) }
     var lastSeenState by remember { mutableStateOf(askState) }
     LaunchedEffect(askState) {
@@ -587,7 +593,12 @@ fun AskScreen(
                 haptic.play(HapticFeedbackType.Success)
                 AskSessionStats.milestoneLine(n)?.let { rewardMessage = it }
                 // Invite at a high point: the second answer of the day, within the policy's limits.
-                if (n == 2 && SharePromptPolicy.claimShowing(context)) showSharePrompt = true
+                if (n == 2) {
+                    delay(1800)
+                    if (shareDraft == null && !showInviteStudio &&
+                        !SubscriptionManager.showWalletDialog.value && !SubscriptionManager.showPaywallDialog.value &&
+                        SharePromptPolicy.claimShowing(context)) showSharePrompt = true
+                }
             }
         }
     }
@@ -818,6 +829,7 @@ fun AskScreen(
                                                 title = "A personal reading", body = fullAnswer,
                                                 name = userProfile.name.substringBefore(' '),
                                                 provenance = msg.readingBasis?.evidence?.map { it.title }.orEmpty(),
+                                                sign = userProfile.zodiacSign?.name.orEmpty(),
                                             )
                                         },
                                         listen = {
@@ -909,24 +921,6 @@ fun AskScreen(
                 )
             }
 
-            AnimatedVisibility(
-                visible = showSharePrompt,
-                enter = expandVertically() + fadeIn(tween(220)),
-                exit = shrinkVertically() + fadeOut(tween(160)),
-            ) {
-                ShareInviteCard(
-                    onShare = {
-                        showSharePrompt = false
-                        SharePromptPolicy.recordShared(context)
-                        com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
-                    },
-                    onDismiss = {
-                        showSharePrompt = false
-                        SharePromptPolicy.recordDismissed(context)
-                    },
-                )
-            }
-
             // ── Composer ──
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val isInCooldown = !isPremium && cooldownRemaining > 0
@@ -1011,6 +1005,7 @@ fun AskScreen(
         if (showOutOfQuestionsSheet) {
             DailyQuestionDepletedSheet(
                 onDismiss = { showOutOfQuestionsSheet = false },
+                onInvite = { showInviteStudio = true },
                 onUpgradePro = {
                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.AskLimit)
                 },
@@ -1167,55 +1162,6 @@ private fun QuestionMeter() {
             style = AskSans.copy(fontSize = 11.5.sp),
             color = a.inkMuted,
         )
-    }
-}
-
-/** After an answer, now and then: an open line between hairlines, not a card asking for attention. */
-@Composable
-private fun ShareInviteCard(onShare: () -> Unit, onDismiss: () -> Unit) {
-    val a = rememberAskPalette()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 6.dp),
-    ) {
-        com.orbitara.astrology.ui.home.today.TodayHairline()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Invite a friend: ${com.orbitara.astrology.data.ReferralManager.rewardQuestions} free questions each",
-                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontFeatureSettings = "lnum"),
-                color = a.ink,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .pressable(haptic = HapticFeedbackType.Light, onClick = onShare)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Invite",
-                    style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                    color = a.gold,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(15.dp))
-            }
-        }
-        com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
 
@@ -1626,6 +1572,7 @@ private val CountdownNumerals = TextStyle(
 private fun DailyQuestionDepletedSheet(
     onDismiss: () -> Unit,
     onUpgradePro: () -> Unit,
+    onInvite: () -> Unit,
 ) {
     val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     val countdown = rememberMidnightCountdown()
@@ -1660,6 +1607,7 @@ private fun DailyQuestionDepletedSheet(
             packPrice = packPrice,
             onDismiss = onDismiss,
             onUpgradePro = onUpgradePro,
+            onInvite = onInvite,
         )
     }
 }
@@ -1672,6 +1620,7 @@ internal fun DailyQuestionDepletedContent(
     packPrice: String?,
     onDismiss: () -> Unit,
     onUpgradePro: () -> Unit,
+    onInvite: () -> Unit = {},
 ) {
     val haptic = rememberHapticFeedback()
     val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
@@ -1740,7 +1689,7 @@ internal fun DailyQuestionDepletedContent(
                 .heightIn(min = 48.dp)
                 .pressable(haptic = HapticFeedbackType.Light, onClick = {
                     onDismiss()
-                    com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
+                    onInvite()
                 })
                 .padding(horizontal = 12.dp, vertical = 12.dp),
         )

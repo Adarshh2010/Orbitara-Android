@@ -1,97 +1,74 @@
 package com.orbitara.astrology.ui.components
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.orbitara.astrology.theme.serifHeadline
+import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
-import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.ShareCardKit
 import com.orbitara.astrology.utils.ShareCards
-import com.orbitara.astrology.utils.ShareUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
-data class ReadingShareDraft(val title: String, val body: String, val name: String = "", val provenance: List<String> = emptyList())
+data class ReadingShareDraft(
+    val title: String,
+    val body: String,
+    val name: String = "",
+    val provenance: List<String> = emptyList(),
+    val sign: String = "",
+) : java.io.Serializable
 
-/** The exact export is shown before sharing; name is opt-in and text stays editable. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A reading as a story card: the highlight or the whole reading, words the reader can edit. */
 @Composable
 fun ReadingShareSheet(draft: ReadingShareDraft, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val c = rememberTodayColors()
-    var text by remember(draft) { mutableStateOf(draft.body) }
-    var includeName by remember(draft) { mutableStateOf(false) }
-    var renderFailed by remember { mutableStateOf(false) }
-    val renderKey = Triple(draft, text, includeName)
-    val rendered by produceState<Pair<Triple<ReadingShareDraft, String, Boolean>, Bitmap>?>(null, renderKey) {
-        value = null
-        renderFailed = false
-        if (text.isBlank()) return@produceState
-        delay(250)
-        try {
-            val bitmap = withContext(Dispatchers.Default) {
-                ShareCards.reading(context, draft.title, text,
-                    forName = if (includeName) draft.name else "", provenance = draft.provenance)
-            }
-            value = renderKey to bitmap
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            renderFailed = true
-        }
-    }
-    val card = rendered?.takeIf { it.first == renderKey }?.second
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp)) {
-            Text("Share your reading", style = MaterialTheme.typography.serifHeadline, color = c.ink)
-            Spacer(Modifier.height(8.dp))
-            Text("Review the card and remove anything you want to keep private.", style = TodayCaption, color = c.inkSecondary)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().height(340.dp).padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                    val image = card
-                    if (image != null) Image(image.asImageBitmap(), "Preview of the card that will be shared", Modifier.fillMaxHeight().aspectRatio(9f / 16f))
-                    else if (renderFailed) Text("Couldn't prepare the preview. Edit the text to try again.", color = c.inkSecondary)
-                    else if (text.isNotBlank()) CircularProgressIndicator(color = c.gold, modifier = Modifier.size(24.dp))
-                }
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it },
-                    label = { Text("Words on your card", color = c.inkSecondary) },
-                    textStyle = TodayBody, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5,
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = c.ink, unfocusedTextColor = c.ink,
-                        focusedBorderColor = c.gold, unfocusedBorderColor = c.hairline, cursorColor = c.gold),
-                )
-                if (draft.name.isNotBlank()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = includeName, onCheckedChange = { includeName = it },
-                            colors = CheckboxDefaults.colors(checkedColor = c.gold))
-                        Text("Include my name", style = TodayCaption, color = c.ink)
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            TodayPrimaryPill(
-                text = if (text.isBlank()) "Add words to share" else if (card == null) "Preparing preview…" else "Share this card",
-                onClick = { card?.let { ShareUtils.sharePreparedReading(context, it, draft.title); onDismiss() } },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = card != null,
+    val highlight = remember(draft) { ShareCardKit.splitLead(draft.body, maxLead = 180).first }
+    var text by androidx.compose.runtime.saveable.rememberSaveable(draft) { mutableStateOf(highlight) }
+    ShareStudio(
+        title = "Did this sound like you?",
+        subtitle = "Your reading",
+        cardType = "reading",
+        caption = "This one is so me. What does yours say? Ask your chart on Orbitara.",
+        renderKey = draft to text,
+        onDismiss = onDismiss,
+        canRender = text.isNotBlank(),
+        allowNames = draft.name.isNotBlank(),
+        render = { includeName ->
+            require(text.isNotBlank())
+            ShareCards.reading(
+                context, draft.title, text, forName = if (includeName) draft.name else "",
+                provenance = draft.provenance, sign = draft.sign.ifBlank { null },
             )
-            Spacer(Modifier.height(20.dp))
-        }
-    }
+        },
+        editor = {
+            Spacer(Modifier.height(4.dp))
+            ShareWordChoice(
+                listOf("The highlight", "All of it"),
+                if (text == highlight) 0 else if (text == draft.body) 1 else -1,
+                { text = if (it == 0) highlight else draft.body },
+            )
+            Spacer(Modifier.height(8.dp))
+            TodayEyebrow("Words on your card")
+            Spacer(Modifier.height(6.dp))
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it.take(4000) },
+                textStyle = TodayBody.copy(color = c.ink, fontSize = 16.sp, lineHeight = 23.sp),
+                cursorBrush = SolidColor(c.gold),
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            )
+            TodayHairline()
+            Text("Take out anything private before you share.", style = TodayCaption, color = c.inkMuted,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
+        },
+    )
 }

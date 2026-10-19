@@ -57,6 +57,7 @@ fun NatalWheelScreen(
     onAskOracle: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = rememberHapticFeedback()
     val motion = LocalMotionPolicy.current
     val initialChartResult = remember(userProfile) {
@@ -98,6 +99,20 @@ fun NatalWheelScreen(
         if (chartData != null) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("chart_viewed")
     }
     val westernChart = remember(chartData, userProfile) { chartData?.westernView(userProfile.birthDateOrNull()) }
+    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showShareStudio && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
+        title = "Your sky, your signature", subtitle = "Let your friends meet your Sun, Moon and Rising.",
+        cardType = "natal_chart", caption = "My cosmic signature. Send me yours so we can compare.",
+        renderKey = westernChart, onDismiss = { showShareStudio = false }, allowNames = true,
+        render = { names -> com.orbitara.astrology.utils.ShareCards.natal(
+            context, if (names) userProfile.name else "My cosmic signature",
+            drawChart = { canvas, cx, cy, radius ->
+                val layout = com.orbitara.astrology.utils.NatalWheelRenderer.layout(westernChart, cx, cy, radius / 1.08f)
+                com.orbitara.astrology.utils.NatalWheelRenderer.draw(canvas, layout,
+                    com.orbitara.astrology.utils.NatalWheelRenderer.Colors.dark())
+            }, sun = westernChart.sunSign, moon = westernChart.moonSign, rising = westernChart.ascendant,
+        ) },
+    )
     val plottedPlanets = remember(westernChart) { westernChart?.plottableBodies().orEmpty() }
     val allAspects = remember(plottedPlanets) { AspectEngine.calculateAspects(plottedPlanets) }
     // Rahu and Ketu are always exactly opposite, so listing them says nothing about this chart.
@@ -117,7 +132,6 @@ fun NatalWheelScreen(
     val c = rememberTodayColors()
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
 
     // The rows below point at a body on the wheel. The North Indian chart has no planet
     // selection of its own, so switch to the wheel and bring it into view.
@@ -171,11 +185,7 @@ fun NatalWheelScreen(
                     IconButton(
                         onClick = {
                             haptic.play(HapticFeedbackType.Medium)
-                            com.orbitara.astrology.utils.ShareUtils.shareNatalChart(
-                                context = context,
-                                userName = userProfile.name,
-                                chart = chartData,
-                            )
+                            showShareStudio = true
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
@@ -351,6 +361,12 @@ fun NatalWheelScreen(
                         }
                     }
 
+                    com.orbitara.astrology.ui.components.ShareMomentCard(
+                        title = "More than just your Sun sign",
+                        body = "Share your cosmic signature. Ask your friends to send theirs back.",
+                        action = "Make my chart card", onClick = { showShareStudio = true },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                    )
                     Spacer(modifier = Modifier.height(64.dp))
                 }
             }

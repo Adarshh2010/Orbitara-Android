@@ -106,6 +106,8 @@ fun ProfileScreen(
     val effectiveUserProfile = liveProfileUpdates ?: localProfile
 
     val context = LocalContext.current
+    var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
     val haptic = rememberHapticFeedback()
     val coroutineScope = rememberCoroutineScope()
     val entrance = rememberEntranceProgress()
@@ -659,10 +661,17 @@ icon = OrbitaraIcons.Gem,
                             title = "Invite a friend",
                             icon = OrbitaraIcons.Gift,
                             value = "+${ReferralManager.rewardQuestions} each",
-                            onClick = { com.orbitara.astrology.utils.ShareUtils.shareInvite(context) },
+                            onClick = { showInviteStudio = true },
                             divider = false,
                         )
                     }
+
+                    com.orbitara.astrology.ui.components.ShareMomentCard(
+                        title = "Your people, in your orbit",
+                        body = "Send a beautiful invitation to your friend or partner. Compare charts and start a new conversation.",
+                        action = "Make an invitation", onClick = { showInviteStudio = true },
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
 
                     ProfileGroup(title = "Library") {
                         ProfileRow(

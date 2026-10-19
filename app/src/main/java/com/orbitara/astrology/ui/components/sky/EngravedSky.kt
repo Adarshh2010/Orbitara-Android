@@ -379,6 +379,10 @@ object SkyCharts {
         }
     }
 
+    /** For drawing off the main thread outside Compose (share cards): parses once, then cached. */
+    fun loadNow(context: Context): Map<String, SkyChart> =
+        charts ?: runCatching { parse(context) }.getOrDefault(emptyMap()).also { charts = it }
+
     private fun parse(context: Context): Map<String, SkyChart> {
         val text = context.resources.openRawResource(R.raw.sky_charts).bufferedReader().use { it.readText() }
         val root = JSONObject(text)

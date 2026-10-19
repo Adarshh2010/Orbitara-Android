@@ -237,6 +237,8 @@ fun PalmistryScanner(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptic = rememberHapticFeedback()
+    var palmShareDraft by rememberSaveable { mutableStateOf<ReadingShareDraft?>(null) }
+    palmShareDraft?.let { ReadingShareSheet(it) { palmShareDraft = null } }
     val capture = rememberCanvasCapture()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
@@ -574,22 +576,14 @@ fun PalmistryScanner(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     TodaySecondaryPill(
-                                        text = "Share",
+                                        text = "Make a share card",
                                         onClick = {
                                             haptic.play(HapticFeedbackType.Selection)
-                                            coroutineScope.launch {
-                                                val bitmap = capture.capture()
-                                                val shared = bitmap != null && ImageShareHelper.shareBitmap(
-                                                    context = context,
-                                                    bitmap = bitmap,
-                                                    cardType = "palmistry",
-                                                    shareText = "I had my palm read on Orbitara.",
-                                                    chooserTitle = "Share your palm reading",
-                                                )
-                                                if (!shared) {
-                                                    errorMessage = "Couldn't prepare the image. Please try again."
-                                                }
-                                            }
+                                            palmShareDraft = ReadingShareDraft(
+                                                title = "A little palm perspective",
+                                                body = "${result.lifeLine}\n\n${result.heartLine}\n\n${result.headLine}",
+                                                name = userProfile.name,
+                                            )
                                         },
                                         modifier = Modifier.weight(1f),
                                     )

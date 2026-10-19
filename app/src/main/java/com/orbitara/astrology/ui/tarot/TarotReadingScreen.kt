@@ -128,6 +128,18 @@ fun TarotReadingScreen(
     }
 
     var readingText by remember { mutableStateOf<String?>(null) }
+    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showShareStudio && drawnCards.isNotEmpty()) com.orbitara.astrology.ui.components.ShareStudio(
+        title = "A card worth keeping", subtitle = "Send a little perspective to someone you love.",
+        cardType = "tarot_story", caption = "My card today. What does it bring to mind for you?",
+        renderKey = drawnCards.first().id to readingText, onDismiss = { showShareStudio = false },
+        allowNames = true, render = { names ->
+            com.orbitara.astrology.ui.components.ShareableDailyStoryCard.createTarotStoryBitmap(
+                context, userProfile.copy(name = if (names) userProfile.name else ""),
+                drawnCards.first(), readingText.orEmpty(),
+            )
+        },
+    )
 
     // Instant local reading — no network call, no loading spinner, no 8-second timeout.
     // Readings are pre-generated for all 78 cards in TarotReadingsDatabase.
@@ -271,38 +283,12 @@ fun TarotReadingScreen(
                 // only; on a spread it would share one card out of three.
                 if (spreadType == "daily" && drawnCards.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(32.dp))
-                    var isSharing by remember { mutableStateOf(false) }
-                    TodaySecondaryPill(
-                        text = if (isSharing) "Preparing\u2026" else "Share this card",
-                        onClick = {
-                            if (!isSharing) {
-                                isSharing = true
-                                haptic.play(HapticFeedbackType.Medium)
-                                scope.launch(Dispatchers.IO) {
-                                    try {
-                                        val primaryCard = drawnCards.first()
-                                        val storyBmp = com.orbitara.astrology.ui.components.ShareableDailyStoryCard.createTarotStoryBitmap(
-                                            context = context,
-                                            userProfile = userProfile,
-                                            card = primaryCard,
-                                            readingExcerpt = readingText?.take(280) ?: primaryCard.detailedMeaning
-                                        )
-                                        com.orbitara.astrology.ui.components.ImageShareHelper.shareBitmap(
-                                            context = context,
-                                            bitmap = storyBmp,
-                                            cardType = "tarot_story",
-                                            shareText = "My card of the day, from Orbitara.",
-                                            chooserTitle = "Share your card"
-                                        )
-                                    } catch (e: Exception) {
-                                        android.util.Log.w("TarotReading", "Share failed", e)
-                                    } finally {
-                                        isSharing = false
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                    com.orbitara.astrology.ui.components.ShareMomentCard(
+                        title = "Who needs these words today?",
+                        body = "Your card might start the conversation they needed. Make it a story or send it just to them.",
+                        action = "Share a little perspective",
+                        onClick = { showShareStudio = true },
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
 

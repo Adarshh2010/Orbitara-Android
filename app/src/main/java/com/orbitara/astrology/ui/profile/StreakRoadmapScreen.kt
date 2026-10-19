@@ -121,6 +121,15 @@ fun StreakRoadmapScreen(
     var restoreError by remember { mutableStateOf<String?>(null) }
 
     val currentStreak = streakState.currentStreak
+    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showShareStudio) com.orbitara.astrology.ui.components.ShareStudio(
+        title = "Look how far you've come", subtitle = "Small rituals feel even better together.",
+        cardType = "streak", caption = "$currentStreak days of showing up for myself. Join me?",
+        renderKey = currentStreak to streakState.longestStreak, onDismiss = { showShareStudio = false },
+        allowNames = true, render = { names -> com.orbitara.astrology.utils.ShareCards.streak(
+            context, if (names) userProfile?.name.orEmpty() else "", currentStreak, streakState.longestStreak,
+        ) },
+    )
 
     // Reward schedule comes from StreakManager so the advertised reward and the granted
     // reward are the same value. Do not reintroduce a local table here.
@@ -172,12 +181,7 @@ fun StreakRoadmapScreen(
             },
             onShare = {
                 haptic.play(HapticFeedbackType.Medium)
-                com.orbitara.astrology.utils.ShareUtils.shareStreak(
-                    context = context,
-                    userName = userProfile?.name ?: "",
-                    currentStreak = currentStreak,
-                    longestStreak = streakState.longestStreak,
-                )
+                showShareStudio = true
             },
         )
 
@@ -194,6 +198,15 @@ fun StreakRoadmapScreen(
                 longestStreak = streakState.longestStreak,
                 rewardName = nextMilestone.rewardLabel,
             )
+
+            if (currentStreak > 0) {
+                com.orbitara.astrology.ui.components.ShareMomentCard(
+                    title = "A little proud? You should be.",
+                    body = "Celebrate your ritual. Invite a friend to start one with you.",
+                    action = "Celebrate my streak", onClick = { showShareStudio = true },
+                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                )
+            }
 
             if (streakState.recoverableStreak > 0) {
                 Spacer(modifier = Modifier.height(16.dp))

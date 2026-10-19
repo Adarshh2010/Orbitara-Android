@@ -24,14 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,23 +55,18 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CompatibilityEngine
 import com.orbitara.astrology.data.CompatibilityFacet
 import com.orbitara.astrology.data.CompatibilityReading
-import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.zodiacSigns
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.ui.components.DataInfoButton
 import com.orbitara.astrology.ui.components.DataInfos
-import com.orbitara.astrology.ui.components.ImageShareHelper
 import com.orbitara.astrology.ui.components.OrbitaraIcons
-import com.orbitara.astrology.ui.components.ShareableDailyStoryCard
 import com.orbitara.astrology.ui.components.iosPressable
 import com.orbitara.astrology.ui.home.today.TodayColors
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -136,9 +130,21 @@ internal fun CompatibilityResultPane(
     val c = rememberTodayColors()
     val love = rememberLovePalette(c)
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showShareStudio) com.orbitara.astrology.ui.components.ShareStudio(
+        title = "This is so us", subtitle = "Send it to your partner. Ask what they think.",
+        cardType = "synastry_story", caption = "Our signs, side by side. Which part feels most like us?",
+        renderKey = listOf(userName, partnerName, userSign, partnerSign, reading),
+        onDismiss = { showShareStudio = false }, allowNames = true,
+        render = { names -> com.orbitara.astrology.utils.ShareCards.synastry(
+            context, if (names) userName else "Me", userSign,
+            if (names) partnerName else "You", partnerSign, reading.overall,
+            reading.aspect, CompatibilityEngine.separationDegrees(reading.aspect),
+            reading.verdict, reading.facets.map { it.label to it.score }, reading.aspectNote,
+        ) },
+    )
 
     val friendlyLine = remember(userName, partnerName, userSign, partnerSign, reading.overall) {
         friendlyLineFor(reading.overall, userName, partnerName, userSign, partnerSign)
@@ -245,49 +251,12 @@ internal fun CompatibilityResultPane(
 
         Spacer(Modifier.height(14.dp))
 
-        OutlinedButton(
-            onClick = {
-                haptic.play(HapticFeedbackType.Medium)
-                scope.launch(Dispatchers.IO) {
-                    val userProfile = UserManager.loadProfile(context) ?: return@launch
-                    val storyBmp = ShareableDailyStoryCard.createCompatibilityStoryBitmap(
-                        context = context,
-                        userProfile = userProfile,
-                        partnerName = partnerName,
-                        partnerSign = partnerSign,
-                        score = reading.overall,
-                        bondArchetype = reading.verdict,
-                        reading = reading,
-                    )
-                    ImageShareHelper.shareBitmap(
-                        context = context,
-                        bitmap = storyBmp,
-                        cardType = "synastry_story",
-                        shareText = "Our sign compatibility, from Orbitara.",
-                        chooserTitle = "Share",
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(100.dp),
-            border = BorderStroke(1.dp, love.rose.copy(alpha = 0.45f)),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = love.roseDeep.takeIf { !c.isDark } ?: love.rose),
-        ) {
-            Icon(
-                imageVector = OrbitaraIcons.Share,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Share our match",
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                ),
-            )
-        }
+        com.orbitara.astrology.ui.components.ShareMomentCard(
+            title = "Send them your cosmic chemistry",
+            body = "The best part is their reaction. Share your result and ask: does this feel like us?",
+            action = "Make a card for my partner",
+            onClick = { haptic.play(HapticFeedbackType.Medium); showShareStudio = true },
+        )
 
         Spacer(Modifier.height(8.dp))
 

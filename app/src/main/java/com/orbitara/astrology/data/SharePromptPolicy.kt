@@ -43,7 +43,7 @@ object SharePromptPolicy {
         p.edit().putInt(KEY_DISMISSALS, p.getInt(KEY_DISMISSALS, 0) + 1).apply()
     }
 
-    /** Someone who has shared once is never asked again. */
+    /** Opening a share composer suppresses further prompts; it does not prove a post was sent. */
     fun recordShared(context: Context) {
         prefs(context).edit().putBoolean(KEY_SHARED, true).apply()
     }

@@ -82,6 +82,8 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var due by remember { mutableStateOf<OfferRotation.Due?>(null) }
     var shown by remember { mutableStateOf<Offer?>(null) }
+    var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -111,7 +113,8 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
         val pending = due ?: return@LaunchedEffect
         // Let Today settle first: the reading arrives, the sky draws itself in.
         delay(2_500)
-        if (nothingElseOpen()) {
+        if (nothingElseOpen() && !showInviteStudio &&
+            (pending.offer != Offer.INVITE || com.orbitara.astrology.data.SharePromptPolicy.claimShowing(context))) {
             OfferRotation.markShown(context, pending)
             shown = pending.offer
         }
@@ -127,7 +130,10 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
     OfferSheet(
         offer = offer,
         signName = signName,
-        onDismiss = { shown = null },
+        onDismiss = {
+            if (offer == Offer.INVITE) com.orbitara.astrology.data.SharePromptPolicy.recordDismissed(context)
+            shown = null
+        },
         onAccept = {
             shown = null
             when (offer) {
@@ -150,7 +156,10 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
                 Offer.PACKS -> SubscriptionManager.showWalletDialog.value = true
                 Offer.BIRTH_CHART -> SubscriptionManager.showNatalChartUnlock.value = true
                 Offer.COMPATIBILITY -> SubscriptionManager.showCompatibilityPaywall.value = true
-                Offer.INVITE -> com.orbitara.astrology.utils.ShareUtils.shareInvite(context)
+                Offer.INVITE -> {
+                    OfferRotation.markInvited(context)
+                    showInviteStudio = true
+                }
             }
         },
     )

@@ -113,7 +113,7 @@ fun HomeScreen(
     val motion = LocalMotionPreferences.current
     val streak by StreakManager.streakState.collectAsState()
     var showRoadmap by remember { mutableStateOf(false) }
-    var shareDraft by remember { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
+    var shareDraft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
     shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
     val dateKey = rememberTodayKey()
     val today = remember(dateKey) { LocalDate.now() }
@@ -333,9 +333,28 @@ fun HomeScreen(
                                         title = r.headline.ifBlank { "${sign.name} today" }, body = r.text,
                                         name = userProfile.name.substringBefore(' '),
                                         provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
+                                        sign = sign.name,
                                     )
                                 }
                             },
+                        )
+                    }
+                    reading?.let { r ->
+                        com.orbitara.astrology.ui.components.ShareMomentCard(
+                            title = "Did this sound like you?",
+                            body = "Let a friend be the judge. Turn today's reading into a story worth replying to.",
+                            action = "Make my story card",
+                            onClick = {
+                                shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
+                                    title = r.headline.ifBlank { "${sign.name} today" }, body = r.text,
+                                    name = userProfile.name.substringBefore(' '),
+                                    provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
+                                    sign = sign.name,
+                                )
+                            },
+                            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign.name)
+                                ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+                            modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
                         )
                     }
                     com.orbitara.astrology.ui.home.today.AddWidgetLink(

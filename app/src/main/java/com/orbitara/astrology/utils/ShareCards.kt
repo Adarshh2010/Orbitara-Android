@@ -33,6 +33,27 @@ internal object ShareCards {
 
     private val CENTER = Layout.Alignment.ALIGN_CENTER
 
+    fun invitation(context: Context, partner: Boolean = false, sign: String? = null): Bitmap {
+        val f = ShareCardKit.fonts(context)
+        val m = if (partner) ShareCardKit.Love else ShareCardKit.Night
+        val (bitmap, canvas) = ShareCardKit.newCard()
+        // A friend gets the sender's own constellation; a partner gets the Twins.
+        val plate = if (partner) com.orbitara.astrology.ui.components.sky.SkyPlate.GEMINI else sign?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) } ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS
+        ShareCardKit.paintStock(canvas, m, 73, context, plate, plateTop = 330f, plateWidth = W * 0.78f,
+            foot = com.orbitara.astrology.ui.components.sky.SkyPlate.PEGASUS)
+        ShareCardKit.masthead(canvas, f, m, if (partner) "You + me" else "An invitation")
+        val headline = if (partner) "Two charts.\nOne conversation." else "Ask the sky\nanything."
+        var y = ShareCardKit.draw(canvas, ShareCardKit.fit(headline, f.display, m.ink,
+            CONTENT_W, 270f, 112f, 74f, 3, align = CENTER), MARGIN, 1040f)
+        y += 36f
+        ShareCardKit.draw(canvas, ShareCardKit.fit(
+            if (partner) "Let's see how we fit.\nCompare our charts with me."
+            else "Love, work, your ex, what's next.\nAsk your own chart, with me.",
+            f.sans, m.muted, CONTENT_W, 140f, 32f, 28f, 3, align = CENTER, spacing = 1.3f), MARGIN, y)
+        ShareCardKit.footer(canvas, f, m, if (partner) "Compare your charts free" else "Ask your chart free")
+        return bitmap
+    }
+
     // ── Reading ──────────────────────────────────────────────────────────────
 
     /**
@@ -50,11 +71,18 @@ internal object ShareCards {
         provenance: List<String> = emptyList(),
         cta: String = "Read yours free",
         seed: Long = 11L,
+        mood: Mood = ShareCardKit.Night,
+        sign: String? = null,
     ): Bitmap {
         val f = ShareCardKit.fonts(context)
-        val m = ShareCardKit.Night
+        val m = mood
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, seed)
+        val short = ShareCardKit.plain(body).length <= 200
+        // The reader's own constellation: above a short reading, faint behind a long one.
+        ShareCardKit.paintStock(canvas, m, seed, context,
+            sign?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) } ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
+            plateTop = if (short) 370f else 520f, plateWidth = if (short) W * 0.56f else W * 0.9f,
+            intensity = if (short) 1f else 0.55f, foot = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION)
         ShareCardKit.masthead(canvas, f, m, label)
 
         var y = BODY_TOP + 30f
@@ -70,6 +98,7 @@ internal object ShareCards {
         val floor = if (receipt.isEmpty()) BODY_BOTTOM - 20f else BODY_BOTTOM - 70f - receipt.size * 52f
 
         val clean = ShareCardKit.plain(body)
+        if (clean.length <= 200) y += 560f
         val (lead, rest) = if (clean.length <= 200) clean to "" else ShareCardKit.splitLead(clean)
         val leadLayout = ShareCardKit.fit(
             lead, f.display, m.ink, CONTENT_W,
@@ -129,7 +158,8 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 3L)
+        ShareCardKit.paintStock(canvas, m, 3L, context, sign?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) } ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA,
+            plateTop = 560f, plateWidth = W * 0.9f, intensity = 0.55f, foot = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION)
         ShareCardKit.masthead(canvas, f, m, dateLabel)
 
         var y = BODY_TOP + 30f
@@ -192,7 +222,7 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Love
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 5L)
+        ShareCardKit.paintStock(canvas, m, 5L, context, com.orbitara.astrology.ui.components.sky.SkyPlate.GEMINI, plateTop = 420f, plateWidth = W * 0.86f, intensity = 0.6f)
         ShareCardKit.masthead(canvas, f, m, "Compatibility")
 
         val pct = score.coerceIn(0, 100)
@@ -232,7 +262,14 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Love
         val (bitmap, canvas) = ShareCardKit.newCard()
+        // Both constellations, side by side and overlapping, behind the two rings.
         ShareCardKit.paintStock(canvas, m, 9L)
+        userSign?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) }?.let {
+            ShareSky.draw(canvas, context, it, left = -W * 0.04f, top = 330f, width = W * 0.58f, ink = m.ink, dark = m.dark, intensity = 0.5f)
+        }
+        com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(partnerSign)?.let {
+            ShareSky.draw(canvas, context, it, left = W * 0.46f, top = 420f, width = W * 0.58f, ink = m.ink, dark = m.dark, intensity = 0.5f)
+        }
         ShareCardKit.masthead(canvas, f, m, "Synastry")
 
         drawUnion(canvas, f, m, W / 2f, 640f, 150f, score.coerceIn(0, 100))
@@ -303,9 +340,6 @@ internal object ShareCards {
      */
     private fun drawUnion(canvas: Canvas, f: ShareCardKit.Fonts, m: Mood, cx: Float, cy: Float, r: Float, pct: Int) {
         val offset = r * 0.52f
-        val wash = android.graphics.Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ShareCardKit.withAlpha(m.accent, 16) }
-        canvas.drawCircle(cx - offset, cy, r, wash)
-        canvas.drawCircle(cx + offset, cy, r, wash)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 2f
@@ -365,7 +399,8 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 7L)
+        ShareCardKit.paintStock(canvas, m, 7L, context, com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sun) ?: com.orbitara.astrology.ui.components.sky.SkyPlate.ORION,
+            plateTop = 470f, plateWidth = W * 0.96f, intensity = 0.4f)
         ShareCardKit.masthead(canvas, f, m, label)
 
         var y = BODY_TOP + 20f
@@ -408,7 +443,8 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Tarot
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 13L)
+        ShareCardKit.paintStock(canvas, m, 13L, context, com.orbitara.astrology.ui.components.sky.SkyPlate.DRACO, plateTop = 300f, plateWidth = W * 1.0f,
+            intensity = 0.5f, foot = com.orbitara.astrology.ui.components.sky.SkyPlate.CASSIOPEIA)
         ShareCardKit.masthead(canvas, f, m, if (forName.isNotBlank()) "Drawn for $forName" else "Today's card")
 
         val cw = 420f
@@ -439,15 +475,8 @@ internal object ShareCards {
 
     /** A card face drawn as an engraving: double rule, numeral, a sun emblem, the title. */
     private fun drawTarotFace(canvas: Canvas, f: ShareCardKit.Fonts, m: Mood, r: RectF, name: String, numeral: String, arcana: String) {
-        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x99000000.toInt()
-            maskFilter = android.graphics.BlurMaskFilter(40f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        canvas.drawRoundRect(RectF(r.left + 10f, r.top + 30f, r.right + 10f, r.bottom + 40f), 22f, 22f, shadow)
-
-        val face = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, 0xFF1A1424.toInt(), 0xFF0F0B16.toInt(), android.graphics.Shader.TileMode.CLAMP)
-        }
+        // A printed card on the page: flat stock a shade off the paper, ruled in the accent.
+        val face = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (m.dark) 0xFF121218.toInt() else 0xFFF1EBDF.toInt() }
         canvas.drawRoundRect(r, 22f, 22f, face)
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ShareCardKit.withAlpha(m.accent, 200); strokeWidth = 2f }
         canvas.drawRoundRect(r, 22f, 22f, rule)
@@ -498,36 +527,24 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Ember
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 17L)
+        ShareCardKit.paintStock(canvas, m, 17L, context, com.orbitara.astrology.ui.components.sky.SkyPlate.ORION, plateTop = 380f, plateWidth = W * 0.9f, intensity = 0.38f)
         ShareCardKit.masthead(canvas, f, m, "Daily ritual")
 
         drawEmber(canvas, W / 2f, BODY_TOP + 40f, 170f)
 
         val numSize = if (current >= 1000) 300f else if (current >= 100) 380f else 460f
-        val num = ShareCardKit.textPaint(f.display, numSize, m.ink).apply { textAlign = Paint.Align.CENTER }
-        ShareCardKit.litInk(num, 700f, 1060f, m.ink, m.accent)
+        val num = ShareCardKit.textPaint(f.display, numSize, m.ink).apply {
+            textAlign = Paint.Align.CENTER
+            fontFeatureSettings = "lnum"
+        }
         canvas.drawText("$current", W / 2f, 1060f, num)
 
         val unit = ShareCardKit.textPaint(f.display, 66f, m.accent).apply { textAlign = Paint.Align.CENTER }
         canvas.drawText(if (current == 1) "day in a row" else "days in a row", W / 2f, 1160f, unit)
 
-        // Seven beads: the last week, lit for as much of it as the streak covers.
-        val beadY = 1270f
-        val gap = 64f
-        val startX = W / 2f - gap * 3
-        repeat(7) { i ->
-            val lit = i >= 7 - current.coerceAtMost(7)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (lit) m.accent else m.faint
-                style = if (lit) Paint.Style.FILL else Paint.Style.STROKE
-                strokeWidth = 2f
-            }
-            canvas.drawCircle(startX + i * gap, beadY, 11f, p)
-        }
-
         val sub = ShareCardKit.textPaint(f.sans, 27f, m.muted, 0.04f).apply { textAlign = Paint.Align.CENTER }
         val who = name.ifBlank { "My" }.let { if (name.isBlank()) "My" else "$it's" }
-        canvas.drawText("$who chart, read every day", W / 2f, 1360f, sub)
+        canvas.drawText(ShareCardKit.ellipsize("$who chart, read every day", sub, CONTENT_W.toFloat()), W / 2f, 1360f, sub)
         if (longest > current) {
             canvas.drawText("Personal best  ·  $longest days", W / 2f, 1410f, sub)
         }
@@ -539,11 +556,6 @@ internal object ShareCards {
     private fun drawEmber(canvas: Canvas, cx: Float, topY: Float, height: Float) {
         val halfW = height * 0.32f
         val bottomY = topY + height
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x66E9AD62
-            maskFilter = android.graphics.BlurMaskFilter(60f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        canvas.drawCircle(cx, topY + height * 0.62f, height * 0.42f, glow)
         val outer = Path().apply {
             moveTo(cx, topY)
             cubicTo(cx + halfW, topY + height * 0.34f, cx + halfW * 0.86f, topY + height * 0.72f, cx, bottomY)
@@ -571,7 +583,7 @@ internal object ShareCards {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
         val (bitmap, canvas) = ShareCardKit.newCard()
-        ShareCardKit.paintStock(canvas, m, 19L)
+        ShareCardKit.paintStock(canvas, m, 19L, context, com.orbitara.astrology.ui.components.sky.SkyPlate.PEGASUS, plateTop = 760f, plateWidth = W * 0.92f, intensity = 0.45f)
         ShareCardKit.masthead(canvas, f, m, dateLabel.ifBlank { "Daily reflection" })
 
         val mark = ShareCardKit.textPaint(f.display, 260f, m.accent)

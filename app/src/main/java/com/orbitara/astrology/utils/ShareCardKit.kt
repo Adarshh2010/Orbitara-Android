@@ -17,6 +17,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.res.ResourcesCompat
 import com.orbitara.astrology.R
+import com.orbitara.astrology.ui.components.sky.SkyPlate
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -48,33 +49,54 @@ internal object ShareCardKit {
     const val BODY_BOTTOM = 1450f
 
     /**
-     * A card's stock. Every mood shares the obsidian base and ivory ink; what changes is the
-     * light behind it and the single accent, so a love card and a tarot card are visibly
-     * siblings rather than four themes.
+     * A card's stock: the app's own paper. Night is the obsidian page with ivory ink, Day the
+     * alabaster page with sepia ink, exactly the two themes the reader sees in the app, so a card
+     * in a feed looks like a page of Orbitara. Moods only change the one accent.
      */
     data class Mood(
         val base: Int,
-        val glow: Int,
         val accent: Int,
-        val ink: Int = 0xFFF5EFE6.toInt(),
-        val muted: Int = 0xFF9C958A.toInt(),
-        val faint: Int = 0x2EF5EFE6,
+        val ink: Int,
+        val muted: Int,
+        val faint: Int,
+        val dark: Boolean,
     )
 
-    val Night = Mood(base = 0xFF09090D.toInt(), glow = 0xFF2B2740.toInt(), accent = 0xFFC8A96E.toInt())
-    val Tarot = Mood(base = 0xFF0B0910.toInt(), glow = 0xFF35234A.toInt(), accent = 0xFFC8A96E.toInt())
-    val Love = Mood(base = 0xFF0D090B.toInt(), glow = 0xFF46202B.toInt(), accent = 0xFFE2A897.toInt())
-    val Ember = Mood(base = 0xFF0D0A08.toInt(), glow = 0xFF4A2C12.toInt(), accent = 0xFFE9AD62.toInt())
+    /** The theme cards are drawn in; set from the share sheet (the app's theme by default). */
+    @Volatile var dark: Boolean = true
+
+    private fun mood(darkAccent: Int, dayAccent: Int) = if (dark) {
+        Mood(0xFF09090D.toInt(), darkAccent, 0xFFEDE3D0.toInt(), 0xFF9C958A.toInt(), 0x2EEDE3D0, true)
+    } else {
+        Mood(0xFFF8F5EE.toInt(), dayAccent, 0xFF2A2018.toInt(), 0xFF7B6C5B.toInt(), 0x332A2018, false)
+    }
+
+    val Night: Mood get() = mood(0xFFC8A96E.toInt(), 0xFF9C7A3C.toInt())
+    val Tarot: Mood get() = mood(0xFFC8A96E.toInt(), 0xFF9C7A3C.toInt())
+    val Love: Mood get() = mood(0xFFD9A08F.toInt(), 0xFFA4604F.toInt())
+    val Ember: Mood get() = mood(0xFFE2A65C.toInt(), 0xFFB06F2C.toInt())
+
+    /** The quiet wash of a sign's element, as at the top of Today. */
+    fun elementWash(sign: String?, dark: Boolean): Int? {
+        val plate = sign?.let { SkyPlate.forSign(it) } ?: return null
+        val (day, night) = when (plate) {
+            SkyPlate.ARIES, SkyPlate.LEO, SkyPlate.SAGITTARIUS -> 0xFFE2B49A.toInt() to 0xFF7A3B24.toInt()
+            SkyPlate.TAURUS, SkyPlate.VIRGO, SkyPlate.CAPRICORN -> 0xFFC9D2B4.toInt() to 0xFF3F4A2C.toInt()
+            SkyPlate.GEMINI, SkyPlate.LIBRA, SkyPlate.AQUARIUS -> 0xFFBFCCDD.toInt() to 0xFF2C3B55.toInt()
+            else -> 0xFFB9D0CF.toInt() to 0xFF1E4146.toInt()
+        }
+        return if (dark) withAlpha(night, 77) else withAlpha(day, 82)
+    }
 
     class Fonts(val display: Typeface, val sans: Typeface, val mark: Typeface)
 
     @Volatile private var cachedFonts: Fonts? = null
 
-    fun fonts(context: Context): Fonts = cachedFonts ?: Fonts(
+    fun fonts(context: Context): Fonts = (cachedFonts ?: Fonts(
         display = font(context, R.font.cormorantgaramond_regular, Typeface.SERIF),
         sans = font(context, R.font.dmsans_regular, Typeface.SANS_SERIF),
         mark = font(context, R.font.cinzel_regular, Typeface.SERIF),
-    ).also { cachedFonts = it }
+    ).also { cachedFonts = it }).also { BrandLogo.prepare(context) }
 
     private fun font(context: Context, id: Int, fallback: Typeface): Typeface =
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: fallback
@@ -87,125 +109,67 @@ internal object ShareCardKit {
     // ── Stock ────────────────────────────────────────────────────────────────
 
     /**
-     * Base, light, orbit, dust, grain, vignette — in that order.
-     *
-     * [seed] keeps the texture deterministic per card type, so the same reading shared twice
-     * is the same image, and different card types don't wear an identical star pattern.
+     * The page, then the art: an optional element wash at the top (as on Today), a small
+     * companion constellation at the foot, the card's own engraved constellation, and a few
+     * percent of grain so the stock reads as printed. No glows, no vignette, no invented dust:
+     * every star on a card is a real star.
      */
-    fun paintStock(canvas: Canvas, mood: Mood, seed: Long) {
+    fun paintStock(
+        canvas: Canvas,
+        mood: Mood,
+        seed: Long,
+        context: Context? = null,
+        plate: SkyPlate? = null,
+        plateTop: Float = 300f,
+        plateWidth: Float = W * 0.84f,
+        plateLeft: Float = (W - plateWidth) / 2f,
+        intensity: Float = 1f,
+        foot: SkyPlate? = null,
+        wash: Int? = null,
+    ) {
         canvas.drawColor(mood.base)
-
-        // Key light, upper right; a weaker fill low left. Two lights read as a lit object;
-        // one centred glow reads as a template.
-        radial(canvas, W * 0.82f, H * 0.16f, W * 1.05f, withAlpha(mood.glow, 235))
-        radial(canvas, W * 0.05f, H * 0.92f, W * 0.85f, withAlpha(mood.glow, 120))
-
-        drawOrbit(canvas, mood, seed)
-
-        val rng = java.util.Random(seed)
-        val star = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        repeat(64) {
-            val r = 0.7f + rng.nextFloat() * rng.nextFloat() * 2.2f
-            star.alpha = 26 + rng.nextInt(120)
-            canvas.drawCircle(rng.nextFloat() * W, rng.nextFloat() * H, r, star)
-        }
-        // A handful of brighter stars with a soft halo: the eye needs a few points of
-        // emphasis or the dust reads as noise.
-        val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
-        }
-        repeat(5) {
-            val x = rng.nextFloat() * W
-            val y = rng.nextFloat() * H
-            halo.alpha = 70
-            canvas.drawCircle(x, y, 5f, halo)
-            star.alpha = 220
-            canvas.drawCircle(x, y, 1.8f, star)
-        }
-
-        drawGrain(canvas, seed)
-
-        val vignette = Paint().apply {
-            shader = RadialGradient(
-                W / 2f, H * 0.46f, H * 0.78f,
-                intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, 0xA6000000.toInt()),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, W.toFloat(), H.toFloat(), vignette)
-    }
-
-    private fun radial(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(cx, cy, r, intArrayOf(color, withAlpha(color, 0)), null, Shader.TileMode.CLAMP)
-        }
-        canvas.drawCircle(cx, cy, r, p)
-    }
-
-    /**
-     * The signature: one tilted orbit, mostly off-canvas, with a single body on it. It is the
-     * brand mark at architectural scale, and it is what makes a card recognisable as ours in a
-     * feed when the wordmark is too small to read.
-     */
-    private fun drawOrbit(canvas: Canvas, mood: Mood, seed: Long) {
-        val cx = W * 0.70f
-        val cy = H * 0.40f
-        val rx = W * 0.98f
-        val ry = W * 0.40f
-        val tilt = -22f
-        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = mood.accent
-            strokeWidth = 1.6f
-            alpha = 46
-        }
-        canvas.save()
-        canvas.rotate(tilt, cx, cy)
-        canvas.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), line)
-        line.alpha = 22
-        line.strokeWidth = 1.2f
-        canvas.drawOval(RectF(cx - rx * 0.74f, cy - ry * 0.74f, cx + rx * 0.74f, cy + ry * 0.74f), line)
-        canvas.restore()
-
-        // Body on the outer orbit, placed by seed so each card type carries it somewhere new.
-        val theta = Math.toRadians(200.0 + (seed % 7) * 9.0)
-        val ex = (rx * cos(theta)).toFloat()
-        val ey = (ry * sin(theta)).toFloat()
-        val rad = Math.toRadians(tilt.toDouble())
-        val bx = cx + (ex * cos(rad) - ey * sin(rad)).toFloat()
-        val by = cy + (ex * sin(rad) + ey * cos(rad)).toFloat()
-        if (bx in 40f..(W - 40f) && by in 40f..(H - 40f)) {
-            val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = mood.accent
-                alpha = 90
-                maskFilter = BlurMaskFilter(22f, BlurMaskFilter.Blur.NORMAL)
+        wash?.let { color ->
+            val p = Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, 0f, H.toFloat(),
+                    intArrayOf(color, withAlpha(color, (Color.alpha(color) * 0.35f).toInt()), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.42f, 0.75f),
+                    Shader.TileMode.CLAMP,
+                )
             }
-            canvas.drawCircle(bx, by, 16f, glow)
-            val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = mood.accent }
-            canvas.drawCircle(bx, by, 7f, body)
+            canvas.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
         }
+        if (context != null) {
+            foot?.let {
+                // Below the footer, in the band a story's reply bar covers anyway.
+                ShareSky.draw(canvas, context, it, left = -W * 0.06f, top = BODY_BOTTOM + 170f, width = W * 0.52f,
+                    ink = mood.ink, dark = mood.dark, intensity = 0.4f)
+            }
+            plate?.let {
+                ShareSky.draw(canvas, context, it, left = plateLeft, top = plateTop, width = plateWidth,
+                    ink = mood.ink, dark = mood.dark, intensity = intensity)
+            }
+        }
+        drawGrain(canvas, seed, mood.dark)
     }
 
-    /**
-     * Film grain. Flat digital gradients are the single loudest tell of a generated image;
-     * a few percent of monochrome noise makes the stock read as printed.
-     */
-    private fun drawGrain(canvas: Canvas, seed: Long) {
+    /** Film grain: a few percent of monochrome noise, so flat paper reads as printed. */
+    private fun drawGrain(canvas: Canvas, seed: Long, dark: Boolean) {
         val rng = java.util.Random(seed * 31 + 7)
         val count = 22_000
         val light = FloatArray(count)
-        val dark = FloatArray(count)
+        val shade = FloatArray(count)
         for (i in 0 until count step 2) {
             light[i] = rng.nextFloat() * W; light[i + 1] = rng.nextFloat() * H
-            dark[i] = rng.nextFloat() * W; dark[i + 1] = rng.nextFloat() * H
+            shade[i] = rng.nextFloat() * W; shade[i + 1] = rng.nextFloat() * H
         }
         val p = Paint().apply { strokeWidth = 1.6f }
-        p.color = Color.WHITE; p.alpha = 13
-        canvas.drawPoints(light, p)
-        p.color = Color.BLACK; p.alpha = 40
-        canvas.drawPoints(dark, p)
+        if (dark) {
+            p.color = Color.WHITE; p.alpha = 12
+            canvas.drawPoints(light, p)
+        }
+        p.color = Color.BLACK; p.alpha = if (dark) 40 else 10
+        canvas.drawPoints(shade, p)
     }
 
     // ── Frame ────────────────────────────────────────────────────────────────
@@ -213,9 +177,10 @@ internal object ShareCardKit {
     /** Masthead: the orbit mark and wordmark left, a small-caps context label right. */
     fun masthead(canvas: Canvas, f: Fonts, mood: Mood, label: String) {
         val y = SAFE_TOP + 52f
-        drawMark(canvas, MARGIN + 13f, y - 11f, 13f, mood.accent)
+        // The real logo, never a redrawn mark.
+        BrandLogo.draw(canvas, MARGIN + 20f, y - 11f, 46f, mood.accent)
         val word = textPaint(f.mark, 30f, mood.accent, spacing = 0.34f)
-        canvas.drawText("ORBITARA", MARGIN + 42f, y, word)
+        canvas.drawText("ORBITARA", MARGIN + 56f, y, word)
 
         if (label.isNotBlank()) {
             val right = textPaint(f.sans, 22f, mood.muted, spacing = 0.2f).apply { textAlign = Paint.Align.RIGHT }
@@ -256,7 +221,13 @@ internal object ShareCardKit {
     /** Small-caps label. Returns the baseline it drew at so callers can stack beneath it. */
     fun eyebrow(canvas: Canvas, f: Fonts, text: String, x: Float, y: Float, color: Int, align: Paint.Align = Paint.Align.LEFT): Float {
         val p = textPaint(f.sans, 23f, color, spacing = 0.22f).apply { textAlign = align }
-        canvas.drawText(text.uppercase(), x, y, p)
+        val available = when (align) {
+            Paint.Align.LEFT -> W - MARGIN - x
+            Paint.Align.RIGHT -> x - MARGIN
+            Paint.Align.CENTER -> 2f * minOf(x - MARGIN, W - MARGIN - x)
+        }.coerceAtLeast(1f)
+        // Uppercase changes glyph widths: measure the exact string that will be painted.
+        canvas.drawText(ellipsize(text.uppercase(), p, available), x, y, p)
         return y
     }
 

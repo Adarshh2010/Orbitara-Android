@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.core.content.FileProvider
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.KundaliChartLayout
 import com.orbitara.astrology.data.ReferralManager
@@ -15,13 +14,11 @@ import com.orbitara.astrology.data.ascendantLongitudeOrNull
 import com.orbitara.astrology.data.plottableBodies
 import com.orbitara.astrology.data.birthDateOrNull
 import com.orbitara.astrology.data.westernView
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.FileOutputStream
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -265,7 +262,12 @@ object ShareUtils {
                 itemId = if (code != null) "coded" else "uncoded",
             )
             com.orbitara.astrology.ui.home.today.OfferRotation.markInvited(context)
-            context.startActivity(Intent.createChooser(intent, "Invite a friend"))
+            runCatching {
+                context.startActivity(Intent.createChooser(intent, "Invite a friend").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                com.orbitara.astrology.data.SharePromptPolicy.recordShared(context)
+            }.onFailure {
+                android.widget.Toast.makeText(context, "Couldn't open sharing. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -685,13 +687,8 @@ object ShareUtils {
         }
     }
 
-    /**
-     * Renders off the main thread, then hands the card to the share sheet.
-     *
-     * A 1080x1920 card with grain and blur takes long enough to draw that doing it inside the
-     * tap handler visibly hitches the button press. Failure is swallowed into a toast rather
-     * than a crash: a share is never worth losing the screen over.
-     */
+    /** Legacy callers get the same export path and feedback as the preview studio. */
+    @Suppress("UNUSED_PARAMETER")
     private fun renderAndShare(
         context: Context,
         cardType: String,
@@ -700,85 +697,20 @@ object ShareUtils {
         render: () -> Bitmap,
     ) {
         shareScope.launch {
-            val file = runCatching {
-                withContext(Dispatchers.Default) {
-                    val bitmap = render()
-                    writeCard(context, bitmap, cardType).also { bitmap.recycle() }
-                }
-            }.getOrNull()
-            if (file == null) {
-                android.widget.Toast.makeText(context, "Couldn't prepare the card. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            runCatching { shareFile(context, file, cardType, title, chooserTitle) }.onFailure {
-                android.widget.Toast.makeText(context, "Couldn't open sharing. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+            var bitmap: Bitmap? = null
+            try {
+                val image = withContext(Dispatchers.Default) { render() }
+                bitmap = image
+                check(ShareExport.share(context, image, cardType, "$title\n${cardInvitation(cardType)}"))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, "Couldn't prepare sharing. Please try again.", android.widget.Toast.LENGTH_SHORT).show()
+            } finally {
+                bitmap?.recycle()
             }
         }
     }
 
     private val shareScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-
-    /**
-     * A fresh file name per share. Reusing `match_card.png` let WhatsApp and some launchers
-     * serve their cached thumbnail of the previous card for the new one.
-     */
-    private fun writeCard(context: Context, bitmap: Bitmap, cardType: String): File {
-        val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        // A receiving app may read later. Never delete a previous share while it is in use.
-        val expiresBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-        dir.listFiles()?.filter { it.name.startsWith("card_") && it.lastModified() < expiresBefore }?.forEach { it.delete() }
-        val file = File(dir, "card_${cardType}_${java.util.UUID.randomUUID()}.png")
-        FileOutputStream(file).use { stream ->
-            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
-        }
-        return file
-    }
-
-    private fun shareFile(
-        context: Context,
-        file: File,
-        cardType: String,
-        title: String,
-        chooserTitle: String,
-    ) {
-        // The card is the reason someone stops scrolling; the link is the reason it earns
-        // anything. Without it a recipient has to recognise the wordmark in the corner and
-        // go searching, which almost nobody does — and the install that does happen arrives
-        // untagged, so the card that caused it can never be identified. Attached here
-        // rather than at the four call sites so no future card can ship without one.
-        //
-        // The referral code rides along when there is one, which turns every card that was
-        // already being shared into a paid invite at no extra ask. It is null until the code
-        // has been registered — see ReferralManager.shareCode — and the link still works
-        // without it, so nothing here waits on the network.
-        val message = buildString {
-            append(title)
-            append("\n\n")
-            append(cardInvitation(cardType))
-            append(": ")
-            append(InviteLink.forShare(cardType, ReferralManager.shareCode(context)))
-        }
-
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            // TITLE stays the bare headline: it is what the chooser preview shows, and a
-            // URL in it reads as clutter. TEXT is the field chat apps paste into the
-            // message, so that is where the link belongs.
-            putExtra(Intent.EXTRA_TITLE, title)
-            putExtra(Intent.EXTRA_SUBJECT, title)
-            putExtra(Intent.EXTRA_TEXT, message)
-            // ClipData is what makes the Android 10+ sharesheet show the card itself as the
-            // preview instead of a generic file icon.
-            clipData = android.content.ClipData.newRawUri(title, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        // Logged on intent creation, not on delivery: Android gives no callback for what
-        // the user picks in the chooser, so "share started" is the honest event name for
-        // what is actually observable here. [cardType] doubles as the content type since
-        // it already identifies which of the four cards was rendered.
-        AnalyticsManager.logShare(contentType = cardType, itemId = cardType)
-        context.startActivity(Intent.createChooser(intent, chooserTitle))
-    }
 }

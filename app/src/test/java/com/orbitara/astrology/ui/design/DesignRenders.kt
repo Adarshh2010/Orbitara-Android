@@ -163,6 +163,32 @@ class DesignRenders {
         Themed(dark = false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) }
     }
 
+    @Test @Config(qualifiers = "w412dp-h720dp-xhdpi")
+    fun shareInvite() {
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("share_invite_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(top = 20.dp)) {
+                        com.orbitara.astrology.ui.components.InviteChoices(sign = "Libra", reward = 5, onChoose = {}, onDismiss = {})
+                    }
+                }
+            }
+            captureRoboImage(out("share_moment_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp)) {
+                        com.orbitara.astrology.ui.components.ShareMomentCard(
+                            title = "Did this sound like you?",
+                            body = "Let a friend be the judge. Turn today's reading into a story worth replying to.",
+                            action = "Make my story card",
+                            onClick = {},
+                            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.LIBRA,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h560dp-xhdpi")
     fun offers() {
         val prices = mapOf(
