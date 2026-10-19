@@ -580,6 +580,8 @@ fun AskScreen(
         onDismiss = { showSharePrompt = false; SharePromptPolicy.recordDismissed(context) },
     )
     var rewardMessage by remember { mutableStateOf<String?>(null) }
+    // One quiet suggestion after an answer, for the part of the app that fits the question.
+    var nudge by remember { mutableStateOf<com.orbitara.astrology.data.FeatureNudges.Nudge?>(null) }
     var lastSeenState by remember { mutableStateOf(askState) }
     LaunchedEffect(askState) {
         val landed = lastSeenState == AskState.RESPONDING && askState == AskState.IDLE
@@ -592,6 +594,14 @@ fun AskScreen(
                 readingsToday = n
                 haptic.play(HapticFeedbackType.Success)
                 AskSessionStats.milestoneLine(n)?.let { rewardMessage = it }
+                val asked = viewModel.messages.value.lastOrNull { it.sender == "user" }?.text.orEmpty()
+                nudge = runCatching {
+                    com.orbitara.astrology.data.FeatureNudges.after(
+                        context, asked,
+                        person = com.orbitara.astrology.data.partner.YourPerson.current.value?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() },
+                        ownsYear2027 = SubscriptionManager.hasForecast2027Access,
+                    )
+                }.getOrNull()
                 // Invite at a high point: the second answer of the day, within the policy's limits.
                 if (n == 2) {
                     delay(1800)
@@ -911,6 +921,33 @@ fun AskScreen(
                 }
             }
 
+            // ── A quiet suggestion, gone as soon as the next question is asked ──
+            AnimatedVisibility(
+                visible = nudge != null && askState == AskState.IDLE && !showSharePrompt,
+                enter = expandVertically() + fadeIn(tween(240)),
+                exit = shrinkVertically() + fadeOut(tween(160)),
+            ) {
+                nudge?.let { n ->
+                    FeatureNudgeLine(
+                        line = n.line,
+                        action = n.action,
+                        onAction = {
+                            nudge = null
+                            com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("ask_nudge_${n.feature.name.lowercase()}")
+                            when (n.feature) {
+                                com.orbitara.astrology.data.FeatureNudges.Feature.ORBA -> onNavigateToOrba()
+                                com.orbitara.astrology.data.FeatureNudges.Feature.INTIMACY -> {
+                                    if (isPremium) inputQuery = "What is my biggest vulnerability in intimacy?"
+                                    else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
+                                }
+                                else -> com.orbitara.astrology.data.DeepLinkRouter.handle(context, android.net.Uri.parse(n.feature.link))
+                            }
+                        },
+                        onDismiss = { nudge = null },
+                    )
+                }
+            }
+
             // ── Free-plan status, quiet ──
             if (!isPremium && questionsRemaining < 1) {
                 DailyQuestionCountdownBanner(
@@ -1162,6 +1199,34 @@ private fun QuestionMeter() {
             style = AskSans.copy(fontSize = 11.5.sp),
             color = a.inkMuted,
         )
+    }
+}
+
+/** A suggestion after an answer: one serif line, a gold action, a close. Between hairlines. */
+@Composable
+private fun FeatureNudgeLine(line: String, action: String, onAction: () -> Unit, onDismiss: () -> Unit) {
+    val a = rememberAskPalette()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)) {
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(line, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp), color = a.ink)
+                Text(
+                    action,
+                    style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    color = a.gold,
+                    modifier = Modifier.heightIn(min = 36.dp).pressable(haptic = HapticFeedbackType.Light, onClick = onAction)
+                        .padding(top = 8.dp),
+                )
+            }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(15.dp))
+            }
+        }
+        com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
 

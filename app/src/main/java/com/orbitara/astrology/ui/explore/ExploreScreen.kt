@@ -90,6 +90,16 @@ fun ExploreScreen(
         if (!soundOn) showSoundSanctuary = false
         if (!compatibilityOn) showCompatibility = false
     }
+    // A tool asked for from elsewhere (an Ask suggestion, a link): palm or numerology.
+    val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
+    LaunchedEffect(pendingTool) {
+        when (pendingTool) {
+            "palm" -> if (palmistryOn) showPalmistry = true
+            "numerology" -> if (isPremium) showSoulMetrics = true
+                else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+        }
+        if (pendingTool != null) com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool.value = null
+    }
     // "Open Compatibility" from the report paywall when no partner was entered yet.
     val openCompatRequested by com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested
     LaunchedEffect(openCompatRequested) {

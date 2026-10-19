@@ -39,6 +39,9 @@ object DeepLinkRouter {
     /** "orbitara://natal": the full birth-chart screen, which lives outside the tabs. */
     val openNatalWheel = mutableStateOf(false)
 
+    /** A tool inside Explore to open ("palm", "numerology"). Consumed by Explore. */
+    val pendingExploreTool = mutableStateOf<String?>(null)
+
     /**
      * @return true when the link was recognised. A false means the URI was not ours (or
      *   names something this version does not have) and the app simply opens normally,
@@ -86,6 +89,10 @@ object DeepLinkRouter {
             "explore" -> goTo(DeepLinkTab.Explore)
             "profile" -> goTo(DeepLinkTab.Profile)
             "tarot" -> goTo(DeepLinkTab.Tarot)
+            "palm", "palmistry", "numerology" -> {
+                pendingExploreTool.value = if (target == "numerology") "numerology" else "palm"
+                goTo(DeepLinkTab.Explore)
+            }
 
             // The compatibility matcher lives inside Explore; open it, not just the tab.
             "match", "compatibility" -> {
