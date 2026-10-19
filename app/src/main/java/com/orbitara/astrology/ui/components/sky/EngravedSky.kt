@@ -297,6 +297,9 @@ enum class SkyPlacement(
     /** The whole figure, small and centred, for a short strip such as an offer sheet's art. */
     Vignette(0.40f, 0.5f, 0f, 0f, 6),
 
+    /** The whole figure, large and centred from the top of its box: a page's one picture. */
+    Feature(0.74f, 0.5f, 0f, 0f, 4),
+
     /** Lower half: for screens whose top is busy. */
     Low(0.90f, 0.5f, 0.06f, 0.48f, 0),
 

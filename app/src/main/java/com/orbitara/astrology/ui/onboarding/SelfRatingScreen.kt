@@ -295,7 +295,10 @@ fun SelfRatingScreen(
 
             Text(
                 text = "Where is your life right now?",
-                style = MaterialTheme.typography.displaySmall,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+                    fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-0.4).sp,
+                ),
                 color = LabelPrimary,
                 textAlign = TextAlign.Center,
             )

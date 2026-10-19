@@ -190,6 +190,33 @@ class DesignRenders {
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun onboarding() {
+        val pages: List<Pair<String, @Composable () -> Unit>> = listOf(
+            "welcome" to { com.orbitara.astrology.ui.onboarding.WelcomeScreen(onNext = {}, onLoginClick = {}) },
+            "name" to { com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha") },
+            "birthday" to { com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha", initialDay = 14, initialMonth = 1, initialYear = "1999", initialStage = 1) },
+            "birthday_check" to { com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha", initialDay = 14, initialMonth = 1, initialYear = "1999", initialStage = 1, initialConfirming = true) },
+            "gender" to { com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha", initialDay = 14, initialMonth = 1, initialYear = "1999", initialGender = "Female", initialStage = 2) },
+            "notifications" to { com.orbitara.astrology.ui.onboarding.NotificationsAskScreen(onDone = {}) },
+            "time" to { com.orbitara.astrology.ui.onboarding.BirthTimeScreen(onNext = {}) },
+            "place" to { com.orbitara.astrology.ui.onboarding.BirthPlaceScreen(onNext = {}) },
+            "focus" to { com.orbitara.astrology.ui.onboarding.CosmicFocusScreen(onNext = {}, onFocusSelected = {}) },
+            "rating" to { com.orbitara.astrology.ui.onboarding.SelfRatingScreen(onNext = {}) },
+        )
+        for (dark in listOf(true, false)) {
+            for ((name, page) in pages) {
+                captureRoboImage(out("onboarding_${name}_${if (dark) "dark" else "light"}")) {
+                    Themed(dark) {
+                        Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas)) {
+                            CompositionLocalProvider(com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding provides true) { page() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun bigThree() {
         for (dark in listOf(true, false)) {
             for (point in com.orbitara.astrology.data.SignReadings.Point.entries) {
