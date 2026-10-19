@@ -28,7 +28,7 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
     // ═══════════════════════════════════════════════════════════
     val majorArcana = listOf(
         Triple("The Fool", "New beginnings, innocence, spontaneity, and leaping into the unknown with an open heart.", "Recklessness, fear of taking a risk, holding back, or foolish impulse."),
-        Triple("The Magician", "Making it happen, resourcefulness, willpower, and turning inspiration into action.", "Untapped power, manipulation, poor planning, or blocked potential."),
+        Triple("The Magician", "Manifestation, resourcefulness, willpower, and turning inspiration into action.", "Untapped power, manipulation, poor planning, or blocked potential."),
         Triple("The High Priestess", "Intuition, hidden knowledge, the subconscious mind, and quiet inner knowing.", "Secrets, disconnected from intuition, surface noise, and withdrawal."),
         Triple("The Empress", "Abundance, fertility, sensual beauty, nurturing creation, and maternal nature.", "Creative blockage, over-dependence, neglect of self, or smothering care."),
         Triple("The Emperor", "Authority, structural foundation, protective discipline, and sovereign leadership.", "Domination, rigid inflexibility, misuse of power, or chaotic lack of discipline."),
@@ -164,7 +164,7 @@ val FULL_TAROT_DECK: List<TarotCard> = buildList {
         Pair("Diligence, apprenticeship, technical mastery, craftsmanship, and dedicated focus.", "Lack of ambition, shortcuts, burnout from repetitive work, or poor quality."),
         Pair("Self-reliance, material refinement, luxury, independent fruit of your labors, and grace.", "Superficial status, over-spending, loneliness at the top, or material traps."),
         Pair("Generational legacy, ancestral wealth, lasting family security, and holistic prosperity.", "Family disputes over wealth, financial ruin, loss of legacy, or broken tradition."),
-        Pair("Practical ambition, grounded study, financial news, and real potential.", "Lack of follow-through, missed financial lessons, laziness, or bad money news."),
+        Pair("Practical ambition, grounded study, financial news, and manifest potential.", "Lack of follow-through, missed financial lessons, laziness, or bad money news."),
         Pair("Steadfast reliability, methodical routine, dedicated work, and unwavering persistence.", "Stubborn inflexibility, boring stagnation, laziness, or working without soul."),
         Pair("Nurturing abundance, financial security, down-to-earth luxury, and domestic warmth.", "Financial imbalance, over-indulgence, neglect of responsibilities, or smothering."),
         Pair("Enterprise mastery, financial abundance, worldly authority, security, and provider.", "Greed, financial corruption, material arrogance, or stubborn authoritarianism.")

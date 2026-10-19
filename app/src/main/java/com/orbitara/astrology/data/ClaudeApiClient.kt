@@ -61,7 +61,7 @@ object ClaudeApiClient {
         val prompt = "You are a world-class, esoteric astrologer. Your tone is direct, brutally honest, authoritative, and slightly mysterious. " +
                 "Based on the user's details (Name: ${userProfile.name}, Sign: ${userProfile.zodiacSign?.name}), " +
                 "generate a 4-6 line 'hidden secret mystery' about their destiny or personality. " +
-                "Do NOT sugarcoat. Speak with calm authority. Keep it highly personalized. Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
+                "Do NOT sugarcoat. Speak with calm authority. Keep it highly personalized. Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred or journey."
 
         ask(prompt, "Hidden Mystery") ?: PreGeneratedContent.hiddenMystery(userProfile)
     }
@@ -85,7 +85,7 @@ object ClaudeApiClient {
                 "Provide a brutally honest, premium Vastu insight for them. " +
                 "Format the response exactly as 'Ideal Direction|Description|Decor Tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
-                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
+                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred or journey."
 
         ask(prompt, "Vastu") ?: PreGeneratedContent.vastuInsight(userProfile)
     }
@@ -95,7 +95,7 @@ object ClaudeApiClient {
                 "Recommend a single, powerful gemstone for them. " +
                 "Format the response exactly as 'Gemstone Name|Why it works for them|Brutal Warning or Tip' with no line breaks. " +
                 "Reply with that single line and nothing else. " +
-                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred, journey or manifest."
+                "Keep it concise, specific and in plain everyday words; never use the words cosmic, celestial, universe, energy, aura, sacred or journey."
 
         ask(prompt, "Gemstone") ?: PreGeneratedContent.gemstoneRecommendation(userProfile)
     }

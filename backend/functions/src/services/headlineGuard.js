@@ -25,7 +25,7 @@ const VAGUE_TITLE_WORDS = [
   'harmonious', 'harmonic', 'radiant', 'radiance', 'ethereal', 'celestial', 'energy',
   'energies', 'abundance', 'journey', 'equilibrium', 'tranquil', 'tranquility', 'divine',
   'mystical', 'mystic', 'sacred', 'soulful', 'transcendent', 'awakening', 'vibration',
-  'vibrations', 'manifest', 'manifestation', 'universe', 'sovereign', 'resonance', 'elevated',
+  'vibrations', 'universe', 'sovereign', 'resonance', 'elevated',
   'elevation', 'tapestry', 'realm', 'inner peace',
 ];
 

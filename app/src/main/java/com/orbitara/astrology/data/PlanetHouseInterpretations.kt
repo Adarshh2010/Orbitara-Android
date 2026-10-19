@@ -269,7 +269,7 @@ object PlanetHouseInterpretations {
         put("ketu_11", PlanetHouseInsight(
             title = "The Detached Achiever",
             prediction = "Wealth and opportunities arrive smoothly when you work with detached focus. You don't hoard money anxiously. You connect with eccentric, visionary, and spiritual people who think differently from the crowd.",
-            superpower = "Wishes come true through calm focus and meaningful friendships.",
+            superpower = "Easy manifestation through calm focus and meaningful friendships.",
             watchOut = "Cutting off friends abruptly or ignoring good professional networks.",
             wealthAndCareer = "Decentralized tech, humanitarian funds, and independent advisory.",
             karmicAdvice = "Use your financial gains to help good causes; wealth flows when shared."
@@ -1142,7 +1142,7 @@ object PlanetHouseInterpretations {
         put("neptune_2", PlanetHouseInsight(
             title = "The Intuitive Resource Weaver",
             prediction = "You view money not as cold numbers, but as an exchange that should match your ideals. You can attract resources through creative and spiritual channels, but you benefit from rigorous practical bookkeeping.",
-            superpower = "Gains through creative inspiration, generosity, and valuing intangible beauty.",
+            superpower = "Manifesting through creative inspiration, generosity, and valuing intangible beauty.",
             watchOut = "Vague financial boundaries or neglecting practical budgets.",
             wealthAndCareer = "Creative arts, music production, nonprofit fundraising, and holistic wellness retail.",
             karmicAdvice = "Clarity with money honors your creative talent; keep clear ledgers."

@@ -19,7 +19,7 @@ class DailyPracticeTest {
     fun fortyLinesNoneRepeatedWithinTwoWeeksAndStableForTheDay() {
         assertEquals(40, DailyPractice.LINES.size)
         assertEquals(40, DailyPractice.LINES.toSet().size)
-        val banned = listOf("cosmic", "celestial", "universe", "journey", "manifest", "energy", "sacred", "aura")
+        val banned = listOf("cosmic", "celestial", "universe", "journey", "energy", "sacred", "aura")
         DailyPractice.LINES.forEach { line -> banned.forEach { assertTrue("$line has $it", !line.lowercase().contains(it)) } }
 
         val start = LocalDate.of(2026, 10, 1)

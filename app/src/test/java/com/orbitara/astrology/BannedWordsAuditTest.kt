@@ -6,7 +6,8 @@ import java.io.File
 
 /**
  * The words that make the app read as generated (cosmic, celestial, universe, journey,
- * manifest, energy, sacred, aura) stay out of every string a reader can see.
+ * energy, sacred, aura) stay out of every string a reader can see. "Manifest" is welcome: it is
+ * how the app's readers talk.
  *
  * Scans string literals with a space in them (copy, not keys or ids) and the values resources.
  * Allowed: the lists that tell a model not to use these words, admin-only screens, the image
@@ -14,7 +15,10 @@ import java.io.File
  */
 class BannedWordsAuditTest {
 
-    private val banned = Regex("""\b(cosmic|celestial|universe|journeys?|manifest\w*|energy|energies|energetic|sacred|auras?)\b""", RegexOption.IGNORE_CASE)
+    private val banned = Regex("""\b(cosmic|celestial|universe|journeys?|energy|energies|energetic|sacred|auras?)\b""", RegexOption.IGNORE_CASE)
+
+    /** Case matters for "AI" (not "said"), so these are checked as written. */
+    private val bannedExact = Regex("""\bAI\b|\bOracle\b|\b[Uu]nlock your\b|\bchatbot\b""")
 
     private val allowed = setOf(
         "OrbitaraPrompt.kt", "AstrologerPersona.kt", "ClaudeApiClient.kt", // model ban lists
@@ -35,11 +39,11 @@ class BannedWordsAuditTest {
                     val t = line.trim()
                     if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return@forEachIndexed
                     Regex(""""((?:[^"\\]|\\.)*)"""").findAll(line).map { it.groupValues[1] }
-                        .filter { ' ' in it && banned.containsMatchIn(it) }
+                        .filter { ' ' in it && (banned.containsMatchIn(it) || bannedExact.containsMatchIn(it)) }
                         .forEach { hits += "${file.name}:${i + 1}: $it" }
                 }
                 file.extension == "xml" && file.parentFile.name.startsWith("values") -> file.readLines().forEachIndexed { i, line ->
-                    Regex(">([^<]*)<").find(line)?.groupValues?.get(1)?.takeIf { banned.containsMatchIn(it) }
+                    Regex(">([^<]*)<").find(line)?.groupValues?.get(1)?.takeIf { banned.containsMatchIn(it) || bannedExact.containsMatchIn(it) }
                         ?.let { hits += "${file.name}:${i + 1}: $it" }
                 }
             }

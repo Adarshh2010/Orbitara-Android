@@ -22,7 +22,7 @@ object DailyPractice {
         "Eat one meal today without your phone.",
         "Drink a glass of water before your first tea or coffee.",
         "Spend twenty minutes with family, fully there.",
-        "Write down one thing you want, as if it's already yours.",
+        "Write down one thing you want to manifest, as if it's already yours.",
         "Tidy one small space: a drawer, a desk, a shelf.",
         "Send a kind message to a friend you haven't spoken to in a while.",
         "Step outside for ten minutes of daylight.",

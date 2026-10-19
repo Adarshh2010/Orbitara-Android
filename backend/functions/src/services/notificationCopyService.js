@@ -36,7 +36,7 @@ const BODY_MAX = 120;
 
 const BANNED = [
   'cosmic', 'universe', 'energy', 'energies', 'vibe', 'journey', 'unlock', 'delve',
-  'manifest', 'embrace', 'celestial', 'divine', 'destiny awaits', 'the stars say',
+  'embrace', 'celestial', 'divine', 'destiny awaits', 'the stars say',
   "don't miss", 'dont miss', 'act now', 'limited time', '!', '#', '{', '}',
 ];
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{1F000}-\u{1F2FF}]/u;
@@ -96,7 +96,7 @@ function buildPrompt(facts) {
     'Each notification makes one point and leaves one thing unsaid, so the reader wants to tap.',
     'Use ONLY the facts provided. Never invent transits, dates, events, predictions, cards or outcomes.',
     `Title at most 42 characters. Body at most 100 characters. Sentence case.`,
-    'No emoji. No exclamation marks. No hashtags. No questions in every line. Never use: cosmic, universe, energy, vibes, journey, unlock, delve, manifest, embrace, celestial, divine.',
+    'No emoji. No exclamation marks. No hashtags. No questions in every line. Never use: cosmic, universe, energy, vibes, journey, unlock, delve, embrace, celestial, divine.',
     'Use the reader\'s name in at most one notification of the day.',
     'Gender is for grammatical agreement only; never stereotype by gender.',
     `Write in ${facts.language}. If the language is English and country is IN, natural Indian English is fine. Country only affects idiom, never facts.`,

@@ -96,7 +96,7 @@ object EmotionalCopy {
     //  Premium / Paywall Copy
     // ═══════════════════════════════════════════════════════════
 
-    const val PREMIUM_HEADLINE = "Unlock your full chart"
+    const val PREMIUM_HEADLINE = "Your whole chart, read in full"
     const val PREMIUM_FREE_LABEL = "Free"
     const val PREMIUM_PRO_LABEL = "Pro"
 

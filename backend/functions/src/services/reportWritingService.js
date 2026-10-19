@@ -454,7 +454,7 @@ function spellingRule(loc) {
     : 'Use American spelling and usage (color, realize, neighbor, favorite, traveling).';
 }
 
-const BANNED_FOR_PROMPT = 'sovereign, sacred, cosmic, cosmic tapestry, celestial architecture, divine, portal, manifest, vibration, energy field, karmic, soulmate, destiny, "the universe is telling you"';
+const BANNED_FOR_PROMPT = 'sovereign, sacred, cosmic, cosmic tapestry, celestial architecture, divine, portal, vibration, energy field, karmic, soulmate, destiny, "the universe is telling you"';
 
 function voiceRules(kind, loc) {
   const who = kind === 'compatibility'
@@ -774,7 +774,7 @@ const MOON_SIGN_PATTERNS = [
 ];
 const RISING_PATTERN = new RegExp(`\\b(?:rising\\s+signs?|ascendants?|your\\s+rising)\\b|\\b(?:${SIGN_RE})\\s+rising\\b|\\brising\\s+(?:is\\s+|in\\s+)(?:${SIGN_RE})\\b`, 'i');
 
-const DROP_WORDS = /\b(?:cosmic\s+tapestry|celestial\s+architecture|energy\s+fields?|divine|divinely|divinity|manifestations?|vibrational)\b/i;
+const DROP_WORDS = /\b(?:cosmic\s+tapestry|celestial\s+architecture|energy\s+fields?|divine|divinely|divinity|vibrational)\b/i;
 const REPLACEMENTS = [
   [/\bsovereignty\b/gi, 'independence'],
   [/\bsovereign\b/gi, 'self-possessed'],
@@ -783,10 +783,6 @@ const REPLACEMENTS = [
   [/\bdestiny\b/gi, 'path'],
   [/\bsoul[\s-]?mates\b/gi, 'partners'],
   [/\bsoul[\s-]?mate\b/gi, 'partner'],
-  [/\bmanifesting\b/gi, 'bringing about'],
-  [/\bmanifested\b/gi, 'brought about'],
-  [/\bmanifests\b/gi, 'brings about'],
-  [/\bmanifest\b/gi, 'bring about'],
   [/\bvibrations\b/gi, 'moods'],
   [/\bvibration\b/gi, 'mood'],
   [/\bportals\b/gi, 'doorways'],

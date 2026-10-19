@@ -12,7 +12,7 @@ class SignReadingsTest {
         "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
     )
-    private val banned = listOf("cosmic", "celestial", "universe", "journey", "manifest", "energy", "sacred", "aura", "vibe", " ai ")
+    private val banned = listOf("cosmic", "celestial", "universe", "journey", "energy", "sacred", "aura", "vibe", " ai ")
 
     @Test
     fun everySignHasASunMoonAndRisingInPlainWords() {

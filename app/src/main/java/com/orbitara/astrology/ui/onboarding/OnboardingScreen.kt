@@ -57,7 +57,6 @@ private fun onboardingStepName(page: Int): String = when (page) {
     6 -> "Onboarding_06_Signup"
     7 -> "Onboarding_07_DestinyBlueprintPaywall"
     8 -> "Onboarding_08_LifeRating"
-    9 -> "Onboarding_09_DailyRitual"
     else -> "Onboarding_Unknown_$page"
 }
 
@@ -94,8 +93,6 @@ private const val PAGE_SKY_ASSEMBLY = 5
  */
 private const val PAGE_LIFE_RATING = 8
 
-/** Last step: pick a daily reading time, then (and only then) ask for notifications. */
-private const val PAGE_DAILY_RITUAL = 9
 
 /** Pages that show the progress bar: the four questions between welcome and the chart. */
 private val PROGRESS_PAGES = 1..4
@@ -106,7 +103,10 @@ fun OnboardingScreen(
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val totalPages = 10
+    // The "when should your reading arrive" step is gone: the reading time is learned from when
+    // the reader actually opens the app, and Android's own notification prompt follows the last
+    // step instead.
+    val totalPages = 9
     val context = androidx.compose.ui.platform.LocalContext.current
 
     // Any progress from a previous, abandoned run of this funnel.
@@ -196,6 +196,29 @@ fun OnboardingScreen(
         }
         AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
         UserManager.clearOnboardingDraft(context)
+    }
+
+    // Android 13+ asks for notification permission once, as the last step finishes; the answer
+    // never holds up the finish. Older versions need no prompt.
+    var finishing by remember { mutableStateOf(false) }
+    val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        AnalyticsManager.logCustomEvent("onboarding_notification_permission", mapOf("granted" to granted.toString()))
+        finishOnboarding()
+    }
+    val finishWithNotifications: () -> Unit = finish@{
+        if (finishing) return@finish
+        finishing = true
+        val ask = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            !com.orbitara.astrology.notifications.NotificationPermissionManager.hasNotificationPermission(context)
+        if (ask) {
+            com.orbitara.astrology.notifications.NotificationPermissionManager.markPermissionRequested(context)
+            runCatching { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                .onFailure { finishOnboarding() }
+        } else {
+            finishOnboarding()
+        }
     }
 
     // The signature ground, applied once at the onboarding root so every step inherits it.
@@ -369,13 +392,9 @@ fun OnboardingScreen(
                 PAGE_LIFE_RATING -> SelfRatingScreen(
                     // The commit event is logged inside the screen, where the chosen score is a
                     // local value rather than a state update scheduled for the next frame.
-                    onNext = goToNext,
+                    onNext = finishWithNotifications,
                     onRatingSelected = { selfRating = it },
                     initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
-                )
-                PAGE_DAILY_RITUAL -> DailyRitualScreen(
-                    firstName = userName,
-                    onDone = finishOnboarding,
                 )
                 else -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
             }

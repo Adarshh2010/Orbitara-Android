@@ -29,7 +29,7 @@ object OrbitaraPrompt {
     const val BANNED_WORDS =
         "cosmic, celestial, journey, realm, tapestry, embark, delve, navigate, profound, " +
             "testament, myriad, plethora, resonate, elevate, unleash, harness, vibrations, energies, " +
-            "the universe, alignment, divine timing, trust the process, highest self, manifest"
+            "the universe, alignment, divine timing, trust the process, highest self"
 
     /** Who Orbitara is, and the one honest sentence about what it is. */
     const val IDENTITY = """

@@ -245,7 +245,8 @@ test('the sanitiser removes date sentences but keeps house ordinals', () => {
 test('the sanitiser strips markdown and emoji and replaces or drops banned words', () => {
   const { service } = harness({});
   const out = service.sanitiseText('## **Your year** \u2728\n\n- This is a sacred season \uD83C\uDF19.\nIt is part of the cosmic tapestry. A cosmic invitation arrives. Your soulmate may call. You manifest `calm`.', null);
-  assert.equal(out, 'Your year\n\nThis is a precious season. An invitation arrives. Your partner may call. You bring about calm.');
+  // "Manifest" is the readers' own word and stays.
+  assert.equal(out, 'Your year\n\nThis is a precious season. An invitation arrives. Your partner may call. You manifest calm.');
   assert.doesNotMatch(out, /[*#`\u2728\uD83C\uDF19]/u);
 });
 
