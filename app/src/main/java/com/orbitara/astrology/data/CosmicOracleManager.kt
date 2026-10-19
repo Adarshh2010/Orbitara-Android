@@ -624,6 +624,9 @@ object CosmicOracleManager {
         val focus = if (userProfile.coreFocus.isNotEmpty()) userProfile.coreFocus else "Not specified"
         val profession = if (userProfile.professionalStatus.isNotEmpty()) userProfile.professionalStatus else "Not specified"
         val genderStr = userProfile.gender.trim().takeIf { it.isNotEmpty() } ?: "Not specified"
+        // Where they live now, which can differ from where they were born: money, work and
+        // family advice reads differently in Mumbai, London and Dubai.
+        val countryStr = context?.let { runCatching { UserManager.countryName(it) }.getOrNull() } ?: "Not known"
         // The profile handed to Ask is usually rebuilt from the navigation key, which does not
         // carry the self-rating, so fall back to the stored value.
         val lifeScore = userProfile.lifeScore.takeIf { it in 0..10 }
@@ -772,7 +775,7 @@ object CosmicOracleManager {
             Gender: $genderStr
             DOB: $dobFormatted | Time: $timeStr | Place: $placeStr
             Western Sun sign (tropical): $signStr ($elementStr)
-            Category: $category | Goal: $focus | Work status: $profession
+            Category: $category | Goal: $focus | Work status: $profession | Lives in: $countryStr
             Life score: $lifeScoreStr
             Today: $todayDate | Sky now (Vedic sidereal): $liveTransits
             $westernBlock
@@ -780,7 +783,7 @@ object CosmicOracleManager {
             $partnerBlock
 
             # PERSONALISATION (use it, never recite it)
-            - Shape every answer to this reader's age, gender, goal, work status and life score. Frame advice the way you would $personalisationExample
+            - Shape every answer to this reader's age, gender, goal, work status, the country they live in (its money, work and family customs) and life score. Frame advice the way you would $personalisationExample
             - Never read their profile back to them. Let it change what you say, not what you announce.
             - Life score 0 to 4: be steadier and gentler. 8 to 10: build on their momentum. Never mention the number.
 

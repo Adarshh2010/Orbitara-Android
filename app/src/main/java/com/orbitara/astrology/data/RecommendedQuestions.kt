@@ -153,20 +153,63 @@ object RecommendedQuestions {
         recentCategories: List<String> = emptyList(),
         count: Int = 6,
         gender: String = "",
+        goal: String = "",
+        age: Int? = null,
     ): List<QuestionCard> {
         val visible = visibleCategories(isPremium)
         val recentSet = recentCategories.map { it.lowercase() }.toSet()
-        val sorted = visible.sortedBy { if (it.displayName.lowercase() in recentSet) 1 else 0 }
+        // What they came for leads; then the topics they haven't asked about lately.
+        val primary = goal.takeIf { it.isNotBlank() }?.let { categoryForGoal(it) }?.takeIf { it in visible }
+        val sorted = listOfNotNull(primary) +
+            visible.filter { it != primary }.sortedBy { if (it.displayName.lowercase() in recentSet) 1 else 0 }
 
         val result = mutableListOf<QuestionCard>()
         sorted.forEach { category ->
-            val questions = questionsForCategory(category, dayOfYear, gender)
+            // The age questions for a topic come up first, so they are the ones shown most days.
+            val agePool = ageQuestions(category, age)
+            val questions = if (agePool.isEmpty()) questionsForCategory(category, dayOfYear, gender)
+            else (agePool.shuffled(java.util.Random(dayOfYear * 13L + category.ordinal)).take(1) + questionsForCategory(category, dayOfYear, gender)).distinct()
             if (questions.isEmpty()) return@forEach
-            val offset = Math.floorMod(dayOfYear * 7 + category.ordinal * 13, questions.size)
+            val offset = if (agePool.isNotEmpty() && dayOfYear % 2 == 0) 0
+            else Math.floorMod(dayOfYear * 7 + category.ordinal * 13, questions.size)
             val question = questions[offset]
             result.add(QuestionCard(category = category, question = question))
         }
         return result.take(count)
+    }
+
+    /**
+     * Questions people of the reader's age actually bring: exams and first jobs before 24,
+     * marriage, switching jobs and a first home through the thirties and early forties,
+     * children, health and the next chapter after 45.
+     */
+    internal fun ageQuestions(category: InsightCategory, age: Int?): List<String> {
+        if (age == null) return emptyList()
+        return when {
+            age < 24 -> when (category) {
+                InsightCategory.WORK -> listOf("Which career suits my chart best?", "Will I clear my exams this year?", "Should I study abroad?")
+                InsightCategory.LOVE -> listOf("When will I meet someone serious?", "Is my crush right for me?")
+                InsightCategory.MONEY -> listOf("When will I start earning well?")
+                InsightCategory.FAMILY -> listOf("How can I get my parents to understand me?")
+                else -> emptyList()
+            }
+            age < 45 -> when (category) {
+                InsightCategory.LOVE -> listOf("When will I get married?", "Is this the right person to marry?")
+                InsightCategory.WORK -> listOf("Is this the right time to switch jobs?", "When will I get a promotion?")
+                InsightCategory.MONEY -> listOf("When can I buy my own home?", "Is this a good year to invest?")
+                InsightCategory.FAMILY -> listOf("When will we have a child?")
+                else -> emptyList()
+            }
+            else -> when (category) {
+                InsightCategory.FAMILY -> listOf("How will my children's lives go?", "How can I bring more peace at home?")
+                InsightCategory.WORK -> listOf("Is it time to slow down, or start something new?")
+                InsightCategory.MONEY -> listOf("Are my savings safe this year?")
+                InsightCategory.MIND -> listOf("What should I watch for in my health this year?")
+                InsightCategory.SELF -> listOf("What does the next chapter of my life hold?")
+                InsightCategory.LOVE -> listOf("How can my marriage feel close again?")
+                else -> emptyList()
+            }
+        }
     }
 
     /**

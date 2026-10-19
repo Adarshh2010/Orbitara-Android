@@ -735,6 +735,22 @@ object UserManager {
         return java.util.TimeZone.getDefault().id in setOf("Asia/Kolkata", "Asia/Calcutta")
     }
 
+    /**
+     * The country the reader lives in, in English ("India", "United States"), from the SIM or
+     * the mobile network, else the phone's region. Null when nothing says. No permission.
+     */
+    internal fun countryName(context: Context): String? {
+        val telephony = runCatching {
+            context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        }.getOrNull()
+        val iso = listOf(
+            runCatching { telephony?.simCountryIso }.getOrNull(),
+            runCatching { telephony?.networkCountryIso }.getOrNull(),
+            java.util.Locale.getDefault().country,
+        ).firstOrNull { !it.isNullOrBlank() && it.length == 2 } ?: return null
+        return java.util.Locale("", iso.uppercase()).getDisplayCountry(java.util.Locale.ENGLISH).takeIf { it.isNotBlank() && it.length > 2 }
+    }
+
     fun setSelectedLanguage(context: Context, language: String) {
         getPrefs(context).edit().putString("app_language", language).apply()
     }

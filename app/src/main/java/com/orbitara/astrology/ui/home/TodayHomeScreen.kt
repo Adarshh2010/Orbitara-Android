@@ -239,12 +239,14 @@ fun HomeScreen(
 
     // ── Today's question ──
     val isPremium = SubscriptionManager.isPremiumUser.value
-    val questions = remember(dateKey, isPremium, userProfile.gender) {
+    val questions = remember(dateKey, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear) {
         RecommendedQuestions.forToday(
             dayOfYear = today.dayOfYear,
             isPremium = isPremium,
             count = 8,
             gender = userProfile.gender,
+            goal = userProfile.coreFocus,
+            age = userProfile.birthYear.trim().toIntOrNull()?.let { today.year - it }?.takeIf { it in 10..110 },
         )
     }
     val ask: (String) -> Unit = { question ->
