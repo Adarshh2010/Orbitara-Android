@@ -124,7 +124,7 @@ fun TarotScreen(
             TarotSpreadRow(
                 eyebrow = if (isPremium) "Three cards" else "Three cards \u00B7 Pro",
                 title = "Past, present, future",
-                body = "Three cards, each read in its place.",
+                body = "Ask your question, draw three cards, and read them together.",
                 cardCount = 3,
                 onClick = {
                     if (isPremium) {

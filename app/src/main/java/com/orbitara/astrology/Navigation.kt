@@ -348,7 +348,13 @@ fun MainNavigation() {
                         TarotReadingScreen(
                             userProfile = userProfile,
                             spreadType = key.spreadType,
-                            onNavigateBack = { backStack.removeLastOrNull() }
+                            onNavigateBack = { backStack.removeLastOrNull() },
+                            onAskOracle = { askPrompt ->
+                                // Back to the main screen, then on to Ask with the spread.
+                                while (backStack.lastOrNull().let { it is TarotReading || it == Tarot }) backStack.removeLastOrNull()
+                                com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = askPrompt
+                                com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
+                            },
                         )
                     } else {
                         LaunchedEffect(Unit) { backStack.removeLastOrNull() }

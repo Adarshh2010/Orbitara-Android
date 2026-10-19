@@ -61,7 +61,8 @@ private fun toRoman(num: Int): String = buildString {
 fun TarotReadingScreen(
     userProfile: UserProfile,
     spreadType: String,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onAskOracle: ((String) -> Unit)? = null,
 ) {
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
@@ -128,6 +129,19 @@ fun TarotReadingScreen(
     }
 
     var readingText by remember { mutableStateOf<String?>(null) }
+
+    // Three cards start with the reader's question; the daily card needs none.
+    var question by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(spreadType == "daily") }
+    val moonSign = remember {
+        runCatching {
+            PlanetaryTransitEngine.tropicalLongitudes(PlanetaryTransitEngine.julianDay())["Moon"]
+                ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it) }
+        }.getOrNull()
+    }
+    val synthesis = remember(drawnCards, question, asked) {
+        if (spreadType == "daily") "" else TarotSynthesis.synthesize(question, drawnCards, moonSign)
+    }
     var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showShareStudio && drawnCards.isNotEmpty()) com.orbitara.astrology.ui.components.ShareStudio(
         title = "A card worth keeping", subtitle = "Send a little perspective to someone you love.",
@@ -177,6 +191,7 @@ fun TarotReadingScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -187,7 +202,31 @@ fun TarotReadingScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            if (!asked) {
+                TarotQuestionStep(
+                    question = question,
+                    onQuestionChange = { question = it.take(200) },
+                    onDraw = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
+                        asked = true
+                    },
+                )
+                return@Column
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
+
+            if (spreadType != "daily" && question.isNotBlank()) {
+                Text(
+                    text = "\u201C${question.trim()}\u201D",
+                    style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                    color = c.inkSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
 
 
             // ── Cards ──
@@ -277,6 +316,13 @@ fun TarotReadingScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
+                    if (synthesis.isNotBlank()) {
+                        TarotTogether(
+                            synthesis = synthesis,
+                            onAsk = onAskOracle?.let { ask -> { ask(TarotSynthesis.askPrompt(question, drawnCards)) } },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        )
+                    }
                 }
 
                 // Sharing makes a single-card story image, so it is offered for the daily card
@@ -533,6 +579,78 @@ private fun CardBackFace() {
                 close()
             }
             drawPath(diamondPath, color = gold.copy(alpha = 0.55f), style = Stroke(width = 0.8.dp.toPx()))
+        }
+    }
+}
+
+/** Before three cards: what the reader wants to ask, typed or picked from a few common ones. */
+@Composable
+internal fun TarotQuestionStep(question: String, onQuestionChange: (String) -> Unit, onDraw: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Spacer(Modifier.height(32.dp))
+        com.orbitara.astrology.ui.home.today.TodayEyebrow("Three cards")
+        Spacer(Modifier.height(10.dp))
+        Text("What's on your mind?", style = MaterialTheme.typography.serifDisplayMedium, color = c.ink)
+        Spacer(Modifier.height(22.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            value = question,
+            onValueChange = onQuestionChange,
+            textStyle = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp, color = c.ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.gold),
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            decorationBox = { field ->
+                Box {
+                    if (question.isEmpty()) {
+                        Text("Love, work, or a choice you're facing", style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp), color = c.inkMuted)
+                    }
+                    field()
+                }
+            },
+        )
+        TodayHairline()
+        Spacer(Modifier.height(28.dp))
+        com.orbitara.astrology.ui.home.today.TodayEyebrow("Or begin with", color = c.inkMuted)
+        Spacer(Modifier.height(10.dp))
+        TodayHairline()
+        TarotSynthesis.SUGGESTIONS.forEach { idea ->
+            Text(
+                idea,
+                style = TodayBody.copy(fontSize = 16.sp),
+                color = c.ink,
+                modifier = Modifier.fillMaxWidth().pressable { onQuestionChange(idea) }.padding(vertical = 14.dp),
+            )
+            TodayHairline()
+        }
+        Spacer(Modifier.height(32.dp))
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+            text = if (question.isBlank()) "Draw without a question" else "Shuffle and draw",
+            onClick = onDraw,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+/** After three cards: the paragraph that reads them together, and a way to take it to Ask. */
+@Composable
+internal fun TarotTogether(synthesis: String, onAsk: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    Column(modifier) {
+        Spacer(Modifier.height(32.dp))
+        TodayHairline()
+        Spacer(Modifier.height(22.dp))
+        com.orbitara.astrology.ui.home.today.TodayEyebrow("The three together")
+        Spacer(Modifier.height(10.dp))
+        Text(
+            synthesis,
+            style = androidx.compose.ui.text.TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 27.sp),
+            color = c.ink,
+        )
+        if (onAsk != null) {
+            Spacer(Modifier.height(24.dp))
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill("Read it against my chart", onClick = onAsk, modifier = Modifier.fillMaxWidth())
         }
     }
 }

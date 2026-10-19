@@ -229,6 +229,29 @@ class DesignRenders {
         }
     }
 
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun tarotQuestion() {
+        val deck = com.orbitara.astrology.data.FULL_TAROT_DECK
+        val cards = listOf("major_16", "cups_2", "cups_10").map { id -> deck.first { it.id == id } }
+        val text = com.orbitara.astrology.data.TarotSynthesis.synthesize("Where is this relationship going?", cards, "Scorpio")
+        for (dark in listOf(true, false)) {
+            captureRoboImage(out("tarot_question_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(16.dp)) {
+                        com.orbitara.astrology.ui.tarot.TarotQuestionStep(question = "", onQuestionChange = {}, onDraw = {})
+                    }
+                }
+            }
+            captureRoboImage(out("tarot_together_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(16.dp)) {
+                        com.orbitara.astrology.ui.tarot.TarotTogether(synthesis = text, onAsk = {})
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h1700dp-xhdpi")
     fun retrogradePage() {
         val event = com.orbitara.astrology.data.CosmicEventsRepository.allEvents.first { it.id == "rx_mercury_2026-10-24" }
