@@ -59,6 +59,30 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
 
+/** Onboarding's backdrop, built from the same parts as the app's own screens. */
+@Composable
+internal fun OnboardingSky(signName: String?, showPlate: Boolean) {
+    val plate = signName?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) }
+        ?: com.orbitara.astrology.ui.components.sky.SkyPlate.ORION
+    Box(Modifier.fillMaxSize()) {
+        com.orbitara.astrology.ui.components.sky.EngravedSky(
+            plate = if (showPlate) plate else null,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+            intensity = if (showPlate) 0.42f else 0f,
+        )
+        com.orbitara.astrology.ui.components.sky.LowerSky(plate = com.orbitara.astrology.ui.components.sky.SkyPlate.PEGASUS, intensity = 0.4f)
+    }
+}
+
+/** A step drawn over onboarding's sky, as the flow shows it; for design review. */
+@Composable
+internal fun OnboardingSkyPreview(signName: String?, page: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        OnboardingSky(signName, showPlate = true)
+        page()
+    }
+}
+
 /**
  * One question per screen, the way the best onboarding flows are paced: a large serif question,
  * at most one short line under it, the answer, and one button. Nothing else competes.
@@ -130,74 +154,6 @@ internal fun OnboardingField(
         )
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
     }
-}
-
-/** Which order the reader writes dates in: month first in the US, day first elsewhere. */
-internal fun monthFirst(locale: Locale = Locale.getDefault()): Boolean = locale.country.equals("US", ignoreCase = true)
-
-/**
- * Three rounded boxes for a date, typed with the number pad, moving to the next box by itself.
- * [day], [month] and [year] are the raw digits typed so far.
- */
-@Composable
-internal fun DateBoxes(
-    day: String,
-    month: String,
-    year: String,
-    onDay: (String) -> Unit,
-    onMonth: (String) -> Unit,
-    onYear: (String) -> Unit,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val first = remember { FocusRequester() }
-    val second = remember { FocusRequester() }
-    val third = remember { FocusRequester() }
-    val usOrder = remember { monthFirst() }
-    Row(modifier.widthIn(max = 420.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (usOrder) {
-            DateBox(month, "MM", 2, { onMonth(it); if (it.length == 2) second.requestFocus() }, first, Modifier.weight(1f))
-            DateBox(day, "DD", 2, { onDay(it); if (it.length == 2) third.requestFocus() }, second, Modifier.weight(1f))
-        } else {
-            DateBox(day, "DD", 2, { onDay(it); if (it.length == 2) second.requestFocus() }, first, Modifier.weight(1f))
-            DateBox(month, "MM", 2, { onMonth(it); if (it.length == 2) third.requestFocus() }, second, Modifier.weight(1f))
-        }
-        DateBox(year, "YYYY", 4, { onYear(it); if (it.length == 4) onDone() }, third, Modifier.weight(1.3f))
-    }
-}
-
-@Composable
-private fun DateBox(
-    value: String,
-    placeholder: String,
-    length: Int,
-    onChange: (String) -> Unit,
-    focusRequester: FocusRequester,
-    modifier: Modifier,
-) {
-    val c = rememberTodayColors()
-    val shape = RoundedCornerShape(18.dp)
-    val style = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, color = c.ink, textAlign = TextAlign.Center)
-    BasicTextField(
-        value = TextFieldValue(value, TextRange(value.length)),
-        onValueChange = { v -> onChange(v.text.filter(Char::isDigit).take(length)) },
-        singleLine = true,
-        textStyle = style,
-        cursorBrush = SolidColor(c.gold),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
-        modifier = modifier
-            .focusRequester(focusRequester)
-            .heightIn(min = 76.dp)
-            .clip(shape)
-            .background(OrbitaraTheme.colors.card)
-            .border(1.dp, c.hairline, shape),
-        decorationBox = { field ->
-            Box(Modifier.fillMaxWidth().heightIn(min = 76.dp), contentAlignment = Alignment.Center) {
-                if (value.isEmpty()) Text(placeholder, style = style.copy(color = c.inkMuted))
-                field()
-            }
-        },
-    )
 }
 
 /**

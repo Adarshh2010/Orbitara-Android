@@ -185,12 +185,11 @@ fun SetPartnerScreen(
 
                     IosRowDivider(startIndent = 16.dp)
 
-                    // Row 2: Birth Date (DD / MM / YYYY)
-                    Row(
+                    // Row 2: Birth date, with the app's one date picker.
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Date of birth",
@@ -198,120 +197,16 @@ fun SetPartnerScreen(
                             color = LabelPrimary,
                             fontWeight = FontWeight.Medium,
                             fontSize = 15.sp,
-                            modifier = Modifier.width(90.dp)
                         )
-
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // DD
-                            BasicTextField(
-                                value = dayText,
-                                onValueChange = {
-                                    if (it.length <= 2 && it.all { c -> c.isDigit() }) dayText = it
-                                    errorMessage = ""
-                                },
-                                modifier = Modifier.width(36.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = LabelPrimary,
-                                    fontSize = 15.sp,
-                                    textAlign = TextAlign.Center
-                                ),
-                                cursorBrush = SolidColor(heartPink),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                decorationBox = { innerTextField ->
-                                    if (dayText.isEmpty()) {
-                                        Text(
-                                            text = "DD",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = LabelTertiary,
-                                            fontSize = 15.sp,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            )
-
-                            Text(
-                                text = " / ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = LabelTertiary,
-                                fontSize = 15.sp
-                            )
-
-                            // MM
-                            BasicTextField(
-                                value = monthText,
-                                onValueChange = {
-                                    if (it.length <= 2 && it.all { c -> c.isDigit() }) monthText = it
-                                    errorMessage = ""
-                                },
-                                modifier = Modifier.width(36.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = LabelPrimary,
-                                    fontSize = 15.sp,
-                                    textAlign = TextAlign.Center
-                                ),
-                                cursorBrush = SolidColor(heartPink),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                decorationBox = { innerTextField ->
-                                    if (monthText.isEmpty()) {
-                                        Text(
-                                            text = "MM",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = LabelTertiary,
-                                            fontSize = 15.sp,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            )
-
-                            Text(
-                                text = " / ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = LabelTertiary,
-                                fontSize = 15.sp
-                            )
-
-                            // YYYY
-                            BasicTextField(
-                                value = yearText,
-                                onValueChange = {
-                                    if (it.length <= 4 && it.all { c -> c.isDigit() }) yearText = it
-                                    errorMessage = ""
-                                },
-                                modifier = Modifier.width(52.dp),
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = LabelPrimary,
-                                    fontSize = 15.sp,
-                                    textAlign = TextAlign.Center
-                                ),
-                                cursorBrush = SolidColor(heartPink),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                decorationBox = { innerTextField ->
-                                    if (yearText.isEmpty()) {
-                                        Text(
-                                            text = "YYYY",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = LabelTertiary,
-                                            fontSize = 15.sp,
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        com.orbitara.astrology.ui.components.DateDropdowns(
+                            day = day,
+                            month = month,
+                            year = yearText.toIntOrNull(),
+                            onDay = { dayText = it.toString(); errorMessage = "" },
+                            onMonth = { monthText = it.toString(); errorMessage = "" },
+                            onYear = { yearText = it?.toString().orEmpty(); errorMessage = "" },
+                        )
                     }
                 }
 

@@ -95,6 +95,7 @@ fun BigThreeIntro(
             // Drawn over the birth chart: a tap on empty paper must not reach the screen below.
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } },
     ) {
+        if (OrbitaraTheme.colors.isDark) com.orbitara.astrology.ui.components.sky.GyroStarfield()
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp),

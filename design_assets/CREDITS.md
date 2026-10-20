@@ -31,14 +31,6 @@ with its source and licence, so the app is safe at Play review and for later aud
 - Credit line in App: "Star-atlas engravings: Johannes Hevelius, Firmamentum Sobiescianum sive Uranographia (Gdańsk, 1690), public domain, via Wikimedia Commons / University of Tartu Library. Hevelius images courtesy of U.S. Naval Observatory and the Space Telescope Science Institute."
 - Processing: extracted from lossless plate scans, cleaned, levels-adjusted, and rasterized to 1200px dual-polarity WebP alpha masks.
 
-## Welcome Engraving
-
-- `app/src/main/res/drawable-nodpi/welcome_flammarion.webp`: the Flammarion engraving, from
-  Camille Flammarion, *L'Atmosphère: Météorologie Populaire* (Paris, 1888), artist unknown.
-  Public domain. Source: Wikimedia Commons, `File:Flammarion.jpg` (the original black-and-white
-  print, not the later colourised version, which carries its own licence). Cropped inside the
-  ornamental border, converted to a line-art alpha mask and tinted per theme at runtime.
-
 ## Moon Imagery
 - Files: `app/src/main/res/drawable/real_moon_hd.webp`
 - Source: NASA's Scientific Visualization Studio (SVS 5587, Lunar Reconnaissance Orbiter / Ernie Wright).

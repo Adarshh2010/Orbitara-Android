@@ -456,7 +456,7 @@ fun BirthPlaceScreen(
                     )
                 }
             } else {
-                // ── NO PLACE SELECTED YET: POPULAR CITIES ──
+                // ── NO PLACE SELECTED YET: THE MAP, THEN POPULAR CITIES ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -464,6 +464,9 @@ fun BirthPlaceScreen(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(modifier = Modifier.height(16.dp))
+                    // The whole world until a city is chosen; the confirmed card then flies to it.
+                    WorldMapPreview(isDark = OrbitaraTheme.colors.isDark)
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     Text(
                         text = "POPULAR CITIES",
@@ -894,3 +897,32 @@ private const val DARK_MAP_STYLE_JSON = """
   {"featureType": "water", "elementType": "geometry", "stylers": [{"color": "#080706"}]}
 ]
 """
+
+/** The world, on the night or day map style, before a birth place is chosen. No pin, no gestures. */
+@Composable
+private fun WorldMapPreview(isDark: Boolean) {
+    val camera = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(LatLng(20.0, 10.0), 0.6f) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(170.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isDark) Color(0xFF0C0B0A) else Color(0xFFEFE9DC))
+            .border(0.8.dp, if (isDark) StardustGold.copy(alpha = 0.30f) else SeparatorColor, RoundedCornerShape(16.dp)),
+    ) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = camera,
+            uiSettings = remember {
+                MapUiSettings(
+                    zoomControlsEnabled = false, compassEnabled = false, myLocationButtonEnabled = false,
+                    mapToolbarEnabled = false, scrollGesturesEnabled = false, zoomGesturesEnabled = false,
+                    rotationGesturesEnabled = false, tiltGesturesEnabled = false,
+                )
+            },
+            properties = remember(isDark) {
+                MapProperties(mapStyleOptions = if (isDark) MapStyleOptions(DARK_MAP_STYLE_JSON) else null)
+            },
+        )
+    }
+}

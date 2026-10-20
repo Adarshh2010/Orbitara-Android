@@ -85,6 +85,7 @@ fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null)
 internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String) -> Unit, onClose: () -> Unit) {
     val c = rememberTodayColors()
     Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+        if (OrbitaraTheme.colors.isDark) com.orbitara.astrology.ui.components.sky.GyroStarfield()
         AnimatedContent(
             targetState = stack,
             transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },

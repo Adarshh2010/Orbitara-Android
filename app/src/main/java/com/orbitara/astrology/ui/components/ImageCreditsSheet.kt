@@ -25,11 +25,6 @@ private val CREDITS = listOf(
         license = "Public Domain"
     ),
     CreditEntry(
-        title = "Welcome engraving",
-        description = "The Flammarion engraving, from Camille Flammarion's L'Atmosphère: Météorologie Populaire (Paris, 1888), artist unknown (public domain).",
-        license = "Public Domain"
-    ),
-    CreditEntry(
         title = "Moon imagery",
         description = "NASA's Scientific Visualization Studio (public domain).",
         license = "Public Domain"

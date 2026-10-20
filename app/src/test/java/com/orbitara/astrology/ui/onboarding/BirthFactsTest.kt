@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.util.Locale
 
 class BirthFactsTest {
 
@@ -17,11 +16,5 @@ class BirthFactsTest {
         // Full Moon of 31 Jan 1999, new Moon of 17 Jan 1999.
         assertEquals("a full Moon", BirthFacts.moonPhase(LocalDate.of(1999, 1, 31)))
         assertEquals("a new Moon", BirthFacts.moonPhase(LocalDate.of(1999, 1, 17)))
-    }
-
-    @Test fun `dates are typed in the reader's own order`() {
-        assertTrue(monthFirst(Locale.US))
-        assertTrue(!monthFirst(Locale("en", "IN")))
-        assertTrue(!monthFirst(Locale.UK))
     }
 }

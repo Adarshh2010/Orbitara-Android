@@ -210,12 +210,13 @@ fun OnboardingScreen(
     Box(modifier = modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         // One continuous sky for the whole journey. It is never re-created between steps: the
         // camera moves through it as currentPage changes.
-        CelestialEnvironment(
-            stage = currentPage,
-            stageCount = totalPages,
-            impulse = worldImpulse,
-            skyStage = PAGE_SKY_ASSEMBLY,
-            modifier = Modifier.fillMaxSize(),
+        // The same sky as every other screen of the app, so onboarding is recognisably Orbitara:
+        // the engraved constellation top right (the reader's own sign once their birthday is in),
+        // the tilting star field on the night page, the warm foot. The notifications page has its
+        // own picture, so it keeps only the field and the foot.
+        OnboardingSky(
+            signName = if (birthMonth in 1..12 && birthDay in 1..31) com.orbitara.astrology.data.getZodiacByMonth(birthMonth, birthDay).name else null,
+            showPlate = currentPage != PAGE_NOTIFICATIONS,
         )
         // One screen_view per step. Keyed on currentPage so it fires on forward and back
         // navigation but not on recomposition — a step re-entered after a back tap is a

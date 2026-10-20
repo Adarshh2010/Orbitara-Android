@@ -190,6 +190,41 @@ class DesignRenders {
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun oneSky() {
+        com.orbitara.astrology.ui.components.sky.SkyCharts.loadNow(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val pages: List<Pair<String, @Composable () -> Unit>> = listOf(
+            "welcome" to { com.orbitara.astrology.ui.onboarding.WelcomeScreen(onNext = {}, onLoginClick = {}) },
+            "onboarding_birthday" to {
+                com.orbitara.astrology.ui.onboarding.OnboardingSkyPreview(signName = "Capricorn") {
+                    com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha", initialDay = 14, initialMonth = 1, initialYear = "1999", initialStage = 1)
+                }
+            },
+            "onboarding_birthday_check" to {
+                com.orbitara.astrology.ui.onboarding.OnboardingSkyPreview(signName = "Capricorn") {
+                    com.orbitara.astrology.ui.onboarding.BirthDetailsScreen(onNext = {}, initialName = "Asha", initialDay = 14, initialMonth = 1, initialYear = "1999", initialStage = 1, initialConfirming = true)
+                }
+            },
+            "today_sky" to {
+                com.orbitara.astrology.ui.home.today.HomeBackdrop(signName = "Libra", scroll = androidx.compose.foundation.rememberScrollState())
+            },
+            "reading_page" to {
+                com.orbitara.astrology.ui.components.ReadableContent(stack = listOf("planet_venus"), lead = null, onOpen = {}, onClose = {})
+            },
+        )
+        for (dark in listOf(true, false)) {
+            for ((name, page) in pages) {
+                captureRoboImage(out("sky_${name}_${if (dark) "dark" else "light"}")) {
+                    Themed(dark) {
+                        Box(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas)) {
+                            CompositionLocalProvider(com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding provides true) { page() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun onboarding() {
         val pages: List<Pair<String, @Composable () -> Unit>> = listOf(
             "welcome" to { com.orbitara.astrology.ui.onboarding.WelcomeScreen(onNext = {}, onLoginClick = {}) },

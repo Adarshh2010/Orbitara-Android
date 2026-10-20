@@ -632,67 +632,16 @@ private fun MatcherInput(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(modifier = Modifier.weight(1.4f)) {
-                IosDropdownSelector(label = monthLabel, onClick = { onMonthMenu(true) })
-                DropdownMenu(
-                    expanded = monthMenuExpanded,
-                    onDismissRequest = { onMonthMenu(false) },
-                    modifier = Modifier.background(SystemDarkElevated),
-                ) {
-                    monthsList.forEachIndexed { index, month ->
-                        DropdownMenuItem(
-                            text = { Text(month, color = LabelPrimary) },
-                            onClick = {
-                                onMonthPick(index)
-                                onMonthMenu(false)
-                            },
-                        )
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                IosDropdownSelector(label = if (dayLabel.isBlank()) "Day" else "Day $dayLabel", onClick = { onDayMenu(true) })
-                DropdownMenu(
-                    expanded = dayMenuExpanded,
-                    onDismissRequest = { onDayMenu(false) },
-                    modifier = Modifier.background(SystemDarkElevated),
-                ) {
-                    daysList.forEach { day ->
-                        DropdownMenuItem(
-                            text = { Text("Day $day", color = LabelPrimary) },
-                            onClick = {
-                                onDayPick(day)
-                                onDayMenu(false)
-                            },
-                        )
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.weight(1.1f)) {
-                IosDropdownSelector(label = yearLabel.ifBlank { "Year" }, onClick = { onYearMenu(true) })
-                DropdownMenu(
-                    expanded = yearMenuExpanded,
-                    onDismissRequest = { onYearMenu(false) },
-                    modifier = Modifier.background(SystemDarkElevated),
-                ) {
-                    yearsList.forEach { year ->
-                        DropdownMenuItem(
-                            text = { Text(year, color = LabelPrimary) },
-                            onClick = {
-                                onYearPick(year)
-                                onYearMenu(false)
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        // The app's one date picker, the same everywhere a date is asked for.
+        DateDropdowns(
+            day = dayLabel.toIntOrNull() ?: 0,
+            month = (monthsList.indexOf(monthLabel) + 1).coerceAtLeast(0),
+            year = yearLabel.toIntOrNull(),
+            onDay = { onDayPick(it.toString()) },
+            onMonth = { onMonthPick(it - 1) },
+            onYear = { y -> if (y != null) onYearPick(y.toString()) },
+            years = remember(yearsList) { yearsList.mapNotNull { it.toIntOrNull() } },
+        )
 
         Spacer(modifier = Modifier.height(18.dp))
 

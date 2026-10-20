@@ -1834,18 +1834,15 @@ private fun BirthDetailsEditorDialog(
     onDismiss: () -> Unit,
     onSave: (day: Int, month: Int, year: String, time: String, place: String) -> Unit,
 ) {
-    var day by remember { mutableStateOf(userProfile.birthDay.takeIf { it > 0 }?.toString() ?: "") }
-    var month by remember { mutableStateOf(userProfile.birthMonth.takeIf { it > 0 }?.toString() ?: "") }
-    var year by remember { mutableStateOf(userProfile.birthYear) }
+    var dayInt by remember { mutableIntStateOf(userProfile.birthDay.takeIf { it in 1..31 } ?: 0) }
+    var monthInt by remember { mutableIntStateOf(userProfile.birthMonth.takeIf { it in 1..12 } ?: 0) }
+    var yearInt by remember { mutableStateOf(userProfile.birthYear.trim().toIntOrNull()) }
     var time by remember { mutableStateOf(userProfile.birthTime) }
     var place by remember { mutableStateOf(userProfile.birthPlace) }
-
-    val dayInt = day.toIntOrNull() ?: 0
-    val monthInt = month.toIntOrNull() ?: 0
-    val rawYearInt = year.toIntOrNull() ?: 0
-    val fullYearInt = if (rawYearInt in 20..99 && year.length <= 2) 1900 + rawYearInt
-        else if (rawYearInt in 0..19 && year.length == 2) 2000 + rawYearInt
-        else rawYearInt
+    // Time and place are chosen on the same screens as in onboarding: the clock, and the map.
+    var editingTime by remember { mutableStateOf(false) }
+    var editingPlace by remember { mutableStateOf(false) }
+    val fullYearInt = yearInt ?: 0
 
     // A real calendar date, not three numbers in plausible ranges.
     val isDateValid = remember(dayInt, monthInt, fullYearInt) {
@@ -1884,35 +1881,17 @@ private fun BirthDetailsEditorDialog(
                     letterSpacing = 1.sp,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = day,
-                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) day = it },
-                        label = { Text("Day") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = month,
-                        onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) month = it },
-                        label = { Text("Month") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = year,
-                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) year = it },
-                        label = { Text("Year") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1.3f),
-                    )
-                }
+                com.orbitara.astrology.ui.components.DateDropdowns(
+                    day = dayInt,
+                    month = monthInt,
+                    year = yearInt,
+                    onDay = { dayInt = it },
+                    onMonth = { monthInt = it },
+                    onYear = { yearInt = it },
+                )
 
                 // Says which value is wrong rather than only disabling the button.
-                if (day.isNotEmpty() && month.isNotEmpty() && year.isNotEmpty() && !isDateValid) {
+                if (dayInt > 0 && monthInt > 0 && yearInt != null && !isDateValid) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "That is not a real date. Check the day, month, and year.",
@@ -1921,33 +1900,26 @@ private fun BirthDetailsEditorDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = time,
-                    onValueChange = { time = it },
-                    label = { Text("Birth time (HH:mm, optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                Spacer(modifier = Modifier.height(18.dp))
+                EditorChoiceRow(
+                    label = "BIRTH TIME",
+                    value = formatBirthTime(time),
+                    onChange = { editingTime = true },
                 )
-
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Leave empty if you do not know it. Noon is assumed, which keeps " +
+                    text = "Leave it unknown if you're not sure. Noon is assumed, which keeps " +
                         "planets accurate but makes the ascendant approximate.",
                     style = MaterialTheme.typography.labelSmall,
                     color = pInk3,
                     lineHeight = 15.sp,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = place,
-                    onValueChange = { place = it },
-                    label = { Text("Birth place") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                Spacer(modifier = Modifier.height(18.dp))
+                EditorChoiceRow(
+                    label = "BIRTH PLACE",
+                    value = place.ifBlank { "Not set" },
+                    onChange = { editingPlace = true },
                 )
             }
         },
@@ -1969,6 +1941,49 @@ private fun BirthDetailsEditorDialog(
             }
         }
     )
+
+    val fullScreen = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    if (editingTime) androidx.compose.ui.window.Dialog(onDismissRequest = { editingTime = false }, properties = fullScreen) {
+        Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+            com.orbitara.astrology.ui.onboarding.BirthTimeScreen(
+                onNext = { editingTime = false },
+                initialTime = time,
+                onTimeCollected = { time = it },
+            )
+        }
+    }
+    if (editingPlace) androidx.compose.ui.window.Dialog(onDismissRequest = { editingPlace = false }, properties = fullScreen) {
+        Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+            com.orbitara.astrology.ui.onboarding.BirthPlaceScreen(
+                onNext = { editingPlace = false },
+                initialPlace = place,
+                onPlaceCollected = { place = it },
+            )
+        }
+    }
+}
+
+/** One birth detail in the editor: its label, its value, and Change. */
+@Composable
+private fun EditorChoiceRow(label: String, value: String, onChange: () -> Unit) {
+    Text(text = label, style = MaterialTheme.typography.labelSmall, color = pInk2, letterSpacing = 1.sp)
+    Spacer(modifier = Modifier.height(6.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onChange).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = value, color = pInk, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(text = "Change", color = pGold, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** "18:40" as "6:40 PM"; empty as "Unknown". */
+private fun formatBirthTime(time: String): String {
+    val parts = time.trim().split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return "Unknown"
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return "$h12:${m.toString().padStart(2, '0')} ${if (h < 12) "AM" else "PM"}"
 }
 
 /**

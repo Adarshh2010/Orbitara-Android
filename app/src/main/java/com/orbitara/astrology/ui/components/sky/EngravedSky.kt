@@ -83,6 +83,11 @@ fun EngravedSky(
     wash: Color? = null,
     grain: Boolean = true,
     dark: Boolean = OrbitaraTheme.colors.isDark,
+    /**
+     * The tilting star field behind the page, on the night page only. On by default for the
+     * full-page placements, so every screen's sky has it exactly once; off for framed plates.
+     */
+    starField: Boolean = placement in FieldPlacements,
 ) {
     val context = LocalContext.current
     val motion = LocalMotionPreferences.current
@@ -137,6 +142,7 @@ fun EngravedSky(
     val tint = remember(ink) { ColorFilter.tint(ink) }
 
     Box(modifier = modifier.fillMaxSize()) {
+        if (starField && dark) GyroStarfield()
         if (wash != null || grainBrush != null) {
             Canvas(Modifier.fillMaxSize()) {
                 if (wash != null) {
@@ -276,6 +282,9 @@ fun LowerSky(
         )
     }
 }
+
+/** Placements that are a page's whole sky, and so carry the star field. */
+private val FieldPlacements = setOf(SkyPlacement.HeaderEnd, SkyPlacement.HeaderStart, SkyPlacement.Center, SkyPlacement.Low)
 
 /** Where the plate sits. Offsets are in plate widths; the sky around it follows. */
 enum class SkyPlacement(

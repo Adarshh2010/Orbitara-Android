@@ -142,10 +142,12 @@ fun BirthDetailsScreen(
                     )
                 },
             ) {
-                DateBoxes(
-                    day = dayText, month = monthText, year = yearText,
-                    onDay = { dayText = it }, onMonth = { monthText = it }, onYear = { yearText = it },
-                    onDone = { if (dateReady) { keyboard?.hide(); confirming = true } },
+                com.orbitara.astrology.ui.components.DateDropdowns(
+                    day = day, month = month, year = year,
+                    onDay = { dayText = it.toString() },
+                    onMonth = { monthText = it.toString() },
+                    onYear = { yearText = it?.toString().orEmpty() },
+                    years = remember { (LocalDate.now().year - 13 downTo 1930).toList() },
                 )
                 dateProblem?.let {
                     Spacer(Modifier.height(16.dp))
