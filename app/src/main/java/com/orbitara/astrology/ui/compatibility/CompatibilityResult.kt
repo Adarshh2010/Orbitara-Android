@@ -135,7 +135,13 @@ internal fun CompatibilityResultPane(
     var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showShareStudio) com.orbitara.astrology.ui.components.ShareStudio(
         title = "This is so us", subtitle = "Send it to your partner. Ask what they think.",
-        cardType = "synastry_story", caption = "Our signs, side by side. Which part feels most like us?",
+        // A curiosity message: who checked, the real score, and a reason to tap the link.
+        cardType = "synastry_story",
+        caption = run {
+            val who = userName.trim().substringBefore(' ').takeIf { it.isNotBlank() && !it.equals("Me", true) }
+            "${who ?: "I"} checked our compatibility on Orbitara: ${reading.overall}% alignment. " +
+                "Tap to see where we click, and where we clash."
+        },
         renderKey = listOf(userName, partnerName, userSign, partnerSign, reading),
         onDismiss = { showShareStudio = false }, allowNames = true,
         render = { names -> com.orbitara.astrology.utils.ShareCards.synastry(
