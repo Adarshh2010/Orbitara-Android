@@ -159,7 +159,7 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
                     TodayHairline()
                     Spacer(Modifier.height(22.dp))
                     Text(
-                        "Chapter ${ROMAN.getOrElse(index) { "${index + 1}" }}",
+                        "Chapter ${CHAPTER_WORDS.getOrElse(index) { "${index + 1}" }}",
                         style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.6.sp), color = c.inkMuted,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -203,15 +203,9 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
 @Composable
 private fun StartRow(first: String?, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    Row(
-        Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Start reading", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)
-            if (first != null) Text(first, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 19.sp), color = c.ink)
-        }
-        Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
+    Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 12.dp)) {
+        Text("Start reading", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)
+        if (first != null) Text(first, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 19.sp), color = c.ink)
     }
 }
 

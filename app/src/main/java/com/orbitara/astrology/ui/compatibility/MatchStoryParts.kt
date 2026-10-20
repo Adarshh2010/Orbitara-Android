@@ -2,8 +2,6 @@ package com.orbitara.astrology.ui.compatibility
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,15 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +40,6 @@ import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.theme.serifDisplayMedium
 import com.orbitara.astrology.ui.components.FullBleedDialogBars
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
@@ -55,7 +48,8 @@ import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
-internal val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+/** Chapter numbers spelled out, the way a book sets them. */
+internal val CHAPTER_WORDS = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
 
 /** The two signs, engraved, facing each other across an ampersand. */
 @Composable
@@ -160,13 +154,12 @@ internal fun FoldedReportCard(
     firstChapter: Int = 1,
 ) {
     val c = rememberTodayColors()
-    val canvas = OrbitaraTheme.colors.canvas
-    val serif = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 26.sp)
+    val serif = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp)
     val chapters = listOf(
-        "Dark secrets" to "What $them keeps hidden in love, and the thing you hide too.",
-        "What $them loves" to "The part of you $them adores and rarely says out loud.",
-        "What you love" to "Why you chose $them, in words you haven't found yet.",
-        "How long you last" to "What keeps you two together for years, and what could wear you down.",
+        "The dark secret $them keeps in love",
+        "What $them loves about you",
+        "What you love about $them",
+        "How long you two last",
     )
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(120.dp).clipToBounds()) {
@@ -182,54 +175,30 @@ internal fun FoldedReportCard(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 360.dp),
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "From both full charts, planet by planet.",
-            style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 23.sp),
-            color = c.inkSecondary,
-            textAlign = TextAlign.Center,
-        )
         Spacer(Modifier.height(22.dp))
         TodayHairline()
-        chapters.forEachIndexed { i, (title, line) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.Top) {
-                Text(
-                    ROMAN.getOrElse(firstChapter - 1 + i) { "${firstChapter + i}" },
-                    style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 26.sp),
-                    color = c.gold,
-                    modifier = Modifier.width(44.dp),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = serif, color = c.ink)
-                    Spacer(Modifier.height(3.dp))
-                    Text(line, style = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
-                }
-            }
+        chapters.forEach { line ->
+            Text(line, style = serif, color = c.ink, modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp))
             TodayHairline()
         }
         if (teaser) {
             Spacer(Modifier.height(24.dp))
             Text(
-                "From chapter ${ROMAN.getOrElse(firstChapter - 1) { "$firstChapter" }}",
+                if (firstChapter > 1) "From chapter ${CHAPTER_WORDS.getOrElse(firstChapter - 1) { "$firstChapter" }}" else "From your report",
                 style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp),
                 color = c.inkMuted,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth()) {
-                Text(
-                    "$them has a way of loving you that you have only half noticed. It shows up in the small " +
-                        "things first: the way $them waits for you to speak, the thing $them always remembers, " +
-                        "the moment every evening when",
-                    style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp),
-                    color = c.ink,
-                )
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .background(Brush.verticalGradient(0f to canvas.copy(alpha = 0f), 0.35f to canvas.copy(alpha = 0.15f), 1f to canvas)),
-                )
-            }
+            // The excerpt stops mid-sentence, the way a book's sample page does. No fade.
+            Text(
+                "$them has a way of loving you that you have only half noticed. It shows up in the small " +
+                    "things first: the way $them waits for you to speak, the thing $them always remembers, " +
+                    "the moment every evening when \u2014",
+                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp),
+                color = c.ink,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Spacer(Modifier.height(24.dp))
         Box(
@@ -260,18 +229,10 @@ internal fun ReadMoreRow(minutes: Int, onClick: () -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth()) {
         TodayHairline()
-        Row(
-            Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Read more about your match", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 26.sp), color = c.ink)
-                Spacer(Modifier.height(3.dp))
-                Text("How you each love, your chemistry, and what to do when it gets hard · $minutes min", style = TodayCaption, color = c.inkMuted)
-            }
-            Spacer(Modifier.width(12.dp))
-            Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
+        Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 18.dp)) {
+            Text("Read more about your match", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 27.sp), color = c.ink)
+            Spacer(Modifier.height(3.dp))
+            Text("$minutes min read", style = TodayCaption, color = c.gold)
         }
         TodayHairline()
     }
