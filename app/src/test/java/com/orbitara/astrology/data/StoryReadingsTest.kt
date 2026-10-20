@@ -3,7 +3,9 @@ package com.orbitara.astrology.data
 import com.orbitara.astrology.data.match.LoveSigns
 import com.orbitara.astrology.data.match.MatchDynamics
 import com.orbitara.astrology.data.match.MatchStory
+import com.orbitara.astrology.data.readings.ChartStory
 import com.orbitara.astrology.data.readings.NumberStories
+import com.orbitara.astrology.data.match.SignLore
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -62,5 +64,30 @@ class StoryReadingsTest {
         assertEquals(listOf("heart", "head"), areas.filter { PalmReadingAccess.canRead(it, false) })
         assertTrue(areas.all { PalmReadingAccess.canRead(it, true) })
         assertFalse(PalmReadingAccess.canRead("unknown", true))
+    }
+
+    @Test fun everyBigThreeReadsCleanlyAndEndsOnTheRestOfTheChart() {
+        for (sun in MatchDynamics.SIGNS) for (moon in MatchDynamics.SIGNS) {
+            val rising = MatchDynamics.SIGNS[(MatchDynamics.SIGNS.indexOf(sun) + MatchDynamics.SIGNS.indexOf(moon)) % 12]
+            val story = requireNotNull(ChartStory.build("Alex Morgan", sun, moon, rising))
+            assertEquals("Alex, as the sky sees you", story.title)
+            assertEquals(5, story.chapters.size)
+            val text = story.toString()
+            assertFalse("Unresolved token in $sun/$moon", Regex("\\{(?:they|They|their|Their|them|themselves|you|your)\\}").containsMatchIn(text))
+            assertFalse(text.contains("null"))
+            assertTrue(story.minutes in 2..15)
+        }
+        // Without a birth time there is no rising chapter; without a Moon, no chemistry chapter.
+        assertEquals(4, requireNotNull(ChartStory.build("", "Leo", "Pisces", null)).chapters.size)
+        assertEquals(2, requireNotNull(ChartStory.build("", "Leo", null, null)).chapters.size)
+        assertNull(ChartStory.build("", "unknown", "Leo", null))
+    }
+
+    @Test fun everySignHasMomentsAndARealSkyFact() {
+        for (sign in MatchDynamics.SIGNS) {
+            assertEquals(4, SignLore.recognise(sign).size)
+            assertNotNull(SignLore.sky(sign))
+        }
+        for (n in NumberStories.supportedNumbers) assertNotNull("lore for $n", NumberStories.lore(n))
     }
 }

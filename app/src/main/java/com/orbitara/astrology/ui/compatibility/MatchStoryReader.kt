@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -68,19 +70,61 @@ internal fun MatchStoryReader(story: MatchStory.Story, hasReport: Boolean, onClo
 }
 
 /**
- * Read like a small book: the two signs engraved side by side, chapters set in serif with a
- * line at the end of each that opens the next, a thin bar that fills as you read, and the
+ * The match read: the two signs engraved side by side on the cover, the chapters, and the
  * folded part of the story waiting at the end.
  */
 @Composable
 internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onClose: () -> Unit, onReport: () -> Unit) {
     val c = rememberTodayColors()
     val love = rememberLovePalette(c)
+    val cta = if (hasReport) "Read our full report" else "Unlock our full report"
+    StoryBook(
+        eyebrow = "The two of you",
+        minutes = story.minutes,
+        chapters = story.chapters,
+        accent = love.rose,
+        onClose = onClose,
+        cover = { start ->
+            CouplePlates(story)
+            Spacer(Modifier.height(18.dp))
+            StoryCoverText(eyebrow = story.eyebrow, title = story.title, lead = story.lead)
+            StoryStartRow(first = story.chapters.firstOrNull()?.title, onClick = start)
+            Spacer(Modifier.height(8.dp))
+        },
+        ending = {
+            Text(story.closing, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
+            Spacer(Modifier.height(32.dp))
+            FoldedReportCard(you = story.you, them = story.them, cta = cta, note = null, onUnlock = onReport, teaser = true, firstChapter = story.chapters.size + 1)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Back to our match", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).pressable(onClick = onClose).padding(14.dp),
+            )
+        },
+    )
+}
+
+/**
+ * Any free read, set like a small book: a cover, chapters in serif with a line at the end of
+ * each that opens the next, a thin bar that fills as you read, a contents menu, and an ending
+ * (usually the rest of the story). The match read and the chart read both use it.
+ */
+@Composable
+internal fun StoryBook(
+    eyebrow: String,
+    minutes: Int,
+    chapters: List<MatchStory.Chapter>,
+    accent: Color,
+    onClose: () -> Unit,
+    cover: @Composable ColumnScope.(start: () -> Unit) -> Unit,
+    ending: @Composable ColumnScope.() -> Unit,
+) {
+    val c = rememberTodayColors()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var contents by rememberSaveable { mutableStateOf(false) }
-    val total = story.chapters.size + 2
-    val chapter by remember { derivedStateOf { list.firstVisibleItemIndex.coerceIn(0, story.chapters.size) } }
+    val total = chapters.size + 2
+    val chapter by remember { derivedStateOf { list.firstVisibleItemIndex.coerceIn(0, chapters.size) } }
     val progress by remember {
         derivedStateOf {
             val info = list.layoutInfo
@@ -91,15 +135,14 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
         }
     }
     val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp)
-    val cta = if (hasReport) "Read our full report" else "Unlock our full report"
 
     Column(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                TodayEyebrow("The two of you")
+                TodayEyebrow(eyebrow)
                 Text(
-                    if (chapter == 0) "${story.minutes} min read · ${story.chapters.size} chapters"
-                    else "Chapter $chapter of ${story.chapters.size}",
+                    if (chapter == 0) "$minutes min read · ${chapters.size} chapters"
+                    else "Chapter $chapter of ${chapters.size}",
                     style = TodayCaption, color = c.inkMuted,
                 )
             }
@@ -109,7 +152,7 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
                 }
                 DropdownMenu(expanded = contents, onDismissRequest = { contents = false }) {
                     DropdownMenuItem(text = { Text("The beginning") }, onClick = { contents = false; scope.launch { list.scrollToItem(0) } })
-                    story.chapters.forEachIndexed { index, ch ->
+                    chapters.forEachIndexed { index, ch ->
                         DropdownMenuItem(text = { Text("${index + 1}. ${ch.title}") }, onClick = {
                             contents = false
                             scope.launch { list.scrollToItem(index + 1) }
@@ -121,9 +164,9 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
                 Icon(OrbitaraIcons.Close, "Close reading", tint = c.inkSecondary, modifier = Modifier.size(18.dp))
             }
         }
-        // Reading progress: a hairline that fills with rose as the story goes on.
+        // Reading progress: a hairline that fills with the accent as the story goes on.
         Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 6.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(c.hairline)) {
-            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(love.rose))
+            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(accent))
         }
 
         LazyColumn(
@@ -133,27 +176,10 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
         ) {
             item(key = "cover") {
                 Column {
-                    CouplePlates(story)
-                    Spacer(Modifier.height(18.dp))
-                    TodayEyebrow(story.eyebrow)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        story.title,
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp),
-                        color = c.ink,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    story.lead.split("\n\n").forEach { para ->
-                        Text(para, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    StartRow(first = story.chapters.firstOrNull()?.title) { scope.launch { list.animateScrollToItem(1) } }
-                    Spacer(Modifier.height(8.dp))
+                    cover(this) { scope.launch { list.animateScrollToItem(1) } }
                 }
             }
-            itemsIndexed(story.chapters, key = { index, _ -> "chapter-$index" }) { index, ch ->
+            itemsIndexed(chapters, key = { index, _ -> "chapter-$index" }) { index, ch ->
                 Column {
                     Spacer(Modifier.height(36.dp))
                     TodayHairline()
@@ -186,22 +212,35 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
                     Spacer(Modifier.height(36.dp))
                     TodayHairline()
                     Spacer(Modifier.height(26.dp))
-                    Text(story.closing, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
-                    Spacer(Modifier.height(32.dp))
-                    FoldedReportCard(you = story.you, them = story.them, cta = cta, note = null, onUnlock = onReport, teaser = true, firstChapter = story.chapters.size + 1)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Back to our match", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).pressable(onClick = onClose).padding(14.dp),
-                    )
+                    ending(this)
                 }
             }
         }
     }
 }
 
+/** The cover's words: small caps, the serif title, and the opening in italic paragraphs. */
 @Composable
-private fun StartRow(first: String?, onClick: () -> Unit) {
+internal fun StoryCoverText(eyebrow: String, title: String, lead: String) {
+    val c = rememberTodayColors()
+    TodayEyebrow(eyebrow)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        title,
+        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp),
+        color = c.ink,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(20.dp))
+    lead.split("\n\n").forEach { para ->
+        Text(para, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
+        Spacer(Modifier.height(12.dp))
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+internal fun StoryStartRow(first: String?, onClick: () -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 12.dp)) {
         Text("Start reading", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)

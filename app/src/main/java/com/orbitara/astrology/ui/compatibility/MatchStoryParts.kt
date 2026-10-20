@@ -139,37 +139,33 @@ internal fun ScoreBlock(block: MatchStory.Block.Score) {
 
 /**
  * The part of the story the free pages keep folded, set as the last page of a book: an
- * engraving, the remaining chapters as a contents list that carries on from the free ones
- * ([firstChapter] is the numeral the list starts at), a few lines of the next chapter fading
- * out, and one quiet button. Every entry names a chapter the full report really has.
+ * engraving, the remaining chapters as single strong lines, a few lines of the next chapter
+ * stopping mid-sentence, and one quiet button. Every line names a chapter the paid report
+ * really has.
  */
 @Composable
-internal fun FoldedReportCard(
-    you: String,
-    them: String,
+internal fun RestOfStoryCard(
+    eyebrow: String,
+    headline: String,
+    lines: List<String>,
     cta: String,
     note: String?,
     onUnlock: () -> Unit,
-    teaser: Boolean = false,
-    firstChapter: Int = 1,
+    plate: SkyPlate = SkyPlate.CYGNUS,
+    excerptLabel: String? = null,
+    excerpt: String? = null,
 ) {
     val c = rememberTodayColors()
     val serif = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp)
-    val chapters = listOf(
-        "The dark secret $them keeps in love",
-        "What $them loves about you",
-        "What you love about $them",
-        "How long you two last",
-    )
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(120.dp).clipToBounds()) {
-            EngravedSky(plate = SkyPlate.CYGNUS, placement = SkyPlacement.Vignette, intensity = 0.7f, grain = false)
+            EngravedSky(plate = plate, placement = SkyPlacement.Vignette, intensity = 0.7f, grain = false)
         }
         Spacer(Modifier.height(6.dp))
-        TodayEyebrow("The rest of your story")
+        TodayEyebrow(eyebrow)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Written only for ${if (you == "You") "you" else you} and $them",
+            headline,
             style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.3).sp),
             color = c.ink,
             textAlign = TextAlign.Center,
@@ -177,24 +173,24 @@ internal fun FoldedReportCard(
         )
         Spacer(Modifier.height(22.dp))
         TodayHairline()
-        chapters.forEach { line ->
+        lines.forEach { line ->
             Text(line, style = serif, color = c.ink, modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp))
             TodayHairline()
         }
-        if (teaser) {
+        if (excerpt != null) {
             Spacer(Modifier.height(24.dp))
-            Text(
-                if (firstChapter > 1) "From chapter ${CHAPTER_WORDS.getOrElse(firstChapter - 1) { "$firstChapter" }}" else "From your report",
-                style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp),
-                color = c.inkMuted,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
+            if (excerptLabel != null) {
+                Text(
+                    excerptLabel,
+                    style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp),
+                    color = c.inkMuted,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             // The excerpt stops mid-sentence, the way a book's sample page does. No fade.
             Text(
-                "$them has a way of loving you that you have only half noticed. It shows up in the small " +
-                    "things first: the way $them waits for you to speak, the thing $them always remembers, " +
-                    "the moment every evening when \u2014",
+                excerpt,
                 style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp),
                 color = c.ink,
                 modifier = Modifier.fillMaxWidth(),
@@ -223,14 +219,47 @@ internal fun FoldedReportCard(
     }
 }
 
+/** The compatibility report's folded chapters: what each hides, what each loves, how long they last. */
+@Composable
+internal fun FoldedReportCard(
+    you: String,
+    them: String,
+    cta: String,
+    note: String?,
+    onUnlock: () -> Unit,
+    teaser: Boolean = false,
+    firstChapter: Int = 1,
+) {
+    RestOfStoryCard(
+        eyebrow = "The rest of your story",
+        headline = "Written only for ${if (you == "You") "you" else you} and $them",
+        lines = listOf(
+            "The dark secret $them keeps in love",
+            "What $them loves about you",
+            "What you love about $them",
+            "How long you two last",
+        ),
+        cta = cta,
+        note = note,
+        onUnlock = onUnlock,
+        excerptLabel = if (!teaser) null
+            else if (firstChapter > 1) "From chapter ${CHAPTER_WORDS.getOrElse(firstChapter - 1) { "$firstChapter" }}"
+            else "From your report",
+        excerpt = if (!teaser) null
+            else "$them has a way of loving you that you have only half noticed. It shows up in the small " +
+                "things first: the way $them waits for you to speak, the thing $them always remembers, " +
+                "the moment every evening when \u2014",
+    )
+}
+
 /** The quiet row under the report card that opens the long read. */
 @Composable
-internal fun ReadMoreRow(minutes: Int, onClick: () -> Unit) {
+internal fun ReadMoreRow(minutes: Int, title: String = "Read more about your match", onClick: () -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth()) {
         TodayHairline()
         Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 18.dp)) {
-            Text("Read more about your match", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 27.sp), color = c.ink)
+            Text(title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 27.sp), color = c.ink)
             Spacer(Modifier.height(3.dp))
             Text("$minutes min read", style = TodayCaption, color = c.gold)
         }

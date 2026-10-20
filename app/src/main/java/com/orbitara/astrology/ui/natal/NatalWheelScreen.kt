@@ -132,6 +132,20 @@ fun NatalWheelScreen(
         } else if (!BigThreeIntroSeen.get(context)) showBigThree = true
     }
     val risingSign = westernChart?.ascendant?.takeIf { !userProfile.hasUnknownBirthTime() && it.isNotBlank() }
+    // "Read more about you": the big three as a free long read, ending on the rest of the chart.
+    var showChartStory by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val chartStory = remember(westernChart, userProfile.name, risingSign) {
+        westernChart?.let { com.orbitara.astrology.data.readings.ChartStory.build(userProfile.name, it.sunSign, it.moonSign, risingSign) }
+    }
+    if (showChartStory && chartStory != null) ChartStoryReader(
+        story = chartStory,
+        ownsReport = SubscriptionManager.hasNatalChartAccess,
+        onReport = {
+            if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
+            else SubscriptionManager.showNatalChartUnlock.value = true
+        },
+        onClose = { showChartStory = false },
+    )
     if (showWallpaper && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
         title = "Your big three, on your lock screen", subtitle = "Wallpaper",
         cardType = "wallpaper", caption = "My big three.",
@@ -348,6 +362,12 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                    chartStory?.let { story ->
+                        Spacer(modifier = Modifier.height(24.dp))
+                        com.orbitara.astrology.ui.compatibility.ReadMoreRow(minutes = story.minutes, title = "Read more about you") {
+                            showChartStory = true
+                        }
+                    }
                     if (closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
