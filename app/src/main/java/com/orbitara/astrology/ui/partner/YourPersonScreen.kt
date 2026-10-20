@@ -468,7 +468,7 @@ private fun EditBody(
     TodayHairline()
     Spacer(Modifier.height(10.dp))
     Text(
-        text = "No birth time needed. We read what their birthday can tell us, and nothing more.",
+        text = "No birth time needed. Their birthday is enough to begin.",
         style = TodayCaption,
         color = c.inkMuted,
     )

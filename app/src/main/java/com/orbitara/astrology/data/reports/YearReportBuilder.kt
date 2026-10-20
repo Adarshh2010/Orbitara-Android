@@ -199,8 +199,8 @@ object YearReportBuilder {
                 if (facts.houseBasis == "rising")
                     "Houses are counted from your rising sign, found from your birth time and place."
                 else
-                    "Without a birth time, houses are counted from your Sun sign (solar houses), " +
-                        "the method most horoscope columns use. Adding your birth time would sharpen them.",
+                    "Houses are counted from your Sun sign (solar houses), the classical method " +
+                        "for a chart read by sign.",
                 if (prose != null)
                     "The writing was composed for you from those calculations. It never adds a date or a placement of its own."
                 else

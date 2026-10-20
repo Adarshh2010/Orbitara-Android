@@ -1,8 +1,6 @@
 package com.orbitara.astrology.ui.explore
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,11 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.readings.NumberStories
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
@@ -54,6 +55,7 @@ fun SoulMetricsScreen(
 
     val c = rememberTodayColors()
     val palette = OrbitaraTheme.colors
+    val isPro by SubscriptionManager.isPremiumUser
 
     val birthDate: LocalDate? = remember(userProfile) { validBirthDate(userProfile) }
     val nameLetters: String = remember(userProfile) { latinLetters(userProfile.name) }
@@ -80,11 +82,9 @@ fun SoulMetricsScreen(
             .fillMaxSize()
             .background(palette.canvas)
             // This page sits over Explore; swallow taps so they do not reach the page underneath.
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
+            // A bare gesture detector, not clickable: clickable would merge the whole page into one
+            // node for screen readers.
+            .pointerInput(Unit) { detectTapGestures { } }
     ) {
         EngravedSky(
             plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("soul_metrics"),
@@ -131,7 +131,7 @@ fun SoulMetricsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Three numbers worked out from your birth date and name, with the sums shown.",
+                text = "The way you move through life. What you want when nobody is asking. What you bring to the people around you. Three numbers, three sides of you.",
                 style = TodayBody,
                 color = c.inkSecondary,
             )
@@ -140,7 +140,31 @@ fun SoulMetricsScreen(
 
             results.forEach { result ->
                 TodayHairline()
-                NumberSection(result = result)
+                NumberSection(result = result, isPro = isPro)
+            }
+
+            if (isPro) {
+                val together = NumberStories.together(userProfile.name,
+                    results.firstOrNull { it.label == "Life Path" }?.number,
+                    results.firstOrNull { it.label == "Soul Urge" }?.number,
+                    results.firstOrNull { it.label == "Destiny" }?.number)
+                if (together != null) {
+                    TodayHairline()
+                    Text("How the three fit together", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 36.sp), color = c.ink, modifier = Modifier.padding(top = 28.dp, bottom = 14.dp))
+                    Text(together, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+                    Spacer(Modifier.height(28.dp))
+                }
+            } else if (results.isNotEmpty()) {
+                TodayHairline()
+                Spacer(Modifier.height(24.dp))
+                Text("There’s another side to each number", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 36.sp), color = c.ink)
+                Spacer(Modifier.height(12.dp))
+                Text("Read the turning point in each chapter, a small idea to try, and how your three numbers fit together.", style = TodayBody, color = c.inkSecondary)
+                Spacer(Modifier.height(18.dp))
+                TodayPrimaryPill("Continue with Pro", onClick = {
+                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(28.dp))
             }
 
             if (missing.isNotEmpty()) {
@@ -198,7 +222,7 @@ fun SoulMetricsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
             Text(
-                text = "Numerology is a tradition for reflection. It is not a science and it does not predict events.",
+                text = "Your numbers follow the Pythagorean numerology tradition, using the name and birth date in your profile.",
                 style = TodayCaption,
                 color = c.inkMuted,
             )
@@ -209,7 +233,14 @@ fun SoulMetricsScreen(
 }
 
 @Composable
-private fun NumberSection(result: NumberResult) {
+private fun NumberSection(result: NumberResult, isPro: Boolean) {
+    val kind = when (result.label) {
+        "Life Path" -> NumberStories.Kind.LIFE_PATH
+        "Soul Urge" -> NumberStories.Kind.SOUL_URGE
+        else -> NumberStories.Kind.DESTINY
+    }
+    val chapter = remember(result.number, kind) { NumberStories.chapter(result.number, kind) }
+    var showWorking by androidx.compose.runtime.saveable.rememberSaveable(result.label, result.number) { mutableStateOf(false) }
     val c = rememberTodayColors()
     Column(
         modifier = Modifier
@@ -231,7 +262,7 @@ private fun NumberSection(result: NumberResult) {
             )
             Spacer(modifier = Modifier.width(14.dp))
             Text(
-                text = result.theme,
+                text = chapter?.title ?: result.theme,
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Normal,
@@ -245,9 +276,21 @@ private fun NumberSection(result: NumberResult) {
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = result.meaning, style = TodayBody, color = c.ink)
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(text = result.working, style = TodayCaption, color = c.inkMuted)
+        Text(text = chapter?.opening ?: result.meaning, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+        if (isPro && chapter != null) {
+            Spacer(Modifier.height(22.dp))
+            Text("The part that takes practice", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
+            Spacer(Modifier.height(12.dp))
+            Text(chapter.turningPoint, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+            Spacer(Modifier.height(20.dp))
+            Text("Take this into your day", style = OrbitaraEyebrow, color = c.gold)
+            Spacer(Modifier.height(10.dp))
+            Text(chapter.practice, style = TodayBody, color = c.ink)
+        }
+        androidx.compose.material3.TextButton(onClick = { showWorking = !showWorking }) {
+            Text(if (showWorking) "Hide the calculation" else "How your number is calculated", color = c.gold)
+        }
+        if (showWorking) Text(text = result.working, style = TodayCaption, color = c.inkMuted)
     }
 }
 

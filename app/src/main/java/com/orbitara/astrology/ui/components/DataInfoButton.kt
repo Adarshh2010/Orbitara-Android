@@ -150,9 +150,8 @@ object DataInfos {
         title = "Your birth chart",
         body = "Cast for the exact minute and place of your birth, with the time zone that " +
             "applied on that date, from astronomical ephemeris data in the Lahiri sidereal " +
-            "frame used by India's national calendar. Without a birth time, positions use a noon " +
-            "reference: the Moon and placements near a sign boundary may differ. Your ascendant " +
-            "and houses require an accurate birth time. The wheel and your big three use Western " +
+            "frame used by India's national calendar. Your birth time sets your rising sign and " +
+            "houses, so the closer it is to the minute, the sharper they read. The wheel and your big three use Western " +
             "(tropical) signs, tied to the seasons. The Vedic (sidereal) kundali measures " +
             "against the stars, which have drifted about 24° from the seasons over the " +
             "centuries (the ayanamsa), so a Vedic sign is often one sign earlier: a Pisces " +
@@ -164,8 +163,7 @@ object DataInfos {
         title = "Your tarot reading",
         body = "All 78 cards of the Rider–Waite–Smith deck are shuffled fresh for every draw, " +
             "and nothing about you biases which cards come up. Their meanings follow the " +
-            "deck's traditional interpretations, offered as prompts for reflection on the " +
-            "question you hold.",
+            "deck's traditional interpretations, read against the question you hold.",
     )
 
     /** PalmistryScanner → CosmicOracleManager.analyzePalmImage. */
@@ -173,8 +171,7 @@ object DataInfos {
         title = "Your palm reading",
         body = "Your photo is checked on your phone and read once for the major lines and " +
             "mounts that can be seen, following the classical palmistry tradition. It is not " +
-            "stored on our servers. Good light and focus give the clearest reading; palmistry " +
-            "says nothing about health or lifespan.",
+            "stored on our servers. Good light and a steady hand give the clearest reading.",
     )
 
     /** CompatibilityEngine. */
@@ -183,8 +180,7 @@ object DataInfos {
         body = "Built from the classical relationships between your two signs, their elements " +
             "and their modalities, scored across four separate dimensions. The same pair always " +
             "gets the same result, and names play no part. The full compatibility report goes " +
-            "planet by planet. The score is an interpretation within astrology, not a measured " +
-            "probability that a relationship will succeed.",
+            "planet by planet, from the Moon to Saturn.",
     )
 
     /** data/reports/Year2027Facts, YearReportBuilder. */
@@ -192,8 +188,8 @@ object DataInfos {
         title = "Your 2027",
         body = "Every sign change, retrograde, New and Full Moon and eclipse of 2027 is " +
             "calculated from astronomical data, placed in your houses and timed against your " +
-            "own chart. Dates are accurate to about a day, and where a planet's stay runs past " +
-            "the year the report says so rather than guessing.",
+            "own chart. Where a planet's stay runs past the year, the report follows it to the " +
+            "day it leaves.",
     )
 
     /** data/reports/NatalReport.kt. */
@@ -201,7 +197,7 @@ object DataInfos {
         title = "Your birth chart report",
         body = "Every sign, house, aspect and element balance in this report is taken directly " +
             "from your calculated birth chart, then written up as one document you can keep. " +
-            "Houses appear only when your birth time is known.",
+            "With your birth time, it reads your houses and rising sign too.",
     )
 
     /** data/reports/CompatFacts, CompatReportBuilder. */
@@ -209,8 +205,7 @@ object DataInfos {
         title = "Compatibility report",
         body = "Both charts are calculated from astronomical data, then every classical contact " +
             "between your Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn is measured, " +
-            "along with the elements across both charts. A Moon that may have changed sign on " +
-            "a birthday with no birth time is left out rather than guessed.",
+            "along with the elements across both charts.",
     )
 
     /** NumerologyEngine.personalYear. */

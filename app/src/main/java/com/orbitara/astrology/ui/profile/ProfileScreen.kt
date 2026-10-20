@@ -1792,8 +1792,8 @@ private fun UnknownBirthTimeNotice() {
         )
         Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
         Text(
-            text = "Cast for 12:00, as no birth time was recorded. Your sign placements " +
-                "are exact; your ascendant and houses are approximate.",
+            text = "Cast for 12:00. Add your birth time and your ascendant and houses " +
+                "settle to the minute.",
             style = MaterialTheme.typography.bodySmall,
             color = pInk2,
             lineHeight = 16.sp,
@@ -1908,8 +1908,8 @@ private fun BirthDetailsEditorDialog(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Leave it unknown if you're not sure. Noon is assumed, which keeps " +
-                        "planets accurate but makes the ascendant approximate.",
+                    text = "Not sure? Leave it for now. Your planets read the same, and you can " +
+                        "add the time whenever you find it.",
                     style = MaterialTheme.typography.labelSmall,
                     color = pInk3,
                     lineHeight = 15.sp,

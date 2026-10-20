@@ -742,6 +742,12 @@ test('a palm photo reading succeeds, charges one question, and replays for free'
   assert.equal(res.status, 200);
   assert.equal(res.body.isValidPalm, true);
   assert.equal(res.body.lifeLine, 'Long.');
+  const sent = JSON.parse(fetchStub.calls.find(c => c.url.startsWith('https://openrouter.ai/')).init.body);
+  assert.equal(sent.max_tokens, 2800);
+  assert.match(sent.messages[0].content, /130-170 words/);
+  assert.match(sent.messages[0].content, /Never invent visible features/);
+  assert.match(sent.messages[0].content, /Never make health, medical, lifespan or death claims/);
+
   assert.equal(res.body.healthScore, undefined, 'no health, love or wealth scores');
   assert.equal(api.fake.read(`users/${UID}`).questions, 4);
 

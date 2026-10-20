@@ -470,10 +470,9 @@ private fun KundaliKey(chart: NatalChartData, ascendantIsApproximate: Boolean) {
 
                 ascendantIsApproximate ->
                     "House 1 is the top diamond. Houses run anticlockwise; the numbers are " +
-                        "signs, 1 Aries to 12 Pisces. Without your birth time this chart is " +
-                        "cast for noon, so the lagna shown " +
-                        "(${KundaliChartLayout.signLabel(ascendant)}) and the house " +
-                        "positions are approximate."
+                        "signs, 1 Aries to 12 Pisces. Cast for noon with a " +
+                        "${KundaliChartLayout.signLabel(ascendant)} lagna; add your birth " +
+                        "time and the lagna and houses settle to the minute."
 
                 else ->
                     "House 1 is the top diamond. Your " +

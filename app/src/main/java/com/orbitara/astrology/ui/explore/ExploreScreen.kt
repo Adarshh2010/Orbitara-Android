@@ -106,8 +106,7 @@ fun ExploreScreen(
     LaunchedEffect(pendingTool) {
         when (pendingTool) {
             "palm" -> if (palmistryOn) showPalmistry = true
-            "numerology" -> if (isPremium) showSoulMetrics = true
-                else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+            "numerology" -> showSoulMetrics = true
         }
         if (pendingTool != null) com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool.value = null
     }
@@ -333,10 +332,9 @@ fun ExploreScreen(
                         if (tarotOn) ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
                         if (palmistryOn) ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
                         ExploreFeature(
-                            "Numerology", "Life path", FeaturePlates.numerology.first, FeaturePlates.numerology.second, isPro = true,
+                            "Numerology", "Your story in numbers", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
                             onClick = {
-                                if (isPremium) showSoulMetrics = true
-                                else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                                showSoulMetrics = true
                             },
                         ),
                     ),
@@ -443,7 +441,7 @@ fun ExploreScreen(
                 onAction = when (detail.id) {
                     "natal_chart" -> { { onNavigateToNatalWheel() } }
                     "tarot" -> { { if (tarotOn) onNavigateToTarot() } }
-                    "numerology" -> { { if (isPremium) showSoulMetrics = true else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology")) } }
+                    "numerology" -> { { showSoulMetrics = true } }
                     "orba" -> { { if (orbaOn) onNavigateToOrba() } }
                     "sound_sanctuary" -> { { if (soundOn) showSoundSanctuary = true } }
                     "intimacy" -> {

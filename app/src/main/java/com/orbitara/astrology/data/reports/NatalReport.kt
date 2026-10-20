@@ -654,12 +654,12 @@ object NatalReportBuilder {
             frameNote = if (facts.birthTimeKnown) {
                 "Every placement was calculated from your exact birth date, time and place."
             } else {
-                "Calculated from your birth date and place. With no birth time, houses and rising sign are left out."
+                "Every placement was calculated from your birth date and place."
             },
             provenance = listOfNotNull(
                 "Planet positions were calculated from your birth details by Orbitara's ephemeris.",
                 if (facts.birthTimeKnown) "Houses are whole-sign houses counted from your rising sign."
-                else "Your birth time is not recorded, so this reading uses signs only and leaves out houses and the rising sign.",
+                else "Read sign by sign. Add your birth time and the next edition reads your houses and rising sign as well.",
                 if (prose != null) "The writing was composed for you from these placements. It never adds a placement of its own."
                 else "This copy uses Orbitara's own placement library. Your personal writing appears the next time you download online.",
             ),

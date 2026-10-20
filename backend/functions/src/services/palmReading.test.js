@@ -27,3 +27,12 @@ test('palm metrics keep only bounded, observed numbers', () => {
   assert.deepEqual(r.metrics, { life: { clarity: 82, strength: 71, length: 'long' }, heart: { clarity: 12 } });
   assert.deepEqual(normalizePalmReading(reading).metrics, {});
 });
+
+test('book-length palm paragraphs survive normalization without losing breaks or accepting oversized text', () => {
+  const chapter = 'A visible detail. '.repeat(28).trim() + '\n\n' +
+    'An everyday possibility. '.repeat(24).trim() + '\n\n' + 'One practical thought. '.repeat(16).trim();
+  const result = normalizePalmReading({ ...reading, heartLine: chapter });
+  assert.equal(result.heartLine, chapter);
+  assert.equal(result.heartLine.split('\n\n').length, 3);
+  assert.throws(() => normalizePalmReading({ ...reading, heartLine: 'x'.repeat(2201) }));
+});

@@ -141,39 +141,6 @@ fun CalculationMethodologySheet(onDismiss: () -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
-            HorizontalDivider(color = GlassThin, thickness = 0.5.dp)
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "What this app does not claim",
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            CalculationProvenance.LIMITS.forEach { limit ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.Start,
-                ) {
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelTertiary,
-                        modifier = Modifier.width(14.dp),
-                    )
-                    Text(
-                        text = limit,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LabelSecondary,
-                        lineHeight = 21.sp,
-                    )
-                }
-            }
-
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider(color = GlassThin, thickness = 0.5.dp)
             Spacer(modifier = Modifier.height(20.dp))

@@ -467,10 +467,8 @@ object ReportPdfRenderer {
         y += theme.spaceMd
 
         val disclaimer =
-            "This reading is offered for reflection and self-understanding. It is not medical, " +
-                "psychological, legal, or financial advice, and it does not predict certainties about " +
-                "health, employment, relationships, or any other life outcome. Where it describes a " +
-                "tendency, it describes a tendency — what you do with it is yours."
+            "Written for you, from the sky you were born under. Keep it somewhere close, come " +
+                "back to it in a month, and notice how much of it you recognise."
         val dp = theme.paint(theme.sizeSmall, theme.serifItalic, theme.subtle)
         y = drawLines(canvas, wrapText(disclaimer, dp, page.contentWidth), x, y, dp, theme.sizeSmall * 1.5f)
 

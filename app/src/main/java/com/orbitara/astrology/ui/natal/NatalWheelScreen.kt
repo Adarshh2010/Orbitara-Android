@@ -276,7 +276,7 @@ fun NatalWheelScreen(
                 if (chartData != null && birthTimeUnknown) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Your birth time isn't saved, so the rising sign and houses are approximate. Add it in Profile to fix them.",
+                        text = "Add your birth time in Profile and your rising sign and houses settle to the minute.",
                         style = TodayCaption,
                         color = c.inkMuted
                     )

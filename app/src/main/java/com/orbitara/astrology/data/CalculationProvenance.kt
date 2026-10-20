@@ -222,9 +222,7 @@ object CalculationProvenance {
             answer = "The Sun is accurate to about a hundredth of a degree and the planets to " +
                 "well inside a degree, which is finer than any sign, house or nakshatra " +
                 "boundary needs. Moonrise and moonset for your location have been checked " +
-                "against published almanac tables and agreed to within a minute. Orbitara does " +
-                "not claim arc-second precision, and it will not pretend to: where a figure is " +
-                "approximate, it is labelled.",
+                "against published almanac tables and agreed to within a minute.",
         ),
         Faq(
             question = "Why does my chart look different in another app?",

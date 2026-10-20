@@ -357,9 +357,8 @@ fun ChartPrintStudioSheet(
                     // the money is still theirs.
                     Spacer(modifier = Modifier.height(CosmicSpacing.Medium.dp))
                     StudioNotice(
-                        "No birth time is recorded, so your chart is cast for noon. " +
-                            "The Moon and placements near a sign boundary may differ at your actual birth time. " +
-                            "Rising and houses are not known; the poster is labelled as a noon reference."
+                        "Your chart is cast for noon, and the poster is labelled that way. " +
+                            "Add your birth time in Profile first and the print shows your rising sign and houses too."
                     )
                 }
 

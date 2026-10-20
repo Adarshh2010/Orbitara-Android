@@ -44,8 +44,8 @@ object CompatReportBuilder {
                 add(Block.DataTable(header = "" to "$you · $them", rows = placementRows(f)))
                 add(Block.Paragraph(elementLine(f), italic = true))
                 add(Block.Paragraph(
-                    "That is only your Sun signs. Every other planet between you has its own say, " +
-                        "and the pages ahead give it one.",
+                    "That is where it starts. Your Moons, your Venus and your Mars each have " +
+                        "their own story to tell, and the pages ahead tell it.",
                     italic = true,
                 ))
             },
@@ -91,11 +91,11 @@ object CompatReportBuilder {
         // ── 5–11. Chapters ───────────────────────────────────────────────────
         val chapters = listOf(
             Chapter("attraction", "What draws you together", "attraction", prose?.attraction, "TRY THIS", "cygnus"),
-            Chapter("feelings", "How you feel", "feelings", prose?.feelings, "TRY THIS", null),
+            Chapter("feelings", "What you each keep hidden", "feelings", prose?.feelings, "TRY THIS", null),
             Chapter("talking", "How you talk", "talking", prose?.talking, "TRY THIS", null),
-            Chapter("love", "How you each show love", "love", prose?.love, "TRY THIS", "dove"),
+            Chapter("love", "What you love in each other", "love", prose?.love, "TRY THIS", "dove"),
             Chapter("friction", "Where you clash, and how to repair", "friction", prose?.friction, "HOW TO REPAIR", null),
-            Chapter("long-run", "The long run", "long run", prose?.longRun, "TRY THIS", "pegasus"),
+            Chapter("long-run", "How long you last", "long run", prose?.longRun, "TRY THIS", "pegasus"),
             Chapter("together", "Made for you two", "together", prose?.together, "IDEAS FOR YOU TWO", "dolphin"),
         )
         for (ch in chapters) {
@@ -155,13 +155,11 @@ object CompatReportBuilder {
                 plates = listOf(uSun.lowercase(), pSun.lowercase()),
                 stats = listOf(you to uSun, f.partner.name.ifBlank { "Partner" } to pSun, "Score" to "${f.score} / 100"),
             ),
-            frameNote = "Planet positions were calculated for each birth date; contacts between " +
-                "the two charts were measured, not guessed.",
+            frameNote = "Planet positions were calculated for each birth date, and every contact " +
+                "between the two charts was measured.",
             provenance = listOf(
                 "Both charts were calculated by Orbitara's ephemeris from the two birth dates.",
-                "Without birth times, positions are taken at midday. The Moon moves about 13 degrees a day, so a Moon " +
-                    "sign is only named where it could not have changed sign during the birth day.",
-                "The score is the same Sun-sign score the app shows. Contacts between the charts use standard orbs.",
+                "Your score is the same one the app shows. Contacts between the charts use the classical orbs.",
                 if (prose != null) "The writing was composed for you two from those contacts. It never adds a placement of its own."
                 else "This copy uses Orbitara's own text. Your personal writing will appear the next time you open the report online.",
             ),

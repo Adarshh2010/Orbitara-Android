@@ -66,8 +66,8 @@ data class ComparisonFeature(
  *  - Pause: AskViewModel.validateSubmit cooldown, free users only.
  *  - Intimacy: RecommendedQuestions.INTIMACY isPremiumOnly, Explore "Intimacy".
  *  - Chart: ui/natal/ChartAccess opens Sun, Moon, Mercury, Venus and houses 1-4 free.
- *  - Palm reading: free readers see three lines; PalmLineReport locks the mounts and signature.
- *  - Numerology: Explore opens Soul Metrics only for Pro.
+ *  - Palm reading: everyone sees the signature; heart and head chapters are free.
+ *  - Numerology: all three numbers and opening stories are free; Pro opens the rest.
  *  - Tarot: TarotScreen's three-card spread.
  *  - Planet stories: PlanetStoryDialog `story.isPremium`.
  *  - Today in full: HomeScreen's daily reading and career/money guides.
@@ -112,17 +112,17 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
     ),
     ComparisonFeature(
         title = "Palm reading",
-        description = "Scan your hand: heart, head and life lines free; the mounts and your overall palm signature with Pro.",
-        freeTier = "3 lines",
+        description = "Your complete scorecard and two line readings. Pro opens the life line and mounts.",
+        freeTier = "Scorecard + 2 lines",
         proTier = "Full reading",
         isFreeSupported = true
     ),
     ComparisonFeature(
         title = "Numerology",
-        description = "Your life path and the numbers in your birth date.",
-        freeTier = "Locked",
-        proTier = "Included",
-        isFreeSupported = false
+        description = "Life Path, Soul Urge and Destiny, with deeper chapters and how they fit together.",
+        freeTier = "Numbers + openings",
+        proTier = "Every chapter",
+        isFreeSupported = true
     ),
     ComparisonFeature(
         title = "Three-card tarot",

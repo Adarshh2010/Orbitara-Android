@@ -75,7 +75,7 @@ import kotlin.math.sin
 private val FloatingNavClearance: Dp = 132.dp
 
 /** Rose / blush accents, tuned separately for each theme rather than inverted. */
-private data class LovePalette(
+internal data class LovePalette(
     val rose: Color,
     val roseDeep: Color,
     val blush: Color,
@@ -84,7 +84,7 @@ private data class LovePalette(
 )
 
 @Composable
-private fun rememberLovePalette(c: TodayColors): LovePalette = remember(c.isDark) {
+internal fun rememberLovePalette(c: TodayColors): LovePalette = remember(c.isDark) {
     if (c.isDark) {
         LovePalette(
             rose = Color(0xFFF2A3B3),
@@ -152,6 +152,16 @@ internal fun CompatibilityResultPane(
         ) },
     )
 
+    var showStory by androidx.compose.runtime.saveable.rememberSaveable(userName, partnerName, userSign, partnerSign) { mutableStateOf(false) }
+    val story = remember(userName, partnerName, userSign, partnerSign, reading) {
+        com.orbitara.astrology.data.match.MatchStory.build(userName, partnerName, userSign, partnerSign, reading)
+    }
+    if (showStory && story != null) MatchStoryReader(
+        story = story, hasReport = reportsRemaining > 0,
+        onClose = { showStory = false },
+        onReport = { showStory = false; onShowReport() },
+    )
+
     val friendlyLine = remember(userName, partnerName, userSign, partnerSign, reading.overall) {
         friendlyLineFor(reading.overall, userName, partnerName, userSign, partnerSign)
     }
@@ -214,48 +224,27 @@ internal fun CompatibilityResultPane(
         Spacer(Modifier.height(36.dp))
 
         val hasAllowance = reportsRemaining > 0
-        val ctaTitle = if (hasAllowance) "Read our full story" else "Preview our full story"
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .background(love.rose)
-                .iosPressable(hapticType = HapticFeedbackType.Medium) { onShowReport() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!hasAllowance) {
-                    Icon(
-                        imageVector = OrbitaraIcons.Lock,
-                        contentDescription = null,
-                        tint = love.onRose,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(
-                    text = ctaTitle,
-                    style = TextStyle(
-                        fontFamily = OrbitaraSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                    ),
-                    color = love.onRose,
-                )
+        FoldedReportCard(
+            you = story?.you ?: "You",
+            them = story?.them ?: partnerName.trim().ifBlank { "Your person" },
+            cta = if (hasAllowance) "Read our full report" else "Unlock our full report",
+            note = when {
+                reportsTotal > 0 && hasAllowance -> "$reportsUsed of $reportsTotal reports used"
+                reportsTotal > 0 -> "All $reportsTotal reports used"
+                else -> "Read the first pages before you decide"
+            },
+            onUnlock = { haptic.play(HapticFeedbackType.Medium); onShowReport() },
+        )
+
+        if (story != null) {
+            Spacer(Modifier.height(18.dp))
+            ReadMoreRow(minutes = story.minutes) {
+                haptic.play(HapticFeedbackType.Selection)
+                showStory = true
             }
         }
 
-        if (reportsTotal > 0) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (hasAllowance) "$reportsUsed of $reportsTotal reports used" else "All $reportsTotal reports used",
-                style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 12.sp),
-                color = c.inkMuted,
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(22.dp))
 
         com.orbitara.astrology.ui.components.ShareMomentCard(
             title = "Send them your chemistry",
