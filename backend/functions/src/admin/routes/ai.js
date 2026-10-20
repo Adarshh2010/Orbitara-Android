@@ -18,10 +18,34 @@ function register(router, kit) {
     const range = R.rangeOr400(req, res, { defaultRange: '7d' });
     if (!range) return undefined;
     const db = getFirestore();
+    const daysPromise = R.readDaily('ai_daily', range.from, range.to, db).catch((err) => {
+      console.warn('readDaily ai_daily failed:', err.message);
+      return new Map();
+    });
+    const versionsPromise = db.collection('prompt_versions').orderBy('firstSeenAtMs', 'desc').limit(100).get().catch((err) => {
+      console.warn('prompt_versions query failed:', err.message);
+      return { docs: [] };
+    });
+    const failuresPromise = db.collection('ai_calls').where('ok', '==', false).orderBy('atMs', 'desc').limit(25).get()
+      .catch(async (err) => {
+        console.warn('Composite index on ai_calls (ok, atMs) not ready or missing, using fallback:', err.message);
+        try {
+          const snap = await db.collection('ai_calls').orderBy('atMs', 'desc').limit(100).get();
+          return { docs: snap.docs.filter((d) => d.data().ok === false).slice(0, 25) };
+        } catch (e2) {
+          try {
+            const snap = await db.collection('ai_calls').where('ok', '==', false).limit(25).get();
+            return { docs: snap.docs.sort((a, b) => (b.data().atMs || 0) - (a.data().atMs || 0)) };
+          } catch (e3) {
+            return { docs: [] };
+          }
+        }
+      });
+
     const [days, versionsSnap, failuresSnap] = await Promise.all([
-      R.readDaily('ai_daily', range.from, range.to, db),
-      db.collection('prompt_versions').orderBy('firstSeenAtMs', 'desc').limit(100).get(),
-      db.collection('ai_calls').where('ok', '==', false).orderBy('atMs', 'desc').limit(25).get(),
+      daysPromise,
+      versionsPromise,
+      failuresPromise,
     ]);
 
     const t = { requests: 0, failures: 0, latencySumMs: 0, costUsd: 0, tokensIn: 0, tokensOut: 0, fallbacks: 0 };

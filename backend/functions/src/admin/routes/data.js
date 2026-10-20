@@ -96,9 +96,20 @@ function register(router, kit) {
 
   router.post('/data/purge-deleted-users', manage, requireRecentLogin(15), requireReason(), safe(async (req, res) => {
     const db = getFirestore();
-    const due = await db.collection('users')
-      .where('status', '==', 'deleted').where('hardDeleteAfterMs', '<=', Date.now()).limit(200).get();
-    await auditOrFail(req, 'data.purge_deleted_users', { reason: req.reason, target: 'users:deleted', meta: { due: due.docs.length } });
+    let dueDocs = [];
+    try {
+      const snap = await db.collection('users')
+        .where('status', '==', 'deleted').where('hardDeleteAfterMs', '<=', Date.now()).limit(200).get();
+      dueDocs = snap.docs;
+    } catch (_) {
+      try {
+        const snap = await db.collection('users').where('status', '==', 'deleted').limit(200).get();
+        dueDocs = snap.docs.filter((d) => (d.data().hardDeleteAfterMs || 0) <= Date.now());
+      } catch (__) {
+        dueDocs = [];
+      }
+    }
+    await auditOrFail(req, 'data.purge_deleted_users', { reason: req.reason, target: 'users:deleted', meta: { due: dueDocs.length } });
     const { purged, failed } = await accountService.purgeDeletedUsers();
     return res.json({ purged: purged.length, failed: failed.length, purgedUids: purged, failedUids: failed });
   }));

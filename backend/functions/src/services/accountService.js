@@ -158,11 +158,18 @@ async function setBlocked(uid, blocked, { by, reason } = {}) {
 
 /** Erases soft-deleted accounts whose grace period has passed. */
 async function purgeDeletedUsers({ now = Date.now(), limit = 200 } = {}) {
-  const snap = await getFirestore().collection('users')
-    .where('status', '==', 'deleted')
-    .where('hardDeleteAfterMs', '<=', now)
-    .limit(limit)
-    .get();
+  const users = getFirestore().collection('users');
+  // The two-field query needs the (status, hardDeleteAfterMs) index from firestore.indexes.json.
+  // Until it has finished building, read the deleted accounts and filter by grace period here,
+  // so an erasure the admin asked for never fails on an index that is still on its way.
+  let snap;
+  try {
+    snap = await users.where('status', '==', 'deleted').where('hardDeleteAfterMs', '<=', now).limit(limit).get();
+  } catch (err) {
+    console.warn('purgeDeletedUsers: composite index not ready, filtering in memory:', err.message);
+    const all = await users.where('status', '==', 'deleted').limit(limit).get();
+    snap = { docs: all.docs.filter((d) => Number(d.data().hardDeleteAfterMs || 0) <= now) };
+  }
   const purged = [];
   const failed = [];
   for (const doc of snap.docs) {
