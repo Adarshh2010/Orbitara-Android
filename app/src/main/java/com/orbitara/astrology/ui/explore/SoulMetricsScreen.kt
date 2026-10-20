@@ -277,6 +277,16 @@ private fun NumberSection(result: NumberResult, isPro: Boolean) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = chapter?.opening ?: result.meaning, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+        NumberStories.lore(result.number)?.let { fact ->
+            Spacer(Modifier.height(20.dp))
+            TodayHairline()
+            Spacer(Modifier.height(14.dp))
+            Text("Worth knowing", style = OrbitaraEyebrow, color = c.gold)
+            Spacer(Modifier.height(8.dp))
+            Text(fact, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary)
+            Spacer(Modifier.height(14.dp))
+            TodayHairline()
+        }
         if (isPro && chapter != null) {
             Spacer(Modifier.height(22.dp))
             Text("The part that takes practice", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)

@@ -138,29 +138,30 @@ fun HoroscopeCard(
             return@Column
         }
 
-        val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
+        val headline = sentenceCase(reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" })
         Text(
             text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-0.6).sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 49.sp, letterSpacing = (-0.6).sp),
             color = c.ink,
         )
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = reading.text,
-            style = TodayReading,
-            color = c.inkSecondary,
-            maxLines = if (expanded) Int.MAX_VALUE else 4,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
-            Spacer(Modifier.height(16.dp))
-            ReceiptLine(text = reading.why)
+        // Whole paragraphs, never a sentence cut off mid-way: the first is the morning read,
+        // the rest open with the full day.
+        val paragraphs = remember(reading.text) { readingParagraphs(reading.text) }
+        paragraphs.forEachIndexed { i, para ->
+            if (i == 0 || expanded) {
+                if (i > 0) Spacer(Modifier.height(14.dp))
+                Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
+            }
         }
+
+        // Worked out on the phone, so it is true whichever reading is showing.
+        Spacer(Modifier.height(22.dp))
+        SkyTodayBlock(signName = signName, dateKey = dateLabel)
 
         // Lean into / Let go of: the two short lists people actually screenshot. Always
         // visible, set as two columns of plain type with a hairline between them.
-        if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
+        if (reading.embrace.isNotEmpty() || reading.release.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
             TodayHairline()
             Spacer(Modifier.height(22.dp))
@@ -301,6 +302,13 @@ private fun ReadingDetails(
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(22.dp))
         TodayHairline()
+
+        if (reading.why.isNotBlank()) {
+            Spacer(Modifier.height(20.dp))
+            TodayEyebrow("Why today reads this way")
+            Spacer(Modifier.height(8.dp))
+            ReceiptLine(text = reading.why)
+        }
 
         // The reading's own suggestion, then today's small practice for this reader. Each can be
         // marked done, which writes it to the journal.
@@ -609,4 +617,95 @@ private fun TodayAtAGlance(
             }
         }
     }
+}
+
+/**
+ * The real sky behind the reading, worked out on the phone: where the Moon is, which of the
+ * reader's houses that is, the minute it moves on, and any personal planet moving backwards.
+ */
+@Composable
+private fun SkyTodayBlock(signName: String, dateKey: String) {
+    val c = rememberTodayColors()
+    val moon = remember(signName, dateKey) { com.orbitara.astrology.data.SkyToday.moon(readerSign = signName) }
+    val retro = remember(dateKey) { com.orbitara.astrology.data.SkyToday.retrogrades() }
+    if (moon == null && retro.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        TodayEyebrow("The sky today", color = c.inkMuted)
+        Spacer(Modifier.height(10.dp))
+        if (moon != null) {
+            Text(
+                "Moon in ${moon.sign}" + (moon.house?.let { " · your ${ordinal(it)} house" } ?: ""),
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 25.sp),
+                color = c.ink,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                listOfNotNull(
+                    moon.houseWords?.replaceFirstChar(Char::uppercase)?.let { "$it." },
+                    "In ${moon.sign} ${com.orbitara.astrology.data.SkyToday.untilPhrase(moon.leaves)}, then ${moon.nextSign}.",
+                ).joinToString(" "),
+                style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = c.inkSecondary,
+            )
+        }
+        retro.forEach { (planet, sign) ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "$planet is retrograde in $sign",
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 23.sp),
+                color = c.ink,
+            )
+            Text(
+                RETRO_WORDS[planet].orEmpty(),
+                style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = c.inkSecondary,
+            )
+        }
+    }
+}
+
+private val RETRO_WORDS = mapOf(
+    "Mercury" to "Double-check plans and messages; old conversations come back round.",
+    "Venus" to "Old feelings and old flames resurface; a slow time for new spending.",
+    "Mars" to "Pushing harder gets less done; finish what is already started.",
+)
+
+private fun ordinal(n: Int): String = when {
+    n % 100 in 11..13 -> "${n}th"
+    n % 10 == 1 -> "${n}st"
+    n % 10 == 2 -> "${n}nd"
+    n % 10 == 3 -> "${n}rd"
+    else -> "${n}th"
+}
+
+/** Readings arrive as two paragraphs; an older single block is split at the sentence nearest its middle. */
+internal fun readingParagraphs(text: String): List<String> {
+    val parts = text.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.size > 1) return parts
+    val sentences = Regex("(?<=[.!?])\\s+(?=[A-Z])").split(text.trim()).filter { it.isNotBlank() }
+    if (sentences.size < 4) return listOf(text.trim())
+    val half = (sentences.size + 1) / 2
+    return listOf(sentences.take(half).joinToString(" "), sentences.drop(half).joinToString(" "))
+}
+
+private val KEEP_CAPS = setOf(
+    "I", "Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto",
+    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn",
+    "Aquarius", "Pisces", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+)
+
+/** "Focus On Close Bonds" to "Focus on close bonds": headlines read like a person wrote them. */
+internal fun sentenceCase(title: String): String {
+    val words = title.trim().split(" ")
+    if (words.size < 3) return title.trim()
+    val longer = words.filter { w -> w.firstOrNull()?.isLetter() == true && w.count(Char::isLetter) > 3 }
+    if (longer.isEmpty() || !longer.all { it.first().isUpperCase() }) return title.trim()
+    return words.mapIndexed { i, w ->
+        val bare = w.filter(Char::isLetter)
+        when {
+            i == 0 -> w
+            bare in KEEP_CAPS || (bare.length >= 2 && bare.all(Char::isUpperCase)) -> w
+            else -> w.lowercase()
+        }
+    }.joinToString(" ")
 }

@@ -151,8 +151,8 @@ internal fun PalmLineReport(
             if (com.orbitara.astrology.data.PalmReadingAccess.canRead(area.id, isPro)) PalmAreaText(area, texts[selected], result.metrics[area.id])
             else PalmLockedArea(area, onUnlock)
         }
-        Text(if (result.traces.isNotEmpty()) "Traced from your photo and read in the classical palmistry tradition."
-            else "Read from your photo in the classical palmistry tradition.",
+        Text(if (result.traces.isNotEmpty()) "Traced from your photo and read in the tradition of Cheiro, the palmist who read the hands of Mark Twain and Oscar Wilde."
+            else "Read from your photo in the tradition of Cheiro, the palmist who read the hands of Mark Twain and Oscar Wilde.",
             style = TodayCaption, color = c.inkSecondary)
         TodayHairline()
         OrbitaraLockup(iconSize = 14.dp, textColor = c.inkMuted, markColor = c.gold)
@@ -180,8 +180,28 @@ private fun PalmAreaText(area: PalmArea, text: String, metric: PalmMetric?) {
             Text(paragraph.trim(), style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink,
                 modifier = Modifier.padding(top = 8.dp))
         }
+        PALM_LORE[area.id]?.let { fact ->
+            Spacer(Modifier.height(12.dp))
+            TodayHairline()
+            Spacer(Modifier.height(10.dp))
+            Text("WORTH KNOWING", style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.4.sp), color = c.gold)
+            Text(fact, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 24.sp), color = c.inkSecondary)
+        }
     }
 }
+
+/** One true thing about each part of the hand, from the history of palmistry. */
+private val PALM_LORE = mapOf(
+    "heart" to "The creases in your palm formed before you were born, around the third month in the womb. " +
+        "Palmists read the heart line from the edge under your little finger, travelling towards the index finger.",
+    "head" to "In most hands the head line begins joined to the life line. Classical palmists read the point " +
+        "where the two part as the moment you started trusting your own judgement.",
+    "life" to "The life line curves around the mount of Venus, the fleshy pad at the base of your thumb. " +
+        "Traditional palmists read it for vitality, appetite for life and the big changes of direction.",
+    "mounts" to "The seven mounts are named after the seven planets the ancients could see: Venus at the thumb, " +
+        "Jupiter under the index finger, Saturn under the middle, the Sun under the ring finger, Mercury under the " +
+        "little finger, the Moon on the outer edge, and Mars across the centre.",
+)
 
 /** The photo, untouched, with each traced line drawing itself on in turn. */
 @Composable

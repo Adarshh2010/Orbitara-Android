@@ -130,15 +130,44 @@ function concreteFallbackHeadline({ sign, dateId, planets } = {}) {
 }
 
 /** The headline if it is concrete, otherwise the transit-built fallback. */
+/** Words that keep their capital in a sentence-case headline. */
+const KEEP_CAPS = new Set([
+  'I', 'Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
+  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn',
+  'Aquarius', 'Pisces', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December',
+]);
+
+/**
+ * "Focus On Close Bonds" reads like a template; "Focus on close bonds" reads like a person.
+ * Only a headline whose every longer word is capitalised is changed; names, planets, signs,
+ * days and all-caps abbreviations (PM) keep their capitals.
+ */
+function sentenceCase(title) {
+  const words = title.split(' ');
+  if (words.length < 3) return title;
+  const longer = words.filter((w) => /^[A-Za-z]/.test(w) && w.replace(/[^A-Za-z]/g, '').length > 3);
+  if (longer.length === 0 || !longer.every((w) => /^[A-Z]/.test(w))) return title;
+  return words.map((w, i) => {
+    if (i === 0) return w;
+    const bare = w.replace(/[^A-Za-z]/g, '');
+    if (KEEP_CAPS.has(bare) || /^[A-Z]{2,}$/.test(bare)) return w;
+    return w.toLowerCase();
+  }).join(' ');
+}
+
 function ensureConcreteHeadline(title, ctx) {
   const t = typeof title === 'string' ? title.trim().replace(/[.!]+$/, '') : '';
-  return isVagueHeadline(t) ? concreteFallbackHeadline(ctx) : t;
+  return isVagueHeadline(t) ? concreteFallbackHeadline(ctx) : sentenceCase(t);
 }
 
 /** Prompt text shared by every generator that writes a headline. */
 const HEADLINE_RULE =
   'At most 8 plain words naming one concrete life situation and when it happens, e.g. ' +
   '"Say the hard thing before Thursday" or "A money talk goes your way after 3 PM". ' +
+  'Sentence case, like a line a friend would text you: capital on the first word and on names ' +
+  'only, never Title Case, never starting with "Focus on" or "Embrace". ' +
   'No "&", no stacked abstract nouns, and never: serene, luminous, cosmic, alignment, harmony, ' +
   'radiant, ethereal, energy, abundance, journey, celestial, inner peace.';
 
@@ -150,4 +179,5 @@ module.exports = {
   isVagueHeadline,
   concreteFallbackHeadline,
   ensureConcreteHeadline,
+  sentenceCase,
 };

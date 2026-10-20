@@ -30,22 +30,40 @@ object NumberStories {
         val first = name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
         val address = if (first.isBlank()) "Look" else "$first, look"
         val shared = if (path == soul && soul == destiny)
-            "The same number runs through all three chapters. What you reach for, what you want privately, and what you bring to others keep returning to the same theme: ${a.wish}. You may feel most settled when your choices leave room for it."
+            "The same number runs through all three chapters. What you reach for, what you want privately, and what you bring to others keep returning to the same theme: ${a.wish}. You feel most settled when your choices leave room for it."
         else if (path == soul)
             "Your Life Path and Soul Urge meet at $path. The direction you keep exploring also speaks to a private wish for ${b.wish}. Your Destiny number, $destiny, adds another way to express it: ${c.title.lowercase()}."
         else if (soul == destiny)
             "Your Soul Urge and Destiny meet at $soul. The wish for ${b.wish} sits close to what you bring to other people. Your Life Path, $path, adds a different chapter: ${a.title.lowercase()}. You can make room for both."
         else if (path == destiny)
-            "Your Life Path and Destiny meet at $path, while your Soul Urge, $soul, asks for ${b.wish}. You may be good at the part other people see and still need something different when you get home. Neither side has to disappear."
+            "Your Life Path and Destiny meet at $path, while your Soul Urge, $soul, asks for ${b.wish}. You can be brilliant at the part other people see and still need something different when you get home. Neither side has to disappear."
         else
             "Your Life Path, $path, opens with ${a.title.lowercase()}. Your Soul Urge, $soul, asks for ${b.wish}. And your Destiny, $destiny, brings ${c.title.lowercase()} into the way you contribute. Notice which of those gets the most space in your week, and which keeps waiting."
         return "$address at the three numbers side by side. $shared"
     }
 
+    /** One true thing about each number, from the history of numbers rather than from numerology. */
+    fun lore(number: Int): String? = LORE[number]
+
+    private val LORE = mapOf(
+        1 to "The followers of Pythagoras did not count one as a number at all. They called it the monad: not a number but the source that every other number grows from.",
+        2 to "To the Pythagoreans, two was the dyad, the first number that makes a 'between' possible. With two there is suddenly a gap, a choice and a relationship.",
+        3 to "Aristotle pointed out that three is the first number with a beginning, a middle and an end. It is why stories, jokes and wishes so often come in threes.",
+        4 to "The Pythagoreans swore their oaths on the tetractys, a triangle of ten dots in rows of one, two, three and four. Four completed it, which is why it came to stand for foundations.",
+        5 to "In the old Pythagorean scheme, five joins two, the first even number, with three, the first odd one, so it was called the marriage number. Their secret sign of recognition was a five-pointed star.",
+        6 to "Six is the first perfect number: its divisors 1, 2 and 3 add up to exactly 6. Euclid wrote about perfect numbers more than two thousand years ago, and only a few dozen have ever been found.",
+        7 to "The Pythagoreans called seven the virgin number: among the first ten, it is neither made by multiplying smaller numbers nor makes any. The ancients counted seven moving lights in the sky, which is where the seven-day week comes from.",
+        8 to "Eight is the octave. Climb eight notes up a musical scale and you arrive back at the note you started on, one level higher. Numerologists read eight the same way: effort that comes back around, bigger.",
+        9 to "Multiply any whole number by nine, add up the digits of the answer, and keep going until one digit is left: it is always nine. 9 × 7 = 63, and 6 + 3 = 9.",
+        11 to "Eleven is the first master number, left as it is rather than reduced to two. It sits just past the ten numbers you count on your fingers, which is why it is read as insight from just outside the ordinary.",
+        22 to "Twenty-two is the master builder. The Hebrew alphabet, which early number mystics worked from, has exactly twenty-two letters, and a tarot deck has twenty-two cards in its Major Arcana.",
+        33 to "Thirty-three is the rarest of the master numbers. Fittingly, the human spine is built from thirty-three vertebrae, counting the ones that fuse: the number that keeps a person upright.",
+    )
+
     private data class Depth(val soul: String, val soulPractice: String, val gift: String, val giftPractice: String)
     private val depth = mapOf(
         1 to Depth(
-            "You may find it easier to say what you do not want than to name the thing you would choose. Freedom needs a direction sometimes. Start with the choice that feels like yours, even if nobody else would have picked it.",
+            "It is often easier for you to say what you do not want than to name the thing you would choose. Freedom needs a direction sometimes. Start with the choice that feels like yours, even if nobody else would have picked it.",
             "Name a decision you can make for yourself this week.",
             "Going first can become a role you feel trapped in. Letting somebody else lead gives you a chance to learn, and it gives them a chance to surprise you. Initiative is still yours when you choose to use it.",
             "Ask someone how they would approach a task before you offer your own plan."
@@ -53,7 +71,7 @@ object NumberStories {
         2 to Depth(
             "You cannot always tell how close you are by how quickly someone replies. When you need reassurance, asking plainly can be kinder than quietly gathering clues. Give the other person a chance to meet a need they can actually hear.",
             "Turn one hint into a clear, gentle request.",
-            "You may see both sides so clearly that choosing feels unfair. But understanding everybody does not mean agreeing with everybody. A useful contribution can be thoughtful and definite at the same time.",
+            "You see both sides so clearly that choosing feels unfair. But understanding everybody does not mean agreeing with everybody. A useful contribution can be thoughtful and definite at the same time.",
             "Offer your own recommendation after you have heard the other views."
         ),
         3 to Depth(
@@ -83,7 +101,7 @@ object NumberStories {
         7 to Depth(
             "Quiet and closeness can live in the same relationship, but another person may need to know what your silence means. A few clear words can keep time alone from feeling like a closed door.",
             "Tell someone when you need quiet and when you would like to reconnect.",
-            "There is a point when more research stops improving a decision. You may already have enough to try a small step. Let the result give you information that thinking alone cannot provide.",
+            "There is a point when more research stops improving a decision. You already have enough to try a small step. Let the result give you information that thinking alone cannot provide.",
             "Choose one low-stakes question you can answer by trying."
         ),
         8 to Depth(
@@ -105,7 +123,7 @@ object NumberStories {
             "Check one impression with a kind, direct question."
         ),
         22 to Depth(
-            "You may be waiting for a project large enough to deserve your effort. Look closer. Something modest can matter deeply to the people who use it. Lasting work often begins with one person whose day becomes easier.",
+            "Part of you is waiting for a project large enough to deserve your effort. Look closer. Something modest can matter deeply to the people who use it. Lasting work often begins with one person whose day becomes easier.",
             "Ask who your idea could help first, and what they actually need.",
             "You can see many steps ahead, but a team needs the next few clearly. Let other people understand the work well enough to improve it. A plan becomes stronger when it can survive someone asking why.",
             "Show someone the next three steps and invite their questions."
@@ -122,7 +140,7 @@ object NumberStories {
         1 to Profile(
             "The first step",
             "room to choose",
-            "Everyone is still talking about it. You have already opened the door. In the story of One, life keeps returning to that small moment before anything begins: someone has to go first. You may be brave in public and full of questions afterwards. Both can be true. Starting does not mean you never feel afraid.",
+            "Everyone is still talking about it. You have already opened the door. In the story of One, life keeps returning to that small moment before anything begins: someone has to go first. You can be brave in public and full of questions afterwards. Both can be true. Starting does not mean you never feel afraid.",
             "Imagine a whole afternoon with nobody deciding what you should do. No advice to follow. No quiet expectation to meet. Just a choice that belongs to you. That is the wish at the heart of One. You can love people deeply and still need a corner of life where you do not have to ask permission.",
             "There is a moment in a stuck conversation when someone finally says, “What if we try this?” One gives that moment a voice. Your gift is turning a vague idea into a first move. People may notice the confidence before they notice the work it took to speak. You do not have to explain all of it to begin.",
             "The difficult part arrives when doing things your way becomes doing everything alone. Someone offering help may be trying to stand beside you, not take over. Try leaving one small piece of the plan in another pair of hands. Notice whether sharing the work actually takes anything away from you.",
@@ -133,7 +151,7 @@ object NumberStories {
             "closeness without guessing",
             "You notice the pause before someone says they are fine. The chair left slightly outside the circle. The joke that did not land quite right. Two begins in those small spaces between people. Its story is about learning how to bring people closer without becoming responsible for every feeling in the room.",
             "A message that says “made it home?” can mean more than a grand speech. The wish inside Two is to be remembered in the ordinary hours. You want a closeness that does not have to be tested every day. Someone who notices when you go quiet, and gives you time to find the words.",
-            "Two is good at hearing the sentence underneath the sentence. In a disagreement, you may be the person who finds what both sides were trying to say. That is a useful gift at a kitchen table, in a meeting, or between old friends. It works best when your own voice gets a seat at the table too.",
+            "Two is good at hearing the sentence underneath the sentence. In a disagreement, you are usually the one who finds what both sides were trying to say. That is a useful gift at a kitchen table, in a meeting, or between old friends. It works best when your own voice gets a seat at the table too.",
             "Keeping the peace can become a habit of saying yes before you have checked how you feel. The moment to watch is the little ache after agreeing. It may be asking for a smaller promise, a clearer limit, or the chance to say what you wanted in the first place.",
             "Say one preference out loud today, while it is still small and easy to say."
         ),
@@ -168,17 +186,17 @@ object NumberStories {
             "A place to come home to",
             "care that comes back to you",
             "Someone arrives hungry, and you start looking for food. Someone sounds worn out, and you make space. Six tells a story of care that becomes visible in everyday life. Your path asks how to make a place feel welcoming, and how to remain a person inside that place rather than becoming the one who keeps everything running.",
-            "You might imagine a table where everyone can sit down and stop pretending. That is the private wish inside Six: somewhere love can feel ordinary and safe. Yet being needed is not quite the same as being held. Part of you may be waiting for someone to notice what would make your own evening easier.",
-            "Six sees what could make a situation kinder or more comfortable. You may bring patience to teaching, care to making things, or attention to the details that help people settle. The gift is making concern practical. You do not just hope someone will be all right; you think about what might help.",
+            "You might imagine a table where everyone can sit down and stop pretending. That is the private wish inside Six: somewhere love can feel ordinary and safe. Yet being needed is not quite the same as being held. Part of you is waiting for someone to notice what would make your own evening easier.",
+            "Six sees what could make a situation kinder or more comfortable. You bring patience to teaching, care to making things, or attention to the details that help people settle. The gift is making concern practical. You do not just hope someone will be all right; you think about what might help.",
             "Care gets heavy when it becomes a job you never agreed to finish alone. Watch for the urge to solve a problem before anyone has asked. Sometimes love is making dinner. Sometimes it is letting another adult learn to make their own. You can stay close without carrying every task.",
             "Ask for one specific thing that would help you, without apologising for needing it."
         ),
         7 to Profile(
             "The question underneath",
             "time to understand",
-            "The conversation has moved on, but one detail stays with you. Seven follows it. Why did that happen? Does that answer really make sense? Your path gives thought room to deepen. You may enjoy people and still need quiet afterwards, the way a page needs a margin before you can see what is written on it.",
+            "The conversation has moved on, but one detail stays with you. Seven follows it. Why did that happen? Does that answer really make sense? Your path gives thought room to deepen. You can enjoy people and still need quiet afterwards, the way a page needs a margin before you can see what is written on it.",
             "A free evening. Your phone out of reach. Enough time to follow a thought without having to turn it into a useful answer. Seven wants that kind of quiet. Beneath it is a wish to be understood without explaining every part of yourself at once. Closeness feels different when silence is allowed to belong in it.",
-            "Seven is willing to look again. Where others accept the first explanation, you may notice the loose thread. Your gift can show up in research, careful listening, solving a stubborn problem, or asking the question everyone else has stepped around. You help by making things clearer, even when the answer takes a little longer.",
+            "Seven is willing to look again. Where others accept the first explanation, you notice the loose thread. Your gift can show up in research, careful listening, solving a stubborn problem, or asking the question everyone else has stepped around. You help by making things clearer, even when the answer takes a little longer.",
             "Thinking can become a place to hide when a feeling has no tidy answer. Not every conversation needs a conclusion before it begins. Try letting someone hear the unfinished version: what you suspect, what you cannot name yet, what you are still working out. You can be understood while you are uncertain.",
             "Tell someone one real thing before you have polished the explanation."
         ),
@@ -187,16 +205,16 @@ object NumberStories {
             "a say in your own future",
             "You look at an idea and start wondering how it could work in real life. Eight brings the story to choices, resources, and responsibility. Its path asks what you want to do with the influence you gain. Success feels more personal when you can name what it gives you: time, independence, a useful project, a chance to help.",
             "Imagine being able to say no without worrying that everything will fall apart. Eight often wants the freedom that comes from having enough room to choose. The private wish may look like ambition from outside. Inside, it can be much simpler: I want to stand on my own feet, and have something left to give.",
-            "Eight can see where effort needs to go. You may be good at making a difficult decision, organising people around a goal, or noticing which part of a plan will need more support. Your gift is turning intention into something that can last beyond the first burst of enthusiasm. Clear priorities make that gift easier to use.",
+            "Eight can see where effort needs to go. You are good at making a difficult decision, organising people around a goal, or noticing which part of a plan will need more support. Your gift is turning intention into something that can last beyond the first burst of enthusiasm. Clear priorities make that gift easier to use.",
             "It is easy to start measuring a whole day by what it produced. Then rest feels like falling behind, and praise becomes hard to believe unless it comes with a result. Leave a little space for the parts of life that do not report back in numbers. They still belong to you.",
             "Write down what you want your hard work to make room for. Protect a little of it today."
         ),
         9 to Profile(
             "What you leave behind",
             "a life that means something",
-            "The thing that stays with you may be the person everyone else hurried past. Nine notices the wider story. Your path asks how to care about a world that you cannot hold all at once. There is generosity here, but also the quieter work of choosing where your attention can do something real.",
+            "The thing that stays with you is the person everyone else hurried past. Nine notices the wider story. Your path asks how to care about a world that you cannot hold all at once. There is generosity here, but also the quieter work of choosing where your attention can do something real.",
             "You want to feel that your time has touched something beyond your own to-do list. Nine can long for a cause, a creative work, or a simple way of leaving a place better than it was. The scale matters less than the feeling: this meant something to me, and it reached someone else.",
-            "Nine can connect a personal experience to something other people recognise. You may help by telling a story, bringing different people together, or seeing dignity where others only see a problem. Your gift is perspective with feeling in it. It can make a person feel included without asking them to become like everybody else.",
+            "Nine can connect a personal experience to something other people recognise. You help by telling a story, bringing different people together, or seeing dignity where others only see a problem. Your gift is perspective with feeling in it. It can make a person feel included without asking them to become like everybody else.",
             "Sometimes you keep holding on because letting go feels like admitting you did not care enough. A finished chapter can still have mattered. You can thank an old hope for what it taught you without giving it the rest of your life. Making room is a kind of care too.",
             "Finish one small obligation that has been following you around. Let finished be enough."
         ),
@@ -204,7 +222,7 @@ object NumberStories {
             "The feeling before the words",
             "meaning you can live with",
             "You sense there is more to a moment before you can say what it is. Eleven gives that sensitivity a place in the story, alongside the patience of Two. The path is learning when to listen to a feeling and when to give it time. You do not have to turn every strong impression into an immediate decision.",
-            "You may want a life that feels right from the inside, even when it looks ordinary from the street. Eleven’s wish is for meaning you can recognise in the way you spend a day. A good conversation. Work you believe in. A little quiet. Something that helps what you feel become something you can actually live.",
+            "You want a life that feels right from the inside, even when it looks ordinary from the street. Eleven’s wish is for meaning you can recognise in the way you spend a day. A good conversation. Work you believe in. A little quiet. Something that helps what you feel become something you can actually live.",
             "Eleven can put words around something another person has felt but never managed to explain. Your gift may show up through art, teaching, listening, or one sentence that makes someone stop and breathe. It becomes useful through practice. An impression needs a form before someone else can hold it.",
             "Noticing a great deal can make everything feel equally urgent. You are allowed to leave some thoughts unanswered until morning. Small, ordinary habits can give a sensitive mind somewhere to rest. Having an idea is one moment; deciding what to do with it is another.",
             "Write down one strong impression, then return to it after a quiet break."
@@ -214,16 +232,16 @@ object NumberStories {
             "something lasting and useful",
             "You can picture the finished thing before the first piece is in place. Twenty-two pairs a large idea with the patience of Four. Its story lives between the sketch and the workbench: what would it take to make this useful? The path becomes easier when the next step is small enough to do on an ordinary day.",
             "You want to make something that will still matter after the excitement settles. A place, a project, a way of helping that does not depend on you being there every minute. Twenty-two wants a dream with a doorstep: something another person can enter. It is a tender wish, even when it comes dressed as a practical plan.",
-            "Twenty-two looks for a way to make good intentions work at scale. You may see how tasks, people, and ideas could support one another. Your gift is giving a large ambition a usable shape. It grows when you explain the plan clearly enough that someone else can add to it, instead of waiting for you to do every part.",
-            "A big vision can make a small beginning feel embarrassing. You may wait for enough time, enough help, or a version of yourself who feels more ready. Start with the part that can be useful now. A modest first attempt gives the bigger idea somewhere to stand.",
+            "Twenty-two looks for a way to make good intentions work at scale. You see how tasks, people, and ideas could support one another. Your gift is giving a large ambition a usable shape. It grows when you explain the plan clearly enough that someone else can add to it, instead of waiting for you to do every part.",
+            "A big vision can make a small beginning feel embarrassing. It is tempting to wait for enough time, enough help, or a version of yourself who feels more ready. Start with the part that can be useful now. A modest first attempt gives the bigger idea somewhere to stand.",
             "Make the smallest useful version of one idea. Let someone try it before you expand it."
         ),
         33 to Profile(
             "What care can teach",
             "a kinder way to be together",
             "You explain something again, a little differently, because you can see the other person is nearly there. Thirty-three brings the care of Six into teaching and encouragement. Its story asks how to help someone grow without making their progress a test of your worth. The best lesson may be the patience you show while they are learning.",
-            "You may wish for a world where people do not have to earn tenderness by getting everything right. Thirty-three holds that hope close. It can begin at home, in a friendship, or in the way you speak to someone who made a mistake. The more private question is whether you can offer yourself the same welcome.",
-            "Thirty-three can make a difficult lesson feel human. You may find the example, the kind word, or the practical support that lets someone try again. Your gift is not having all the answers. It is helping another person feel able to look for their own, and knowing when to step back so they can.",
+            "You wish for a world where people do not have to earn tenderness by getting everything right. Thirty-three holds that hope close. It can begin at home, in a friendship, or in the way you speak to someone who made a mistake. The more private question is whether you can offer yourself the same welcome.",
+            "Thirty-three can make a difficult lesson feel human. You find the example, the kind word, or the practical support that lets someone try again. Your gift is not having all the answers. It is helping another person feel able to look for their own, and knowing when to step back so they can.",
             "Being the understanding one can leave little room for your own bad days. You do not have to turn every struggle into a lesson for someone else. Sometimes you need a friend, a meal, and an evening with nothing to fix. Receiving care belongs in this story as much as giving it.",
             "Let someone do a small kindness for you. Resist the urge to repay it immediately."
         )

@@ -366,7 +366,7 @@ fun HomeScreen(
                             onShare = {
                                 reading?.let { r ->
                                     shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                        title = r.headline.ifBlank { "${readSign.name} today" }, body = r.text,
+                                        title = com.orbitara.astrology.ui.home.today.sentenceCase(r.headline.ifBlank { "${readSign.name} today" }), body = r.text,
                                         name = userProfile.name.substringBefore(' '),
                                         provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
                                         sign = readSign.name,
@@ -382,7 +382,7 @@ fun HomeScreen(
                             action = "Make my story card",
                             onClick = {
                                 shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                    title = r.headline.ifBlank { "${readSign.name} today" }, body = r.text,
+                                    title = com.orbitara.astrology.ui.home.today.sentenceCase(r.headline.ifBlank { "${readSign.name} today" }), body = r.text,
                                     name = userProfile.name.substringBefore(' '),
                                     provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
                                     sign = readSign.name,

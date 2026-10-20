@@ -101,7 +101,12 @@ object PreGeneratedContent {
         sign: String,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        // An offline fallback is editorial reflection, never a fabricated transit forecast.
+        // First choice: a real reading from where the Moon actually is, worked out on the phone.
+        val atMs = if (date == java.time.LocalDate.now()) System.currentTimeMillis()
+            else date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        MoonDayReadings.reading(sign, atMs)?.let { return it }
+
+        // Without a sign, a question to carry through the day; never a made-up forecast.
         val prompts = listOf(
             "Who would you like to make time for today?",
             "What deserves your attention, and what can wait?",
@@ -113,9 +118,9 @@ object PreGeneratedContent {
         )
         val prompt = prompts[(date.dayOfYear - 1) % prompts.size]
         return CosmicOracleManager.DailyHoroscopeResult(
-            headline = "A moment to reflect",
-            text = "Your live reading is unavailable. In the meantime: $prompt",
-            why = "An editorial reflection, not a reading of today's planets.",
+            headline = "A question for today",
+            text = prompt,
+            why = "",
             todo = "Take a moment to write down your answer.",
             mood = "",
             loveScore = 0f, mindScore = 0f, careerScore = 0f,

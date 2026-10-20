@@ -78,7 +78,7 @@ class DailyHoroscopeRepositoryParsingTest {
     }
 
     @Test
-    fun `offline reflections never fabricate planetary readings or scores`() {
+    fun `offline readings come from the real Moon and never invent scores`() {
         val signs = listOf(
             "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
             "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"
@@ -98,7 +98,8 @@ class DailyHoroscopeRepositoryParsingTest {
             assertTrue(readingToday.categoryScores.isEmpty())
             assertTrue(readingToday.bestTime.isBlank())
             assertEquals(0, readingToday.luckyNumber)
-            assertTrue(readingToday.text.contains("live reading is unavailable"))
+            assertTrue("Offline reading names the real Moon for $sign", readingToday.why.startsWith("The Moon is in"))
+            assertTrue("Offline reading has two paragraphs for $sign", readingToday.text.contains("\n\n"))
             assertTrue("Embrace must not be empty for $sign", readingToday.embrace.isNotEmpty())
             assertTrue("Release must not be empty for $sign", readingToday.release.isNotEmpty())
 
@@ -106,11 +107,10 @@ class DailyHoroscopeRepositoryParsingTest {
             assertTrue(!DailyHoroscopeRepository.isCorruptedOrPromptLeak(readingToday.text))
             assertTrue(!DailyHoroscopeRepository.isCorruptedOrPromptLeak(readingToday.headline))
 
-            // Verify readings vary across days (not identical static text)
-            assertTrue(
-                "Reading text should differ between consecutive days for $sign",
-                readingToday.text != readingTomorrow.text
-            )
+            // The Moon changes sign every two to three days, so five days always show more than one reading.
+            val week = (0L..4L).map { PreGeneratedContent.dailyHoroscopeForSign(sign, today.plusDays(it)).text }.toSet()
+            assertTrue("Reading text should change with the Moon for $sign", week.size >= 2)
+            assertTrue(readingTomorrow.text.isNotBlank())
 
             // Verify Pisces specifically does not have the old fixed fallback text
             if (sign == "Pisces") {

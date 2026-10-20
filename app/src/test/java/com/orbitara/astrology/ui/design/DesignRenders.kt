@@ -71,14 +71,17 @@ class DesignRenders {
     }
 
     private val reading = CosmicOracleManager.DailyHoroscopeResult(
-        text = "Today feels thoughtful with the Moon in Virgo highlighting your personal relationships. " +
-            "It's a good day to address any lingering communication with a partner or close friend. " +
-            "At work, you may find yourself needing to clarify a misunderstanding.",
+        text = "You have drafted the same message three times. Send the first version; it was the honest one. " +
+            "The Moon is in Virgo, your 7th house, which puts partners and the people closest to you at the " +
+            "centre of the day. At work, a colleague wants a straight answer more than a perfect one.\n\n" +
+            "Someone you love notices the small things today: the reply that took hours, the plan you quietly " +
+            "changed. Tell them what is going on before they guess. Go easy after 8 PM, when tiredness makes a " +
+            "small comment sound bigger than it is. Kind and clear beats clever.",
         loveScore = 0.8f, mindScore = 0.7f, careerScore = 0.6f,
         why = "The Moon in Virgo lights up close relationships.",
         todo = "Call one friend you have not spoken to in a while.",
         mood = "Focused", luckyColor = "Blue", luckyNumber = 6,
-        headline = "Focus on Close Bonds",
+        headline = "Send the message you wrote first",
         embrace = listOf("Listen to a friend", "Offer help", "Be patient"),
         release = listOf("Impulsive spending", "Overthinking small issues", "Ignoring advice"),
     )
