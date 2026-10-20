@@ -532,16 +532,6 @@ private fun SavedBody(
         PlacementRow(c, "Moon", moon)
     }
     TodayHairline()
-    Spacer(Modifier.height(8.dp))
-    Text(
-        text = if (moon == null) {
-            "Western signs from their birthday. Their Moon changed sign that day, so we leave it out."
-        } else {
-            "Western signs from their birthday."
-        },
-        style = TodayCaption,
-        color = c.inkMuted,
-    )
 
     if (sun != null && userSun != null) {
         Spacer(Modifier.height(36.dp))
