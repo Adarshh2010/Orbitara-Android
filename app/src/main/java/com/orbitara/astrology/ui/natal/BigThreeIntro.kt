@@ -71,6 +71,8 @@ fun BigThreeIntro(
     startAt: SignReadings.Point = SignReadings.Point.SUN,
     doneLabel: String = "See your whole chart",
     onWallpaper: (() -> Unit)? = null,
+    /** On the last page, a quiet way into the longer read about the same three signs. */
+    onReadMore: (() -> Unit)? = null,
 ) {
     val pages = remember(sun, moon, rising) {
         listOf(SignReadings.Point.SUN to sun, SignReadings.Point.MOON to moon, SignReadings.Point.RISING to rising)
@@ -131,6 +133,15 @@ fun BigThreeIntro(
                 if (last && onWallpaper != null) {
                     Spacer(Modifier.height(10.dp))
                     TodaySecondaryPill("Make it my wallpaper", onClick = onWallpaper, modifier = Modifier.fillMaxWidth())
+                }
+                if (last && onReadMore != null) {
+                    Text(
+                        "Read more about you",
+                        style = TodayCaption.copy(fontSize = 14.sp),
+                        color = c.gold,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
+                            .pressable(onClick = onReadMore).padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
                 }
             }
         }

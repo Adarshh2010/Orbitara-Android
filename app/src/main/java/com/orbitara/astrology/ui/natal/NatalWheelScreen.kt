@@ -435,6 +435,9 @@ fun NatalWheelScreen(
                 startAt = bigThreeStart,
                 onDone = { BigThreeIntroSeen.mark(context); showBigThree = false; bigThreeStart = SignReadings.Point.SUN },
                 onWallpaper = { BigThreeIntroSeen.mark(context); showBigThree = false; showWallpaper = true },
+                onReadMore = if (chartStory != null) {
+                    { BigThreeIntroSeen.mark(context); showBigThree = false; showChartStory = true }
+                } else null,
             )
             androidx.activity.compose.BackHandler { BigThreeIntroSeen.mark(context); showBigThree = false }
         }
