@@ -3,14 +3,18 @@ package com.orbitara.astrology.data
 import android.content.Context
 
 /**
- * One quiet suggestion after an answer, for the part of the app that fits what was just asked:
- * a love question points to Compatibility (with their name when the reader has added them),
- * stress and overthinking to Orba, a choice between two paths to Tarot, numbers to Numerology,
- * next year to Your 2027, intimacy to its reading, anything else to Palm reading.
+ * Now and then, one quiet suggestion after an answer, only when another part of the app would
+ * genuinely help with what was just asked: a question about a particular relationship points to
+ * Compatibility (with their name when the reader has added them), stress and overthinking to
+ * Orba, a choice between two paths to Tarot, numbers to Numerology, next year to Your 2027,
+ * intimacy to its reading, hands and palm lines to Palm reading. Anything else gets nothing.
  *
- * Kept rare on purpose: at most every third answer, never the same feature twice in a row,
- * never after small talk, never for something the reader already owns. It reads as the
- * astrologer remembering the rest of the house, not as an advert.
+ * Rare on purpose, because a reader who feels sold to stops asking:
+ *  - never in a reader's first few answers: those are only answers;
+ *  - at most one a day, and only after several answers without one;
+ *  - a feature rests for days once suggested, and for three weeks once the reader closes it;
+ *  - three closes and the suggestions stop for a month;
+ *  - never for something the reader already owns.
  */
 object FeatureNudges {
 
@@ -27,7 +31,14 @@ object FeatureNudges {
     data class Nudge(val feature: Feature, val line: String, val action: String)
 
     private const val PREFS = "orbitara_feature_nudges"
-    private const val EVERY = 3
+    /** Answers a reader gets before any suggestion at all. */
+    private const val FIRST_ANSWERS_FREE = 4
+    /** Answers between two suggestions, at the least. */
+    private const val ANSWERS_BETWEEN = 6
+    private const val FEATURE_REST_DAYS = 5L
+    private const val CLOSED_REST_DAYS = 21L
+    private const val CLOSES_BEFORE_PAUSE = 3
+    private const val PAUSE_DAYS = 30L
 
     private fun lines(feature: Feature, person: String?): List<Pair<String, String>> = when (feature) {
         Feature.COMPATIBILITY -> if (person != null) listOf(
@@ -70,36 +81,69 @@ object FeatureNudges {
         val q = " ${question.lowercase()} "
         if (q.trim().length < 12) return null
         fun has(vararg words: String) = words.any { q.contains(it) }
+        // Only a clear match: a vague question gets no suggestion, ever.
         return when {
-            has("intima", " sex", "desire", "chemistry", "physical", "bedroom") -> Feature.INTIMACY
-            has("stress", "anxious", "anxiety", "overthink", "worried", "worry", "tension", "bother", "self doubt",
-                "self-doubt", "sad", "lonely", "can't sleep", "cant sleep", "panic", "pareshan", "dar lag") -> Feature.ORBA
-            has("love", "crush", "boyfriend", "girlfriend", "partner", " ex ", " ex?", "marri", "shaadi", "shadi",
-                "pyaar", "pyar", "relationship", "husband", "wife", "dating", "propose") -> Feature.COMPATIBILITY
-            has("should i", "which one", " or not", "choose", "decide", "decision", "kya karu", "kya karoon") -> Feature.TAROT
-            has("numerolog", "lucky number", "life path", "my number", "name number") -> Feature.NUMEROLOGY
-            has("next year", "2027", "coming year", "future", "aane wala", "agle saal") -> Feature.YEAR_2027
-            else -> Feature.PALM
+            has("intimacy", "intimate", " sex", "sexual", "bedroom", "physical chemistry") -> Feature.INTIMACY
+            has("stress", "anxious", "anxiety", "overthink", "worried", "worrying", "tension", "bothering me",
+                "self doubt", "self-doubt", "can't sleep", "cant sleep", "panic", "pareshan", "dar lag") -> Feature.ORBA
+            has("crush", "boyfriend", "girlfriend", "my partner", " my ex", "marry him", "marry her", "marriage with",
+                "relationship with", "husband", "wife", "does he", "does she", "will he", "will she", "propose") -> Feature.COMPATIBILITY
+            has("should i", "which one should", " or not", "choose between", "kya karu", "kya karoon") -> Feature.TAROT
+            has("numerolog", "lucky number", "life path number", "name number") -> Feature.NUMEROLOGY
+            has("next year", "2027", "coming year", "agle saal") -> Feature.YEAR_2027
+            has("palm", "hand lines", "lines on my hand", "life line", "fate line", "heart line") -> Feature.PALM
+            else -> null
         }
     }
 
-    /** The suggestion for this answer, or null. Counts the answer either way. */
-    fun after(context: Context, question: String, person: String?, ownsYear2027: Boolean): Nudge? {
+    /** The suggestion for this answer, or usually null. Counts the answer either way. */
+    fun after(
+        context: Context,
+        question: String,
+        person: String?,
+        ownsYear2027: Boolean,
+        today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): Nudge? {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val since = prefs.getInt("since", EVERY - 1) + 1
-        prefs.edit().putInt("since", since).apply()
-        if (since < EVERY) return null
+        val answers = prefs.getInt("answers", 0) + 1
+        val since = prefs.getInt("since", ANSWERS_BETWEEN) + 1
+        prefs.edit().putInt("answers", answers).putInt("since", since).apply()
+
         val feature = featureFor(question) ?: return null
+        val day = today.toEpochDay()
+        fun daysSince(key: String): Long = prefs.getLong(key, Long.MIN_VALUE).let { if (it == Long.MIN_VALUE) Long.MAX_VALUE else day - it }
+        if (answers <= FIRST_ANSWERS_FREE) return null
+        if (since < ANSWERS_BETWEEN) return null
+        if (daysSince("shown_day") < 1) return null
+        if (daysSince("paused_day") < PAUSE_DAYS) return null
         if (feature == Feature.YEAR_2027 && ownsYear2027) return null
-        if (feature.name == prefs.getString("last", null)) return null
+        if (daysSince("shown_${feature.name}") < FEATURE_REST_DAYS) return null
+        if (daysSince("closed_${feature.name}") < CLOSED_REST_DAYS) return null
+
         val options = lines(feature, person)
         val turn = prefs.getInt("turn_${feature.name}", 0)
         val (line, action) = options[turn % options.size]
         prefs.edit()
             .putInt("since", 0)
-            .putString("last", feature.name)
+            .putLong("shown_day", day)
+            .putLong("shown_${feature.name}", day)
             .putInt("turn_${feature.name}", turn + 1)
             .apply()
         return Nudge(feature, line, action)
+    }
+
+    /** The reader closed a suggestion: that feature rests three weeks; three closes pause them all. */
+    fun closed(context: Context, feature: Feature, today: java.time.LocalDate = java.time.LocalDate.now()) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val closes = prefs.getInt("closes", 0) + 1
+        prefs.edit().apply {
+            putLong("closed_${feature.name}", today.toEpochDay())
+            if (closes >= CLOSES_BEFORE_PAUSE) {
+                putLong("paused_day", today.toEpochDay())
+                putInt("closes", 0)
+            } else {
+                putInt("closes", closes)
+            }
+        }.apply()
     }
 }

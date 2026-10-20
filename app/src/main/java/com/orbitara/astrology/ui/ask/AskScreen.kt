@@ -943,7 +943,10 @@ fun AskScreen(
                                 else -> com.orbitara.astrology.data.DeepLinkRouter.handle(context, android.net.Uri.parse(n.feature.link))
                             }
                         },
-                        onDismiss = { nudge = null },
+                        onDismiss = {
+                            com.orbitara.astrology.data.FeatureNudges.closed(context, n.feature)
+                            nudge = null
+                        },
                     )
                 }
             }
@@ -1210,7 +1213,7 @@ private fun FeatureNudgeLine(line: String, action: String, onAction: () -> Unit,
         com.orbitara.astrology.ui.home.today.TodayHairline()
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                Text(line, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp), color = a.ink)
+                Text(line, style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 21.sp), color = a.inkSecondary)
                 Text(
                     action,
                     style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
