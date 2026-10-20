@@ -626,8 +626,17 @@ private fun TodayAtAGlance(
 @Composable
 private fun SkyTodayBlock(signName: String, dateKey: String) {
     val c = rememberTodayColors()
-    val moon = remember(signName, dateKey) { com.orbitara.astrology.data.SkyToday.moon(readerSign = signName) }
+    // Re-read the sky the minute the Moon moves on, not only when the date changes.
+    var moonTick by remember { mutableStateOf(0) }
+    val moon = remember(signName, dateKey, moonTick) { com.orbitara.astrology.data.SkyToday.moon(readerSign = signName) }
     val retro = remember(dateKey) { com.orbitara.astrology.data.SkyToday.retrogrades() }
+    LaunchedEffect(moon?.leaves) {
+        val wait = (moon?.leaves?.toInstant()?.toEpochMilli() ?: return@LaunchedEffect) - System.currentTimeMillis()
+        if (wait in 0L..(3L * 24 * 3600 * 1000)) {
+            kotlinx.coroutines.delay(wait + 5_000L)
+            moonTick++
+        }
+    }
     if (moon == null && retro.isEmpty()) return
     Column(Modifier.fillMaxWidth()) {
         TodayEyebrow("The sky today", color = c.inkMuted)
