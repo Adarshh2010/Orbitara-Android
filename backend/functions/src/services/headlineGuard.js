@@ -64,17 +64,17 @@ function isVagueHeadline(title) {
 /** What to do, by the Moon's house from the sign. Each at most 5 words. */
 const HOUSE_SITUATION = {
   1: 'Put your own plan first',
-  2: 'Check one bill or payment',
+  2: 'Check where your money goes',
   3: 'Send the message you delayed',
-  4: 'Fix one thing at home',
-  5: 'Make a plan for fun',
-  6: 'Clear one nagging work task',
-  7: 'Speak plainly with your partner',
-  8: 'Settle a shared money question',
-  9: 'Ask a mentor one question',
-  10: 'Pitch your boss one idea',
+  4: 'Make home feel easy again',
+  5: 'Make room for some fun',
+  6: 'Clear one small nagging task',
+  7: 'Speak plainly with someone close',
+  8: 'Say the true thing gently',
+  9: 'Learn one new thing',
+  10: 'Let your effort be seen',
   11: 'Call back a waiting friend',
-  12: 'Go to bed early',
+  12: 'Rest more than you think',
 };
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -164,10 +164,11 @@ function ensureConcreteHeadline(title, ctx) {
 
 /** Prompt text shared by every generator that writes a headline. */
 const HEADLINE_RULE =
-  'At most 8 plain words naming one concrete life situation and when it happens, e.g. ' +
-  '"Say the hard thing before Thursday" or "A money talk goes your way after 3 PM". ' +
-  'Sentence case, like a line a friend would text you: capital on the first word and on names ' +
-  'only, never Title Case, never starting with "Focus on" or "Embrace". ' +
+  'At most 8 plain words in sentence case, like a line a friend would text you: the feel of ' +
+  'the day ("A soft, slow day at home") or the one thing worth doing ("Say yes to the small ' +
+  'plan"). It must fit every reader of the sign, from a teenager to a grandparent: no meetings, ' +
+  'bosses, colleagues, exams or children. Capital on the first word and on names only, never ' +
+  'Title Case, never starting with "Focus on" or "Embrace". ' +
   'No "&", no stacked abstract nouns, and never: serene, luminous, cosmic, alignment, harmony, ' +
   'radiant, ethereal, energy, abundance, journey, celestial, inner peace.';
 

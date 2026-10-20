@@ -52,17 +52,17 @@ object HeadlineGuard {
     /** What to do, by the Moon's house from the sign. Each at most 5 words. */
     private val HOUSE_SITUATION = mapOf(
         1 to "Put your own plan first",
-        2 to "Check one bill or payment",
+        2 to "Check where your money goes",
         3 to "Send the message you delayed",
-        4 to "Fix one thing at home",
-        5 to "Make a plan for fun",
-        6 to "Clear one nagging work task",
-        7 to "Speak plainly with your partner",
-        8 to "Settle a shared money question",
-        9 to "Ask a mentor one question",
-        10 to "Pitch your boss one idea",
+        4 to "Make home feel easy again",
+        5 to "Make room for some fun",
+        6 to "Clear one small nagging task",
+        7 to "Speak plainly with someone close",
+        8 to "Say the true thing gently",
+        9 to "Learn one new thing",
+        10 to "Let your effort be seen",
         11 to "Call back a waiting friend",
-        12 to "Go to bed early",
+        12 to "Rest more than you think",
     )
 
     private const val MOON_DEG_PER_DAY = 13.18
