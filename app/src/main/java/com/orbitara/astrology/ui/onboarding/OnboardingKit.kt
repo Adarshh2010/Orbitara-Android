@@ -59,12 +59,17 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
 
-/** Onboarding's backdrop, built from the same parts as the app's own screens. */
+/**
+ * Onboarding's backdrop, built from the same parts as the app's own screens, plus the tilting
+ * star field on the night page. The field belongs to onboarding only; inside the app the
+ * engraved skies keep their own motion untouched.
+ */
 @Composable
 internal fun OnboardingSky(signName: String?, showPlate: Boolean) {
     val plate = signName?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) }
         ?: com.orbitara.astrology.ui.components.sky.SkyPlate.ORION
     Box(Modifier.fillMaxSize()) {
+        if (OrbitaraTheme.colors.isDark) com.orbitara.astrology.ui.components.sky.GyroStarfield()
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = if (showPlate) plate else null,
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,

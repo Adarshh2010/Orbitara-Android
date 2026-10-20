@@ -36,7 +36,9 @@ import kotlin.math.max
  * slide past each other by a few points, so the page reads as a window onto a sky with distance
  * in it. Nothing twinkles, nothing is invented, nothing glows.
  *
- * Only on the night page; the day page is paper. The sensor listens only while the screen is
+ * Onboarding only (the welcome and the question pages): inside the app the engraved skies keep
+ * their own constellation animations and motion, untouched. Only on the night page; the day page
+ * is paper. The sensor listens only while the screen is
  * resumed, re-centres on however the phone is being held, and is never started when the reader
  * has asked for less motion.
  */

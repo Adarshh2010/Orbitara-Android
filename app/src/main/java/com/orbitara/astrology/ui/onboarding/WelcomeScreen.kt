@@ -158,6 +158,8 @@ fun WelcomeScreen(
             .fillMaxSize()
             .background(palette.canvas)
     ) {
+        // The tilting star field is onboarding's alone; it starts here, on the night page.
+        if (isDark) com.orbitara.astrology.ui.components.sky.GyroStarfield()
         EngravedSky(plate = SkyPlate.ORION, placement = SkyPlacement.HeaderEnd, intensity = 0.35f)
 
         // ── The plate: four gold corner brackets ──
