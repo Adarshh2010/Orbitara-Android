@@ -38,12 +38,12 @@ kotlin {
 // date. Remove once the Android app uses this module instead of its own copy.
 val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
     from("../app/src/main/java/com/orbitara/astrology/data") {
-        include("PlanetaryTransitEngine.kt", "LocalMoon.kt")
+        include("PlanetaryTransitEngine.kt", "LocalMoon.kt", "LocalNatalChart.kt", "WesternChartView.kt")
     }
     into(layout.buildDirectory.dir("generated/androidReference"))
     filter { line ->
         if (line == "package com.orbitara.astrology.data") {
-            "package com.orbitara.astrology.reference\n\nimport com.orbitara.astrology.data.NatalChartData"
+            "package com.orbitara.astrology.reference\n\nimport com.orbitara.astrology.data.*"
         } else {
             line
         }
