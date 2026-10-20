@@ -20,6 +20,7 @@ kotlin {
 
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")
+        optIn.add("kotlin.experimental.ExperimentalObjCName")
     }
 
     sourceSets {

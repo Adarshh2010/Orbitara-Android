@@ -1,5 +1,7 @@
 package com.orbitara.astrology.data
 
+import kotlin.native.ObjCName
+
 /**
  * The questions on Home's "Ask the astrologer" card.
  *
@@ -26,6 +28,9 @@ object RecommendedQuestions {
         WORK("Career", "\u25C8", "Career"),
         MONEY("Money", "\u25CB", "Money"),
         FUTURE("Future", "\u25B3", "Future"),
+        // Exported to Swift as `you`: an entry named SELF becomes `self`, which collides with
+        // NSObject.self and sends class set-up into endless recursion on iOS.
+        @ObjCName("you")
         SELF("You", "\u2022", "Growth"),
         FAMILY("Family", "\u25CE", "Family"),
         MIND("Mind", "\u27E1", "Health"),
