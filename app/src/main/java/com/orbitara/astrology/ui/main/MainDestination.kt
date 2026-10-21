@@ -2,16 +2,16 @@ package com.orbitara.astrology.ui.main
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.orbitara.astrology.R
@@ -27,10 +27,10 @@ enum class MainDestination(
     val deepLinkTab: DeepLinkTab,
 ) {
     Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home, "Tab_0_Home", DeepLinkTab.Home),
-    Ask(R.string.nav_ask, Icons.Outlined.ChatBubbleOutline, Icons.Filled.ChatBubble, "Tab_1_Ask", DeepLinkTab.Ask),
+    Ask(R.string.nav_ask, Icons.Outlined.Forum, Icons.Filled.Forum, "Tab_1_Ask", DeepLinkTab.Ask),
     Journal(R.string.nav_journal, Icons.Outlined.Book, Icons.Filled.Book, "Tab_2_Journal", DeepLinkTab.Journal),
-    Explore(R.string.nav_explore, Icons.Outlined.Search, Icons.Filled.Search, "Tab_3_Explore", DeepLinkTab.Explore),
-    Profile(R.string.nav_profile, Icons.Outlined.Person, Icons.Filled.Person, "Tab_4_Profile", DeepLinkTab.Profile),
+    Explore(R.string.nav_explore, Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome, "Tab_3_Explore", DeepLinkTab.Explore),
+    Profile(R.string.nav_profile, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, "Tab_4_Profile", DeepLinkTab.Profile),
     ;
 
     companion object {

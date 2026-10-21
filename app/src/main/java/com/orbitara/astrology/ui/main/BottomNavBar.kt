@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -105,6 +106,13 @@ fun BottomNavBar(
                 .fillMaxWidth()
                 .widthIn(max = 640.dp)
                 .height(64.dp)
+                // The same soft drop as the iPhone dock: the bar floats over the page.
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(32.dp),
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
+                )
                 .clip(RoundedCornerShape(32.dp))
                 .background(navBg)
                 .border(
