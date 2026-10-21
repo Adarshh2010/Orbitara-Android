@@ -14,3 +14,10 @@ internal fun formatTwoDecimals(value: Double): String {
     val fraction = (hundredths % 100).toString().padStart(2, '0')
     return (if (negative && hundredths != 0L) "-" else "") + "$whole.$fraction"
 }
+
+/** [value] with one decimal, rounding halves up, as `String.format(Locale.US, "%.1f", value)`. */
+internal fun formatOneDecimal(value: Double): String {
+    val negative = value < 0
+    val tenths = floor(abs(value) * 10.0 + 0.5).toLong()
+    return (if (negative && tenths != 0L) "-" else "") + "${tenths / 10}.${tenths % 10}"
+}

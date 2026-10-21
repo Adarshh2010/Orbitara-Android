@@ -41,15 +41,20 @@ val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
     from("../app/src/main/java/com/orbitara/astrology/data") {
         include(
             "PlanetaryTransitEngine.kt", "LocalMoon.kt", "LocalNatalChart.kt", "WesternChartView.kt",
-            "RecommendedQuestions.kt", "AskQuestionBank.kt",
+            "RecommendedQuestions.kt", "AskQuestionBank.kt", "ZodiacData.kt", "SignReadings.kt",
+            "CosmicEventsRepository.kt", "readables/*.kt", "TarotData.kt", "TarotReadingsDatabase.kt",
+            "TarotSynthesis.kt", "NumerologyEngine.kt",
         )
     }
     into(layout.buildDirectory.dir("generated/androidReference"))
     filter { line ->
-        if (line == "package com.orbitara.astrology.data") {
-            "package com.orbitara.astrology.reference\n\nimport com.orbitara.astrology.data.*"
-        } else {
-            line
+        when {
+            line == "package com.orbitara.astrology.data" ->
+                "package com.orbitara.astrology.reference\n\nimport com.orbitara.astrology.data.*"
+            line == "package com.orbitara.astrology.data.readables" -> "package com.orbitara.astrology.reference.readables"
+            line.startsWith("import com.orbitara.astrology.data.readables.") ->
+                line.replace("com.orbitara.astrology.data.readables.", "com.orbitara.astrology.reference.readables.")
+            else -> line
         }
     }
 }

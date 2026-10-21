@@ -1,0 +1,66 @@
+package com.orbitara.astrology.data.readables
+
+/**
+ * Long reads: the signs, the planets, the houses, the close angles and retrogrades, each as a
+ * page with its old story, what astrology makes of it, what it looks like in a life, and a line
+ * from an old book. Every page ends with three or four others to read next, so one page leads
+ * into the next the way a good book does.
+ *
+ * Quotes are public domain (Shakespeare, the King James Bible, Tagore, Emerson, Thoreau, Keats,
+ * Whitman, Gibran's The Prophet, classical sources in our own rendering) and attributed. Facts
+ * about the sky are real: discovery dates, orbits, star names.
+ */
+data class Readable(
+    val id: String,
+    val kind: Kind,
+    val title: String,
+    /** Small caps above the title: "Fire · Cardinal · Ruled by Mars". */
+    val eyebrow: String,
+    val quote: Quote?,
+    val sections: List<Section>,
+    /** Ids of pages to read next. */
+    val related: List<String>,
+    /** Engraved plate key (a sign, or a constellation tied to the planet), if any. */
+    val plate: String? = null,
+) {
+    enum class Kind(val label: String) { SIGN("The signs"), PLANET("The planets"), HOUSE("The houses"), ANGLE("Close angles"), MOTION("The sky") }
+    data class Quote(val text: String, val source: String)
+    data class Section(val heading: String?, val body: String)
+
+    /** How a sentence names it: "Libra", "the Sun", "the 7th house", "the square", "retrogrades". */
+    val shortName: String
+        get() = when (kind) {
+            Kind.SIGN -> title.substringBefore(',')
+            Kind.HOUSE -> title.substringBefore(',').replaceFirst("The ", "the ")
+            Kind.PLANET, Kind.ANGLE -> title.replaceFirst("The ", "the ")
+            Kind.MOTION -> title.lowercase()
+        }
+
+    val minutes: Int
+        get() = ((sections.sumOf { it.body.split(' ').size } + (quote?.text?.split(' ')?.size ?: 0)) / 200.0)
+            .let { kotlin.math.ceil(it).toInt().coerceAtLeast(1) }
+}
+
+object Readables {
+
+    private val all: Map<String, Readable> by lazy {
+        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all).associateBy { it.id }
+    }
+
+    fun get(id: String): Readable? = all[id]
+
+    fun ids(): Set<String> = all.keys
+
+    /** "sign_libra" for "Libra", whatever its case. */
+    fun signId(sign: String?): String? = sign?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { "sign_$it" }?.takeIf { it in all }
+
+    /** "planet_venus" for "Venus"; null for points without a page (nodes, the Ascendant). */
+    fun planetId(planet: String?): String? = planet?.trim()?.lowercase()?.let { "planet_$it" }?.takeIf { it in all }
+
+    fun houseId(house: Int): String? = "house_$house".takeIf { it in all }
+
+    /** The page for a close angle by its English name: "Trine", "Square", "Conjunction"… */
+    fun angleId(type: String?): String? = type?.trim()?.lowercase()?.let { "angle_$it" }?.takeIf { it in all }
+
+    const val RETROGRADE = "motion_retrograde"
+}
