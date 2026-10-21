@@ -25,7 +25,7 @@ const VAGUE_TITLE_WORDS = [
   'harmonious', 'harmonic', 'radiant', 'radiance', 'ethereal', 'celestial', 'energy',
   'energies', 'abundance', 'journey', 'equilibrium', 'tranquil', 'tranquility', 'divine',
   'mystical', 'mystic', 'sacred', 'soulful', 'transcendent', 'awakening', 'vibration',
-  'vibrations', 'universe', 'sovereign', 'resonance', 'elevated',
+  'vibrations', 'manifest', 'manifestation', 'universe', 'sovereign', 'resonance', 'elevated',
   'elevation', 'tapestry', 'realm', 'inner peace',
 ];
 
@@ -64,17 +64,17 @@ function isVagueHeadline(title) {
 /** What to do, by the Moon's house from the sign. Each at most 5 words. */
 const HOUSE_SITUATION = {
   1: 'Put your own plan first',
-  2: 'Check where your money goes',
+  2: 'Check one bill or payment',
   3: 'Send the message you delayed',
-  4: 'Make home feel easy again',
-  5: 'Make room for some fun',
-  6: 'Clear one small nagging task',
-  7: 'Speak plainly with someone close',
-  8: 'Say the true thing gently',
-  9: 'Learn one new thing',
-  10: 'Let your effort be seen',
+  4: 'Fix one thing at home',
+  5: 'Make a plan for fun',
+  6: 'Clear one nagging work task',
+  7: 'Speak plainly with your partner',
+  8: 'Settle a shared money question',
+  9: 'Ask a mentor one question',
+  10: 'Pitch your boss one idea',
   11: 'Call back a waiting friend',
-  12: 'Rest more than you think',
+  12: 'Go to bed early',
 };
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -130,45 +130,15 @@ function concreteFallbackHeadline({ sign, dateId, planets } = {}) {
 }
 
 /** The headline if it is concrete, otherwise the transit-built fallback. */
-/** Words that keep their capital in a sentence-case headline. */
-const KEEP_CAPS = new Set([
-  'I', 'Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto',
-  'Aries', 'Taurus', 'Gemini', 'Cancer', 'Leo', 'Virgo', 'Libra', 'Scorpio', 'Sagittarius', 'Capricorn',
-  'Aquarius', 'Pisces', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
-  'November', 'December',
-]);
-
-/**
- * "Focus On Close Bonds" reads like a template; "Focus on close bonds" reads like a person.
- * Only a headline whose every longer word is capitalised is changed; names, planets, signs,
- * days and all-caps abbreviations (PM) keep their capitals.
- */
-function sentenceCase(title) {
-  const words = title.split(' ');
-  if (words.length < 3) return title;
-  const longer = words.filter((w) => /^[A-Za-z]/.test(w) && w.replace(/[^A-Za-z]/g, '').length > 3);
-  if (longer.length === 0 || !longer.every((w) => /^[A-Z]/.test(w))) return title;
-  return words.map((w, i) => {
-    if (i === 0) return w;
-    const bare = w.replace(/[^A-Za-z]/g, '');
-    if (KEEP_CAPS.has(bare) || /^[A-Z]{2,}$/.test(bare)) return w;
-    return w.toLowerCase();
-  }).join(' ');
-}
-
 function ensureConcreteHeadline(title, ctx) {
   const t = typeof title === 'string' ? title.trim().replace(/[.!]+$/, '') : '';
-  return isVagueHeadline(t) ? concreteFallbackHeadline(ctx) : sentenceCase(t);
+  return isVagueHeadline(t) ? concreteFallbackHeadline(ctx) : t;
 }
 
 /** Prompt text shared by every generator that writes a headline. */
 const HEADLINE_RULE =
-  'At most 8 plain words in sentence case, like a line a friend would text you: the feel of ' +
-  'the day ("A soft, slow day at home") or the one thing worth doing ("Say yes to the small ' +
-  'plan"). It must fit every reader of the sign, from a teenager to a grandparent: no meetings, ' +
-  'bosses, colleagues, exams or children. Capital on the first word and on names only, never ' +
-  'Title Case, never starting with "Focus on" or "Embrace". ' +
+  'At most 8 plain words naming one concrete life situation and when it happens, e.g. ' +
+  '"Say the hard thing before Thursday" or "A money talk goes your way after 3 PM". ' +
   'No "&", no stacked abstract nouns, and never: serene, luminous, cosmic, alignment, harmony, ' +
   'radiant, ethereal, energy, abundance, journey, celestial, inner peace.';
 
@@ -180,5 +150,4 @@ module.exports = {
   isVagueHeadline,
   concreteFallbackHeadline,
   ensureConcreteHeadline,
-  sentenceCase,
 };

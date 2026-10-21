@@ -134,9 +134,9 @@ test('Ask requests carry no sampling settings; normal answers are written withou
   assert.equal(usage.calls[0].modelId, 'openai/gpt-6-luna');
   assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
 
-  await aiService.callOpenRouter(pricing.HOROSCOPE_MODEL, 'q', 's', 4000);
+  await aiService.callOpenRouter(pricing.REPORT_MODEL, 'q', 's', 4000);
   assert.equal(requests[1].model, 'openai/gpt-6.1-sol');
-  // Sol (the horoscope and report writer) thinks lightly, so it lands inside its deadlines.
+  // Sol (the report writer) thinks lightly, so it lands inside its deadlines.
   assert.deepEqual(requests[1].reasoning, { effort: 'low', exclude: true });
   assert.equal(requests[1].temperature, undefined);
 });

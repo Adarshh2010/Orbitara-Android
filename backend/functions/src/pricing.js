@@ -121,7 +121,9 @@ const MODEL_COSTS = {
 // shared readings a day, about a quarter of a dollar in all.
 const DEEP_MODEL = 'openai/gpt-6-luna';
 const STANDARD_MODEL = 'openai/gpt-6-luna';
-const HOROSCOPE_MODEL = 'openai/gpt-6.1-sol';
+// The daily horoscope is back on the model that wrote it before the GPT-6 switch (13 Oct):
+// the owner preferred those readings.
+const HOROSCOPE_MODEL = 'openai/gpt-5.4';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 const STRUCTURED_MODEL = 'openai/gpt-5.4';
 /**

@@ -48,7 +48,7 @@ const planets = toWestern([
 
 test('fallback is built from the Moon house and sign exit, and is itself concrete', () => {
   const h = concreteFallbackHeadline({ sign: 'pisces', dateId: '2026-09-23', planets });
-  assert.match(h, /^Learn one new thing before /);
+  assert.match(h, /^Ask a mentor one question before /);
   assert.equal(isVagueHeadline(h), false, h);
   // Deterministic.
   assert.equal(concreteFallbackHeadline({ sign: 'pisces', dateId: '2026-09-23', planets }), h);
@@ -96,7 +96,6 @@ test('validator over parsed sample model outputs', () => {
 
 test('the daily prompt asks for a concrete situation and timing headline', () => {
   const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '');
-  assert.match(systemOverride, /At most 8 plain words in sentence case/);
-  assert.match(systemOverride, /from a teenager to a grandparent/);
+  assert.match(systemOverride, /At most 8 plain words naming one concrete life situation/);
   assert.match(systemOverride, /No "&"|No '&'/);
 });
