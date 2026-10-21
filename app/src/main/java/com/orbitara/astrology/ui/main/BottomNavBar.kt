@@ -1,11 +1,16 @@
 package com.orbitara.astrology.ui.main
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,9 +18,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,7 +54,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraTheme
@@ -59,150 +61,124 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
 /**
- * Luxury Floating Navigation Bar with Spotlight Projection & Smooth Gliding Animation.
+ * Orbitara's floating dock, drawn the same on Android and iPhone (iOS: OrbitaraDock).
  *
- * Implements:
- * - Floating pill capsule dock with dark obsidian glass.
- * - Illuminated glowing indicator line/bar at the top edge of the active tab.
- * - Conical downward spotlight projection (light beam) radiating over the active icon.
- * - Physics-based fluid horizontal gliding animation when switching or swiping tabs.
+ * A glass capsule with a fine metallic rim: gold catching the light along the top, fading into
+ * the hairline. The chosen tab becomes a small jewel, espresso by day and gold by night, holding
+ * its icon and name; the other tabs show their icons alone. Choosing another tab moves the jewel
+ * with a soft spring.
  */
 @Composable
 fun BottomNavBar(
     selectedDestination: MainDestination,
     onItemSelected: (MainDestination) -> Unit,
     modifier: Modifier = Modifier,
-    currentFractionProvider: (() -> Float)? = null,
+    @Suppress("UNUSED_PARAMETER") currentFractionProvider: (() -> Float)? = null,
 ) {
     val haptic = rememberHapticFeedback()
     val entries = remember { MainDestination.entries }
-    val tabCount = entries.size
-
-    val animatedTabPosition by animateFloatAsState(
-        targetValue = selectedDestination.ordinal.toFloat(),
-        animationSpec = spring(
-            dampingRatio = 0.85f,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "nav_spotlight_position"
-    )
-
     val isDark = OrbitaraTheme.colors.isDark
-    val spotlightColor = OrbitaraTheme.colors.accentGold
-    val navBg = if (isDark) Color(0xF2101015) else Color(0xF8FAF7F0)
-    // A flat hairline rim: no gradient, no glow.
-    val rim = if (isDark) Color(0x24FFFFFF) else Color(0xFFD3C9B6)
+    val gold = OrbitaraTheme.colors.accentGold
+    val hairline = if (isDark) Color(0x24FFFFFF) else Color(0xFFD3C9B6)
+    val shape = RoundedCornerShape(32.dp)
 
+    val canvas = OrbitaraTheme.colors.canvas
     Box(
         modifier = modifier
             .fillMaxWidth()
+            // A soft fade of the page under the dock, so content scrolling beneath it never
+            // shows as clutter (the same on the iPhone).
+            .background(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas.copy(alpha = 0.92f), canvas)))
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
-        // Floating pill container with subtle luxury rim
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 640.dp)
+                .widthIn(max = 560.dp)
                 .height(64.dp)
-                // The same soft drop as the iPhone dock: the bar floats over the page.
                 .shadow(
-                    elevation = 18.dp,
-                    shape = RoundedCornerShape(32.dp),
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.12f),
+                    elevation = 24.dp,
+                    shape = shape,
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.10f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.10f),
                 )
-                .clip(RoundedCornerShape(32.dp))
-                .background(navBg)
+                .clip(shape)
+                .background(if (isDark) DockPalette.obsidian.copy(alpha = 0.94f) else DockPalette.ivory.copy(alpha = 0.96f))
                 .border(
                     width = 0.8.dp,
-                    color = rim,
-                    shape = RoundedCornerShape(32.dp)
+                    brush = Brush.verticalGradient(
+                        listOf(gold.copy(alpha = if (isDark) 0.55f else 0.45f), hairline),
+                    ),
+                    shape = shape,
                 )
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // ── 1. The selected tab: one short gold rule along the top edge, nothing else ──
-            // (It used to be a cone of light, a radial glow and a white-hot gradient bar.)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val totalWidth = size.width
-                if (totalWidth <= 0f || size.height <= 0f) return@Canvas
-                val tabWidth = totalWidth / tabCount
-                // Read fraction inside draw phase to completely avoid recomposition during swipes
-                val currentPos = currentFractionProvider?.invoke() ?: animatedTabPosition
-                val clampedPosition = currentPos.coerceIn(0f, (tabCount - 1).toFloat())
-                val centerX = (clampedPosition + 0.5f) * tabWidth
-                val ruleWidth = 26.dp.toPx()
-                val ruleHeight = 2.dp.toPx()
-                drawRoundRect(
-                    color = spotlightColor,
-                    topLeft = Offset(centerX - ruleWidth / 2f, 0f),
-                    size = Size(ruleWidth, ruleHeight),
-                    cornerRadius = CornerRadius(ruleHeight / 2f, ruleHeight / 2f),
-                )
-            }
-
-            // ── 3. Tab Items Row ──
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                entries.forEach { item ->
-                    val isSelected = selectedDestination == item
-                    BottomNavItemView(
-                        item = item,
-                        isSelected = isSelected,
-                        selectedColor = spotlightColor,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (selectedDestination != item) {
-                                haptic.play(HapticFeedbackType.Selection)
-                                onItemSelected(item)
-                            }
+            entries.forEach { item ->
+                val isSelected = selectedDestination == item
+                DockItem(
+                    item = item,
+                    isSelected = isSelected,
+                    isDark = isDark,
+                    gold = gold,
+                    modifier = if (isSelected) Modifier else Modifier.weight(1f),
+                    onClick = {
+                        if (!isSelected) {
+                            haptic.play(HapticFeedbackType.Selection)
+                            onItemSelected(item)
                         }
-                    )
-                }
+                    },
+                )
             }
         }
     }
 }
 
+/** The palette both phones share for the dock. */
+private object DockPalette {
+    val espresso = Color(0xFF2A2118)
+    val champagne = Color(0xFFF2E0B3)
+    val obsidian = Color(0xFF101015)
+    val ivory = Color(0xFFFAF7F0)
+}
+
 @Composable
-private fun BottomNavItemView(
+private fun DockItem(
     item: MainDestination,
     isSelected: Boolean,
-    selectedColor: Color,
+    isDark: Boolean,
+    gold: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(item.labelRes)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else if (isSelected) 1.06f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "nav_scale",
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "dock_press",
     )
-
-    val unselectedColor = OrbitaraTheme.colors.textMuted
-    val iconTint by animateColorAsState(
-        targetValue = if (isSelected) selectedColor else unselectedColor,
-        animationSpec = tween(200),
-        label = "nav_icon_tint"
+    val jewel by animateColorAsState(
+        targetValue = if (isSelected) (if (isDark) gold else DockPalette.espresso) else Color.Transparent,
+        animationSpec = tween(260),
+        label = "dock_jewel",
     )
-    val labelColor by animateColorAsState(
-        targetValue = if (isSelected) selectedColor else unselectedColor,
-        animationSpec = tween(200),
-        label = "nav_label_color"
+    val tint by animateColorAsState(
+        targetValue = when {
+            !isSelected -> OrbitaraTheme.colors.textMuted
+            isDark -> DockPalette.obsidian
+            else -> DockPalette.champagne
+        },
+        animationSpec = tween(220),
+        label = "dock_tint",
     )
-
     var lastClickTime by remember { mutableLongStateOf(0L) }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .graphicsLayer {
@@ -224,33 +200,53 @@ private fun BottomNavItemView(
                         onClick()
                     }
                 },
-            )
-            .padding(top = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(26.dp),
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                .then(
+                    if (isSelected) {
+                        Modifier
+                            .shadow(8.dp, CircleShape, ambientColor = jewel.copy(alpha = 0.35f), spotColor = jewel.copy(alpha = 0.35f))
+                            .clip(CircleShape)
+                            .background(jewel)
+                            .border(0.7.dp, if (isDark) Color.Transparent else gold.copy(alpha = 0.6f), CircleShape)
+                    } else {
+                        Modifier
+                    },
+                )
+                .animateContentSize(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+                .padding(horizontal = if (isSelected) 18.dp else 0.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = if (isSelected) item.iconFilled else item.iconOutlined,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
+                tint = tint,
+                modifier = Modifier.size(if (isSelected) 17.dp else 22.dp),
             )
+            AnimatedVisibility(
+                visible = isSelected,
+                enter = fadeIn(tween(200)) + expandHorizontally(expandFrom = Alignment.Start),
+                exit = fadeOut(tween(120)) + shrinkHorizontally(shrinkTowards = Alignment.Start),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp,
+                        ),
+                        color = tint,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                letterSpacing = 0.2.sp,
-            ),
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
