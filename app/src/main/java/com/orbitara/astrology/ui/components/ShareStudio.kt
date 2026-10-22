@@ -219,7 +219,7 @@ fun ShareStudio(
                     } else if (!canRender) {
                         Text("Add words to make your card", style = TodayCaption, color = c.inkSecondary)
                     } else if (error == null) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = c.gold, strokeWidth = 1.5.dp)
+                        com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(24.dp), color = c.gold, strokeWidth = 1.5.dp)
                     } else {
                         Text("Draw it again", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.gold,
                             modifier = Modifier.pressable { retry++ })

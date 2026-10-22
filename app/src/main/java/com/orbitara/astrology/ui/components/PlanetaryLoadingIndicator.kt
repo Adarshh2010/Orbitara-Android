@@ -41,7 +41,7 @@ fun PlanetaryLoadingIndicator(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        CircularProgressIndicator(
+        com.orbitara.astrology.ui.components.ActivityIndicator(
             color = LabelPrimary,
             modifier = Modifier.size(48.dp),
             strokeWidth = 2.dp

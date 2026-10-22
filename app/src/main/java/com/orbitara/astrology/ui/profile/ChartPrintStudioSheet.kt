@@ -491,7 +491,7 @@ private fun PosterPreview(preview: Bitmap?, aspect: Float) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                CircularProgressIndicator(
+                com.orbitara.astrology.ui.components.ActivityIndicator(
                     color = AccentGold,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(22.dp),

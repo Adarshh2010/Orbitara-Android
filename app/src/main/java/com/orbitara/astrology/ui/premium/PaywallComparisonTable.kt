@@ -246,7 +246,7 @@ fun PaywallComparisonTable(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.Star,
+                        imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Star,
                         contentDescription = null,
                         tint = proPillLabel,
                         modifier = Modifier.size(12.dp)
@@ -326,7 +326,7 @@ fun PaywallComparisonTable(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Info,
                         // Null: the row already announces itself, and eight repetitions of
                         // "Info" is noise in TalkBack.
                         contentDescription = null,
@@ -342,7 +342,7 @@ fun PaywallComparisonTable(
                 ) {
                     if (!item.isFreeSupported) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                             contentDescription = null,
                             tint = palette.textQuaternary.copy(alpha = 0.5f),
                             modifier = Modifier.size(14.dp)
@@ -371,7 +371,7 @@ fun PaywallComparisonTable(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
                             contentDescription = null,
                             tint = checkTint,
                             modifier = Modifier.size(14.dp)

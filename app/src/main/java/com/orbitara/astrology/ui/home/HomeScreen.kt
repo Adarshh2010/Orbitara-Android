@@ -687,7 +687,7 @@ internal fun LegacyHomeScreen(
                                             modifier = Modifier.size(24.dp)
                                         ) {
                                             if (isFetchingHoroscope) {
-                                                CircularProgressIndicator(
+                                                com.orbitara.astrology.ui.components.ActivityIndicator(
                                                     modifier = Modifier.size(13.dp),
                                                     color = AccentGold,
                                                     strokeWidth = 1.5.dp

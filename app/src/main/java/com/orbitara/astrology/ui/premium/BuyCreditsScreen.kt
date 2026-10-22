@@ -334,7 +334,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     contentAlignment = Alignment.Center,
                 ) {
                     if (processing && isThisSurface) {
-                        CircularProgressIndicator(color = onGoldInk(), strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        com.orbitara.astrology.ui.components.ActivityIndicator(color = onGoldInk(), strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     } else {
                         Text(
                             text = label,

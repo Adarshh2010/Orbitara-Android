@@ -612,12 +612,13 @@ private fun MatcherInput(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AccentGold,
-                unfocusedBorderColor = SeparatorOpaque,
+                focusedBorderColor = AccentGold.copy(alpha = 0.55f),
+                unfocusedBorderColor = Color.Transparent,
                 focusedTextColor = LabelPrimary,
                 unfocusedTextColor = LabelPrimary,
-                focusedContainerColor = CardBackgroundSubtle,
-                unfocusedContainerColor = CardBackgroundSubtle,
+                cursorColor = AccentGold,
+                focusedContainerColor = if (com.orbitara.astrology.theme.ThemePreferences.isCurrentDark()) Color(0xFF1C1C22) else Color(0x14767680),
+                unfocusedContainerColor = if (com.orbitara.astrology.theme.ThemePreferences.isCurrentDark()) Color(0xFF1C1C22) else Color(0x14767680),
             ),
             shape = RoundedCornerShape(12.dp),
         )

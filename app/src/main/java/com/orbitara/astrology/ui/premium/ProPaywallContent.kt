@@ -272,7 +272,7 @@ private fun ProPurchaseFooter(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 15.dp),
             ) {
                 if (busy) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.inkSecondary)
+                    com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.inkSecondary)
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(when {

@@ -210,7 +210,7 @@ fun JournalScreen(
 
                 if (loading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = c.gold, modifier = Modifier.size(24.dp))
+                        com.orbitara.astrology.ui.components.ActivityIndicator(color = c.gold, modifier = Modifier.size(24.dp))
                     }
                 } else if (loadError) {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -456,7 +456,7 @@ fun JournalScreen(
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            android.widget.Toast.makeText(context, "Couldn't delete the entry. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                            com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning("Couldn't delete the entry", "Please try again.")
                         }
                     }
                 },

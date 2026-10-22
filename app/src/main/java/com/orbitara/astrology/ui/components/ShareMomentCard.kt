@@ -5,22 +5,32 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.utils.HapticFeedbackType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.OrbitaraRitual
-import com.orbitara.astrology.ui.components.sky.EngravedSky
-import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayCaption
-import com.orbitara.astrology.ui.home.today.TodayEyebrow
-import com.orbitara.astrology.ui.home.today.TodayHairline
-import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 /**
- * An invitation to share what is right above it, set like the rest of the page: between
- * hairlines, a serif line, the engraving it will carry, and one full-width button.
+ * An invitation to share what is right above it, as one quiet card rather than a section:
+ * a small night tile holding the engraving the card will carry, a serif line, one line of
+ * why, the action in gold, and a round share button. The whole card is the target.
  */
 @Composable
 fun ShareMomentCard(
@@ -32,26 +42,50 @@ fun ShareMomentCard(
     plate: SkyPlate = SkyPlate.CYGNUS,
 ) {
     val c = rememberTodayColors()
-    Column(modifier.fillMaxWidth()) {
-        TodayHairline()
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                TodayEyebrow("Share")
-                Spacer(Modifier.height(8.dp))
-                Text(title, style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 29.sp), color = c.ink)
-                if (body.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(body, style = TodayCaption, color = c.inkSecondary)
-                }
-            }
-            Box(Modifier.size(96.dp).clipToBounds()) {
-                EngravedSky(plate = plate, modifier = Modifier.size(96.dp), placement = SkyPlacement.Vignette, intensity = 1.2f, grain = false)
-            }
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.cardTop)
+            .border(0.8.dp, c.hairline, shape)
+            .pressable(scaleTo = 0.98f, haptic = HapticFeedbackType.Light, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$title. $action" }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(68.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (c.isDark) c.night else com.orbitara.astrology.theme.OrbitaraTheme.colors.cardInset)
+                .border(0.6.dp, c.hairline, RoundedCornerShape(16.dp)),
+        ) {
+            Image(
+                painter = painterResource(if (c.isDark) plate.night else plate.day),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.9f,
+                modifier = Modifier.matchParentSize(),
+            )
         }
-        Spacer(Modifier.height(16.dp))
-        TodaySecondaryPill(text = action, onClick = onClick, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(18.dp))
-        TodayHairline()
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 23.sp), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (body.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(body, style = TodayCaption, color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(action, style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold, maxLines = 1)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(c.primaryFill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(OrbitaraIcons.Share, contentDescription = null, tint = c.primaryInk, modifier = Modifier.size(17.dp))
+        }
     }
 }
 

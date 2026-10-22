@@ -93,7 +93,7 @@ fun OrbitaraPrimaryButton(
         contentAlignment = Alignment.Center
     ) {
         if (isLoading) {
-            CircularProgressIndicator(
+            com.orbitara.astrology.ui.components.ActivityIndicator(
                 color = contentColor,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(22.dp)

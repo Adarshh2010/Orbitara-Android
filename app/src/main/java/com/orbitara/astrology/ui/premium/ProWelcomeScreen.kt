@@ -180,7 +180,7 @@ fun ProWelcomeScreen(
                     )
                 }
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
                     contentDescription = null,
                     tint = StardustGold,
                     modifier = Modifier
@@ -232,24 +232,24 @@ fun ProWelcomeScreen(
             // feel like it landed.
             val unlocked = listOf(
                 Triple(
-                    Icons.Rounded.Insights,
-                    "Your full natal chart",
-                    "Every placement, house and nakshatra, computed from your exact birth time",
+                    com.orbitara.astrology.ui.components.OrbitaraIcons.Message,
+                    "Up to ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                    "Love, work and timing, answered from your own chart",
                 ),
                 Triple(
-                    Icons.Rounded.Schedule,
-                    "Deeper daily readings",
-                    "Read against your own chart and today's transits, not your sun sign",
+                    com.orbitara.astrology.ui.components.OrbitaraIcons.Layers,
+                    "Deep Reading",
+                    "Longer, more careful answers when a question deserves it",
                 ),
                 Triple(
-                    Icons.Rounded.SelfImprovement,
-                    "Orbitara Wellness",
-                    "Premium Sound Sanctuary and Orba relaxation tools",
+                    com.orbitara.astrology.ui.components.OrbitaraIcons.Compass,
+                    "Your whole birth chart",
+                    "Every planet and all twelve houses, read in full",
                 ),
                 Triple(
-                    Icons.Rounded.PictureAsPdf,
-                    "Chart export",
-                    "Save and print your kundali whenever you want it",
+                    com.orbitara.astrology.ui.components.OrbitaraIcons.Hand,
+                    "Palm, numbers and tarot in full",
+                    "Every chapter, and the three-card spread",
                 ),
             )
 

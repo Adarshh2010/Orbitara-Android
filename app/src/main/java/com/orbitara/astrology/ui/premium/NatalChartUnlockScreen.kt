@@ -273,7 +273,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)
@@ -575,7 +575,7 @@ private fun NatalBuyButton(
         contentAlignment = Alignment.Center
     ) {
         if (isProcessing) {
-            CircularProgressIndicator(
+            com.orbitara.astrology.ui.components.ActivityIndicator(
                 color = tc.primaryInk,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(20.dp)

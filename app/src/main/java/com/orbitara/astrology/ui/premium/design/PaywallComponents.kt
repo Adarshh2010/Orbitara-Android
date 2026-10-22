@@ -356,7 +356,7 @@ private fun SelectionDot(selected: Boolean, palette: PaywallPalette) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
                 contentDescription = null,
                 tint = palette.onAccent,
                 modifier = Modifier.size(9.dp),
@@ -494,7 +494,7 @@ fun PremiumCTA(
         contentAlignment = Alignment.Center,
     ) {
         if (processing) {
-            CircularProgressIndicator(
+            com.orbitara.astrology.ui.components.ActivityIndicator(
                 color = palette.onAccent,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(22.dp),
@@ -694,7 +694,7 @@ fun ExpandableDetails(
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = Icons.Rounded.ExpandMore,
+                imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.ChevronDown,
                 contentDescription = if (expanded) "Collapse" else "Expand",
                 tint = palette.accent,
                 modifier = Modifier
@@ -802,7 +802,7 @@ fun PurchaseStatus(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.Check,
+                imageVector = if (isError) com.orbitara.astrology.ui.components.OrbitaraIcons.AlertCircle else com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
                 contentDescription = null,
                 tint = accent,
                 modifier = Modifier.size(18.dp),

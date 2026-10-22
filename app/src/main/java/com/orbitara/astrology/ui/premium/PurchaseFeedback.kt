@@ -80,7 +80,7 @@ fun PurchaseResultBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                imageVector = if (isSuccess) com.orbitara.astrology.ui.components.OrbitaraIcons.CheckCircle else com.orbitara.astrology.ui.components.OrbitaraIcons.AlertCircle,
                 contentDescription = if (isSuccess) "Purchase succeeded" else "Purchase failed",
                 tint = accent,
                 modifier = Modifier.size(20.dp)

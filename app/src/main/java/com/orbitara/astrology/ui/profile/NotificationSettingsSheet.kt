@@ -187,17 +187,13 @@ fun NotificationSettingsSheet(
                                         lineHeight = 17.sp
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
-                                    Button(
+                                    com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                                        text = "Open settings",
                                         onClick = {
                                             val intent = NotificationPermissionManager.createNotificationSettingsIntent(context)
                                             context.startActivity(intent)
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.height(36.dp)
-                                    ) {
-                                        Text("Open settings", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(16.dp))
@@ -653,16 +649,7 @@ fun NotificationSettingsSheet(
                     }
 
                     // Bottom Done Button
-                    Button(
-                        onClick = onDismissRequest,
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Text("Done", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
+                    com.orbitara.astrology.ui.home.today.TodayPrimaryPill(text = "Done", onClick = onDismissRequest, modifier = Modifier.fillMaxWidth())
                 }
             }
         }

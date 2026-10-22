@@ -826,7 +826,7 @@ fun AskScreen(
                                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                                         throw cancelled
                                                     } catch (_: Exception) {
-                                                        android.widget.Toast.makeText(context, "Couldn't save this reading. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                                                        com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning("Couldn't save this reading", "Please try again.")
                                                     } finally {
                                                         savingReadingId = null
                                                     }

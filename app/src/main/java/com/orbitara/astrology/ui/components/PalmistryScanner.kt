@@ -862,7 +862,7 @@ private fun PalmCameraSheet(
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                     if (!ready || capturing) {
-                        CircularProgressIndicator(
+                        com.orbitara.astrology.ui.components.ActivityIndicator(
                             color = Color.White.copy(alpha = 0.8f),
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(28.dp),
@@ -1181,7 +1181,7 @@ private fun ScanningContent(bitmap: Bitmap?) {
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         Spacer(modifier = Modifier.height(16.dp))
-        CircularProgressIndicator(
+        com.orbitara.astrology.ui.components.ActivityIndicator(
             color = c.gold,
             strokeWidth = 1.5.dp,
             modifier = Modifier.size(20.dp),

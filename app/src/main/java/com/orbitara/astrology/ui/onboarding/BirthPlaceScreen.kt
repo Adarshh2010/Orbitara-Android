@@ -245,7 +245,7 @@ fun BirthPlaceScreen(
                 },
                 placeholder = {
                     Text(
-                        text = "Search city... e.g. Mumbai, New York, London",
+                        text = "Search for the city you were born in",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelTertiary,
                     )
@@ -254,8 +254,8 @@ fun BirthPlaceScreen(
                     Icon(
                         imageVector = OrbitaraIcons.Search,
                         contentDescription = "Search",
-                        tint = AccentGold,
-                        modifier = Modifier.size(20.dp),
+                        tint = LabelSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
                 },
                 trailingIcon = {
@@ -286,10 +286,12 @@ fun BirthPlaceScreen(
                     focusedTextColor = LabelPrimary,
                     unfocusedTextColor = LabelPrimary,
                     cursorColor = AccentGold,
-                    focusedBorderColor = AccentGold,
-                    unfocusedBorderColor = if (isDark) StardustGold.copy(alpha = 0.35f) else SeparatorColor,
-                    focusedContainerColor = if (isDark) Color(0xFF141312) else CardBackgroundElevated,
-                    unfocusedContainerColor = if (isDark) Color(0xFF0F0E0D) else CardBackgroundSubtle,
+                    // An iOS search field: a filled well with no outline at rest, a fine gold
+                    // ring only while typing.
+                    focusedBorderColor = AccentGold.copy(alpha = 0.55f),
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedContainerColor = if (isDark) Color(0xFF1C1C22) else Color(0x14767680),
+                    unfocusedContainerColor = if (isDark) Color(0xFF1C1C22) else Color(0x14767680),
                 ),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(

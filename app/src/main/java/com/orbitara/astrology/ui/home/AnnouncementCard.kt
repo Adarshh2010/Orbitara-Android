@@ -113,7 +113,7 @@ fun ControlCenterAnnouncement(modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                         contentDescription = null,
                         tint = c.inkMuted,
                         modifier = Modifier.size(18.dp),

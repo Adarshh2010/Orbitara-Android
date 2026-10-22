@@ -46,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawWithContent
@@ -349,7 +351,7 @@ fun ProfileScreen(
             when (val result = outcome?.result) {
                 is com.orbitara.astrology.utils.SaveResult.Saved -> {
                     haptic.play(HapticFeedbackType.Success)
-                    android.widget.Toast.makeText(context, "Saved to Downloads", android.widget.Toast.LENGTH_SHORT).show()
+                    com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess("Saved to Downloads")
                     com.orbitara.astrology.utils.DownloadSaver.open(context, result.uri)
                 }
                 is com.orbitara.astrology.utils.SaveResult.NeedsShareFallback -> {
@@ -358,11 +360,11 @@ fun ProfileScreen(
                 }
                 is com.orbitara.astrology.utils.SaveResult.Failed -> {
                     haptic.play(HapticFeedbackType.Error)
-                    android.widget.Toast.makeText(context, result.message, android.widget.Toast.LENGTH_LONG).show()
+                    com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning(result.message)
                 }
                 null -> {
                     haptic.play(HapticFeedbackType.Error)
-                    android.widget.Toast.makeText(context, "Your report couldn't be created. Please try again.", android.widget.Toast.LENGTH_LONG).show()
+                    com.orbitara.astrology.ui.components.OrbitaraToastController.showWarning("Your report couldn't be created", "Please try again.")
                 }
             }
         }
@@ -519,6 +521,7 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(20.dp))
                 ProfileMembershipCard(
                     isPro = isPremiumMember,
+                    signName = sign?.name,
                     modifier = Modifier.padding(horizontal = 16.dp).entrance(2, entrance),
                     onClick = {
                         haptic.play(HapticFeedbackType.Medium)
@@ -665,13 +668,6 @@ icon = OrbitaraIcons.Gem,
                             divider = false,
                         )
                     }
-
-                    com.orbitara.astrology.ui.components.ShareMomentCard(
-                        title = "Your people, in your orbit",
-                        body = "Send a beautiful invitation to your friend or partner. Compare charts and start a new conversation.",
-                        action = "Make an invitation", onClick = { showInviteStudio = true },
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
 
                     ProfileGroup(title = "Library") {
                         ProfileRow(
@@ -904,89 +900,41 @@ icon = OrbitaraIcons.Gem,
 
     // Confirmation that the correction landed, and that readings will refresh.
     if (birthDetailsSavedNotice) {
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { birthDetailsSavedNotice = false },
-            containerColor = pSheet,
-            title = { Text("Birth details updated", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "Your birth details have been updated. Your chart and daily horoscope have been refreshed.",
-                    color = pInk2,
-                    style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 20.sp
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { birthDetailsSavedNotice = false }) {
-                    Text("Done", color = pGold, fontWeight = FontWeight.Bold)
-                }
-            }
+            title = "Birth details updated",
+            message = "Your chart and daily horoscope have been refreshed from the new details.",
+            actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Done") { birthDetailsSavedNotice = false }),
         )
     }
 
     if (showEditNameDialog) {
         var editedName by remember(effectiveUserProfile.name) { mutableStateOf(effectiveUserProfile.name) }
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { showEditNameDialog = false },
-            containerColor = pSheet,
-            shape = RoundedCornerShape(16.dp),
-            title = {
-                Text(
-                    text = "Your name",
-                    color = pInk,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Your name is used for your charts, relationship readings, and daily horoscope.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = pInk2,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedTextField(
-                        value = editedName,
-                        onValueChange = { editedName = it.take(30) },
-                        singleLine = true,
-                        placeholder = { Text("Your name", color = pInk3) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = pInk,
-                            unfocusedTextColor = pInk,
-                            focusedBorderColor = pGold,
-                            unfocusedBorderColor = pHair,
-                            cursorColor = pGold,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val trimmed = editedName.trim()
-                        if (trimmed.isNotEmpty() && trimmed != effectiveUserProfile.name) {
-                            val updated = effectiveUserProfile.copy(name = trimmed)
-                            localProfile = updated
-                            UserManager.saveProfile(context, updated)
-                            AnalyticsManager.logFeatureUsed("name_updated")
-                        }
-                        showEditNameDialog = false
+            title = "Your name",
+            message = "Used on your charts, relationship readings and daily horoscope.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Save") {
+                    val trimmed = editedName.trim()
+                    if (trimmed.isNotEmpty() && trimmed != effectiveUserProfile.name) {
+                        val updated = effectiveUserProfile.copy(name = trimmed)
+                        localProfile = updated
+                        UserManager.saveProfile(context, updated)
+                        AnalyticsManager.logFeatureUsed("name_updated")
                     }
-                ) {
-                    Text("Save", color = pGold, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEditNameDialog = false }) {
-                    Text("Cancel", color = pInk2)
-                }
-            }
-        )
+                    showEditNameDialog = false
+                },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { showEditNameDialog = false },
+            ),
+        ) {
+            com.orbitara.astrology.ui.components.IosTextField(
+                value = editedName,
+                onValueChange = { editedName = it.take(30) },
+                placeholder = "Your name",
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 
     // ── 1.5 CELESTIAL AVATAR PICKER SHEET ──
@@ -1033,7 +981,7 @@ icon = OrbitaraIcons.Gem,
                     }
                     IconButton(onClick = { showAvatarPickerSheet = false }) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                             contentDescription = "Close",
                             tint = pInk2
                         )
@@ -1091,7 +1039,7 @@ icon = OrbitaraIcons.Gem,
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Check,
+                                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
                                             contentDescription = null,
                                             tint = Color.Black,
                                             modifier = Modifier.size(13.dp)
@@ -1143,125 +1091,77 @@ icon = OrbitaraIcons.Gem,
         val inIndia = remember { UserManager.isInIndia(context) }
         val languages = listOf("English", "Hinglish", "Hindi", "Spanish", "French", "German", "Portuguese")
             .filter { inIndia || it !in setOf("Hinglish", "Hindi") || it == selectedLanguage }
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { showLanguageDialog = false },
-            containerColor = pSheet,
-            title = { Text("Ask language", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(
-                        text = "Your readings and answers will be written in the language you pick. Menus stay in English.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = pInk2,
-                        fontSize = 13.sp,
-                        lineHeight = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    languages.forEach { lang ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    haptic.play(HapticFeedbackType.Light)
-                                    showLanguageDialog = false
-                                    if (lang != selectedLanguage) {
-                                        pendingLanguageToConfirm = lang
-                                    }
-                                }
-                                .padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(lang, color = pInk)
-                            if (selectedLanguage == lang) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = pGold)
+            title = "Ask language",
+            message = "Readings and answers are written in the language you pick. Menus stay in English.",
+            actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Close", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { showLanguageDialog = false }),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                languages.forEachIndexed { i, lang ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(pHair))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clickable {
+                                haptic.play(HapticFeedbackType.Light)
+                                showLanguageDialog = false
+                                if (lang != selectedLanguage) pendingLanguageToConfirm = lang
                             }
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(lang, style = TodayBody.copy(fontSize = 16.sp), color = pInk)
+                        if (selectedLanguage == lang) {
+                            Icon(OrbitaraIcons.Check, contentDescription = "Selected", tint = pGold, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Close", color = pInk2)
-                }
             }
-        )
+        }
     }
 
     pendingLanguageToConfirm?.let { newLang ->
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { pendingLanguageToConfirm = null },
-            containerColor = pSheet,
-            title = { Text("Change the language?", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "Ask answers and their follow-up questions will be in $newLang. Everything else in Orbitara stays in English.",
-                    color = pInk2,
-                    style = MaterialTheme.typography.bodyMedium,
-                    lineHeight = 20.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Success)
-                        selectedLanguage = newLang
-                        UserManager.setSelectedLanguage(context, newLang)
-                        pendingLanguageToConfirm = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = pGold)
-                ) {
-                    Text("Confirm $newLang", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingLanguageToConfirm = null }) {
-                    Text("Cancel", color = pInk2)
-                }
-            }
+            title = "Write in $newLang?",
+            message = "Answers and their follow-up questions will be in $newLang. Everything else in Orbitara stays in English.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Use $newLang") {
+                    haptic.play(HapticFeedbackType.Success)
+                    selectedLanguage = newLang
+                    UserManager.setSelectedLanguage(context, newLang)
+                    pendingLanguageToConfirm = null
+                },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { pendingLanguageToConfirm = null },
+            ),
         )
     }
 
     // ── 4. HELP & SUPPORT DIALOG ──
     if (showSupportDialog) {
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { showSupportDialog = false },
-            containerColor = pSheet,
-            title = { Text("Help", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text("Need help with your readings, questions, or account?", color = pInk2, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("Contact our support team directly:", color = pInk, fontWeight = FontWeight.Medium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            val intent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:support@myorbitara.app")
-                                putExtra(Intent.EXTRA_SUBJECT, "Orbitara Support Request - ${userProfile.name}")
-                            }
-                            val opened = runCatching { context.startActivity(intent) }.isSuccess
-                            if (!opened) {
-                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Orbitara support", "support@myorbitara.app"))
-                                android.widget.Toast.makeText(context, "No email app found. Address copied.", android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = pGold)
-                    ) {
-                        Icon(OrbitaraIcons.Mail, contentDescription = null, tint = Color(0xFF0F1014), modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Email support@myorbitara.app", color = Color(0xFF0F1014), fontWeight = FontWeight.SemiBold)
+            title = "Help",
+            message = "Questions about a reading, a purchase or your account? Write to support@myorbitara.app and a person will answer.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Email support") {
+                    haptic.play(HapticFeedbackType.Medium)
+                    val intent = Intent(Intent.ACTION_SENDTO).apply {
+                        data = Uri.parse("mailto:support@myorbitara.app")
+                        putExtra(Intent.EXTRA_SUBJECT, "Orbitara Support Request - ${userProfile.name}")
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSupportDialog = false }) {
-                    Text("Close", color = pInk2)
-                }
-            }
+                    val opened = runCatching { context.startActivity(intent) }.isSuccess
+                    if (!opened) {
+                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Orbitara support", "support@myorbitara.app"))
+                        android.widget.Toast.makeText(context, "No email app found. Address copied.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Close", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { showSupportDialog = false },
+            ),
         )
     }
 
@@ -1291,33 +1191,21 @@ icon = OrbitaraIcons.Gem,
 
     // ── 6. REAL WORKING LOGOUT CONFIRMATION DIALOG ──
     if (showLogoutConfirm) {
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { showLogoutConfirm = false },
-            containerColor = pSheet,
-            title = { Text("Log out", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Text("Are you sure you want to log out of your Orbitara account?", color = pInk2)
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Warning)
-                        showLogoutConfirm = false
-                        coroutineScope.launch {
-                            AuthManager.logout(context)
-                            onLogout()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed)
-                ) {
-                    Text("Log out", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Cancel", color = pInk2)
-                }
-            }
+            title = "Log out?",
+            message = "You can sign back in any time; your chart and readings stay saved to your account.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Log out", role = com.orbitara.astrology.ui.components.ActionRole.Destructive) {
+                    haptic.play(HapticFeedbackType.Warning)
+                    showLogoutConfirm = false
+                    coroutineScope.launch {
+                        AuthManager.logout(context)
+                        onLogout()
+                    }
+                },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { showLogoutConfirm = false },
+            ),
         )
     }
 
@@ -1325,90 +1213,43 @@ icon = OrbitaraIcons.Gem,
     // Names what actually goes, and says plainly that it cannot be undone. A vague
     // "are you sure?" on an irreversible action is how people delete things by accident.
     if (showDeleteAccountConfirm) {
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { if (!isDeletingAccount) showDeleteAccountConfirm = false },
-            containerColor = pSheet,
-            title = { Text("Delete account", color = pInk, fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(
-                        text = "This permanently deletes your Orbitara account, your birth " +
-                            "details and natal chart, your saved readings and journal, and " +
-                            "your cloud backup. It cannot be undone.",
-                        color = pInk2,
-                        style = MaterialTheme.typography.bodyMedium,
-                        lineHeight = 20.sp,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Any active subscription is billed by Google Play and is not " +
-                            "cancelled by this. Cancel it in the Play Store to stop renewals.",
-                        color = pInk3,
-                        style = MaterialTheme.typography.bodySmall,
-                        lineHeight = 16.sp,
-                    )
-                    deleteAccountError?.let { message ->
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = message,
-                            color = DestructiveRed,
-                            style = MaterialTheme.typography.bodySmall,
-                            lineHeight = 16.sp,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Warning)
-                        isDeletingAccount = true
-                        deleteAccountError = null
-                        coroutineScope.launch {
-                            when (val result = AuthManager.deleteAccount(context)) {
-                                is DeleteAccountResult.Success -> {
-                                    // Straight back to onboarding: there is no account left
-                                    // for this screen to describe.
-                                    (context as? Activity)?.recreate()
-                                }
-                                is DeleteAccountResult.RequiresRecentLogin -> {
-                                    isDeletingAccount = false
-                                    deleteAccountError = "For your security, please log out, " +
-                                        "sign in again, and then delete your account."
-                                }
-                                is DeleteAccountResult.Error -> {
-                                    isDeletingAccount = false
-                                    deleteAccountError = result.message
-                                }
+            title = "Delete your account?",
+            message = "This permanently deletes your account, your birth details and chart, your saved readings and journal, and your cloud backup. It cannot be undone.",
+            dismissOnOutsideTouch = !isDeletingAccount,
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Delete forever", role = com.orbitara.astrology.ui.components.ActionRole.Destructive, enabled = !isDeletingAccount, loading = isDeletingAccount) {
+                    haptic.play(HapticFeedbackType.Warning)
+                    isDeletingAccount = true
+                    deleteAccountError = null
+                    coroutineScope.launch {
+                        when (val result = AuthManager.deleteAccount(context)) {
+                            is DeleteAccountResult.Success -> (context as? Activity)?.recreate()
+                            is DeleteAccountResult.RequiresRecentLogin -> {
+                                isDeletingAccount = false
+                                deleteAccountError = "For your security, log out, sign in again, then delete your account."
+                            }
+                            is DeleteAccountResult.Error -> {
+                                isDeletingAccount = false
+                                deleteAccountError = result.message
                             }
                         }
-                    },
-                    enabled = !isDeletingAccount,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DestructiveRed,
-                        disabledContainerColor = DestructiveRed.copy(alpha = 0.7f)
-                    )
-                ) {
-                    if (isDeletingAccount) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text("Delete forever", color = Color.White, fontWeight = FontWeight.Bold)
                     }
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showDeleteAccountConfirm = false },
-                    enabled = !isDeletingAccount,
-                ) {
-                    Text("Cancel", color = pInk2)
-                }
+                },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel, enabled = !isDeletingAccount) { showDeleteAccountConfirm = false },
+            ),
+        ) {
+            Text(
+                text = "A subscription is billed by Google Play and is not cancelled by this. Cancel it in the Play Store to stop renewals.",
+                style = TodayCaption.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                color = pInk3,
+            )
+            deleteAccountError?.let { message ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(message, style = TodayCaption.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), color = DestructiveRed)
             }
-        )
+        }
     }
 
         if (showSetPartnerScreen) {
@@ -1718,9 +1559,9 @@ private fun ChartUnavailableCallout(
 
     val retryable = failure !is NatalChartResult.IncompleteBirthData
     val icon = if (failure is NatalChartResult.ServiceUnavailable) {
-        Icons.Rounded.CloudOff
+        com.orbitara.astrology.ui.components.OrbitaraIcons.CloudOff
     } else {
-        Icons.Rounded.ErrorOutline
+        com.orbitara.astrology.ui.components.OrbitaraIcons.AlertCircle
     }
     val shape = RoundedCornerShape(CosmicRadius.Large.dp)
 
@@ -1785,7 +1626,7 @@ private fun UnknownBirthTimeNotice() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Info,
+            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Info,
             contentDescription = null,
             tint = pGold,
             modifier = Modifier.size(CosmicIconSize.XSmall.dp),
@@ -1858,12 +1699,15 @@ private fun BirthDetailsEditorDialog(
         }
     }
 
-    AlertDialog(
+    com.orbitara.astrology.ui.components.OrbitaraDialog(
         onDismissRequest = onDismiss,
-        containerColor = pSheet,
-        title = { Text("Edit birth details", color = pInk, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        title = "Edit birth details",
+        actions = listOf(
+            com.orbitara.astrology.ui.components.OrbitaraDialogAction("Save", enabled = isDateValid) { onSave(dayInt, monthInt, fullYearInt.toString(), time.trim(), place.trim()) },
+            com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { onDismiss() },
+        ),
+    ) {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text(
                     text = "These are the values your whole chart is calculated from. " +
                         "Correcting them recalculates your chart and clears cached readings.",
@@ -1922,25 +1766,7 @@ private fun BirthDetailsEditorDialog(
                     onChange = { editingPlace = true },
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = isDateValid,
-                onClick = { onSave(dayInt, monthInt, fullYearInt.toString(), time.trim(), place.trim()) }
-            ) {
-                Text(
-                    text = "Save",
-                    color = if (isDateValid) pGold else LabelQuaternary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = pInk2)
-            }
-        }
-    )
+    }
 
     val fullScreen = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     if (editingTime) androidx.compose.ui.window.Dialog(onDismissRequest = { editingTime = false }, properties = fullScreen) {
@@ -2199,7 +2025,7 @@ private fun ProfileCornerIcon(
         contentAlignment = Alignment.Center,
     ) {
         if (working) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.6.dp, color = c.inkSecondary)
+            com.orbitara.astrology.ui.components.ActivityIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.6.dp, color = c.inkSecondary)
         } else {
             Icon(imageVector = icon, contentDescription = null, tint = c.inkSecondary, modifier = Modifier.size(17.dp))
         }
@@ -2443,7 +2269,7 @@ private fun SavedCompatibilityScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
+                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Plus,
                             contentDescription = "New compatibility reading",
                             tint = c.ink,
                             modifier = Modifier.size(22.dp),
@@ -2599,7 +2425,7 @@ private fun SavedCompatibilityReportRow(
                 modifier = Modifier.size(32.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                     contentDescription = "Delete report",
                     tint = c.inkMuted.copy(alpha = 0.6f),
                     modifier = Modifier.size(16.dp),
@@ -2610,31 +2436,95 @@ private fun SavedCompatibilityReportRow(
 }
 
 /**
- * Membership, in the page's own grouped style. Free users read what Pro opens (each item an
- * enforced gate, see PAYWALL_COMPARISON_FEATURES); members read that it is active.
+ * Membership, in the page's own vellum: the same surface as Today's cards in both themes, a
+ * fine inset rule like an engraved certificate, the wordmark in Cinzel, your sign's engraving
+ * faint at the right edge (the night plate by night, the ink plate by day), three plain
+ * promises and the theme's own action. Free readers see what Pro opens (each line an enforced
+ * gate, see PAYWALL_COMPARISON_FEATURES); members see that it is theirs.
  */
 @Composable
-private fun ProfileMembershipCard(isPro: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ProfileMembershipCard(isPro: Boolean, signName: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    TodayCard(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).clickable(onClick = onClick),
+    val shape = RoundedCornerShape(24.dp)
+    val plate = remember(signName) {
+        signName?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) }
+            ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS
+    }
+    val wordmark = androidx.compose.ui.text.TextStyle(fontFamily = CinzelFamily, fontSize = 12.sp, letterSpacing = 3.sp)
+    val depth = if (c.isDark) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color(0x14503C28), spotColor = Color(0x1F503C28))
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(depth)
+            .clip(shape)
+            .background(c.cardTop)
+            .border(0.8.dp, c.hairline, shape)
+            .pressable(scaleTo = 0.985f, haptic = HapticFeedbackType.Medium, onClick = onClick),
     ) {
-        TodayEyebrow(if (isPro) "Orbitara Pro · active" else "Orbitara Pro")
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = if (isPro) "Every truth, open to you" else "Unlock deeper truths",
-            style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 38.sp),
-            color = c.ink,
+        Image(
+            painter = painterResource(if (c.isDark) plate.night else plate.day),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = if (c.isDark) 0.30f else 0.22f,
+            modifier = Modifier.matchParentSize().padding(start = 150.dp),
         )
-        Spacer(modifier = Modifier.height(18.dp))
-        if (isPro) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(6.dp)
+                .border(0.6.dp, c.gold.copy(alpha = 0.22f), RoundedCornerShape(19.dp)),
+        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("ORBITARA", style = wordmark, color = c.gold)
+                Spacer(Modifier.width(7.dp))
+                Box(Modifier.size(4.dp).graphicsLayer { rotationZ = 45f }.background(c.gold))
+                Spacer(Modifier.width(7.dp))
+                Text("PRO", style = wordmark, color = c.gold, modifier = Modifier.weight(1f))
+                if (isPro) {
+                    Text(
+                        "Active",
+                        style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        color = c.gold,
+                        modifier = Modifier
+                            .border(0.8.dp, c.gold.copy(alpha = 0.5f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = "Manage plan",
-                style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                color = c.gold,
+                text = if (isPro) "Every truth,\nopen to you" else "Unlock deeper\ntruths",
+                style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 36.sp),
+                color = c.ink,
             )
-        } else {
-            TodayPrimaryPill(text = "Get Orbitara Pro", onClick = onClick)
+            if (!isPro) {
+                Spacer(Modifier.height(14.dp))
+                listOf(
+                    "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+                    "Deep Reading for the big ones",
+                    "Your whole chart, every house",
+                ).forEach { line ->
+                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(4.dp).graphicsLayer { rotationZ = 45f }.background(c.gold))
+                        Spacer(Modifier.width(12.dp))
+                        Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp), color = c.inkSecondary)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                TodayPrimaryPill(text = "Get Orbitara Pro", onClick = onClick, modifier = Modifier.fillMaxWidth())
+            } else {
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Manage plan",
+                        style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                        color = c.gold,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(15.dp))
+                }
+            }
         }
     }
 }

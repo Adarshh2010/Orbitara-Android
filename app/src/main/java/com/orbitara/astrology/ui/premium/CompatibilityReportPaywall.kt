@@ -501,7 +501,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                         .border(0.8.dp, tc.hairline, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                         contentDescription = "Close",
                         tint = tc.ink,
                         modifier = Modifier.size(20.dp)
@@ -775,7 +775,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 }
                             } else {
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(color = tc.gold, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                                    com.orbitara.astrology.ui.components.ActivityIndicator(color = tc.gold, modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
                                 }
                             }
 
@@ -804,7 +804,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Lock,
+                                                imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Lock,
                                                 contentDescription = null,
                                                 tint = tc.gold,
                                                 modifier = Modifier.size(18.dp)
@@ -1012,7 +1012,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    CircularProgressIndicator(color = tc.gold, strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
+                                    com.orbitara.astrology.ui.components.ActivityIndicator(color = tc.gold, strokeWidth = 1.5.dp, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = "Writing your report… this takes about a minute",
@@ -1087,9 +1087,9 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 shape = RoundedCornerShape(24.dp)
                             ) {
                                 if (isDownloading) {
-                                    CircularProgressIndicator(color = tc.primaryInk, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    com.orbitara.astrology.ui.components.ActivityIndicator(color = tc.primaryInk, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Icon(imageVector = Icons.Rounded.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
+                                    Icon(imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(if (savedUri != null) "Open PDF" else "Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 }

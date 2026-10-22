@@ -404,7 +404,7 @@ private fun PaywallHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Close,
                     contentDescription = "Close",
                     tint = PaywallTokens.TextSecondary,
                     modifier = Modifier.size(16.dp),
@@ -499,7 +499,7 @@ private fun PaywallFooter(
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(
-                imageVector = Icons.Rounded.Lock,
+                imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Lock,
                 contentDescription = null,
                 tint = palette.accent.copy(alpha = 0.7f),
                 modifier = Modifier.size(13.dp)

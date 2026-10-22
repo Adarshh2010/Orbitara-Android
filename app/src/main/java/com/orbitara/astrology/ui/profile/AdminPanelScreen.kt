@@ -417,7 +417,7 @@ fun AdminPanelScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = AccentGold)
                         ) {
                             if (isGeneratingPdf) {
-                                CircularProgressIndicator(color = Color(0xFF14140F), modifier = Modifier.size(20.dp))
+                                com.orbitara.astrology.ui.components.ActivityIndicator(color = Color(0xFF14140F), modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generating PDF…", color = Color(0xFF14140F), fontWeight = FontWeight.Bold)
                             } else {
@@ -478,7 +478,7 @@ fun AdminPanelScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)
                         ) {
                             if (isGeneratingCompatPdf) {
-                                CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(20.dp))
+                                com.orbitara.astrology.ui.components.ActivityIndicator(color = LabelPrimary, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Generating PDF…", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {
@@ -610,7 +610,7 @@ fun AdminPanelScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)
                         ) {
                             if (isRefreshingHoroscope) {
-                                CircularProgressIndicator(color = LabelPrimary, modifier = Modifier.size(18.dp))
+                                com.orbitara.astrology.ui.components.ActivityIndicator(color = LabelPrimary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Regenerating Horoscope...", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {

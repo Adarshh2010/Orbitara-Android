@@ -1144,98 +1144,50 @@ private fun MilestoneDialog(
 ) {
     val isReached = currentStreak >= milestone.day
     val daysLeft = (milestone.day - currentStreak).coerceAtLeast(0)
-    AlertDialog(
+    com.orbitara.astrology.ui.components.OrbitaraDialog(
         onDismissRequest = onDismiss,
-        containerColor = SystemDarkElevated,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = when {
-                        isUnlocked -> OrbitaraIcons.Check
-                        isReached -> OrbitaraIcons.Gift
-                        else -> OrbitaraIcons.Lock
-                    },
-                    contentDescription = null,
-                    tint = AccentGold,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Day ${milestone.day} · ${milestone.title}", color = LabelPrimary)
-            }
+        title = "Day ${milestone.day} · ${milestone.title}",
+        message = when {
+            isUnlocked -> "Opened. It's already in your account."
+            isReached -> "Ready to open."
+            daysLeft == 1 -> "1 more day. Come back tomorrow."
+            else -> "$daysLeft more days. You're on day $currentStreak."
         },
-        text = {
-            Column {
-                Text(
-                    text = milestone.rewardLabel,
-                    color = AccentGold,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = when {
-                        isUnlocked -> "Opened. It's already in your account."
-                        isReached -> "Ready to open."
-                        daysLeft == 1 -> "1 more day. Come back tomorrow."
-                        else -> "$daysLeft more days. You're on day $currentStreak."
-                    },
-                    color = LabelSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+        actions = if (isReached && !isUnlocked) {
+            listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Open it") { onClaim() }, com.orbitara.astrology.ui.components.OrbitaraDialogAction("Not now", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { onDismiss() })
+        } else {
+            listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Close", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { onDismiss() })
         },
-        confirmButton = {
-            if (isReached && !isUnlocked) {
-                TextButton(onClick = onClaim) {
-                    Text("Open it", color = AccentGold, fontWeight = FontWeight.SemiBold)
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text("Close", color = AccentGold, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        },
-    )
+    ) {
+        Text(
+            text = milestone.rewardLabel,
+            style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            color = com.orbitara.astrology.ui.home.today.rememberTodayColors().gold,
+        )
+    }
 }
 
 @Composable
 private fun MysteryDialog(isFetching: Boolean, text: String, onDismiss: () -> Unit) {
-    AlertDialog(
+    com.orbitara.astrology.ui.components.OrbitaraDialog(
         onDismissRequest = onDismiss,
-        containerColor = SystemDarkElevated,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(OrbitaraIcons.Eye, contentDescription = null, tint = AccentGold)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "A reading you earned", color = LabelPrimary)
+        title = "A reading you earned",
+        actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Close", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { onDismiss() }),
+    ) {
+        val tc = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+        if (isFetching) {
+            // Paragraph-shaped placeholder: the dialog keeps the finished text's height.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ShimmerTextBlock(lines = 5, lineHeight = 16.dp)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text("Reading your chart for today…", color = tc.inkSecondary, style = com.orbitara.astrology.ui.home.today.TodayCaption)
             }
-        },
-        text = {
-            if (isFetching) {
-                // Paragraph-shaped placeholder rather than a spinner: the dialog keeps
-                // roughly the height of the finished text, so it does not jump when the
-                // revelation arrives.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ShimmerTextBlock(lines = 5, lineHeight = 16.dp)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "The cosmos is gathering your secrets...",
-                        color = LabelSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            } else {
-                Text(
-                    text = text,
-                    color = LabelPrimary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    lineHeight = 24.sp,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = AccentGold, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
+        } else {
+            Text(
+                text = text,
+                color = tc.ink,
+                style = com.orbitara.astrology.ui.home.today.TodayReading.copy(fontSize = 16.sp, lineHeight = 24.sp),
+            )
+        }
+    }
 }

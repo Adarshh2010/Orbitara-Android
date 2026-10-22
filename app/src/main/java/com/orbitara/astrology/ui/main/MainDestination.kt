@@ -1,17 +1,6 @@
 package com.orbitara.astrology.ui.main
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.orbitara.astrology.R
@@ -26,11 +15,11 @@ enum class MainDestination(
     val analyticsName: String,
     val deepLinkTab: DeepLinkTab,
 ) {
-    Home(R.string.nav_home, Icons.Outlined.Home, Icons.Filled.Home, "Tab_0_Home", DeepLinkTab.Home),
-    Ask(R.string.nav_ask, Icons.Outlined.Forum, Icons.Filled.Forum, "Tab_1_Ask", DeepLinkTab.Ask),
-    Journal(R.string.nav_journal, Icons.Outlined.Book, Icons.Filled.Book, "Tab_2_Journal", DeepLinkTab.Journal),
-    Explore(R.string.nav_explore, Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome, "Tab_3_Explore", DeepLinkTab.Explore),
-    Profile(R.string.nav_profile, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle, "Tab_4_Profile", DeepLinkTab.Profile),
+    Home(R.string.nav_home, com.orbitara.astrology.ui.components.OrbitaraIcons.Home, com.orbitara.astrology.ui.components.OrbitaraIcons.HomeActive, "Tab_0_Home", DeepLinkTab.Home),
+    Ask(R.string.nav_ask, com.orbitara.astrology.ui.components.OrbitaraIcons.Message, com.orbitara.astrology.ui.components.OrbitaraIcons.MessageActive, "Tab_1_Ask", DeepLinkTab.Ask),
+    Journal(R.string.nav_journal, com.orbitara.astrology.ui.components.OrbitaraIcons.Book, com.orbitara.astrology.ui.components.OrbitaraIcons.BookActive, "Tab_2_Journal", DeepLinkTab.Journal),
+    Explore(R.string.nav_explore, com.orbitara.astrology.ui.components.OrbitaraIcons.Compass, com.orbitara.astrology.ui.components.OrbitaraIcons.Compass, "Tab_3_Explore", DeepLinkTab.Explore),
+    Profile(R.string.nav_profile, com.orbitara.astrology.ui.components.OrbitaraIcons.User, com.orbitara.astrology.ui.components.OrbitaraIcons.UserActive, "Tab_4_Profile", DeepLinkTab.Profile),
     ;
 
     companion object {

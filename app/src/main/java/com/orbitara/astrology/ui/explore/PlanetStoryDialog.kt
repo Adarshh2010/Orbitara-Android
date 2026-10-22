@@ -412,19 +412,7 @@ fun StoryPage(
                             modifier = Modifier.padding(horizontal = 32.dp)
                         )
                         Spacer(modifier = Modifier.height(32.dp))
-                        Button(
-                            onClick = onUnlockPro,
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentIvory),
-                            shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier.height(56.dp).padding(horizontal = 32.dp).fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Unlock Orbitara Premium",
-                                color = Color.Black,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(text = "Get Orbitara Pro", onClick = onUnlockPro, modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth())
                     }
                 }
             }

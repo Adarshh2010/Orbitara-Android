@@ -309,7 +309,7 @@ fun NatalWheelScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     if (chartResult == null) {
-                        CircularProgressIndicator(
+                        com.orbitara.astrology.ui.components.ActivityIndicator(
                             color = c.gold,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(28.dp)

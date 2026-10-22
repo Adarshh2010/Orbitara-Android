@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.AccentBlue
+import com.orbitara.astrology.theme.AccentGold
 import com.orbitara.astrology.theme.AccentIvory
 import com.orbitara.astrology.theme.AccentMint
 import com.orbitara.astrology.theme.CardBackgroundElevated
@@ -186,7 +187,7 @@ private fun AuthHero(
         ) {
             AuthPill(text = eyebrow)
             if (isLoading) {
-                CircularProgressIndicator(
+                com.orbitara.astrology.ui.components.ActivityIndicator(
                     modifier = Modifier.size(18.dp),
                     color = AccentIvory,
                     strokeWidth = 2.dp,
@@ -287,7 +288,7 @@ fun PremiumAuthTextField(
             unfocusedContainerColor = Color.Transparent,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = AccentBlue,
+            cursorColor = AccentGold,
         ),
         modifier = modifier
             .fillMaxWidth()

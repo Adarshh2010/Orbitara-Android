@@ -366,7 +366,7 @@ fun HomeScreen(
                             onShare = {
                                 reading?.let { r ->
                                     shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                        title = com.orbitara.astrology.ui.home.today.sentenceCase(r.headline.ifBlank { "${readSign.name} today" }), body = r.text,
+                                        title = r.headline.ifBlank { "${readSign.name} today" }, body = r.text,
                                         name = userProfile.name.substringBefore(' '),
                                         provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
                                         sign = readSign.name,
@@ -375,27 +375,10 @@ fun HomeScreen(
                             },
                         )
                     }
-                    reading?.let { r ->
-                        com.orbitara.astrology.ui.components.ShareMomentCard(
-                            title = "Did this sound like you?",
-                            body = "Let a friend be the judge. Turn today's reading into a story worth replying to.",
-                            action = "Make my story card",
-                            onClick = {
-                                shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
-                                    title = com.orbitara.astrology.ui.home.today.sentenceCase(r.headline.ifBlank { "${readSign.name} today" }), body = r.text,
-                                    name = userProfile.name.substringBefore(' '),
-                                    provenance = listOfNotNull(r.why.takeIf { it.isNotBlank() }),
-                                    sign = readSign.name,
-                                )
-                            },
-                            plate = com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign.name)
-                                ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
-                            modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
-                        )
-                    }
                     // A tense sky: one quiet line and a way to put it down, only on days that are.
                     val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
                     if (tension != null) {
+                        Spacer(Modifier.height(28.dp))
                         com.orbitara.astrology.ui.home.today.TodayHairline()
                         Spacer(Modifier.height(18.dp))
                         Text("A tense sky today", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp), color = colors.ink)
@@ -413,33 +396,15 @@ fun HomeScreen(
                     // Your person, on the main page rather than in a sub-screen.
                     val person by com.orbitara.astrology.data.partner.YourPerson.current
                     LaunchedEffect(Unit) { com.orbitara.astrology.data.partner.YourPerson.load(context) }
-                    com.orbitara.astrology.ui.home.today.TodayHairline()
-                    Spacer(Modifier.height(18.dp))
-                    com.orbitara.astrology.ui.home.today.TodayEyebrow("Your person")
+                    Spacer(Modifier.height(24.dp))
+                    com.orbitara.astrology.ui.home.today.YourPersonCard(
+                        yourSign = sign.name,
+                        yourName = firstName,
+                        person = person,
+                        onAsk = { who -> ask("How are things between me and $who right now?") },
+                        onAdd = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
+                    )
                     Spacer(Modifier.height(8.dp))
-                    val who = person
-                    if (who != null) {
-                        Text("You and ${who.name}", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 26.sp), color = colors.ink)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Every love answer reads the two of you together.", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
-                        Spacer(Modifier.height(14.dp))
-                        com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
-                            text = "Ask about the two of you",
-                            onClick = { ask("How are things between me and ${who.name} right now?") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        Text("Someone on your mind?", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 26.sp), color = colors.ink)
-                        Spacer(Modifier.height(4.dp))
-                        Text("Add their birthday once. Every love answer then reads the two of you.", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
-                        Spacer(Modifier.height(14.dp))
-                        com.orbitara.astrology.ui.home.today.TodaySecondaryPill(
-                            text = "Add your person",
-                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.height(22.dp))
 
                     com.orbitara.astrology.ui.home.today.AddWidgetLink(
                         kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,

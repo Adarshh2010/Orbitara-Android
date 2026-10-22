@@ -318,7 +318,7 @@ private fun DialogActionRow(
         contentAlignment = Alignment.Center,
     ) {
         if (action.loading) {
-            CircularProgressIndicator(
+            com.orbitara.astrology.ui.components.ActivityIndicator(
                 modifier = Modifier.height(16.dp).width(16.dp),
                 color = actionColor,
                 strokeWidth = 2.dp,
@@ -376,7 +376,7 @@ private fun DialogActionCell(
         contentAlignment = Alignment.Center,
     ) {
         if (action.loading) {
-            CircularProgressIndicator(
+            com.orbitara.astrology.ui.components.ActivityIndicator(
                 modifier = Modifier.height(16.dp).width(16.dp),
                 color = actionColor,
                 strokeWidth = 2.dp,

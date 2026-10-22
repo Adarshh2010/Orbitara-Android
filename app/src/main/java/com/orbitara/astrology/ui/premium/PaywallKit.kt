@@ -404,7 +404,7 @@ fun PaywallCtaButton(
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(color = c.primaryInk, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+            com.orbitara.astrology.ui.components.ActivityIndicator(color = c.primaryInk, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
         } else {
             Text(
                 text = text,
