@@ -43,7 +43,8 @@ val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
             "PlanetaryTransitEngine.kt", "LocalMoon.kt", "LocalNatalChart.kt", "WesternChartView.kt",
             "RecommendedQuestions.kt", "AskQuestionBank.kt", "ZodiacData.kt", "SignReadings.kt",
             "CosmicEventsRepository.kt", "readables/*.kt", "TarotData.kt", "TarotReadingsDatabase.kt",
-            "TarotSynthesis.kt", "NumerologyEngine.kt",
+            "TarotSynthesis.kt", "NumerologyEngine.kt", "CompatibilityEngine.kt", "CompatibilitySynastryEngine.kt",
+            "CompatibilityPoetry.kt",
         )
     }
     into(layout.buildDirectory.dir("generated/androidReference"))
