@@ -67,6 +67,10 @@ const BANNED = [
  */
 const ALLOWLIST = [
   {
+    suffix: 'data/OrbitaraPrompt.kt',
+    reason: 'Internal system-prompt instructions, never rendered as product copy; includes prohibited phrases for the model.',
+  },
+  {
     suffix: 'data/AstrologerPersona.kt',
     reason:
       'Contains the banned-phrase list handed to the model — "never say \'as an AI\'". ' +

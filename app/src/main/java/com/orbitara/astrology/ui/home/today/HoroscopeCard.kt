@@ -123,7 +123,7 @@ fun HoroscopeCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(20.dp),
+                .heightIn(min = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TodayEyebrow("Today · $signName", Modifier.weight(1f))
@@ -155,7 +155,7 @@ fun HoroscopeCard(
 
         if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            ReceiptLine(text = reading.why)
+            ReceiptLine(text = reading.why, signName = signName)
         }
 
         // Lean into / Let go of: the two short lists people actually screenshot. Always
@@ -228,8 +228,10 @@ fun HoroscopeCard(
  * orbit rather than an icon-font glyph, so it looks the same on every Android skin.
  */
 @Composable
-private fun ReceiptLine(text: String) {
+internal fun ReceiptLine(text: String, signName: String) {
     val c = rememberTodayColors()
+    var expanded by rememberSaveable(text, signName) { mutableStateOf(false) }
+    Column {
     Row(verticalAlignment = Alignment.Top) {
         Canvas(
             modifier = Modifier
@@ -243,9 +245,18 @@ private fun ReceiptLine(text: String) {
         Spacer(Modifier.width(10.dp))
         Text(
             text = text,
-            style = TodayCaption,
-            color = c.inkMuted,
+            style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 21.sp),
+            color = c.inkSecondary,
         )
+    }
+    androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
+        Text(if (expanded) "Close the sky note" else "How to read this", style = TodayCaption, color = c.gold)
+    }
+    if (expanded) Text(
+        "Transits are the planets’ current positions. This daily reading interprets today’s sky from $signName and is shared by people with that Sun sign. Ask can use the personal chart details available for your question.",
+        style = com.orbitara.astrology.theme.ReadingTypography.Body,
+        color = c.inkSecondary,
+    )
     }
 }
 

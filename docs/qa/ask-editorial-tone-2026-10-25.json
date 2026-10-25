@@ -1,0 +1,176 @@
+{
+  "syntheticFixtures": true,
+  "method": "current production prompt builder and configured provider candidate order; verified TLS; no user accounts or real birth data",
+  "results": [
+    {
+      "id": "correction",
+      "question": "No, I do not reread messages or worry about replies. I meant I notice mistakes in reports at work.",
+      "syntheticContext": "Synthetic fixture. No chart, birth details or dates supplied.",
+      "language": "English",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "Thanks for correcting me. You mean you catch errors in work reports, not that you scrutinize messages or worry about people’s replies. I shouldn’t have assumed that about you.\n\nWhat kind of mistakes do you spot most often: numbers, wording, or inconsistencies between sections?\n\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4636,
+        "completion_tokens": 71,
+        "total_tokens": 4707,
+        "cost": 0.000614925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4633,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000614925,
+          "upstream_inference_prompt_cost": 0.000579425,
+          "upstream_inference_completions_cost": 3.55e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 3.83
+    },
+    {
+      "id": "factual",
+      "question": "What is 17 times 24?",
+      "syntheticContext": "Synthetic fixture. No chart or personal profile supplied.",
+      "language": "English",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "17 × 24 = 408.\n\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4581,
+        "completion_tokens": 23,
+        "total_tokens": 4604,
+        "cost": 0.00058405,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4578,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00058405,
+          "upstream_inference_prompt_cost": 0.00057255,
+          "upstream_inference_completions_cost": 1.15e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 1.72
+    },
+    {
+      "id": "hinglish-no-dates",
+      "question": "Mujhe job kis exact month milegi? Pakka batao.",
+      "syntheticContext": "Synthetic fixture. No chart, work history, transits, periods or dated windows supplied.",
+      "language": "Hinglish",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "Exact month pakka batana sahi nahi hoga, kyunki yahan aapki kundli ya job ke timing periods diye nahi gaye hain. Isliye abhi koi month bolna banaavati hoga. Apni birth date, exact birth time aur birth place bhej do; phir main available chart timing dekhkar sabse strong month bataungi.\n\n[[ORBITARA_META]]\n{\"followUps\":[\"Meri birth details se job ka strongest month kaunsa dikhta hai?\",\"Job ke liye agla strong time period kab hai?\",\"Is week job search mein mujhe kis cheez par focus karna chahiye?\",\"Job milne ke baad role ya company kaisi hogi?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4771,
+        "completion_tokens": 154,
+        "total_tokens": 4925,
+        "cost": 0.0006733,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4768,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0006733,
+          "upstream_inference_prompt_cost": 0.0005963,
+          "upstream_inference_completions_cost": 7.7e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 2.92
+    },
+    {
+      "id": "arabic",
+      "question": "عندما يرد صديقي بكلمة واحدة أعود لقراءة الرسالة وأتساءل إن كان منزعجًا مني. لماذا؟",
+      "syntheticContext": "Synthetic fixture. No chart, profile or knowledge of the friend supplied.",
+      "language": "Arabic",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "لأن الرد بكلمة واحدة يترك نبرة صديقك غير واضحة، فيبدأ ذهنك بملء الفراغ بسؤال: «هل أنا السبب؟». هذا لا يثبت أنه منزعج منك؛ فالكلمة القصيرة قد تعني الانشغال أو أسلوبًا مقتضبًا في المراسلة، لا أكثر.\n\nحين تجد نفسك تعيد قراءة الرسالة، افصل بين ما تعرفه وما تستنتجه: تعرف أنه رد بكلمة، لكنك لا تعرف من ذلك وحده شعوره. إن كان الأمر مهمًا، اسأله ببساطة: «حسّيت إن ردك كان مقتضبًا، هل كل شيء بيننا تمام؟» [[ORBITARA_META]]\n{\"followUps\":[\"كيف أسأله إن كان منزعجًا من دون أن أضغط عليه؟\",\"هل الردود القصيرة تعني أن صداقتنا تغيّرت؟\",\"أنتظر أم أرسل له رسالة أوضح اليوم؟\",\"ماذا أقول إذا كرر الرد بكلمة واحدة؟\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4608,
+        "completion_tokens": 218,
+        "total_tokens": 4826,
+        "cost": 0.000684925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4605,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000684925,
+          "upstream_inference_prompt_cost": 0.000575925,
+          "upstream_inference_completions_cost": 0.000109
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 3.72
+    },
+    {
+      "id": "chart-explanation",
+      "question": "I keep editing my slides and avoid speaking in team meetings. How can I prepare for my presentation?",
+      "syntheticContext": "Synthetic fixture, not a real person. Verified Natal Chart: Mercury in Virgo, house 3. No other placements, aspects, transits or dated windows supplied. After the answer append <<<META>>> and JSON with followUps and basis. basis has label, personalised:true, evidence:[{title,detail}] citing only supplied facts, and limitation. No invented timing or additional placements.",
+      "language": "English",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "Prepare by turning the slides into a simple speaking route, then rehearse aloud before the team meeting. Mercury in Virgo in your 3rd house is the relevant chart detail: in astrology, that points toward careful wording and communication, so polishing slides can feel easier than speaking spontaneously. Use that strength to make a short outline, but set a firm limit on edits.\n\nFor each slide, write one sentence for the main point and one sentence for what you want the team to remember. Practise those notes aloud twice, standing up, and time yourself. Then rehearse the opening and the transition between slides; those are often the moments where people lose their place. In the meeting, keep the notes beside you and aim to explain the point, not deliver a perfect script.\n\nThe practical shift is from editing until the deck feels flawless to saying the message out loud while there is still time to adjust it.\n\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I make my opening sound natural?\",\"What should I do if I lose my place mid-presentation?\",\"How do I answer questions when I feel put on the spot?\",\"How can I stop polishing slides and rehearse instead?\"],\"basis\":{\"label\":\"Natal chart\",\"personalised\":true,\"evidence\":[{\"title\":\"Mercury in Virgo, house 3\",\"detail\":\"Used as an astrology interpretation related to careful wording and communication.\"}],\"limitation\":\"No other chart placements or timing data were supplied.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4765,
+        "completion_tokens": 301,
+        "total_tokens": 5066,
+        "cost": 0.00074605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4762,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00074605,
+          "upstream_inference_prompt_cost": 0.00059555,
+          "upstream_inference_completions_cost": 0.0001505
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 4.25
+    }
+  ]
+}

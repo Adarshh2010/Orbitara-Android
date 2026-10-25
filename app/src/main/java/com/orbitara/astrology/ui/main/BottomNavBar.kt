@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,13 +61,30 @@ import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
+/** Shared with fixed page actions so they sit above the actual tab bar footprint. */
+internal object MainDockLayout {
+    val BarHeight = 64.dp
+    val VerticalPadding = 6.dp
+    val OccupiedHeight = BarHeight + VerticalPadding * 2
+    fun barHeight(fontScale: Float) = when {
+        fontScale > 1.8f -> 104.dp
+        fontScale > 1.35f -> 88.dp
+        else -> BarHeight
+    }
+    fun occupiedHeight(fontScale: Float) = barHeight(fontScale) + VerticalPadding * 2
+}
+
+/** Extra space needed by larger navigation labels; normal-size layouts keep their rhythm. */
+@Composable
+internal fun mainDockExtraHeight() = MainDockLayout.barHeight(androidx.compose.ui.platform.LocalDensity.current.fontScale) - MainDockLayout.BarHeight
+
 /**
  * Orbitara's floating dock, drawn the same on Android and iPhone (iOS: OrbitaraDock).
  *
- * A glass capsule with a fine metallic rim: gold catching the light along the top, fading into
+ * A capsule with a fine metallic rim: gold catching the light along the top, fading into
  * the hairline. The chosen tab becomes a small jewel, espresso by day and gold by night, holding
- * its icon and name; the other tabs show their icons alone. Choosing another tab moves the jewel
- * with a soft spring.
+ * its icon and name. Every other destination also keeps its label visible. The dock grows with
+ * larger text, and each screen reserves that extra space.
  */
 @Composable
 fun BottomNavBar(
@@ -90,14 +108,14 @@ fun BottomNavBar(
             // shows as clutter (the same on the iPhone).
             .background(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas.copy(alpha = 0.92f), canvas)))
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = MainDockLayout.VerticalPadding),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .height(64.dp)
+                .height(MainDockLayout.barHeight(androidx.compose.ui.platform.LocalDensity.current.fontScale))
                 .shadow(
                     elevation = 24.dp,
                     shape = shape,
@@ -113,7 +131,7 @@ fun BottomNavBar(
                     ),
                     shape = shape,
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -124,7 +142,7 @@ fun BottomNavBar(
                     isSelected = isSelected,
                     isDark = isDark,
                     gold = gold,
-                    modifier = if (isSelected) Modifier else Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         if (!isSelected) {
                             haptic.play(HapticFeedbackType.Selection)
@@ -154,17 +172,18 @@ private fun DockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
     val label = stringResource(item.labelRes)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
         label = "dock_press",
     )
     val jewel by animateColorAsState(
         targetValue = if (isSelected) (if (isDark) gold else DockPalette.espresso) else Color.Transparent,
-        animationSpec = tween(260),
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(260),
         label = "dock_jewel",
     )
     val tint by animateColorAsState(
@@ -173,10 +192,10 @@ private fun DockItem(
             isDark -> DockPalette.obsidian
             else -> DockPalette.champagne
         },
-        animationSpec = tween(220),
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(220),
         label = "dock_tint",
     )
-    var lastClickTime by remember { mutableLongStateOf(0L) }
+    var lastClickTime by remember { mutableLongStateOf(-200L) }
 
     Box(
         modifier = modifier
@@ -203,50 +222,36 @@ private fun DockItem(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                .then(
-                    if (isSelected) {
-                        Modifier
-                            .shadow(8.dp, CircleShape, ambientColor = jewel.copy(alpha = 0.35f), spotColor = jewel.copy(alpha = 0.35f))
-                            .clip(CircleShape)
-                            .background(jewel)
-                            .border(0.7.dp, if (isDark) Color.Transparent else gold.copy(alpha = 0.6f), CircleShape)
-                    } else {
-                        Modifier
-                    },
-                )
-                .animateContentSize(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
-                .padding(horizontal = if (isSelected) 18.dp else 0.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(jewel)
+                .then(if (isSelected) Modifier.border(0.7.dp, gold.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier)
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Icon(
                 imageVector = if (isSelected) item.iconFilled else item.iconOutlined,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(if (isSelected) 17.dp else 22.dp),
+                modifier = Modifier.size(20.dp),
             )
-            AnimatedVisibility(
-                visible = isSelected,
-                enter = fadeIn(tween(200)) + expandHorizontally(expandFrom = Alignment.Start),
-                exit = fadeOut(tween(120)) + shrinkHorizontally(shrinkTowards = Alignment.Start),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.2.sp,
-                        ),
-                        color = tint,
-                        maxLines = 1,
-                    )
-                }
-            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp, lineHeight = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    letterSpacing = 0.sp,
+                ),
+                color = tint,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+            )
         }
     }
 }

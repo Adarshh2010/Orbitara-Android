@@ -596,6 +596,23 @@ object BackendApiClient {
 
     
     /**
+     * Timeline reads never generate a missing day, even yesterday. A missing route stays missing.
+     */
+    suspend fun fetchPublishedHoroscope(sign: String, date: String): JSONObject? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val url = "$BACKEND_URL/horoscope/published".toHttpUrl().newBuilder()
+                .addQueryParameter("sign", sign.lowercase())
+                .addQueryParameter("date", date)
+                .build()
+            client.newCall(Request.Builder().url(url).withStandardHeaders().get().build()).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                response.body?.let(::readBounded)?.let(::JSONObject)
+            }
+        } catch (e: Exception) { null }
+    }
+
+    /**
      * Analyze Palm photo using backend OpenRouter Vision API (/palmistry)
      */
     suspend fun analyzePalm(

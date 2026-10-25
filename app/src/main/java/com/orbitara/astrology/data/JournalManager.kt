@@ -21,6 +21,23 @@ object JournalManager {
     private const val KEY_DELETED_IDS = "deleted_entry_ids"
 
     @Serializable
+    data class Draft(val content: String, val moodName: String, val prompt: String)
+
+    private fun draftKey(entryId: String?) = "draft_${entryId ?: "new"}"
+
+    @Synchronized
+    fun getDraft(context: Context, entryId: String? = null): Draft? =
+        getPrefs(context).getString(draftKey(entryId), null)?.let { Json.decodeFromString<Draft>(it) }
+
+    @Synchronized
+    fun saveDraft(context: Context, draft: Draft, entryId: String? = null) {
+        val edit = getPrefs(context).edit()
+        if (draft.content.isBlank()) edit.remove(draftKey(entryId))
+        else edit.putString(draftKey(entryId), Json.encodeToString(draft))
+        check(edit.commit()) { "Draft could not be saved" }
+    }
+
+    @Serializable
     private data class SerializableJournalEntry(
         val id: String,
         val dateIso: String,
@@ -71,11 +88,20 @@ object JournalManager {
         CloudBackupManager.autoSync(context)
     }
 
+    /** The entry and removal of its draft commit together; a failed save keeps the draft. */
+    @Synchronized
+    fun saveWrittenEntry(context: Context, entry: JournalEntry, originalId: String?) {
+        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
+        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, draftKey(originalId))
+        // A cloud scheduling failure must not turn a committed local entry into a failed save.
+        runCatching { CloudBackupManager.autoSync(context) }
+    }
+
     @Synchronized
     fun deleteEntry(context: Context, entryId: String) {
         val entries = getEntries(context).filter { it.id != entryId }
         val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() + entryId
-        saveAll(context, entries, deleted)
+        saveAll(context, entries, deleted, draftKey(entryId))
         CloudBackupManager.autoSync(context)
     }
 
@@ -102,10 +128,11 @@ object JournalManager {
             e.content, e.mood.name, e.astrologicalContext)
     })
 
-    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null) {
+    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null, draftKeyToClear: String? = null) {
         val jsonStr = encodeEntries(entries)
         val edit = getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr)
         if (deletedIds != null) edit.putStringSet(KEY_DELETED_IDS, deletedIds)
+        if (draftKeyToClear != null) edit.remove(draftKeyToClear)
         check(edit.commit()) { "Journal could not be saved" }
         _revision.value += 1
     }

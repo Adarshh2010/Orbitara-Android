@@ -22,10 +22,14 @@ data class Readable(
     val related: List<String>,
     /** Engraved plate key (a sign, or a constellation tied to the planet), if any. */
     val plate: String? = null,
+    /** Sources support the sky facts or historical context, never personality predictions. */
+    val sources: List<Source> = emptyList(),
+    val reflectionPrompt: String = "",
 ) {
     enum class Kind(val label: String) { SIGN("The signs"), PLANET("The planets"), HOUSE("The houses"), ANGLE("Close angles"), MOTION("The sky") }
     data class Quote(val text: String, val source: String)
     data class Section(val heading: String?, val body: String)
+    data class Source(val title: String, val url: String, val scope: String)
 
     /** How a sentence names it: "Libra", "the Sun", "the 7th house", "the square", "retrogrades". */
     val shortName: String
@@ -44,7 +48,8 @@ data class Readable(
 object Readables {
 
     private val all: Map<String, Readable> by lazy {
-        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all).associateBy { it.id }
+        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all)
+            .map(ReadableEdition::expand).associateBy { it.id }
     }
 
     fun get(id: String): Readable? = all[id]

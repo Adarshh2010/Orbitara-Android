@@ -45,6 +45,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -57,6 +59,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.orbitara.astrology.data.FeaturedQuestions
+import com.orbitara.astrology.data.UserManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -185,11 +190,13 @@ private fun BeginCard(
     var selected by remember { mutableStateOf(initialTopic ?: topics.first()) }
     // A fresh handful every time the card opens, and a fresh one when "Shuffle" is tapped.
     var shuffleSeed by remember { mutableStateOf(0) }
-    val questions = remember(personName, selected, shuffleSeed) {
-        AskQuestionBank.shuffled(selected, personName, POPUP_QUESTIONS)
+    val language = UserManager.getSelectedLanguage(LocalContext.current)
+    val day = java.time.LocalDate.now().dayOfYear
+    val questions = remember(personName, selected, shuffleSeed, language, day) {
+        FeaturedQuestions.discovery(selected, personName, language, day + shuffleSeed, POPUP_QUESTIONS)
     }
     val totalQuestions = remember(personName) {
-        topics.sumOf { AskQuestionBank.questions(it, personName).size }
+        topics.sumOf { FeaturedQuestions.discovery(it, personName, language, day).size }
     }
     val locked = selected.isPro && !isPremium
 
@@ -278,7 +285,7 @@ private fun BeginCard(
                 filled = true,
                 onClick = {
                     // A locked topic still routes through onPick, which opens the Pro gate.
-                    val q = if (!locked) AskQuestionBank.shuffled(selected, personName, 1).firstOrNull()
+                    val q = if (!locked) FeaturedQuestions.discovery(selected, personName, language, day).randomOrNull()
                     else questions.firstOrNull()
                     if (q != null) onPick(q, selected)
                 },
@@ -375,10 +382,10 @@ private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolea
         ) {
             Text(
                 text = text,
-                style = AskSerif.copy(
+                style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSerif.copy(
                     fontSize = if (compact) 18.sp else 21.sp,
-                    lineHeight = if (compact) 24.sp else 28.sp,
-                ),
+                    lineHeight = if (compact) 26.sp else 30.sp,
+                )),
                 color = if (dim) a.inkSecondary else a.ink,
                 modifier = Modifier.weight(1f),
             )
@@ -443,8 +450,10 @@ internal fun AskQuestionLibrary(
     ) {
         val a = rememberAskPalette()
         val topics = AskQuestionBank.topics
-        val questions = remember(personName) {
-            topics.associateWith { AskQuestionBank.shuffled(it, personName) }
+        val language = UserManager.getSelectedLanguage(LocalContext.current)
+        val day = java.time.LocalDate.now().dayOfYear
+        val questions = remember(personName, language, day) {
+            topics.associateWith { FeaturedQuestions.discovery(it, personName, language, day) }
         }
         val pager = rememberPagerState(initialPage = topics.indexOf(initialTopic).coerceAtLeast(0)) { topics.size }
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -594,7 +603,7 @@ internal fun AskQuestionLibrary(
                             if (currentLocked) {
                                 onLockedTopic()
                             } else {
-                                val q = AskQuestionBank.shuffled(current, personName, 1).firstOrNull()
+                                val q = FeaturedQuestions.discovery(current, personName, language, day).randomOrNull()
                                 if (q != null) onPick(q, current)
                             }
                         },
@@ -671,10 +680,18 @@ private fun LibraryTabs(
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         topics.forEachIndexed { index, topic ->
+            val bringIntoView = remember { BringIntoViewRequester() }
+            LaunchedEffect(pager.currentPage == index) {
+                if (pager.currentPage == index) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    bringIntoView.bringIntoView()
+                }
+            }
             val isSelected = pager.currentPage == index
             val locked = topic.isPro && !isPremium
             Column(
                 modifier = Modifier
+                    .bringIntoViewRequester(bringIntoView)
                     .pressable(haptic = HapticFeedbackType.Selection) {
                         if (locked) {
                             onLockedTopicTap()

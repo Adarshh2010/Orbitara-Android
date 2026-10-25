@@ -34,6 +34,11 @@ Orbitara embeds the following fonts under the **SIL Open Font License, Version 1
    - Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader).
    - Source: https://fonts.google.com/specimen/Newsreader
 
+5. **Noto Sans Devanagari & Noto Serif Devanagari**
+   - Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari).
+   - Sources: https://github.com/google/fonts/tree/main/ofl/notosansdevanagari and https://github.com/google/fonts/tree/main/ofl/notoserifdevanagari
+   - Original license copies: design_assets/observatory/NotoSansDevanagari-OFL.txt and NotoSerifDevanagari-OFL.txt.
+
 ### SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 
 PREAMBLE

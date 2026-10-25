@@ -93,6 +93,24 @@ function register(router, kit) {
   const { requirePermission, safe } = kit;
   const guard = requirePermission('analytics.read');
 
+  router.get('/analytics/readings', guard, safe(async (req, res) => {
+    const range = R.rangeOr400(req, res, { defaultRange: '30d' });
+    if (!range) return undefined;
+    const db = getFirestore();
+    const docs = await R.readDaily('analytics_daily', range.from, range.to, db);
+    const rows = ['ask', 'chart', 'match'].map((kind) => {
+      const counts = { started: 0, completed: 0, helpful: 0, notHelpful: 0 };
+      for (const day of docs.values()) for (const key of Object.keys(counts)) {
+        counts[key] += num(day.readings && day.readings[kind] && day.readings[kind][key]);
+      }
+      const votes = counts.helpful + counts.notHelpful;
+      return { kind, ...counts, votes, helpfulRate: votes ? counts.helpful / votes : null };
+    });
+    return res.json({ range: { from: range.from, to: range.to }, rows,
+      status: rows.some((r) => r.started || r.completed || r.votes) ? 'ok' : 'no_data',
+      note: 'Event counts across all countries for the selected dates. Openings and endings can fall in different periods. Feedback describes voters only, not all readers.' });
+  }));
+
   router.get('/analytics/funnel', guard, safe(async (req, res) => {
     const range = R.rangeOr400(req, res, { defaultRange: '30d' });
     if (!range) return undefined;

@@ -112,3 +112,11 @@ test('previousReading reads the last three days and skips missing ones', async (
   assert.deepEqual(prev.recentMoods, ['Calm', 'Busy']);
   assert.deepEqual(prev.recentColors, ['Blue', 'Red']);
 });
+
+test('daily writing supports agency and varied everyday examples without invented timed events', () => {
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '');
+  assert.match(systemOverride, /No ominous warnings/);
+  assert.match(systemOverride, /manageable next step/);
+  assert.match(systemOverride, /fits the supplied Moon and house theme/);
+  assert.match(systemOverride, /Never invent an event or an exact time/);
+});

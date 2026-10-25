@@ -3,6 +3,29 @@ const assert = require('node:assert/strict');
 
 const { bootApp } = require('./testKit');
 
+test('reading feedback keeps only categorical metadata and aggregates real events', async (t) => {
+  const app = await bootApp();
+  t.after(app.close);
+  const response = await app.call('POST', '/events', { token: 'uid:reader', body: { events: [
+    { id: 'start-01', name: 'reading_started', props: { reading_kind: 'chart', answer: 'Private prose' } },
+    { id: 'start-01', name: 'reading_started', props: { reading_kind: 'chart' } },
+    { name: 'reading_completed', props: { reading_kind: 'chart' } },
+    { name: 'reading_feedback', props: { reading_kind: 'chart', helpful: true, question: 'Private question', birthDate: '1990-01-01' } },
+    { name: 'reading_feedback', props: { reading_kind: 'match', helpful: 'yes' } },
+    { name: 'reading_started', props: { reading_kind: 'a private title' } },
+  ] } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.accepted, 3);
+  assert.equal(response.body.dropped, 2);
+  assert.equal(response.body.duplicates, 1);
+  const today = new Date().toISOString().slice(0, 10);
+  const day = app.fake.read(`analytics_daily/${today}`);
+  assert.deepEqual(day.readings.chart, { started: 1, completed: 1, helpful: 1 });
+  const timeline = app.fake.paths().filter((p) => p.startsWith('users/reader/events/')).map((p) => app.fake.read(p));
+  assert.equal(timeline.length, 3);
+  assert.ok(timeline.every((e) => !JSON.stringify(e.props).includes('Private')));
+});
+
 /** POST /events end to end: auth chain, validation, aggregates, dedupe across requests. */
 
 test('POST /events requires a user token and validates the body', async (t) => {

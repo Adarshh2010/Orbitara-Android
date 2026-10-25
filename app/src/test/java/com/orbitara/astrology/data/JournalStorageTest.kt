@@ -89,4 +89,42 @@ class JournalStorageTest {
         verify(editor).putString("journal_entries", "[]")
     }
 
+    @Test fun draftFailureDoesNotPretendTheWordsWereKept() {
+        val editor = mock(SharedPreferences.Editor::class.java)
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(false)
+        assertTrue(runCatching {
+            JournalManager.saveDraft(context, JournalManager.Draft("Still writing", "CALM", "Question"))
+        }.isFailure)
+    }
+
+    @Test fun editingAndNewEntryDraftsHaveSeparateStorage() {
+        val editor = mock(SharedPreferences.Editor::class.java)
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(true)
+        val draft = JournalManager.Draft("Still writing", "CALM", "Question")
+        JournalManager.saveDraft(context, draft)
+        JournalManager.saveDraft(context, draft, "existing")
+        verify(editor).putString(eq("draft_new"), anyString())
+        verify(editor).putString(eq("draft_existing"), anyString())
+    }
+
+    @Test fun failedEntrySaveKeepsItsDraftAndRevisionUnchanged() {
+        val editor = mock(SharedPreferences.Editor::class.java)
+        `when`(prefs.getString("journal_entries", null)).thenReturn("[]")
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.putStringSet(anyString(), anySet())).thenReturn(editor)
+        `when`(editor.remove(anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(false)
+        val before = JournalManager.revision.value
+        assertTrue(runCatching {
+            JournalManager.saveWrittenEntry(context, SavedReading.entry("one", "Question", "Words"), null)
+        }.isFailure)
+        verify(editor).remove("draft_new")
+        assertEquals(before, JournalManager.revision.value)
+    }
+
 }

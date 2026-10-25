@@ -174,7 +174,7 @@ fun LiveSkyPanel(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 // Every clause here is checkable. That is the entire point of the panel.
-                text = "Calculated on your phone from published orbital elements, for this minute.",
+                text = "Calculated from NASA/JPL orbital elements and astronomical formulae, for this minute.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
                 lineHeight = 15.sp,

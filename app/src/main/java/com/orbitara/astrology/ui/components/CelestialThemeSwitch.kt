@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import com.orbitara.astrology.utils.LocalMotionPreferences
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -104,16 +105,21 @@ fun CelestialThemeSwitch(
     val haptic = rememberHapticFeedback()
     val density = LocalDensity.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "celestialTwinkle")
-    val twinkleFactor by infiniteTransition.animateFloat(
-        initialValue = 0.70f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "twinkle"
-    )
+    val ambient = LocalMotionPreferences.current.allowAmbientMotion
+    val twinkleFactor by if (ambient) {
+        val infiniteTransition = rememberInfiniteTransition(label = "celestialTwinkle")
+        infiniteTransition.animateFloat(
+            initialValue = 0.70f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "twinkle"
+        )
+    } else {
+        remember { mutableFloatStateOf(1.0f) }
+    }
 
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(if (isDark) 1f else 0f) }
@@ -267,16 +273,21 @@ fun CompactCelestialSwitch(
     val haptic = rememberHapticFeedback()
     val density = LocalDensity.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "compactTwinkle")
-    val twinkleFactor by infiniteTransition.animateFloat(
-        initialValue = 0.70f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "twinkle"
-    )
+    val ambient = LocalMotionPreferences.current.allowAmbientMotion
+    val twinkleFactor by if (ambient) {
+        val infiniteTransition = rememberInfiniteTransition(label = "compactTwinkle")
+        infiniteTransition.animateFloat(
+            initialValue = 0.70f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "twinkle"
+        )
+    } else {
+        remember { mutableFloatStateOf(1.0f) }
+    }
 
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(if (isDark) 1f else 0f) }

@@ -10,8 +10,9 @@
  *     weekly × 4.345, monthly × 1, yearly ÷ 12.
  *   - ARPU = revenue in range / users active in range.
  *   - ARPPU = revenue in range / distinct paying users in range.
- *   - Conversion = distinct paying users in range / new users in range.
- *   - Churn = (cancellations + expirations in range) / subscriptions active at range start.
+ *   - Conversion joins paying users to their signup dates; existing payers are excluded.
+ *   - Renewals are observed payment events. Cancellation intent is not expired access.
+ *     A paid-retention rate requires historical cohort states and is not inferred here.
  *
  * Optional: with REVENUECAT_V2_SECRET and REVENUECAT_PROJECT_ID set, RevenueCat's own
  * overview metrics (API v2) are fetched (cached 5 min) and preferred for MRR.
@@ -19,13 +20,14 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const pricing = require('../pricing');
-const { num, DAY_MS } = require('./util');
+const { num, toMs: timestampMs, DAY_MS } = require('./util');
 
 const WEEKS_PER_MONTH = 4.345;
 const PAID_STATUSES = new Set(['completed', 'renewal']);
 const MRR_STATUSES = new Set(['active', 'cancelled']);
 const PRO_STATUSES = new Set(['active', 'trial', 'cancelled', 'billing_issue']);
 const RC_CACHE_MS = 5 * 60 * 1000;
+const isProduction = (e) => String(e.environment || '').toUpperCase() !== 'SANDBOX' && !e.isSandbox && !e.is_sandbox;
 
 /** weekly | monthly | yearly | null, from the stored period or the product id. */
 function periodOf(sub) {
@@ -46,12 +48,6 @@ function toMonthly(amountUsd, period) {
   if (period === 'monthly') return a;
   if (period === 'yearly') return a / 12;
   return null;
-}
-
-/** Catalogue price for a product id (fallback when no payment event carries a price). */
-function catalogPrice(productId) {
-  const plan = Object.values(pricing.PLANS).find((p) => p.productId === productId);
-  return plan ? plan.priceUsd : null;
 }
 
 function productLabel(productId) {
@@ -76,7 +72,7 @@ function lastPrices(events) {
   const byProduct = new Map();
   const sorted = [...events].sort((a, b) => num(a.atMs) - num(b.atMs));
   for (const e of sorted) {
-    if (!PAID_STATUSES.has(e.status) || !(num(e.amountUsd) > 0)) continue;
+    if (!isProduction(e) || !PAID_STATUSES.has(e.status) || !(num(e.amountUsd) > 0)) continue;
     if (e.uid) byUid.set(`${e.uid}|${e.productId || ''}`, num(e.amountUsd));
     if (e.productId) byProduct.set(e.productId, num(e.amountUsd));
   }
@@ -93,12 +89,12 @@ function computeMrr(subscriptions, prices, now = Date.now()) {
   let priceUnknown = 0;
   let active = 0;
   for (const s of subscriptions) {
-    if (!MRR_STATUSES.has(s.status) || !(num(s.expiresAtMs) > now)) continue;
+    if (!isProduction(s) || !MRR_STATUSES.has(s.status) || !(num(s.expiresAtMs) > now)) continue;
     active += 1;
     const period = periodOf(s);
-    const amount = prices.byUid.get(`${s.uid}|${s.productId || ''}`)
-      ?? prices.byProduct.get(s.productId)
-      ?? catalogPrice(s.productId);
+    // Regional and introductory prices belong to the payer. Another buyer's
+    // price or the USD reference catalog is not evidence of this subscription's price.
+    const amount = prices.byUid.get(`${s.uid}|${s.productId || ''}`);
     const monthly = amount == null ? null : toMonthly(amount, period);
     if (monthly == null) {
       priceUnknown += 1;
@@ -108,13 +104,6 @@ function computeMrr(subscriptions, prices, now = Date.now()) {
     counted += 1;
   }
   return { mrrUsd, counted, priceUnknown, active };
-}
-
-/** Churn rate. Pure. `subs` are subscription docs, `range` from readers.parseRange. */
-function computeChurn({ cancellations, expirations, subs, fromMs }) {
-  const activeAtStart = subs.filter((s) => num(s.startedAtMs) > 0 && num(s.startedAtMs) < fromMs && num(s.expiresAtMs) > fromMs).length;
-  if (!activeAtStart) return { rate: null, activeAtStart };
-  return { rate: (num(cancellations) + num(expirations)) / activeAtStart, activeAtStart };
 }
 
 /** True once any payment data has been written (the webhook is connected). */
@@ -135,14 +124,29 @@ async function subscriptionsSince(sinceMs, db = getFirestore()) {
 /** Payment events in [fromMs, toMs) (bounded). */
 async function paymentEvents(fromMs, toMs, db = getFirestore(), limit = 20000) {
   const snap = await db.collection('payment_events').where('atMs', '>=', fromMs).limit(limit).get();
-  return snap.docs.map((d) => d.data()).filter((e) => num(e.atMs) < toMs);
+  return snap.docs.map((d) => d.data()).filter((e) => num(e.atMs) < toMs && isProduction(e));
 }
 
 /** Distinct uids that paid in a list of payment events. */
 function payingUids(events) {
   const out = new Set();
-  for (const e of events) if (PAID_STATUSES.has(e.status) && num(e.amountUsd) > 0 && e.uid) out.add(e.uid);
+  for (const e of events) if (isProduction(e) && PAID_STATUSES.has(e.status) && num(e.amountUsd) > 0 && e.uid) out.add(e.uid);
   return out;
+}
+
+/** Bounded join for users who signed up and paid within the same selected dates. */
+async function newPayingUsers(events, fromMs, toMs, db = getFirestore()) {
+  const uids = [...payingUids(events)];
+  if (uids.length > 2000) return { count: null, unknownSignup: 0, sampled: true };
+  const users = await Promise.all(uids.map((uid) => db.collection('users').doc(uid).get()));
+  let count = 0;
+  let unknownSignup = 0;
+  for (const user of users) {
+    const signup = user.exists ? timestampMs(user.data().signupAt) : null;
+    if (!signup) unknownSignup += 1;
+    else if (signup >= fromMs && signup < toMs) count += 1;
+  }
+  return { count, unknownSignup, sampled: false };
 }
 
 async function mrrNow(now = Date.now(), db = getFirestore()) {
@@ -154,7 +158,7 @@ async function mrrNow(now = Date.now(), db = getFirestore()) {
 }
 
 function proSubscriberCount(subs, now = Date.now()) {
-  return subs.filter((s) => PRO_STATUSES.has(s.status) && num(s.expiresAtMs) > now).length;
+  return subs.filter((s) => isProduction(s) && PRO_STATUSES.has(s.status) && num(s.expiresAtMs) > now).length;
 }
 
 // ── RevenueCat API v2 (optional) ────────────────────────────────────────────────
@@ -206,7 +210,7 @@ module.exports = {
   toMonthly,
   lastPrices,
   computeMrr,
-  computeChurn,
+  newPayingUsers,
   revenueConnected,
   subscriptionsSince,
   paymentEvents,

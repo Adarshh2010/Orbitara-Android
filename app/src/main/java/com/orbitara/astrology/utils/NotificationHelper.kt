@@ -63,9 +63,8 @@ object NotificationHelper {
         // invisible to the resource shrinker). The launcher icon must not be used here: Android
         // draws a small icon as a silhouette, so a full-colour launcher renders as a white blob.
         val builder = NotificationCompat.Builder(context, DailyNotificationManager.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setSmallIcon(R.drawable.orbitara_logo_white)
             .setColor(0xFFC8A96E.toInt())
-            .setLargeIcon(com.orbitara.astrology.utils.NotificationLogo.bitmap(context))
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

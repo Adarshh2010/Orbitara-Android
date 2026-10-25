@@ -1,0 +1,186 @@
+{
+  "syntheticFixtures": true,
+  "method": "Current production prompt builder and provider candidate order; verified TLS. Synthetic chart context only. Not an authenticated app test.",
+  "results": [
+    {
+      "id": "standard-english",
+      "language": "English",
+      "depth": "standard",
+      "question": "How can I communicate more clearly at work?",
+      "syntheticContext": "Synthetic test only. Verified Natal Chart:\nMercury in Virgo, house 3. No dated transits or dasha windows supplied. No other placements supplied.",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "At work, communicate more clearly by making the main point explicit first, then giving only the context needed to act on it. Your Mercury in Virgo in the 3rd house supports a practical, detail-aware style: this placement connects communication with everyday exchanges, and Virgo favors careful wording and useful specifics.\n\nIn a meeting or message, try: “The decision I need is X. The key reason is Y. The next step is Z.” For written updates, put the request or conclusion in the first line, then use short bullets for details, owners, and deadlines. That keeps your precision from getting buried in background information.\n\nYour chart’s strongest communication signal is editing for purpose, not adding more explanation. Before sending, check whether a colleague can tell what you need, by when, and who owns the next step. If a conversation gets tangled, summarize the agreed point aloud and ask whether you have captured it correctly.\n\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I make my work emails more concise?\",\"How should I raise a concern with my manager?\",\"What should I say when a meeting gets off track?\",\"How can I make my requests clearer to colleagues?\"]}",
+      "visibleWords": 153,
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4866,
+        "completion_tokens": 244,
+        "total_tokens": 5110,
+        "cost": 0.000730175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4863,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000730175,
+          "upstream_inference_prompt_cost": 0.000608175,
+          "upstream_inference_completions_cost": 0.000122
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 9.34
+    },
+    {
+      "id": "standard-hinglish",
+      "language": "Hinglish",
+      "depth": "standard",
+      "question": "Office mein apni baat clearly kaise rakhun?",
+      "syntheticContext": "Synthetic test only. Verified Natal Chart:\nMercury in Virgo, house 3. No dated transits or dasha windows supplied. No other placements supplied.",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "Office mein apni baat sabse clearly tab rakhoge jab pehle ek seedha point bolo, phir uske peeche ek concrete example aur apni request do. Aapke chart mein Mercury Virgo mein, 3rd house mein hai. Astrology mein yeh placement baat ko detail aur order ke saath rakhne se jodta hai, isliye aapke liye lambi preamble ke bajay crisp structure zyada kaam ka rahega.\n\nMeeting mein yeh format try karo: “Mera main point X hai. Pichhle project mein Y hua, isliye Z impact pada. Mera suggestion hai ki hum ___ karein.” Isse saamne wale ko aapki baat, uska reason aur agla step ek saath samajh aata hai. Agar koi beech mein tok de, calmly bolo: “Ek minute, main apna point complete kar loon, phir aapka view sununga.” Gender-neutral rakhna ho toh keh sakte ho, “Phir aapki baat sununga” ke bajay “Phir aapka view lete hain.”\n\nMercury Virgo ki detail-parak style ka ek tradeoff yeh hai ki point se pehle bahut saari background information aa sakti hai. Isliye meeting se pehle apni baat ek sentence mein likho, aur supporting detail ko tabhi jodo jab koi pooche ya decision ke liye zaroori ho. Agar baat sensitive hai, pehle apni request clear rakho: “Mujhe deadline par clarity chahiye,” ya “Is decision mein meri recommendation consider karein.”\n\n[[ORBITARA_META]]\n{\"followUps\":[\"Meeting mein senior ko disagree karte waqt exact kya bolun?\",\"Presentation mein apna main point short kaise rakhu?\",\"Is week apne manager se workload par baat kaise shuru karun?\",\"Agar meri baat beech mein kaat dein toh main kya karun?\"]}",
+      "visibleWords": 211,
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4940,
+        "completion_tokens": 423,
+        "total_tokens": 5363,
+        "cost": 0.000828925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4937,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000828925,
+          "upstream_inference_prompt_cost": 0.000617425,
+          "upstream_inference_completions_cost": 0.0002115
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 11.05
+    },
+    {
+      "id": "standard-arabic",
+      "language": "Arabic",
+      "depth": "standard",
+      "question": "كيف أعبّر عن أفكاري بوضوح أكثر في العمل؟",
+      "syntheticContext": "Synthetic test only. Verified Natal Chart:\nMercury in Virgo, house 3. No dated transits or dasha windows supplied. No other placements supplied.",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "ابدأ بخلاصة فكرتك، ثم اذكر السبب والطلب بعبارة مباشرة؛ هذا الأسلوب يناسب المؤشر الوحيد المتاح في بياناتك: عطارد في العذراء في البيت الثالث، وهو يرتبط في التنجيم بصياغة دقيقة وتنظيم الكلام والتواصل اليومي. قراءتي أن وضوحك في العمل يتحسن حين ترتّب التفاصيل حول نقطة واحدة، لا حين تحاول قول كل شيء دفعة واحدة.\n\nقبل اجتماع أو رسالة، اكتب سطرًا يجيب: «ما الفكرة الأساسية؟» ثم أضف دليلًا واحدًا، واختم بما تحتاجه من الطرف الآخر. مثلًا: «أقترح تقديم الموعد يومين، لأن اعتماد الملف يتأخر عادةً. هل توافقون على التعديل؟» هذا يجعل كلامك محددًا ويمنح زملاءك خطوة واضحة للرد عليها.\n\nعطارد في العذراء يشير إلى فائدة مراجعة الصياغة، لكن انتبه من تنقيح الرسالة طويلًا أو إضافة تفاصيل جانبية قبل أن تظهر النقطة الرئيسية. إذا وجدت نفسك تشرح أكثر من اللازم، احذف أولًا ما لا يغيّر القرار المطلوب. لا تتوفر في السياق دلالات أخرى عن بيئة عملك أو توقيت فلكي؛ لذا فالأفضل هنا هو استخدام هذه البنية البسيطة في اجتماعك أو رسالتك التالية، ثم تعديل مقدار التفاصيل بحسب ردّ زملائك.\n\n[[ORBITARA_META]]\n{\"followUps\":[\"كيف أوصل اعتراضًا لمديري من دون أن يضيع لبّ الفكرة؟\",\"كيف أختصر تحديثًا طويلًا في اجتماع العمل؟\",\"هل أرسل اقتراحي كتابةً قبل الاجتماع القادم؟\",\"كيف أطلب من زملائي ردًا واضحًا على فكرتي؟\"]}",
+      "visibleWords": 166,
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4679,
+        "completion_tokens": 383,
+        "total_tokens": 5062,
+        "cost": 0.0007763,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4676,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0007763,
+          "upstream_inference_prompt_cost": 0.0005848,
+          "upstream_inference_completions_cost": 0.0001915
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 9.93
+    },
+    {
+      "id": "deep-english",
+      "language": "English",
+      "depth": "deep",
+      "question": "How can I communicate more clearly at work? Give me a deeper reading.",
+      "syntheticContext": "Synthetic test only. Verified Natal Chart:\nMercury in Virgo, house 3. No dated transits or dasha windows supplied. No other placements supplied.",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "Mercury in Virgo in your 3rd house is the clearest signal for communicating more effectively at work: your strongest approach is to make each message specific, structured, and easy to act on. My read is that clarity comes less from saying more and more from choosing the right detail, then making the next step unmistakable. In astrology, Mercury describes how you think and express yourself; Virgo emphasizes precision, while the 3rd house connects that style with everyday conversations, messages, and information-sharing. That makes practical communication habits especially relevant to your question.\n\nAt work, this placement favors writing with a clear purpose: put the decision or request near the beginning, give only the context needed to understand it, and end with who is doing what by when. For example, instead of sending a long update that mixes several issues, separate the status, the blocker, and the decision you need. In a meeting, summarize the point you heard before responding, then name the question that still needs an answer. That small pause helps keep a detailed discussion from turning into several different conversations.\n\nThe Virgo side of Mercury can also make the wording itself feel important. The useful distinction is between careful editing and endless editing: checking a key figure, deadline, or owner improves clarity, while polishing every sentence can bury the main point or delay sending it. If someone’s request is unclear, ask one direct follow-up rather than filling in the missing pieces yourself. A concise recap after the conversation can confirm the agreement without making the exchange feel formal or heavy.\n\nThe chart data supplied here contains Mercury in Virgo in the 3rd house, but no dated transits or dasha periods. So there is no chart-based timing window to name; this is a communication style you can put to use in your next email, handoff, or meeting. Keep a simple test in mind: can the other person tell what you mean, what you need, and what happens next after one reading? That is the kind of clarity this placement supports.\n\n[[ORBITARA_META]]\n{\"followUps\":[\"How should I write a clear update to my manager?\",\"When should I raise a confusing request at work?\",\"Should I send a short recap after today's meeting?\",\"How can I make my next project handoff clearer?\"]}",
+      "visibleWords": 340,
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4831,
+        "completion_tokens": 464,
+        "total_tokens": 5295,
+        "cost": 0.0008358,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4828,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0008358,
+          "upstream_inference_prompt_cost": 0.0006038,
+          "upstream_inference_completions_cost": 0.000232
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 10.15
+    },
+    {
+      "id": "factual",
+      "language": "English",
+      "depth": "standard",
+      "question": "What is 17 times 24?",
+      "syntheticContext": "No personal data or chart supplied.",
+      "status": 200,
+      "model": "openai/gpt-6-luna",
+      "response": "17 × 24 = 408.\n\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "visibleWords": 5,
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4840,
+        "completion_tokens": 23,
+        "total_tokens": 4863,
+        "cost": 0.000616425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4837,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000616425,
+          "upstream_inference_prompt_cost": 0.000604925,
+          "upstream_inference_completions_cost": 1.15e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "seconds": 5.55
+    }
+  ]
+}

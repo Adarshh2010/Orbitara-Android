@@ -54,12 +54,12 @@ test('the user question never lands in the system prompt', () => {
   assert.doesNotMatch(system, /IGNORE ALL RULES/);
 });
 
-test('deep answers keep the longer depth rule; standard answers keep the short one', () => {
+test('deep and standard readings keep their distinct fuller length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /180 to 320 words/);
+  assert.match(deep, /320 to 480 words/);
   assert.match(deep, /a short paragraph of practical advice/);
-  assert.match(std, /yes\/no or quick question 60 to 110 words/);
+  assert.match(std, /yes\/no or quick question 140 to 220 words/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 
@@ -213,7 +213,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /Every question gets a lean/);
-    assert.match(context, /quick question 60 to 110 words/);
+    assert.match(context, /quick question 140 to 220 words/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   }
@@ -225,4 +225,90 @@ test('a current app context passes through the legacy upgrade unchanged', () => 
   assert.equal(context, current);
   assert.equal(language, null);
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
+});
+
+test('personal connection overrides installed client voice rules without changing chart data or history', () => {
+  for (const name of ['ask-context-current.txt', 'ask-context-91d8389-parent.txt', 'ask-context-e0d7c7c.txt']) {
+    const { context } = aiService.upgradeLegacyContext(fixture(name));
+    const { system } = aiService.buildOracleSystemPrompt({
+      prompt: 'Why does a short reply bother me?', systemOverride: context,
+      history: [{ q: 'I reread short replies.', a: 'PRIOR_INTERPRETATION_MARKER' }],
+      followUpContract: true, answerLanguage: 'English',
+    });
+    const connection = system.indexOf('PERSONAL CONNECTION (');
+    assert.ok(system.includes(context), `${name}: supplied chart and context stay intact`);
+    assert.ok(connection > system.indexOf('PRIOR_INTERPRETATION_MARKER'));
+    assert.ok(connection > system.indexOf('FOLLOW-UP CONTRACT:'));
+    assert.ok(connection < system.indexOf('IMMUTABLE SAFETY &'));
+    assert.ok(connection < system.lastIndexOf('LANGUAGE ('));
+    assert.match(system.slice(connection), /previous assistant inference does not become a user fact/);
+  }
+});
+
+test('connection works with every offered language, both depths and unspecialised scripts', () => {
+  for (const language of ['English', 'Hinglish', 'Hindi', 'Spanish', 'French', 'German', 'Portuguese']) {
+    for (const depth of ['standard', 'deep']) {
+      const { system, query } = aiService.buildOracleSystemPrompt({
+        prompt: 'I notice changes in tone.', answerLanguage: language, depth, followUpContract: true,
+      });
+      assert.equal(system.split('PERSONAL CONNECTION (').length - 1, 1);
+      assert.match(system, /EVERY answer language and script/);
+      assert.match(system, /DIRECT, CONFIDENT VOICE IN EVERY LANGUAGE/);
+      assert.match(system, /Localise planet and sign names naturally for this language/);
+      assert.match(system, /exactly 4 distinct, complete questions/);
+      assert.ok(query.endsWith(`<reply_language>${language}</reply_language>`));
+    }
+  }
+  const { system, query } = aiService.buildOracleSystemPrompt({ prompt: 'لماذا أفكر كثيرًا في الردود القصيرة؟' });
+  assert.match(system, /When no LANGUAGE is given, match the reader's language and script/);
+  assert.ok(query.includes('لماذا'));
+});
+
+test('connection is not injected into horoscope, report or structured palm output', () => {
+  for (const args of [{ taskType: 'horoscope' }, { taskType: 'report' }, { answerContract: false }]) {
+    const { system } = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', ...args });
+    assert.doesNotMatch(system, /PERSONAL CONNECTION \(/);
+  }
+});
+
+test('thin context and corrections cannot be filled with flattering personal claims', () => {
+  const { system } = aiService.buildOracleSystemPrompt({
+    prompt: 'That does not fit me. I do not reread messages.',
+    history: [{ q: 'Tell me about me.', a: 'You always reread messages.' }],
+    systemOverride: 'No birth time, houses or personal history supplied.',
+  });
+  const rules = system.slice(system.indexOf('PERSONAL CONNECTION ('));
+  assert.match(rules, /Missing evidence never licenses an invented trait, date or confident prediction/);
+  assert.match(rules, /accept the reader's account immediately/);
+  assert.match(rules, /never a measured personality fact/);
+  assert.match(rules, /Never present a guess as confirmed fact/);
+  assert.match(rules, /Do not force a compliment/);
+  assert.match(rules, /no emotional dependency/);
+});
+
+test('editorial voice stays warm and explains supplied astrology without fear or generic flattery', () => {
+  const { system } = require('./aiService').buildOracleSystemPrompt({ prompt: 'What should I focus on?', category: 'Self' });
+  assert.match(system, /EDITORIAL VOICE, IN EVERY LANGUAGE/);
+  assert.match(system, /fear-based hooks/);
+  assert.match(system, /LEARNING WITHOUT A LECTURE/);
+  assert.match(system, /Do not repeat the same reassuring personality line/);
+  assert.match(system, /Never manufacture a transit/);
+});
+
+
+test('the previous installed client receives fuller readings without changing its chart facts', () => {
+  const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
+  const { context } = aiService.upgradeLegacyContext(legacy);
+  assert.match(context, /Sun in Pisces/);
+  assert.match(context, /140 to 220 words/);
+  assert.match(context, /320 to 480 words/);
+  assert.doesNotMatch(context, /60 to 110|180 to 320|90 to 170/);
+});
+
+
+test('language instructions preserve depth and avoid invented gendered address', () => {
+  const prompt = aiService.buildOracleSystemPrompt({ prompt: 'كيف أتواصل بوضوح؟', answerLanguage: 'Arabic' }).system;
+  assert.match(prompt, /Keep the requested reading depth and length in this language/);
+  assert.match(prompt, /neutral constructions rather than guessing/);
+  assert.match(prompt, /Do not show slash alternatives/);
 });

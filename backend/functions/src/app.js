@@ -263,24 +263,43 @@ async function settleReferrerPayout(refereeUid, account) {
   if (typeof referrerUid !== 'string' || !referrerUid) return;
   const db = getFirestore();
   const refereeRef = db.collection('users').doc(refereeUid);
-  const cleared = await db.runTransaction(async (t) => {
+  const referralRef = db.collection('referrals').doc(refereeUid);
+  const ready = await db.runTransaction(async (t) => {
     const doc = await t.get(refereeRef);
-    if (!doc.exists || doc.data().referralPayoutPending !== referrerUid) return false;
-    t.update(refereeRef, { referralPayoutPending: null, updatedAt: FieldValue.serverTimestamp() });
-    return true;
+    const referral = await t.get(referralRef);
+    return doc.exists && doc.data().referralPayoutPending === referrerUid && referral.exists
+      && referral.data().referrerUid === referrerUid && referral.data().referrerPaid !== true;
   });
-  if (!cleared) return;
+  if (!ready) return;
   await questionService.grantQuestions(
     referrerUid,
     REFERRAL_REWARD_QUESTIONS,
     'REFERRAL_REFERRER_BONUS',
     `referral_referrer_${refereeUid}`,
   );
-  await db.collection('referrals').doc(refereeUid).set({ referrerPaid: true }, { merge: true });
-  // The count rides along in the account state, so the inviter's app can say a friend joined.
-  await db.collection('users').doc(referrerUid)
-    .set({ referralBonusesPaid: FieldValue.increment(1) }, { merge: true });
+  // Clear only after the idempotent grant succeeds. A crash/retry cannot lose the payout
+  // or count the same friend twice; the ledger and this marker each commit atomically.
+  const finalized = await db.runTransaction(async (t) => {
+    const doc = await t.get(refereeRef);
+    const referral = await t.get(referralRef);
+    if (!referral.exists || referral.data().referrerUid !== referrerUid || referral.data().referrerPaid === true) return false;
+    if (doc.exists && doc.data().referralPayoutPending === referrerUid) {
+      t.update(refereeRef, { referralPayoutPending: null, updatedAt: FieldValue.serverTimestamp() });
+    }
+    t.set(referralRef, { referrerPaid: true }, { merge: true });
+    t.set(db.collection('users').doc(referrerUid), { referralBonusesPaid: FieldValue.increment(1) }, { merge: true });
+    return true;
+  });
+  if (!finalized) return;
   await notifyReferrer(db, referrerUid).catch((e) => console.warn('Referral push failed:', e.message));
+}
+
+/** A completed replay may finish a pending referral payout without another paid reading. */
+async function replayReading(res, uid, account, stored) {
+  if ((typeof stored.responseText === 'string' && stored.responseText.trim()) || stored.isValidPalm === true) {
+    await settleReferrerPayout(uid, account).catch((e) => console.error('Referral replay payout failed:', e.message));
+  }
+  return res.json({ ...stored, replayed: true, account });
 }
 
 /**
@@ -848,7 +867,7 @@ function createApp() {
           REQUEST_ID_RE.test(requestId) ? requestId : null, proDay);
         if (quota.replay) {
           const stored = await questionService.readLedgerResponse(uid, requestId);
-          if (stored) return res.json({ ...stored, replayed: true, account });
+          if (stored) return replayReading(res, uid, account, stored);
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
         if (quota.allowed) {
@@ -866,7 +885,7 @@ function createApp() {
           if (outcome === 'replay') {
             const stored = await questionService.readLedgerResponse(uid, requestId);
             account = await accountState(uid, tzOffset);
-            if (stored) return res.json({ ...stored, replayed: true, account });
+            if (stored) return replayReading(res, uid, account, stored);
             return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
           }
           charged = true;
@@ -878,7 +897,7 @@ function createApp() {
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           account = await accountState(uid, tzOffset);
-          if (stored) return res.json({ ...stored, replayed: true, account });
+          if (stored) return replayReading(res, uid, account, stored);
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
         charged = true;
@@ -1000,7 +1019,7 @@ function createApp() {
           REQUEST_ID_RE.test(requestId) ? requestId : null, proDay);
         if (quota.replay) {
           const stored = await questionService.readLedgerResponse(uid, requestId);
-          if (stored) return res.json({ ...stored, replayed: true, account });
+          if (stored) return replayReading(res, uid, account, stored);
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
         if (quota.allowed) {
@@ -1013,7 +1032,7 @@ function createApp() {
           if (outcome === 'replay') {
             const stored = await questionService.readLedgerResponse(uid, requestId);
             account = await accountState(uid, tzOffset);
-            if (stored) return res.json({ ...stored, replayed: true, account });
+            if (stored) return replayReading(res, uid, account, stored);
             return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
           }
           charged = true;
@@ -1025,7 +1044,7 @@ function createApp() {
         if (outcome === 'replay') {
           const stored = await questionService.readLedgerResponse(uid, requestId);
           account = await accountState(uid, tzOffset);
-          if (stored) return res.json({ ...stored, replayed: true, account });
+          if (stored) return replayReading(res, uid, account, stored);
           return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
         }
         charged = true;
@@ -1036,26 +1055,26 @@ function createApp() {
     }
 
     const systemOverride = [
-      'You read palms in the traditional way, for reflection and fun.',
+      'You write thoughtful, personal palmistry readings grounded in the visible photograph and classical symbolic tradition.',
       userName ? `The person's first name is ${userName}.` : '',
       aiService.buildPalmReaderLine(req.body?.reader),
       'Look at the palm photo and return ONLY a JSON object with these exact fields:',
       '{',
       '  "isValidPalm": true/false (is this clearly a photo of a human palm?),',
-      '  "lifeLine": "Three short paragraphs on the life line, separated by escaped newline pairs",',
-      '  "heartLine": "Three short paragraphs on the heart line, separated by escaped newline pairs",',
-      '  "headLine": "Three short paragraphs on the head line, separated by escaped newline pairs",',
-      '  "mounts": "Three short paragraphs on the mounts, separated by escaped newline pairs",',
+      '  "lifeLine": "Four well-developed paragraphs on the life line, separated by escaped newline pairs",',
+      '  "heartLine": "Four well-developed paragraphs on the heart line, separated by escaped newline pairs",',
+      '  "headLine": "Four well-developed paragraphs on the head line, separated by escaped newline pairs",',
+      '  "mounts": "Four well-developed paragraphs on the mounts, separated by escaped newline pairs",',
       '  "traces": [{"id":"life|heart|head","points":[[0.2,0.4],[0.3,0.5],[0.4,0.6]]}],',
       '  "metrics": {"life":{"clarity":0-100,"strength":0-100,"length":"short|medium|long"},"heart":{...},"head":{...},"mounts":{"clarity":0-100,"strength":0-100}}',
       '}',
       'Traces are approximate image annotations, not measurements. Use 3-12 points following ONLY a clearly visible crease in the submitted photo. Coordinates are normalized from the top-left of the entire photo: x left-to-right, y top-to-bottom, 0 to 1. Never mirror, crop, or rotate the coordinate system. Omit a trace if its position is uncertain. Never copy the example coordinates or draw a generic hand pattern.',
       'For each field, first describe what you can actually see in the photo (length, depth, curve, breaks, forks, how full the mounts look), then give the traditional palmistry meaning of that feature.',
-      'Write each clearly visible area as a small chapter of 130-170 words in three short paragraphs, at most 2000 characters per field. Use escaped newline pairs inside the JSON strings. If visibility is poor, keep it short and honest; do not pad an uncertain observation into a story.',
-      'Paragraph one: one specific visible detail, then its traditional meaning in simple words. Paragraph two: an everyday scene that makes that meaning easy to recognise, framed as a possibility, never a claim about an event in their past. Paragraph three: the tension inside that trait and one gentle, practical thought to take away.',
+      'Write each clearly visible area as an absorbing chapter of 170-220 words in four readable paragraphs, at most 2600 characters per field. Use escaped newline pairs inside the JSON strings. If visibility is poor, keep it short and honest; do not pad an uncertain observation into a story.',
+      'Paragraph one: the distinctive visible detail, without repeating a list of caveats. Paragraph two: explain the classical association and why that particular shape matters in the tradition. Paragraph three: explore a concrete, relatable tension in affection, decisions, pace or ambition; invite the reader to reflect rather than inventing a scene from their life. Paragraph four: a useful question and one practical action the reader can choose today. Keep each paragraph connected to the observed feature.',
       'Give each chapter its own subject: heart = giving and receiving affection; head = decisions and attention; life = pace, change and starting again; mounts = what draws their effort and ambition. Do not repeat the same compliments in different words.',
-      'In paragraph one, add one true piece of palmistry tradition most readers will not know about that line or mount (which planet a mount is named after, how classical palmists read where a line begins or ends), in one short sentence. It should feel like learning something, not like a disclaimer.',
-      'Write as a thoughtful person talking to one reader. Use you, short sentences, familiar words and natural contractions. Use their first name at most once in the whole reading. No grand opening, generic flattery, cliffhanger threats, destiny claims, cosmic jargon, or phrases like unlock your potential, tapestry, delve, journey of self-discovery. Let one concrete detail lead naturally to the next.',
+      'Classical background: the heart line concerns affection; the head line concerns practical thought and imagination; the life line curves around Venus at the thumb and is used here for pace and renewal, never duration of life. The mounts include Jupiter below the index finger, Apollo below the ring finger, Venus at the thumb and Luna at the outer palm. Use only an association relevant to a clearly visible feature. These are symbolic traditions, not proven measurements of character.',
+      'Write as a thoughtful person talking to one reader. Use you, short sentences, familiar words and natural contractions. Use their first name at most once in the whole reading. No grand opening, generic flattery, cliffhanger threats, destiny claims, cosmic jargon, or phrases like unlock your potential, tapestry, delve, journey of self-discovery. Let one concrete detail lead naturally to the next. Write polished continuous prose with no bullet points, dot separators, ellipses or Markdown headings. Avoid formulaic openings such as In everyday terms and repeated you might / you may sentences. Be direct about what is visible and what the tradition associates with it, without presenting an interpretation as a verified personal fact. Match the requested language and script throughout; word targets are approximate in languages without space-delimited words.',
       'No predictions of specific events. Never invent visible features, personal history, relationships, occupation or trauma from reader details.',
       'Never make health, medical, lifespan or death claims. Do not put scores, percentages or ratings in the written fields.',
       'metrics are the only numbers. clarity = how plainly that line (or the mounts) can be seen in THIS photo: 90+ crisp and continuous, 50-70 visible but faint or broken, under 25 barely visible. strength = how strongly the visible features express the traditional theme (life line: energy and resilience, never health or lifespan; heart line: emotional depth; head line: focus and reasoning; mounts: ambition and confidence). Base both on what you described in the text so they agree. Use the full range; do not flatter. Omit strength when clarity is under 25.',
@@ -1110,7 +1129,7 @@ function createApp() {
                 },
               ],
               response_format: { type: 'json_object' },
-              max_tokens: 2800, // Four short chapters plus bounded image-coordinate traces; same request and deadline.
+              max_tokens: 3800, // Four developed chapters and bounded photo traces, within the same request deadline.
               ...aiService.openRouterSampling(modelId, 0.4),
             }),
             signal: AbortSignal.timeout(Math.max(1_000, Math.min(30_000, palmDeadline - Date.now() - 500))),
@@ -1176,6 +1195,9 @@ function createApp() {
           .catch((e) => console.error('[palmistry] receipt save failed:', e.message));
       }
       account = await accountState(uid, tzOffset).catch(() => account);
+      if (payload.isValidPalm === true) {
+        await settleReferrerPayout(uid, account).catch((e) => console.error('Referral palm payout failed:', e.message));
+      }
       return res.json({ ...payload, account });
     } catch (error) {
       console.error('Palmistry error:', error.message);
@@ -1335,6 +1357,10 @@ function createApp() {
       });
 
       if (result.alreadyRedeemed) {
+        // The accepted referral may have committed before a failed wallet grant. This
+        // ledger key repairs that interruption without issuing a second reward.
+        await questionService.grantQuestions(uid, REFERRAL_REWARD_QUESTIONS,
+          'REFERRAL_REFEREE_REWARD', `referral_referee_${uid}`);
         const account = await accountState(uid);
         return res.status(409).json({ error: 'Referral code already redeemed', account });
       }
@@ -1442,7 +1468,7 @@ function createApp() {
       // Complete erasure: GDPR Art. 17, CCPA, and Google Play's account-deletion policy.
       // Shared with the Control Center's purge of soft-deleted accounts.
       await accountService.eraseAccountData(req.user.uid);
-      return res.json({ success: true });
+      return res.json({ success: true, authDeleted: true });
     } catch (e) {
       console.error('Account deletion error:', e.message);
       return res.status(500).json({ error: 'Deletion failed' });

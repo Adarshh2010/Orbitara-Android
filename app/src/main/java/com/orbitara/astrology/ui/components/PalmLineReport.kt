@@ -50,6 +50,7 @@ import com.orbitara.astrology.data.PalmMetric
 import com.orbitara.astrology.data.PalmReadingResult
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.theme.ReadingTypography
 import com.orbitara.astrology.ui.home.today.*
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import kotlinx.coroutines.delay
@@ -91,24 +92,24 @@ internal fun PalmLineReport(
     var showLines by rememberSaveable { mutableStateOf(true) }
     val tracesById = remember(result.traces) { result.traces.associateBy { it.id } }
 
-    Column(modifier.fillMaxWidth().background(OrbitaraTheme.colors.canvas), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         TodayEyebrow("Your palm, traced")
+        Text("A closer look at the lines that make your hand your own", style = ReadingTypography.Heading.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink)
         if (photo != null) {
             PalmPhotoWithTraces(photo, tracesById, selected, showLines, reducedMotion, c.isDark)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PalmAreas.filter { it.id in tracesById }.forEach { area ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(area.color(c.isDark)))
+                        Box(Modifier.width(14.dp).height(1.5.dp).background(area.color(c.isDark)))
                         Spacer(Modifier.width(5.dp))
                         Text(area.label.removeSuffix(" line"), style = TodayCaption, color = c.inkSecondary)
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 if (result.traces.isNotEmpty()) {
                     Text(if (showLines) "Original" else "Show lines", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
                         color = c.gold, modifier = Modifier.clip(RoundedCornerShape(50))
                             .selectable(!showLines, role = Role.Switch, onClick = { showLines = !showLines })
-                            .padding(horizontal = 10.dp, vertical = 8.dp))
+                            .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp))
                 }
             }
         }
@@ -119,18 +120,15 @@ internal fun PalmLineReport(
             (listOf(-1) + PalmAreas.indices).forEach { index ->
                 val active = selected == index
                 val label = if (index < 0) "All lines" else PalmAreas[index].label
-                val dot = if (index < 0) c.gold else PalmAreas[index].color(c.isDark)
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (active) c.ink else c.ink.copy(alpha = .06f))
                         .selectable(active, role = Role.Tab, onClick = {
                             selected = index
                         })
-                        .heightIn(min = 44.dp).padding(horizontal = 14.dp),
+                        .heightIn(min = 48.dp).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-                    Spacer(Modifier.width(7.dp))
                     Text(label, style = TodayCaption, color = if (active) OrbitaraTheme.colors.canvas else c.ink)
                     if (!isPro && index >= 0 && !com.orbitara.astrology.data.PalmReadingAccess.canRead(PalmAreas[index].id, isPro)) {
                         Spacer(Modifier.width(6.dp))
@@ -151,8 +149,7 @@ internal fun PalmLineReport(
             if (com.orbitara.astrology.data.PalmReadingAccess.canRead(area.id, isPro)) PalmAreaText(area, texts[selected], result.metrics[area.id])
             else PalmLockedArea(area, onUnlock)
         }
-        Text(if (result.traces.isNotEmpty()) "Traced from your photo and read in the tradition of Cheiro, the palmist who read the hands of Mark Twain and Oscar Wilde."
-            else "Read from your photo in the tradition of Cheiro, the palmist who read the hands of Mark Twain and Oscar Wilde.",
+        Text("The reading begins with your photograph. Its language draws on the classical palmistry tradition described in Cheiro’s Palmistry for All.",
             style = TodayCaption, color = c.inkSecondary)
         TodayHairline()
         OrbitaraLockup(iconSize = 14.dp, textColor = c.inkMuted, markColor = c.gold)
@@ -164,9 +161,7 @@ private fun PalmAreaText(area: PalmArea, text: String, metric: PalmMetric?) {
     val c = rememberTodayColors()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(area.color(c.isDark)))
-            Spacer(Modifier.width(10.dp))
-            Text(area.label, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text(area.label, style = ReadingTypography.Heading, color = c.ink, modifier = Modifier.weight(1f))
             metric?.length?.let { Text(it.replaceFirstChar(Char::uppercase), style = TodayCaption, color = c.inkSecondary,
                 modifier = Modifier.border(1.dp, c.hairline, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp)) }
         }
@@ -176,31 +171,26 @@ private fun PalmAreaText(area: PalmArea, text: String, metric: PalmMetric?) {
             "life" -> "How you find your feet again"
             else -> "What you reach for"
         }, style = TodayCaption, color = c.gold)
-        text.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() }.forEach { paragraph ->
-            Text(paragraph.trim(), style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink,
-                modifier = Modifier.padding(top = 8.dp))
+        com.orbitara.astrology.theme.readingParagraphs(text).forEach { paragraph ->
+            Text(paragraph, style = ReadingTypography.forText(paragraph), color = c.ink,
+                modifier = Modifier.padding(top = 12.dp))
         }
         PALM_LORE[area.id]?.let { fact ->
-            Spacer(Modifier.height(12.dp))
-            TodayHairline()
-            Spacer(Modifier.height(10.dp))
-            Text("WORTH KNOWING", style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.4.sp), color = c.gold)
-            Text(fact, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 24.sp), color = c.inkSecondary)
+            var expanded by rememberSaveable(area.id) { mutableStateOf(false) }
+            androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "Close the tradition note" else "About the tradition", style = TodayCaption, color = c.gold)
+            }
+            if (expanded) Text(fact, style = ReadingTypography.forText(fact, ReadingTypography.Body.copy(fontSize = 16.sp, lineHeight = 26.sp)), color = c.inkSecondary)
         }
     }
 }
 
 /** One true thing about each part of the hand, from the history of palmistry. */
 private val PALM_LORE = mapOf(
-    "heart" to "The creases in your palm formed before you were born, around the third month in the womb. " +
-        "Palmists read the heart line from the edge under your little finger, travelling towards the index finger.",
-    "head" to "In most hands the head line begins joined to the life line. Classical palmists read the point " +
-        "where the two part as the moment you started trusting your own judgement.",
-    "life" to "The life line curves around the mount of Venus, the fleshy pad at the base of your thumb. " +
-        "Traditional palmists read it for vitality, appetite for life and the big changes of direction.",
-    "mounts" to "The seven mounts are named after the seven planets the ancients could see: Venus at the thumb, " +
-        "Jupiter under the index finger, Saturn under the middle, the Sun under the ring finger, Mercury under the " +
-        "little finger, the Moon on the outer edge, and Mars across the centre.",
+    "heart" to "Classical palmists follow the upper crease from beneath the little finger towards the index finger. Its curve and ending belong to their symbolic language of affection and emotional expression.",
+    "head" to "The head line crosses the middle of the palm. Classical readings compare its direction and its relationship to the life line when discussing practical thought, imagination and independence.",
+    "life" to "The life line surrounds the thumb’s fleshy base, traditionally called the mount of Venus. Here it is a reflection on pace and change, never a measure of how long you will live.",
+    "mounts" to "The raised areas of the palm take names from classical mythology. Jupiter sits beneath the index finger, Apollo beneath the ring finger, Venus at the thumb and Luna along the outer palm.",
 )
 
 /** The photo, untouched, with each traced line drawing itself on in turn. */
@@ -286,48 +276,23 @@ private fun smoothPath(points: List<List<Float>>, size: Size): Path {
     }
 }
 
-/** The headline numbers: a four-arc ring, then one counting bar per area. */
+/** Keep each observed area's interpretation separate; there is no overall palm score. */
 @Composable
 private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: Boolean, onSelect: (Int) -> Unit) {
     val c = rememberTodayColors()
-    val scored = PalmAreas.mapNotNull { area -> metrics[area.id]?.strength?.let { area to it } }
-    val average = if (scored.isEmpty()) null else scored.sumOf { it.second } / scored.size
     val progress = remember(metrics) { Animatable(if (reducedMotion) 1f else 0f) }
-    LaunchedEffect(metrics) { if (!reducedMotion) progress.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
-    val p = progress.value
-
-    TodayCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
-        TodayEyebrow("Palm signature", modifier = Modifier.align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(14.dp))
-        if (average != null) {
-            Box(Modifier.size(176.dp).align(Alignment.CenterHorizontally).semantics { contentDescription = "Palm signature $average percent" }, contentAlignment = Alignment.Center) {
-                val track = c.ink.copy(alpha = 0.08f)
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 11.dp.toPx()
-                    val gap = 10f
-                    val sweepEach = 90f - gap
-                    PalmAreas.forEachIndexed { index, area ->
-                        val start = -90f + index * 90f + gap / 2f
-                        val inset = stroke / 2f + 2.dp.toPx()
-                        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                        val topLeft = Offset(inset, inset)
-                        drawArc(track, start, sweepEach, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-                        val value = metrics[area.id]?.strength ?: return@forEachIndexed
-                        drawArc(area.color(c.isDark), start, sweepEach * value / 100f * p, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-                    }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${(average * p).toInt()}%", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Bold, fontSize = 42.sp, lineHeight = 44.sp, letterSpacing = (-1.2).sp), color = c.ink)
-                    Text("average of ${scored.size} areas", style = TodayCaption, color = c.inkSecondary)
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-        }
+    LaunchedEffect(metrics, reducedMotion) {
+        if (reducedMotion) progress.snapTo(1f)
+        else progress.animateTo(1f, tween(1000, easing = FastOutSlowInEasing))
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TodayHairline()
+        TodayEyebrow("The reading at a glance")
+        Text("Traditional themes, drawn from the features visible in this photograph", style = TodayCaption, color = c.inkSecondary)
         PalmAreas.forEachIndexed { index, area ->
-            val metric = metrics[area.id]
-            PalmMetricRow(area, metric, p, onClick = { onSelect(index) })
-            if (index < PalmAreas.lastIndex) Spacer(Modifier.height(14.dp))
+            PalmMetricRow(area, metrics[area.id], progress.value, onClick = { onSelect(index) })
         }
+        TodayHairline()
     }
 }
 
@@ -355,7 +320,7 @@ private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, 
         Text(
             when {
                 metric == null -> "Not assessed in this photo"
-                strength == null -> "Too faint in this photo to score · clarity ${metric.clarity}%"
+                strength == null -> "Too faint to interpret, photo clarity ${metric.clarity}%"
                 else -> "Seen in your photo with ${metric.clarity}% clarity"
             },
             style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted,
@@ -373,13 +338,11 @@ private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(area.color(c.isDark)))
-            Spacer(Modifier.width(10.dp))
-            Text(area.label, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text(area.label, style = ReadingTypography.Heading.copy(fontSize = 25.sp, lineHeight = 32.sp), color = c.ink, modifier = Modifier.weight(1f))
             Text("PRO", style = TodayCaption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.gold)
         }
         Text(if (area.id == "life") "You’ve read about your heart and mind. Next comes the way you meet change, find your pace, and begin again."
-            else "Some wishes are easy to say out loud. Others show up in what you keep working toward. Explore the mounts of your palm in the next chapter.",
+            else "The raised areas beneath your fingers add another perspective on ambition, expression and what draws your effort. Continue with the mounts in your full reading.",
             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
         Text("Open with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
     }

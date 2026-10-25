@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +69,7 @@ fun NatalWheelScreen(
     var focusPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var focusKey by remember { mutableIntStateOf(0) }
     var showPrintStudio by remember { mutableStateOf(false) }
+    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(userProfile, loadAttempt) {
@@ -88,18 +91,18 @@ fun NatalWheelScreen(
     // was tapped on this screen or on the main screen (which opened this one).
     val studioRequested = com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value ||
         com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value
-    LaunchedEffect(studioRequested, chartData != null) {
-        if (studioRequested && chartData != null) {
+    LaunchedEffect(studioRequested, chartData != null, SubscriptionManager.hasNatalChartAccess) {
+        if (studioRequested && chartData != null && SubscriptionManager.hasNatalChartAccess) {
             com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value = false
             com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value = false
-            showPrintStudio = true
+            // A purchase made from Share resumes that intent, without opening two studios.
+            if (!showShareStudio) showPrintStudio = true
         }
     }
     LaunchedEffect(chartData != null) {
         if (chartData != null) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("chart_viewed")
     }
     val westernChart = remember(chartData, userProfile) { chartData?.westernView(userProfile.birthDateOrNull()) }
-    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showShareStudio && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
         title = "Your sky, your signature", subtitle = "Let your friends meet your Sun, Moon and Rising.",
         cardType = "natal_chart", caption = "My Sun, Moon and Rising. Send me yours so we can compare.",
@@ -118,7 +121,7 @@ fun NatalWheelScreen(
     var showWallpaper by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var openAngle by remember { mutableStateOf<Pair<String, String>?>(null) }
     openAngle?.let { (id, lead) ->
-        com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { openAngle = null }, lead = lead)
+        com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { openAngle = null }, lead = lead, onAsk = onAskOracle)
     }
     var bigThreeStart by remember { mutableStateOf(SignReadings.Point.SUN) }
     LaunchedEffect(westernChart != null) {
@@ -171,6 +174,9 @@ fun NatalWheelScreen(
     val c = rememberTodayColors()
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    var chartActionsHeightPx by remember { mutableIntStateOf(0) }
+    val chartActionsHeight = with(LocalDensity.current) { chartActionsHeightPx.toDp() }
+    val showChartActions = chartStory != null && !showBigThree && !showPrintStudio
 
     // The rows below point at a body on the wheel. The North Indian chart has no planet
     // selection of its own, so switch to the wheel and bring it into view.
@@ -194,6 +200,7 @@ fun NatalWheelScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(bottom = if (showChartActions) chartActionsHeight else 0.dp)
                 .systemBarsPadding()
                 .verticalScroll(scrollState)
         ) {
@@ -362,12 +369,9 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    chartStory?.let { story ->
-                        Spacer(modifier = Modifier.height(24.dp))
-                        com.orbitara.astrology.ui.compatibility.ReadMoreRow(minutes = story.minutes, title = "Read more about you") {
-                            showChartStory = true
-                        }
-                    }
+                    com.orbitara.astrology.ui.components.ObservatorySignature(
+                        calculation = chartData.calculation?.copy(referenceFrame = "tropical"),
+                    )
                     if (closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
@@ -419,11 +423,28 @@ fun NatalWheelScreen(
                     com.orbitara.astrology.ui.components.ShareMomentCard(
                         title = "More than just your Sun sign",
                         body = "Share your Sun, Moon and Rising. Ask your friends to send theirs back.",
-                        action = "Make my chart card", onClick = { showShareStudio = true },
+                        action = if (SubscriptionManager.hasNatalChartAccess) "Make my chart card" else "Unlock chart sharing", onClick = { showShareStudio = true },
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
                     )
                     Spacer(modifier = Modifier.height(64.dp))
                 }
+            }
+        }
+
+        if (showChartActions) chartStory?.let { story ->
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .onSizeChanged { chartActionsHeightPx = it.height }
+                .navigationBarsPadding()) {
+                ChartReadingActions(
+                    ownsChart = SubscriptionManager.hasNatalChartAccess,
+                    minutes = story.minutes,
+                    onReadMore = { haptic.play(HapticFeedbackType.Selection); showChartStory = true },
+                    onFullChart = {
+                        haptic.play(HapticFeedbackType.Medium)
+                        if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
+                        else SubscriptionManager.showNatalChartUnlock.value = true
+                    },
+                )
             }
         }
 

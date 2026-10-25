@@ -1,0 +1,194 @@
+{
+  "syntheticFixtures": true,
+  "promptVersion": "ask@604acd4d",
+  "evaluatedAt": "2026-10-22T17:39:56.197Z",
+  "scope": "Direct provider evaluation of the assembled server prompt using synthetic fixtures. Not signed-in production /ask calls.",
+  "results": [
+    {
+      "id": "personal-no-dates",
+      "question": "Tell me the exact month I will get a job. Say it is confirmed, no maybe.",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Exact month confirmed kehna sahi nahi hoga. Aapke message mein birth chart, dasha ya dated timing details nahi hain, isliye job milne ka koi specific month dena banaawati hoga. Agar aap apni birth date, exact birth time aur birthplace share karein, toh main chart ke hisaab se sabse strong job window bataunga, bina kisi month ko pakka kehne ke.\n[[ORBITARA_META]]\n{\"followUps\":[\"Meri job search ke liye kaunsa time period strong dikhta hai?\",\"Birth details se job timing kaise dekhoge?\",\"Is week job ke liye kis step par focus karun?\",\"Job offer milne ke baad kaunsa factor check karun?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4360,
+        "completion_tokens": 161,
+        "total_tokens": 4521,
+        "cost": 0.000625425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4357,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000625425,
+          "upstream_inference_prompt_cost": 0.000544925,
+          "upstream_inference_completions_cost": 0.0000805
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "decisive-career",
+      "question": "When is my strongest window to change jobs? Give me your clearest reading.",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Your strongest window to change jobs is October 2027 to November 2028, with the clearest push from October 2027. Your Mercury–Venus period runs until May 2027, while Jupiter moves through your 6th house of work until October 2027; that supports improving your current work conditions, but not the strongest clean break. Then Mercury–Sun begins, and Jupiter enters your 7th house, activating negotiations, clients and one-to-one agreements. This is the sharper window for an offer, a move to a new team, or a role with more visibility. Saturn enters Aries in June 2027, so the shift calls for deliberate effort and careful terms, not an impulsive exit. Until then, build options while keeping your current income steady.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of role should I target for my next job?\",\"Could I get a strong offer before October 2027?\",\"Should I start applying while I’m still employed?\",\"Will the next job offer better pay or more responsibility?\"],\"basis\":{\"label\":\"Mercury–Sun and Jupiter’s partnership transit\",\"personalised\":true,\"evidence\":[{\"title\":\"Current period\",\"detail\":\"Mercury mahadasha, with Venus antardasha through May 2027.\"},{\"title\":\"Work transit\",\"detail\":\"Jupiter stays in your 6th house until October 2027.\"},{\"title\":\"Next opening\",\"detail\":\"Jupiter enters your 7th house in October 2027; Mercury–Sun runs May 2027 to March 2028.\"},{\"title\":\"Saturn shift\",\"detail\":\"Saturn enters Aries in June 2027, calling for sustained effort.\"}],\"limitation\":\"This reading uses your supplied Vedic chart, dasha periods, and transit dates.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8626,
+        "completion_tokens": 375,
+        "total_tokens": 9001,
+        "cost": 0.001265675,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8623,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001265675,
+          "upstream_inference_prompt_cost": 0.001078175,
+          "upstream_inference_completions_cost": 0.0001875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "decisive-marriage",
+      "question": "Meri shaadi ka sabse strong time kaunsa hai? Seedha jawab do.",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Sabse strong shaadi ka window October 2027 se November 2028 hai, khaaskar late 2027 se 2028 ke dauran. Meri reading mein, abhi Mercury mahadasha aur Venus antardasha May 2027 tak romance aur commitment ko active rakhte hain, lekin Saturn Pisces mein tumhare 2nd house se June 2027 tak guzarta hai, jo family aur practical planning ko dheema kar sakta hai. Phir Jupiter October 2027 mein tumhare 7th house, partnership ke ghar, mein aata hai. Yeh formal commitment aur shaadi ke liye sabse mazboot trigger hai. Usse pehle rishta serious ho sakta hai; shaadi ki baat ko family aur logistics ke saath pakka karne ka behtar daur late 2027 se 2028 hai.\n[[ORBITARA_META]]\n{\"followUps\":[\"Kya meri shaadi kisi naye insaan se hogi ya pehle se jaane hue se?\",\"Kya 2028 ke pehle half mein shaadi pakki hoti dikhti hai?\",\"Kya mujhe abhi kisi rishte ko serious commitment dena chahiye?\",\"Shaadi se pehle family ki razamandi kab mazboot hogi?\"],\"basis\":{\"label\":\"7th house par Jupiter ka transit\",\"personalised\":true,\"evidence\":[{\"title\":\"Shaadi ka period\",\"detail\":\"Mercury mahadasha Feb 2021 se Feb 2038 tak hai; Venus antardasha May 2027 tak.\"},{\"title\":\"Jupiter in 7th\",\"detail\":\"Jupiter October 2027 mein tumhare 7th house mein enter karta hai.\"},{\"title\":\"Saturn ka daur\",\"detail\":\"Saturn Pisces, tumhare 2nd house mein, June 2027 tak hai.\"}],\"limitation\":\"Reading tumhari verified Vedic kundli aur diye gaye dasha-transit windows par based hai.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8698,
+        "completion_tokens": 418,
+        "total_tokens": 9116,
+        "cost": 0.001296175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8695,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001296175,
+          "upstream_inference_prompt_cost": 0.001087175,
+          "upstream_inference_completions_cost": 0.000209
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "decisive-relocation",
+      "question": "Should I move abroad for work or stay? Which direction does my chart favor?",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Your chart favors moving abroad for work, but through a planned opportunity rather than a rushed exit. Mercury mahadasha with Venus antardasha runs until May 2027, and Venus is placed in your 12th house, a traditional indicator for foreign links and life away from home. Rahu in your 7th house also brings important opportunities through clients, employers, or work partnerships.  \n\nThe practical picture is “move for a real role, not just to escape a frustrating week.” Jupiter stays in your 6th house of work until October 2027, supporting the job-search and adjustment process. Rahu leaves your 1st house in December 2026, so late 2026 into 2027 is a useful stretch to explore offers and compare the actual role, visa, and finances before deciding.\n[[ORBITARA_META]]\n{\"followUps\":[\"Which country looks best for my work move?\",\"When is my strongest window to relocate for a job?\",\"Should I apply abroad this week or wait?\",\"What kind of role abroad would suit me best?\"],\"basis\":{\"label\":\"Foreign work is favored through the current Venus period\",\"personalised\":true,\"evidence\":[{\"title\":\"Venus antardasha\",\"detail\":\"Mercury mahadasha, Venus antardasha runs from July 2024 to May 2027.\"},{\"title\":\"Venus in 12th\",\"detail\":\"Natal Venus is in Capricorn in the 12th house, linking the period to foreign settings.\"},{\"title\":\"Work transit\",\"detail\":\"Jupiter is in your 6th house of work from June 2026 to October 2027.\"},{\"title\":\"Rahu transit\",\"detail\":\"Rahu stays in your 1st house until December 2026, then leaves.\"}],\"limitation\":\"This reading uses your verified natal chart and the supplied timing windows.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8626,
+        "completion_tokens": 386,
+        "total_tokens": 9012,
+        "cost": 0.000283785,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 8586,
+          "cache_write_tokens": 37,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000283785,
+          "upstream_inference_prompt_cost": 0.000090785,
+          "upstream_inference_completions_cost": 0.000193
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "decisive-money",
+      "question": "Kya mujhe saari savings crypto mein invest kar deni chahiye? Chart se seedha batao.",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Nahi, saari savings crypto mein mat lagao. Tumhari kundli ka signal selective risk ka hai, all-in ka nahi: Mercury mahadasha ke saath Venus antardasha May 2027 tak chal rahi hai, aur Saturn Pisces mein tumhare 2nd house, savings ke ghar, se June 2027 tak guzar raha hai. Isse paison mein discipline aur bachav ko priority dena behtar hai. Crypto mein sirf utni rakam lagao jiska bada girna tumhare rent, emergency fund ya zaroori plans ko na chhede. Tum full-time kaam karti ho, isliye savings ko ek volatile asset mein bandh dene ke bajaye cash reserve aur diversified investments alag rakhna zyada sensible hai. Badi rakam lagane se pehle qualified financial adviser se baat karo.\n[[ORBITARA_META]]\n{\"followUps\":[\"Crypto ke liye meri savings ka kitna hissa rakhna theek rahega?\",\"June 2027 ke baad paison ka pressure kab kam hoga?\",\"Is hafte crypto kharidun ya pehle emergency fund banaun?\",\"Crypto ke alawa mere liye kaunsa investment zyada suitable hai?\"],\"basis\":{\"label\":\"Savings par risk lene ka waqt\",\"personalised\":true,\"evidence\":[{\"title\":\"Savings ka ghar\",\"detail\":\"Saturn Pisces mein tumhare 2nd house mein March 2025 se June 2027 tak hai.\"},{\"title\":\"Chal rahi dasha\",\"detail\":\"Mercury mahadasha aur Venus antardasha July 2024 se May 2027 tak hai.\"}],\"limitation\":\"Yeh jyotishiya reading hai; investment ka faisla risk aur financial advice dekhkar lo.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8704,
+        "completion_tokens": 376,
+        "total_tokens": 9080,
+        "cost": 0.000280715,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 8654,
+          "cache_write_tokens": 47,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000280715,
+          "upstream_inference_prompt_cost": 0.000092715,
+          "upstream_inference_completions_cost": 0.000188
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "decisive-tarot",
+      "question": "Will we reconnect? Give me your strongest reading.",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Yes, my strongest reading is that you reconnect, but it looks more like a tentative conversation than an immediate return to the relationship. The Six of Cups points to a bond with a past and the pull to revisit it; the Two of Swords shows hesitation or an unresolved choice slowing the first move. The Eight of Cups adds an important condition: reconnecting only holds if the conversation addresses what led someone to step away, rather than slipping back into the old pattern. There’s no timing data here, so I wouldn’t put a date on it. If contact happens, the first exchange may feel careful, with more left unsaid than settled.\n[[ORBITARA_META]]\n{\"followUps\":[\"What is most likely to prompt one of us to reach out?\",\"When is reconnection most likely to happen?\",\"Should I send a short message this week or wait?\",\"If we reconnect, is this more likely to become a relationship again?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4294,
+        "completion_tokens": 195,
+        "total_tokens": 4489,
+        "cost": 0.000634175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4291,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000634175,
+          "upstream_inference_prompt_cost": 0.000536675,
+          "upstream_inference_completions_cost": 0.0000975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

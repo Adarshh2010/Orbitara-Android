@@ -1,0 +1,443 @@
+[
+  {
+    "n": 1,
+    "theme": "light",
+    "category": "PERSONAL ASTROLOGY",
+    "lines": [
+      "Your astrology",
+      "super app."
+    ],
+    "italic": 1,
+    "size": 108,
+    "align": "left",
+    "sub": "Astrology, made personal.",
+    "sub_y": 348,
+    "sub_align": "left",
+    "hero": true,
+    "panels": [
+      {
+        "source": "02_home_light_collapsed.png",
+        "crop": [
+          0,
+          320,
+          1080,
+          1565
+        ],
+        "width": 936,
+        "y": 585
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "02_home_light_collapsed.png",
+        "crop": [
+          0,
+          320,
+          1080,
+          1565
+        ],
+        "width": 936,
+        "y": 585,
+        "placement": {
+          "x": 72,
+          "y": 585,
+          "width": 936,
+          "height": 1079
+        },
+        "raw_sha256": "2357a89c9f65c49a042272e256b07e20ab0a7a9b2e67435972853266332607ef"
+      }
+    ],
+    "final_sha256": "edc59b1e5b00b7d7acf4389de7474d1d06f4a162dfb4b3e18b1814df91b80708"
+  },
+  {
+    "n": 2,
+    "theme": "light",
+    "category": "YOUR DAILY READING",
+    "lines": [
+      "A little clarity.",
+      "Every day."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "gold": true,
+    "panels": [
+      {
+        "source": "18_daily_dark.png",
+        "crop": [
+          0,
+          270,
+          1080,
+          1010
+        ],
+        "width": 984,
+        "y": 475
+      },
+      {
+        "source": "18_daily_dark.png",
+        "crop": [
+          0,
+          1310,
+          1080,
+          1625
+        ],
+        "width": 984,
+        "y": 1300
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "18_daily_dark.png",
+        "crop": [
+          0,
+          270,
+          1080,
+          1010
+        ],
+        "width": 984,
+        "y": 475,
+        "placement": {
+          "x": 48,
+          "y": 475,
+          "width": 984,
+          "height": 674
+        },
+        "raw_sha256": "f2e1247d9703da1026fadd0eb6e5d8b454c2b39f870b6f4ce3062f1d704b145e"
+      },
+      {
+        "source": "18_daily_dark.png",
+        "crop": [
+          0,
+          1310,
+          1080,
+          1625
+        ],
+        "width": 984,
+        "y": 1300,
+        "placement": {
+          "x": 48,
+          "y": 1300,
+          "width": 984,
+          "height": 287
+        },
+        "raw_sha256": "f2e1247d9703da1026fadd0eb6e5d8b454c2b39f870b6f4ce3062f1d704b145e"
+      }
+    ],
+    "final_sha256": "2d54c65d168b5cc9322872ee0e611734d387337a25c45690919ecab8a00a5fef"
+  },
+  {
+    "n": 3,
+    "theme": "dark",
+    "category": "ASK ORBITARA",
+    "lines": [
+      "Still on",
+      "your mind?"
+    ],
+    "italic": 1,
+    "size": 108,
+    "align": "left",
+    "sub": "5 welcome questions included.",
+    "sub_y": 348,
+    "sub_align": "left",
+    "panels": [
+      {
+        "source": "ask_reconnect_supplied.jpg",
+        "crop": [
+          0,
+          330,
+          1080,
+          1790
+        ],
+        "width": 936,
+        "y": 475
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "ask_reconnect_supplied.jpg",
+        "crop": [
+          0,
+          330,
+          1080,
+          1790
+        ],
+        "width": 936,
+        "y": 475,
+        "placement": {
+          "x": 72,
+          "y": 475,
+          "width": 936,
+          "height": 1265
+        },
+        "raw_sha256": "75e19535ff30ba04089c590620f11f6174840f24b24da4b7c74f8ae72ced3212"
+      }
+    ],
+    "final_sha256": "8662f9be0b572cfd5539b4df10346cbe738a2fa206c98020d1c50bfc5191e334"
+  },
+  {
+    "n": 4,
+    "theme": "dark",
+    "category": "YOUR BIRTH CHART",
+    "lines": [
+      "Meet your",
+      "birth chart."
+    ],
+    "italic": 1,
+    "size": 104,
+    "align": "center",
+    "panels": [
+      {
+        "source": "06_chart_placements_light.png",
+        "crop": [
+          0,
+          300,
+          1080,
+          1925
+        ],
+        "width": 936,
+        "y": 410
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "06_chart_placements_light.png",
+        "crop": [
+          0,
+          300,
+          1080,
+          1925
+        ],
+        "width": 936,
+        "y": 410,
+        "placement": {
+          "x": 72,
+          "y": 410,
+          "width": 936,
+          "height": 1408
+        },
+        "raw_sha256": "0e1154f397a903931d780a59ed7de1bcd5f7655fd3780f5b84d72299e02b0844"
+      }
+    ],
+    "final_sha256": "2dcb962a372557f6b044d9d59c6e223acb83a15304304eec7b1bd31df37885dd"
+  },
+  {
+    "n": 5,
+    "theme": "light",
+    "category": "COMPATIBILITY",
+    "lines": [
+      "See how",
+      "you connect."
+    ],
+    "italic": null,
+    "size": 106,
+    "align": "center",
+    "panels": [
+      {
+        "source": "08_compatibility_light.png",
+        "crop": [
+          0,
+          450,
+          1080,
+          2030
+        ],
+        "width": 936,
+        "y": 430
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "08_compatibility_light.png",
+        "crop": [
+          0,
+          450,
+          1080,
+          2030
+        ],
+        "width": 936,
+        "y": 430,
+        "placement": {
+          "x": 72,
+          "y": 430,
+          "width": 936,
+          "height": 1369
+        },
+        "raw_sha256": "5861935b41f0f32dca2dcd3c84000182cb6b77b425b498f161cdc0a39bf791f7"
+      }
+    ],
+    "final_sha256": "055a3998cfc456fe213e6f51405b9cf3964d2e7e85f9e1d7ff9b545c5ddbd94c"
+  },
+  {
+    "n": 6,
+    "theme": "dark",
+    "category": "DAILY TAROT",
+    "lines": [
+      "One card.",
+      "A fresh perspective."
+    ],
+    "italic": 1,
+    "size": 98,
+    "align": "center",
+    "gold": true,
+    "sub": "Daily tarot, with the meaning behind each card.",
+    "sub_y": 348,
+    "sub_align": "center",
+    "panels": [
+      {
+        "source": "13_tarot_dark.png",
+        "crop": [
+          174,
+          350,
+          906,
+          1614
+        ],
+        "width": 710,
+        "y": 500
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "13_tarot_dark.png",
+        "crop": [
+          174,
+          350,
+          906,
+          1614
+        ],
+        "width": 710,
+        "y": 500,
+        "placement": {
+          "x": 185,
+          "y": 500,
+          "width": 710,
+          "height": 1226
+        },
+        "raw_sha256": "c007b59c9cb44be685bb024e960f751399a3ee1b53ee49137d5fe560f248246e"
+      }
+    ],
+    "final_sha256": "fd4cb8dfe7bec5da56e61b0fe4424c640d6149121d346b6f945c334531417c01"
+  },
+  {
+    "n": 7,
+    "theme": "light",
+    "category": "THE LIVE SKY",
+    "lines": [
+      "See the sky",
+      "as it changes."
+    ],
+    "italic": null,
+    "size": 104,
+    "align": "left",
+    "sub": "Planetary positions from NASA JPL orbital elements.",
+    "sub_y": 1750,
+    "sub_align": "center",
+    "panels": [
+      {
+        "source": "19_explore_light.png",
+        "crop": [
+          0,
+          470,
+          1080,
+          1670
+        ],
+        "width": 980,
+        "y": 535
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "19_explore_light.png",
+        "crop": [
+          0,
+          470,
+          1080,
+          1670
+        ],
+        "width": 980,
+        "y": 535,
+        "placement": {
+          "x": 50,
+          "y": 535,
+          "width": 980,
+          "height": 1089
+        },
+        "raw_sha256": "eb6d5e44ac4b8dd5eee5b33d1d5b9c8f797c3c26b3e90666db0b189805768d71"
+      }
+    ],
+    "final_sha256": "0a85159c783ce7af3a2a3ee6361a510258dfa9481196c775e1d47a6a863564a4"
+  },
+  {
+    "n": 8,
+    "theme": "dark",
+    "category": "ORBITARA WELLNESS",
+    "lines": [
+      "Make room",
+      "to breathe."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "panels": [
+      {
+        "source": "15_sound_active_dark.png",
+        "crop": [
+          0,
+          240,
+          1080,
+          635
+        ],
+        "width": 900,
+        "y": 400
+      },
+      {
+        "source": "15_sound_active_dark.png",
+        "crop": [
+          0,
+          980,
+          1080,
+          1985
+        ],
+        "width": 900,
+        "y": 840
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "15_sound_active_dark.png",
+        "crop": [
+          0,
+          240,
+          1080,
+          635
+        ],
+        "width": 900,
+        "y": 400,
+        "placement": {
+          "x": 90,
+          "y": 400,
+          "width": 900,
+          "height": 329
+        },
+        "raw_sha256": "8918f08f604e369f30909786c6b9cc0e1769995dac22d93896a54bc7f19d6752"
+      },
+      {
+        "source": "15_sound_active_dark.png",
+        "crop": [
+          0,
+          980,
+          1080,
+          1985
+        ],
+        "width": 900,
+        "y": 840,
+        "placement": {
+          "x": 90,
+          "y": 840,
+          "width": 900,
+          "height": 838
+        },
+        "raw_sha256": "8918f08f604e369f30909786c6b9cc0e1769995dac22d93896a54bc7f19d6752"
+      }
+    ],
+    "final_sha256": "db2625de51d766f6f6f78419a3f9faae3abc506bbad7561f65f681851555ece7"
+  }
+]

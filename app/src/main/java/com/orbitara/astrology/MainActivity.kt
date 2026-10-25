@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.safeDrawing
@@ -81,12 +80,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(restorableState)
         // Edge-to-edge the supported way (Android 15 makes it the default): transparent bars,
         // content drawn behind them, insets handled per screen. The theme only sets icon colour.
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         // No grey scrim behind 3-button navigation: the pages draw their own paper there.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
         }
-        com.orbitara.astrology.data.askSession.onActivityCreated(restorableState != null)
+        runCatching { com.orbitara.astrology.data.askSession.onActivityCreated(restorableState != null) }
 
         // Initialize Analytics and Crashlytics
         try {
@@ -187,7 +188,7 @@ class MainActivity : ComponentActivity() {
                         contentAlignment = androidx.compose.ui.Alignment.TopCenter,
                     ) {
                         androidx.compose.foundation.layout.Box(
-                            Modifier.widthIn(max = 600.dp).fillMaxSize()
+                            Modifier.fillMaxSize()
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         ) { MainNavigation() }
                     }

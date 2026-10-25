@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +45,6 @@ import kotlin.math.sin
  * (Sun, Moon, Rising) with evocative psychological portraits, authentic Canvas
  * celestial art, and plain-English demystification formulas.
  */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BigThreeRevealView(
     sunSign: String,
@@ -55,233 +55,108 @@ fun BigThreeRevealView(
     onSkip: () -> Unit = onComplete,
     modifier: Modifier = Modifier,
 ) {
-    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
-    val coroutineScope = rememberCoroutineScope()
-    val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
-    val isDark = OrbitaraTheme.colors.isDark
-    val palette = OrbitaraTheme.colors
-
-    val currentStep = pagerState.currentPage
-
-    val ctaText = when (currentStep) {
-        0 -> "Next: my Moon"
-        1 -> "Next: my Rising"
-        else -> "See my full chart"
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        // ── Header: Step Indicator Dots + Skip ──
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 3 Progress Dots (Clickable to jump/slide to slide)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(3) { index ->
-                    val isActive = index == currentStep
-                    val isVisited = index <= currentStep
-                    val dotWidth by animateDpAsState(
-                        targetValue = if (isActive) 24.dp else 7.dp,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "dotWidth"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .height(5.dp)
-                            .width(dotWidth)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(
-                                if (isActive) AccentGold
-                                else if (isVisited) AccentGold.copy(alpha = 0.45f)
-                                else if (isDark) Color.White.copy(alpha = 0.15f) else SeparatorColor
-                            )
-                            .clickable {
-                                haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(index)
-                                }
-                            }
-                    )
+    val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
+    val scope = rememberCoroutineScope()
+    val c = OrbitaraTheme.colors
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    fun turnTo(index: Int) { scope.launch {
+        if (reduceMotion) pager.scrollToPage(index) else pager.animateScrollToPage(index)
+    } }
+    Column(modifier.fillMaxSize().background(c.canvas).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("YOUR BIG THREE", fontFamily = OrbitaraSansFamily, fontSize = 11.sp,
+                letterSpacing = 1.4.sp, color = c.accentGold, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Skip", color = c.textMuted, fontSize = 13.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            listOf("Sun", "Moon", "Rising").forEachIndexed { index, label ->
+                androidx.compose.material3.TextButton(onClick = { turnTo(index) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(label, fontFamily = OrbitaraSansFamily, fontSize = 14.sp,
+                        color = if (pager.currentPage == index) c.accentGold else c.textMuted)
                 }
             }
-
-            // Skip Button
-            Text(
-                text = "Skip",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                fontSize = 11.5.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSkip() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // ── Horizontal Pager: Allows smooth, natural swipe gesture between all 3 lights ──
-        androidx.compose.foundation.pager.HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) { page ->
-            val sign = when (page) {
-                0 -> sunSign
-                1 -> moonSign
-                else -> risingSign
+        androidx.compose.foundation.pager.HorizontalPager(pager, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+            var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val sign = listOf(sunSign, moonSign, risingSign)[page]
+            val known = isKnownSign(sign)
+            val role = listOf("Sun", "Moon", "Rising")[page]
+            val title = if (known) "Your $sign\n$role" else "Your $role sign"
+            val summary = when {
+                !known && page == 2 -> "A birth time and place give us your eastern horizon. Add them in Profile when you’re ready."
+                !known -> "This position isn’t available yet. You can return to it from Profile."
+                page == 0 -> getSunInsight(sign)
+                page == 1 -> getMoonInsight(sign)
+                else -> getRisingInsight(sign)
             }
-            val signKnown = isKnownSign(sign)
-            val title = when {
-                page == 0 -> "You're a $sunSign Sun"
-                page == 1 && signKnown -> "You're a $moonSign Moon"
-                page == 1 -> "Your Moon sign"
-                signKnown -> "You're a $risingSign Rising"
-                else -> "Your Rising sign"
-            }
-            val insight = when {
-                page == 0 -> getSunInsight(sunSign)
-                page == 1 && signKnown -> getMoonInsight(moonSign)
-                page == 1 -> "We couldn't work this out just now. You can check it later in your Profile."
-                signKnown -> getRisingInsight(risingSign)
-                else -> "We need your birth place to work this out. You can add it later in your Profile."
-            }
-            val glyph = when (page) {
-                0 -> "☉"
-                1 -> "☽"
-                else -> "AC"
-            }
-            val formula = when (page) {
-                0 -> "Your Sun: who you are at your core"
-                1 -> "Your Moon: how you feel inside"
-                else -> "Your Rising: how others first see you"
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 4.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(160.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            val description = listOf("The direction you grow towards", "What helps you feel at home", "How you meet the world")[page]
+            Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
                     when (page) {
-                        0 -> CanvasSunVisual(modifier = Modifier.fillMaxSize())
-                        1 -> RealMoonAnimatedVisual(modifier = Modifier.fillMaxSize())
-                        else -> RealRisingAnimatedVisual(modifier = Modifier.fillMaxSize())
+                        0 -> CanvasSunVisual(Modifier.fillMaxSize())
+                        1 -> RealMoonAnimatedVisual(Modifier.fillMaxSize())
+                        else -> RealRisingAnimatedVisual(Modifier.fillMaxSize())
                     }
                 }
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                Text(
-                    text = title,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = OrbitaraSerifFamily,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Normal,
-                        letterSpacing = 1.sp,
-                        color = LabelPrimary
-                    ),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = insight,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = OrbitaraSerifFamily,
-                        fontSize = 15.5.sp,
-                        lineHeight = 24.sp,
-                        letterSpacing = 0.3.sp,
-                        color = LabelSecondary
-                    ),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Surface(
-                    color = if (isDark) Color(0xFF141222).copy(alpha = 0.85f) else palette.cardElevated,
-                    shape = RoundedCornerShape(100.dp),
-                    border = BorderStroke(0.6.dp, if (isDark) AccentGold.copy(alpha = 0.35f) else SeparatorColor),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = glyph,
-                            fontSize = 13.sp,
-                            color = AccentGold
-                        )
-                        Text(
-                            text = formula,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
-                            letterSpacing = 0.4.sp,
-                            color = if (isDark) AccentIvory.copy(alpha = 0.9f) else LabelPrimary
-                        )
-                    }
+                Text("${page + 1} OF 3  /  YOUR BIG THREE", fontFamily = OrbitaraSansFamily,
+                    fontSize = 11.sp, letterSpacing = 1.5.sp, color = c.accentGold)
+                Spacer(Modifier.height(14.dp))
+                Text(title, fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 44.sp,
+                    textAlign = TextAlign.Center, color = c.textPrimary)
+                Spacer(Modifier.height(12.dp))
+                Text(description, fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 29.sp,
+                    textAlign = TextAlign.Center, color = c.accentGold)
+                Spacer(Modifier.height(18.dp))
+                Text(summary, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp,
+                    textAlign = TextAlign.Center, color = c.textPrimary)
+                if (page == 1 && known && !hasExactBirthTime) {
+                    Spacer(Modifier.height(14.dp))
+                    Text("Shown for a noon reference. Your birth time can change this Moon sign.", fontFamily = OrbitaraSansFamily,
+                        fontSize = 14.sp, lineHeight = 22.sp, textAlign = TextAlign.Center, color = c.textSecondary)
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ── Bottom: Eager Action Button ──
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            CinematicContinueButton(
-                text = ctaText,
-                onClick = {
-                    haptic.play(com.orbitara.astrology.utils.HapticFeedbackType.Selection)
-                    if (currentStep < 2) {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(currentStep + 1)
+                if (known) {
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.material3.TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(if (expanded) "Read less" else "Read more about your $role", color = c.accentGold, fontSize = 15.sp)
+                    }
+                    androidx.compose.animation.AnimatedVisibility(expanded,
+                        enter = if (reduceMotion) EnterTransition.None else expandVertically() + fadeIn(),
+                        exit = if (reduceMotion) ExitTransition.None else shrinkVertically() + fadeOut()) {
+                        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
+                            Spacer(Modifier.height(20.dp))
+                            Text("IN THE LANGUAGE OF ASTROLOGY", fontFamily = OrbitaraSansFamily, fontSize = 11.sp,
+                                letterSpacing = 1.2.sp, color = c.accentGold)
+                            val reading = when (page) {
+                                0 -> com.orbitara.astrology.data.PlacementInterpretations.sun(sign)
+                                1 -> com.orbitara.astrology.data.PlacementInterpretations.moon(sign)
+                                else -> null
+                            }
+                            val paragraphs = if (reading != null) listOf(reading.inDailyLife, reading.need, reading.whatHelps) else listOf(
+                                "The Rising sign describes the way you enter a situation: a new room, a first conversation, the beginning of something you haven’t tried before. $summary",
+                                "Read this alongside your Sun and Moon. A first impression is only the opening of a longer story. The way you appear in a new setting can differ from what you need in private, or from the qualities you choose to develop over time.",
+                                "Think of a recent first meeting. What did you show straight away, and what did the other person learn only later? That difference is a useful place to begin exploring your Rising sign."
+                            )
+                            paragraphs.filter { it.isNotBlank() }.forEach { paragraph ->
+                                Spacer(Modifier.height(16.dp))
+                                Text(paragraph, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Text("One placement is part of a whole chart. Keep what helps you reflect on your own experience.",
+                                fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 22.sp, color = c.textSecondary)
                         }
-                    } else {
-                        onComplete()
                     }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (hasExactBirthTime) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Calculated for your exact birth moment",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
+                }
+                Spacer(Modifier.height(20.dp))
             }
         }
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+            text = when (pager.currentPage) { 0 -> "Next: my Moon"; 1 -> "Next: my Rising"; else -> "Continue" },
+            onClick = { if (pager.currentPage < 2) turnTo(pager.currentPage + 1) else onComplete() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp))
     }
 }
 

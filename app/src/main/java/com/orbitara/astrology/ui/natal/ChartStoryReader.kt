@@ -52,6 +52,7 @@ internal fun ChartStoryReader(
 internal fun ChartStoryContent(story: ChartStory.Story, ownsReport: Boolean, onReport: () -> Unit, onClose: () -> Unit) {
     val c = rememberTodayColors()
     StoryBook(
+        readingKind = com.orbitara.astrology.data.AnalyticsManager.ReadingKind.Chart,
         eyebrow = "All about you",
         minutes = story.minutes,
         chapters = story.chapters,

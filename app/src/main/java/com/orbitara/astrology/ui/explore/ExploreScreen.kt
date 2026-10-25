@@ -169,49 +169,25 @@ fun ExploreScreen(
     var refreshGeneration by remember { mutableStateOf(0) }
 
     LaunchedEffect(todayKey, refreshGeneration) {
-        liveTransitStories = emptyList()
-        hasLiveTransitData = false
-        transitError = null
-        val now = AstrologyApiClient.nowForEphemeris()
-        // The observer's current location, not their birth place, and no silent substitution of
-        // New Delhi when geocoding fails — the previous `?: 28.6139 / ?: 77.2090` meant a user
-        // whose birth place could not be resolved was shown a sky computed for India and told it
-        // was the current sky where they are. ObserverLocation resolves the device zone first and
-        // only falls back to the birth place as a hint.
-        val geo = ObserverLocation.current(fallbackPlace = userProfile.birthPlace)
-
-        // Fetch real astronomical planetary transits & conjunctions.
-        //
-        // No coordinates means no request. Guessing them produced a chart for somewhere the user
-        // is not, which is worse than not having one, because the resulting conjunctions and
-        // degrees below would all be real numbers about the wrong place.
-        val chartData = geo?.let {
-            AstrologyApiClient.getPlanetPositions(now, it.timezoneOffset, it.latitude, it.longitude)
-        }
-        if (chartData != null && chartData.planets.isNotEmpty()) {
-            rawPlanets = chartData.planets
-            hasLiveTransitData = true
-
-            liveTransitStories = WesternSky.stories(chartData.planets)
-        } else {
-            // The ephemeris did not answer. Before falling back to general guidance, try the
-            // on-device solver — it is real astronomy, needs no network, and covers every body
-            // shown here. Only if that also fails does this become general content, and then it
-            // is labelled as such rather than presented as the current sky.
-            val onDevice = LiveSkyRepository.currentSky(userProfile)
-            if (onDevice is LiveSkyState.Live) {
-                rawPlanets = onDevice.planets
-                hasLiveTransitData = true
-                transitError = null
-            } else {
-                rawPlanets = emptyList()
-                hasLiveTransitData = false
-                transitError = liveSkyUnavailable
+        // Positions arrive immediately from the mathematical engine. Refresh on the minute
+        // while this screen is composed; a service request never holds the sky behind a spinner.
+        while (true) {
+            when (val sky = LiveSkyRepository.currentSky(userProfile)) {
+                is LiveSkyState.Live -> {
+                    rawPlanets = sky.planets
+                    hasLiveTransitData = true
+                    transitError = null
+                }
+                else -> {
+                    rawPlanets = emptyList()
+                    hasLiveTransitData = false
+                    transitError = liveSkyUnavailable
+                }
             }
-            // Stories for whichever source answered, so every row of the sky opens.
             liveTransitStories = WesternSky.stories(rawPlanets)
+            isRefreshing = false
+            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
         }
-        if (isRefreshing) isRefreshing = false
     }
 
 
@@ -372,7 +348,7 @@ fun ExploreScreen(
             Spacer(Modifier.height(44.dp))
             LongReadsSection(sign = sign?.name)
 
-            Spacer(modifier = Modifier.height(130.dp))
+            Spacer(modifier = Modifier.height(130.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
         }
         }
 

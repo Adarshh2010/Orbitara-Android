@@ -726,7 +726,7 @@ test('a free account cannot use an unlisted category to get unmetered readings',
 
 const PALM = 'A'.repeat(400);
 
-test('a palm photo reading succeeds, charges one question, and replays for free', async (t) => {
+test('a palm photo reading charges one question, qualifies one invite and replays for free', async (t) => {
   process.env.OPENROUTER_API_KEY = 'test_key';
   const fetchStub = installFetch({
     'https://openrouter.ai/': async () => jsonResponse(200, {
@@ -734,7 +734,11 @@ test('a palm photo reading succeeds, charges one question, and replays for free'
       usage: { prompt_tokens: 1500, completion_tokens: 200 },
     }),
   });
-  const api = await boot(account(UID));
+  const referrer = 'palm_referrer';
+  const api = await boot({
+    ...account(UID, { referralPayoutPending: referrer }), ...account(referrer),
+    [`referrals/${UID}`]: { refereeUid: UID, referrerUid: referrer, referrerPaid: false },
+  });
   t.after(async () => { await api.close(); fetchStub.restore(); delete process.env.OPENROUTER_API_KEY; });
 
   const body = { base64Image: PALM, requestId: REQUEST_2, userName: 'Alex' };
@@ -743,17 +747,20 @@ test('a palm photo reading succeeds, charges one question, and replays for free'
   assert.equal(res.body.isValidPalm, true);
   assert.equal(res.body.lifeLine, 'Long.');
   const sent = JSON.parse(fetchStub.calls.find(c => c.url.startsWith('https://openrouter.ai/')).init.body);
-  assert.equal(sent.max_tokens, 2800);
-  assert.match(sent.messages[0].content, /130-170 words/);
+  assert.equal(sent.max_tokens, 3800);
+  assert.match(sent.messages[0].content, /170-220 words/);
   assert.match(sent.messages[0].content, /Never invent visible features/);
   assert.match(sent.messages[0].content, /Never make health, medical, lifespan or death claims/);
 
   assert.equal(res.body.healthScore, undefined, 'no health, love or wealth scores');
   assert.equal(api.fake.read(`users/${UID}`).questions, 4);
 
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 10);
+  assert.equal(api.fake.read(`users/${referrer}`).referralBonusesPaid, 1);
   const replay = await api.call('POST', '/palmistry', { body });
   assert.equal(replay.status, 200);
   assert.equal(replay.body.replayed, true);
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 10, 'replay cannot reward the same friend twice');
   assert.equal(fetchStub.calls.filter((c) => c.url.startsWith('https://openrouter.ai/')).length, 1);
 });
 
@@ -850,6 +857,7 @@ test('a referrer is paid when the referee first uses the product, not at sign-up
 
   const again = await api.call('POST', '/referral/claim', { body: { code: 'ABCD1234' } });
   assert.equal(again.status, 409);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 10, 'retry cannot grant the referee twice');
 
   await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } });
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10, 'referrer paid after first reading');
@@ -857,6 +865,71 @@ test('a referrer is paid when the referee first uses the product, not at sign-up
 
   await api.call('POST', '/ask', { body: { prompt: 'again', metered: true, requestId: REQUEST_2 } });
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10, 'paid once');
+});
+
+test('an accepted referral retries an interrupted referee grant exactly once', async (t) => {
+  const referrer = 'referrer_recovery';
+  const api = await boot({
+    ...account(UID, { createdAt: new Date(), referralPayoutPending: referrer }),
+    ...account(referrer),
+    'referralCodes/ABCD1234': { uid: referrer },
+    [`referrals/${UID}`]: { code: 'ABCD1234', refereeUid: UID, referrerUid: referrer, referrerPaid: false },
+    [`users/${referrer}/progress/referrals`]: { accepted: 1 },
+  });
+  t.after(api.close);
+  for (let i = 0; i < 2; i += 1) {
+    const res = await api.call('POST', '/referral/claim', { body: { code: 'ABCD1234' } });
+    assert.equal(res.status, 409);
+    assert.equal(api.fake.read(`users/${UID}`).questions, 10);
+    assert.equal(api.fake.read(`users/${referrer}/progress/referrals`).accepted, 1);
+  }
+  assert.ok(api.fake.exists(`users/${UID}/ledger/referral_referee_${UID}`));
+});
+
+test('an interrupted referrer finalization recovers without a duplicate bonus', async (t) => {
+  const referrer = 'referrer_after_grant';
+  const api = await boot({
+    ...account(UID, { referralPayoutPending: referrer }),
+    ...account(referrer, { questions: 10, credits: 10 }),
+    [`referrals/${UID}`]: { refereeUid: UID, referrerUid: referrer, referrerPaid: false },
+    [`users/${referrer}/ledger/referral_referrer_${UID}`]: { type: 'grant', amount: 5 },
+  });
+  t.after(api.close);
+  await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } });
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 10);
+  assert.equal(api.fake.read(`users/${referrer}`).referralBonusesPaid, 1);
+  assert.equal(api.fake.read(`users/${UID}`).referralPayoutPending, null);
+  assert.equal(api.fake.read(`referrals/${UID}`).referrerPaid, true);
+  await api.call('POST', '/ask', { body: { prompt: 'again', metered: true, requestId: REQUEST_2 } });
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 10);
+  assert.equal(api.fake.read(`users/${referrer}`).referralBonusesPaid, 1);
+});
+
+test('a failed referrer grant stays pending and retries on a free answer replay', async (t) => {
+  const referrer = 'referrer_before_grant';
+  const api = await boot({
+    ...account(UID, { referralPayoutPending: referrer }),
+    ...account(referrer),
+    [`referrals/${UID}`]: { refereeUid: UID, referrerUid: referrer, referrerPaid: false },
+  });
+  t.after(api.close);
+  const service = require('./services/questionService');
+  const actual = service.grantQuestions;
+  let fail = true;
+  service.grantQuestions = async (...args) => {
+    if (fail && args[2] === 'REFERRAL_REFERRER_BONUS') { fail = false; throw new Error('fixture grant outage'); }
+    return actual(...args);
+  };
+  t.after(() => { service.grantQuestions = actual; });
+  assert.equal((await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } })).status, 200);
+  assert.equal(api.fake.read(`users/${UID}`).referralPayoutPending, referrer);
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 5);
+  assert.equal(api.fake.read(`referrals/${UID}`).referrerPaid, false);
+  assert.equal((await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } })).status, 200);
+  assert.equal(api.fake.read(`users/${UID}`).referralPayoutPending, null);
+  assert.equal(api.fake.read(`users/${referrer}`).questions, 10);
+  assert.equal(api.fake.read(`users/${referrer}`).referralBonusesPaid, 1);
+  assert.equal(api.aiCalls.length, 1, 'the payout retry must not generate a second answer');
 });
 
 test('an invite cannot be claimed by an account older than 30 days', async (t) => {
@@ -916,6 +989,7 @@ test('account deletion erases the profile, subcollections, referral, owned codes
 
   const res = await api.call('DELETE', '/account-data');
   assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { success: true, authDeleted: true });
   assert.deepEqual(api.fake.paths().filter((p) => p.includes(UID) || p.includes('MINE1234')), []);
   assert.deepEqual(api.deletedUsers, [UID]);
 });

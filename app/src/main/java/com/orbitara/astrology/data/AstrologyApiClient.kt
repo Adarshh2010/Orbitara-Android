@@ -324,6 +324,7 @@ object AstrologyApiClient {
         }
 
         return NatalChartData(
+            calculation = ChartCalculation.ephemeris(),
             planets = planets,
             moonSign = planets.find { it.name.equals("Moon", true) }?.rasiName ?: "",
             ascendant = planets.find { it.name.equals("Ascendant", true) }?.rasiName ?: "",

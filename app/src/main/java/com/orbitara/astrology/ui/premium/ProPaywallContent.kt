@@ -62,9 +62,9 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
 internal val proInventory: List<ProBenefit>
     get() = listOf(
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
-        ProBenefit("Your full birth chart", ""),
         ProBenefit("Deep Readings", ""),
         ProBenefit("Full palm reading", ""),
+        ProBenefit("All chart placements in the app", ""),
         ProBenefit("Three-card tarot", ""),
         ProBenefit("Numerology", ""),
         ProBenefit("Today's full reading", ""),
@@ -95,7 +95,7 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
 @Composable
 internal fun ProPaywallContent(
     headline: String,
-    @Suppress("UNUSED_PARAMETER") subtitle: String,
+    subtitle: String,
     benefits: List<ProBenefit>,
     options: List<ProPlanOption>,
     selected: ProPlan,
@@ -108,7 +108,6 @@ internal fun ProPaywallContent(
     onSelect: (ProPlan) -> Unit,
     onPurchase: () -> Unit,
     onRetry: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onRestore: () -> Unit,
     onTerms: () -> Unit,
     onClose: () -> Unit,
     closeEnabled: Boolean,
@@ -125,7 +124,8 @@ internal fun ProPaywallContent(
     val plate = remember(signName) { signName?.let { s -> SkyPlate.entries.firstOrNull { it.key.equals(s, ignoreCase = true) } } ?: SkyPlate.ORION }
 
     BoxWithConstraints(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
-        EngravedSky(plate = plate, placement = SkyPlacement.HeaderEnd, intensity = 0.9f)
+        // Keep the plate in the margin, behind a quiet reading veil.
+        EngravedSky(plate = plate, placement = SkyPlacement.HeaderEnd, intensity = 0.18f, grain = false)
         val inlineFooter = maxHeight < 560.dp || LocalDensity.current.fontScale > 1.35f
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(
@@ -173,29 +173,14 @@ internal fun ProPaywallContent(
                             color = colors.ink, modifier = Modifier.semantics { heading() },
                         )
                     }
+                    Text(subtitle, style = ProBody, color = colors.inkSecondary, modifier = Modifier.padding(top = 14.dp))
+                    Text("Downloadable reports are separate purchases.",
+                        style = ProSmall, color = colors.inkSecondary, modifier = Modifier.padding(top = 10.dp))
                     Spacer(Modifier.height(30.dp))
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp, lineHeight = 31.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
-                    Text(
-                        "And so much more",
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 19.sp, lineHeight = 24.sp),
-                        color = colors.gold,
-                        modifier = Modifier.padding(start = 32.dp, top = 8.dp),
-                    )
-                    Spacer(Modifier.height(34.dp))
-                    // Frank, the way the app talks. Every plan costs less a month than one
-                    // takeaway a week in the markets Orbitara sells in.
-                    Text(
-                        buildAnnotatedString {
-                            append("Less than your weekly takeout.\n")
-                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("Better for you, too.") }
-                        },
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
-                        color = colors.ink,
-                    )
-                    Text("Downloadable birth chart, compatibility and 2027 reports are separate.",
-                        style = ProSmall, color = colors.inkMuted, modifier = Modifier.padding(top = 18.dp, bottom = 24.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
                 if (inlineFooter) footer()
             }
@@ -220,8 +205,8 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         Text(option.saving?.let { "SAVE $it%" } ?: " ", style = ProSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1)
         Spacer(Modifier.height(4.dp))
-        Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
-            color = colors.ink, maxLines = 1, textAlign = TextAlign.Center)
+        Text(option.price?.substringBefore('/') ?: if (loaded) "Unavailable" else "Loading", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
+            color = colors.ink, textAlign = TextAlign.Center)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 10.5.sp), color = colors.inkSecondary, maxLines = 1)
         option.perDay?.let {
             Spacer(Modifier.height(4.dp))
@@ -243,14 +228,20 @@ private fun ProPurchaseFooter(
             if (!entitled) {
                 // Pinned with the button, as the large subscription apps do: the price is always
                 // in view, but the page leads with what it buys.
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 6.dp, bottom = 12.dp).selectableGroup(),
+                if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.forEach { plan ->
+                            ProPlanColumn(plan, plan.plan == option.plan, loaded, !busy && plan.price != null, colors, Modifier.fillMaxWidth()) { onSelect(plan.plan) }
+                        }
+                    }
+                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 6.dp, bottom = 12.dp).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEach { plan ->
                         ProPlanColumn(plan, plan.plan == option.plan, loaded, !busy && plan.price != null, colors, Modifier.weight(1f).fillMaxHeight()) { onSelect(plan.plan) }
                     }
                 }
                 if (loaded && options.none { it.price != null }) {
-                    TextButton(onClick = onRetry, enabled = !busy) { Text("Couldn’t load prices · Try again", style = ProSmall, color = colors.gold) }
+                    TextButton(onClick = onRetry, enabled = !busy) { Text("Try loading prices again", style = ProSmall, color = colors.gold) }
                 }
                 option.trial?.takeIf { option.price != null }?.let { trial ->
                     Text("Your $trial starts today. ${option.price} after it ends, unless you cancel before.",
@@ -283,13 +274,13 @@ private fun ProPurchaseFooter(
                     else -> "Continue with ${option.plan.title.lowercase()}"
                 }, style = ProLabel.copy(fontSize = 16.sp), textAlign = TextAlign.Center)
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (entitled) "Orbitara Pro is active on your account." else proRenewalDisclosure(option),
-                    style = ProSmall.copy(fontSize = 11.sp), color = colors.inkMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-                if (!entitled) {
-                    Text("  ·  Terms", style = ProSmall.copy(fontSize = 11.sp), color = colors.inkSecondary,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).selectable(false, enabled = !busy, role = Role.Button, onClick = onTerms).padding(vertical = 6.dp))
-                }
+            Spacer(Modifier.height(10.dp))
+            Text(if (entitled) "Orbitara Pro is active on your account." else proRenewalDisclosure(option),
+                style = ProSmall.copy(fontSize = 11.sp, lineHeight = 17.sp), color = colors.inkMuted,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = onTerms, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                Text("Terms and privacy", style = ProSmall, color = colors.inkSecondary)
             }
         }
     }

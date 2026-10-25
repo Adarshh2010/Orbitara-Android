@@ -375,6 +375,11 @@ fun HomeScreen(
                             },
                         )
                     }
+                    Spacer(Modifier.height(22.dp))
+                    TodayHairline()
+                    com.orbitara.astrology.ui.components.ObservatorySignature(
+                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
+                    )
                     // A tense sky: one quiet line and a way to put it down, only on days that are.
                     val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
                     if (tension != null) {
@@ -437,7 +442,7 @@ fun HomeScreen(
                     }
                 }
                 // Clearance for the floating tab bar.
-                Spacer(Modifier.height(140.dp))
+                Spacer(Modifier.height(140.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
             }
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))

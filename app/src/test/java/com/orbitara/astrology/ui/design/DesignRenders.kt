@@ -48,7 +48,7 @@ import java.time.LocalDate
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h2400dp-xhdpi")
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "w412dp-h2400dp-xhdpi")
 class DesignRenders {
 
     private fun out(name: String): String =
@@ -154,6 +154,28 @@ class DesignRenders {
                 }.onFailure { println("RENDER FAILED $name: ${it.javaClass.simpleName}: ${it.message?.take(300)}") }
             }
         }
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun observatoryPhoneScreens() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val profileField = com.orbitara.astrology.data.UserManager::class.java.getDeclaredField("_profileFlow").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val profileState = profileField.get(com.orbitara.astrology.data.UserManager) as kotlinx.coroutines.flow.MutableStateFlow<com.orbitara.astrology.data.UserProfile?>
+        val previousProfile = profileState.value
+        profileState.value = profile
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(
+            java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12,
+        ))
+        chart.birthFingerprint = com.orbitara.astrology.data.birthFingerprintOf(java.time.LocalDate.of(1996, 3, 8), "06:40", profile.birthPlace)
+        com.orbitara.astrology.data.ChartCacheManager.saveChart(context, profile, chart)
+        try {
+        for (name in listOf("explore", "journal", "profile", "pro")) {
+            for (dark in listOf(false, true)) {
+                captureRoboImage(out("observatory_${name}_${if (dark) "dark" else "light"}")) { Screen(name, dark) }
+            }
+        }
+        } finally { profileState.value = previousProfile }
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")

@@ -696,11 +696,14 @@ object ShareUtils {
         chooserTitle: String,
         render: () -> Bitmap,
     ) {
+        if (cardType == CARD_NATAL && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) return
         shareScope.launch {
+            if (cardType == CARD_NATAL && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) return@launch
             var bitmap: Bitmap? = null
             try {
                 val image = withContext(Dispatchers.Default) { render() }
                 bitmap = image
+                if (cardType == CARD_NATAL && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) return@launch
                 check(ShareExport.share(context, image, cardType, "$title\n${cardInvitation(cardType)}"))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled

@@ -317,17 +317,20 @@ internal fun ExploreToolPage(
             // Explore tile underneath it and opened a second feature behind this one.
             .blockTouchesBelow(),
     ) {
-        com.orbitara.astrology.ui.components.sky.EngravedSky(
-            plate = SkyPlate.ARGO,
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Low,
-            intensity = 0.6f,
-        )
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState()),
         ) {
+            Box(Modifier.fillMaxWidth()) {
+                com.orbitara.astrology.ui.components.sky.EngravedSky(
+                    plate = SkyPlate.ARGO,
+                    placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+                    intensity = 0.18f,
+                    grain = false,
+                    modifier = Modifier.matchParentSize(),
+                )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -335,9 +338,10 @@ internal fun ExploreToolPage(
                 Text(title, style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink, modifier = Modifier.weight(1f))
                 TodaySecondaryPill(text = "Done", onClick = onClose)
             }
+            }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.padding(horizontal = 16.dp)) { content() }
-            Spacer(Modifier.height(120.dp))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { content() }
+            Spacer(Modifier.height(120.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
         }
     }
 }

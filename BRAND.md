@@ -53,7 +53,8 @@ most common is billing deception. Those are the two open wounds in this market, 
 The codebase is obsessive about this and always has been:
 
 - Charts are computed from a real ephemeris — sidereal positions on the Lahiri ayanamsa,
-  arc-second resolution — not from sun-sign lookup tables.
+  with the calculation source identified. Network and approximate local paths have different
+  precision; displayed decimal places are not a claim of arc-second accuracy.
 - `AstrologerPersona.kt` bans fabricated credentials outright, and documents *why* with
   reference to the EU AI Act Art. 50, California SB 1001, Play misrepresentation policy
   and India's Consumer Protection Act. The voice is forbidden from claiming to be human
@@ -263,3 +264,20 @@ timers. One flat price, and a receipt under every reading.
   incompatible with being the trustworthy one.
 - **We do not claim human astrologers.** If we ever add them, they are named, real, and
   credentialed — or they do not exist.
+
+
+## 24 October 2026: launch evidence and source claims
+
+The constellation identity, five main tabs and restrained palette remain the product system.
+Long-form reading areas use quiet, opaque canvas; engraving belongs on covers and headers.
+Pro in-app access and separately purchased downloadable reports must be distinguished before
+checkout. Calling the in-app chart view a full report is ambiguous and should be avoided.
+
+NASA/JPL attribution names a published data source for the calculation path using it. It
+does not establish endorsement, universal precision or predictive validity. The app contains
+a network ephemeris route and an approximate offline calculation route. Never state that
+every route uses Swiss Ephemeris/DE431 or achieves sub-arcsecond precision.
+
+The product has not launched. Reading feedback, completion events, renewals, regional prices
+and cohort contribution must be measured with customers before claims about superior
+retention, satisfaction, conversion or commercial success.

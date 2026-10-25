@@ -170,12 +170,12 @@ fun HousePlacementSheet(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.houseId(house))
+        com.orbitara.astrology.ui.components.ReadableLink(com.orbitara.astrology.data.readables.Readables.houseId(house), onAsk = onAskOracle)
 
         Spacer(modifier = Modifier.height(16.dp))
 
         TodayPrimaryPill(
-            text = "Ask about house $house",
+            text = "See how this affects you",
             onClick = {
                 haptic.play(HapticFeedbackType.Medium)
                 val planetNames = planetsInHouse.joinToString(", ") { it.name }

@@ -359,6 +359,7 @@ dependencies {
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation("com.google.mlkit:translate:17.0.3")
 
   // Compose
   implementation(libs.androidx.compose.ui)

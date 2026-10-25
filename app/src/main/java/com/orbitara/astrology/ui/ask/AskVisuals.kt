@@ -331,19 +331,8 @@ internal fun OrbitLoader(
 internal fun AskSkyLine(text: String, modifier: Modifier = Modifier) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
-    val pulse: Float
-    if (motion.allowAmbientMotion) {
-        val infinite = rememberInfiniteTransition(label = "sky_dot")
-        val v by infinite.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "sky_dot_a",
-        )
-        pulse = v
-    } else {
-        pulse = 1f
-    }
+    val pulse = 1f
+
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -634,7 +623,8 @@ internal fun AskAnswerBeat(
     }
     // Calm reading type: a touch smaller than before with more leading, so a long answer
     // reads like a page rather than a wall.
-    val bodyStyle = AskSerif.copy(fontSize = 17.5.sp, lineHeight = 29.sp, letterSpacing = 0.05.sp)
+    val bodyStyle = com.orbitara.astrology.theme.ReadingTypography.forText(text,
+        com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 18.sp, lineHeight = 29.sp))
 
     Column(
         modifier = modifier
@@ -675,12 +665,12 @@ internal fun AskAnswerBeat(
                     Column {
                         Text(
                             text = split.first,
-                            style = AskSerif.copy(
+                            style = com.orbitara.astrology.theme.ReadingTypography.forText(split.first, AskSerif.copy(
                                 fontSize = 22.sp,
                                 lineHeight = 30.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = (-0.1).sp,
-                            ),
+                            )),
                             color = a.ink,
                         )
                         Spacer(Modifier.height(12.dp))

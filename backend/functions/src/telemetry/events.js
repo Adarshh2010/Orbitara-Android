@@ -45,7 +45,11 @@ const OTHER_EVENTS = Object.freeze([
   'feature_used', 'paywall_dismissed', 'checkout_cancelled', 'purchase_failed', 'restore_purchases',
   'report_viewed', 'report_downloaded', 'share', 'palmistry', 'numerology', 'horoscope_viewed',
   'referral_shared', 'rating_prompt_shown', 'error_shown', 'logout',
+  'reading_started', 'reading_completed', 'reading_feedback',
 ]);
+
+const READING_EVENTS = new Set(['reading_started', 'reading_completed', 'reading_feedback']);
+const READING_KINDS = new Set(['ask', 'chart', 'match']);
 
 const ALLOWED = new Set([...FUNNEL_STEPS, ...OTHER_EVENTS]);
 const FUNNEL = new Set(FUNNEL_STEPS);
@@ -125,7 +129,16 @@ function parseBody(body, now = Date.now()) {
       continue;
     }
     const atMs = eventTime(e.at, now);
-    const props = cleanProps(e.props);
+    let props = cleanProps(e.props);
+    if (READING_EVENTS.has(name)) {
+      if (!READING_KINDS.has(props.reading_kind) || (name === 'reading_feedback' && typeof props.helpful !== 'boolean')) {
+        dropped += 1;
+        continue;
+      }
+      // Content feedback is categorical: never retain a question, answer or profile here.
+      props = { reading_kind: props.reading_kind,
+        ...(name === 'reading_feedback' ? { helpful: props.helpful } : {}) };
+    }
     const id = typeof e.id === 'string' && /^[\w-]{6,64}$/.test(e.id) ? e.id : null;
     const key = id || `${name}|${atMs}|${JSON.stringify(props)}`;
     if (seen.has(key)) {
@@ -209,6 +222,11 @@ function planWrites({ user, events, context, now, authCreatedMs }) {
   for (const e of events) {
     const day = dateId(e.atMs);
     daily.add(day, ['events', e.name]);
+    if (READING_EVENTS.has(e.name)) {
+      const measure = e.name === 'reading_started' ? 'started'
+        : e.name === 'reading_completed' ? 'completed' : (e.props.helpful ? 'helpful' : 'notHelpful');
+      daily.add(day, ['readings', e.props.reading_kind, measure]);
+    }
     if (FUNNEL.has(e.name)) markFirst(e.name, e.atMs);
     let feature = null;
     if (FEATURE_EVENTS.has(e.name)) feature = e.name;

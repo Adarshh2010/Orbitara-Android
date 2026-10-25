@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only review of the free onboarding sequence, without resetting a profile. -->
+        <activity
+            android:name="com.orbitara.astrology.debug.CalculationPreviewActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CosmicPath" />
+    </application>
+</manifest>

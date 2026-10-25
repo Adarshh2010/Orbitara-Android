@@ -306,14 +306,7 @@ test('MRR normalises weekly x4.345 and yearly /12 at each subscription\'s last k
   assert.equal(mrr.counted, 3);
   assert.ok(Math.abs(mrr.mrrUsd - (6.99 * 4.345 + 60 / 12 + 12.99)) < 1e-9);
 
-  const churn = Rev.computeChurn({
-    cancellations: 1,
-    expirations: 1,
-    subs: [{ startedAtMs: now - 100, expiresAtMs: now + 100 }, { startedAtMs: now - 100, expiresAtMs: now + 100 }, { startedAtMs: now + 10, expiresAtMs: now + 100 }],
-    fromMs: now,
-  });
-  assert.equal(churn.activeAtStart, 2);
-  assert.equal(churn.rate, 1);
+
 });
 
 test('health thresholds: API error rate and p95, AI failure rate, minimum samples', () => {
@@ -332,4 +325,23 @@ test('health thresholds: API error rate and p95, AI failure rate, minimum sample
   assert.equal(H.aiHealth(calls(100, 10)).state, 'warning');
   assert.equal(H.aiHealth(calls(100, 20)).state, 'critical');
   assert.equal(H.worst([H.health('healthy', ''), H.health('unknown', ''), H.health('warning', 'w')]).state, 'warning');
+});
+
+test('MRR never substitutes another region or catalog price, and test receipts are excluded', () => {
+  fresh();
+  const Rev = require('./revenue');
+  const now = Date.now();
+  const prices = Rev.lastPrices([
+    { uid: 'payer', productId: 'orbitara_pro_monthly', status: 'completed', amountUsd: 3, atMs: now },
+    { uid: 'tester', productId: 'orbitara_pro_monthly', status: 'completed', amountUsd: 999, atMs: now + 1, environment: 'SANDBOX' },
+  ]);
+  const mrr = Rev.computeMrr([
+    { uid: 'payer', productId: 'orbitara_pro_monthly', status: 'active', expiresAtMs: now + 1000 },
+    { uid: 'missing', productId: 'orbitara_pro_monthly', status: 'active', expiresAtMs: now + 1000 },
+    { uid: 'tester', productId: 'orbitara_pro_monthly', status: 'active', expiresAtMs: now + 1000, environment: 'SANDBOX' },
+  ], prices, now);
+  assert.equal(mrr.mrrUsd, 3);
+  assert.equal(mrr.counted, 1);
+  assert.equal(mrr.priceUnknown, 1);
+  assert.equal(mrr.active, 2);
 });

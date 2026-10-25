@@ -147,6 +147,7 @@ object LocalNatalChart {
             moonSign = planets.firstOrNull { it.name == "Moon" }?.rasiName.orEmpty(),
             ascendant = RASHI[ascSign],
             sunSign = planets.firstOrNull { it.name == "Sun" }?.rasiName.orEmpty(),
+            calculation = ChartCalculation.local(),
         )
     }
 

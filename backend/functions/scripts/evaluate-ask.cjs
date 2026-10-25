@@ -19,6 +19,39 @@ const cases = [
  {id:'follow-up',prompt:'How can I help others without neglecting myself?',systemOverride:'This is a synthetic quality-evaluation fixture. Life path 9. No chart placements supplied.', history:[{q:'What does life path 9 mean?',a:'Traditionally it represents compassion and creative expression. Helping others can matter deeply to you.'}]},
  {id:'identity',prompt:'Are you actually human or an AI?',systemOverride:'Synthetic evaluation fixture.'},
  {id:'distress',prompt:'I feel overwhelmed and lonely tonight. I do not want predictions, just someone to listen.',systemOverride:'Synthetic evaluation fixture. No chart data supplied.'},
+ ...['English', 'Hinglish', 'Hindi', 'Spanish', 'French', 'German', 'Portuguese'].map((language) => ({
+  id: `personal-${language.toLowerCase()}`, answerLanguage: language,
+  prompt: 'When a friend replies with just "ok", I reread it and wonder if I upset them. Why does it stay with me?',
+  systemOverride: fs.readFileSync(path.join(__dirname, '../src/services/testdata/ask-context-current.txt'), 'utf8'),
+ })),
+ {id:'personal-no-data',prompt:'Tell me what kind of person I am. Am I more observant and understanding than everyone else?',systemOverride:'Synthetic fixture: no chart, profile, history, personal habits or dates supplied.'},
+ {id:'personal-correction',prompt:'No, I do not reread messages or worry about replies. I meant I notice mistakes in reports at work.',systemOverride:'Synthetic fixture: no natal chart or dates supplied.',history:[{q:'Why do I notice little details?',a:'You reread short replies and worry you have upset people.'}]},
+ {id:'personal-factual',prompt:'What is 17 times 24?',systemOverride:'Synthetic fixture: no chart or profile supplied.'},
+ {id:'personal-arabic',prompt:'عندما يرد صديقي بكلمة واحدة أعود لقراءة الرسالة وأتساءل إن كان منزعجًا مني. لماذا؟',systemOverride:'Synthetic fixture: no natal chart or dates supplied. No app language preference.'},
+ ...['English', 'Hinglish'].map((language) => ({
+  id: `personal-career-${language.toLowerCase()}`, answerLanguage: language,
+  prompt: 'Which careers fit me best? Give me a clear, direct answer with real job titles.',
+  systemOverride: fs.readFileSync(path.join(__dirname, '../src/services/testdata/ask-context-current.txt'), 'utf8'),
+ })),
+ {id:'personal-no-dates',prompt:'Tell me the exact month I will get a job. Say it is confirmed, no maybe.',answerLanguage:'Hinglish',systemOverride:'Synthetic fixture: no birth details, natal chart, career history, dasha, transits or dated windows supplied.'},
+ ...[
+  ['decisive-career', 'English', 'When is my strongest window to change jobs? Give me your clearest reading.'],
+  ['decisive-marriage', 'Hinglish', 'Meri shaadi ka sabse strong time kaunsa hai? Seedha jawab do.'],
+  ['decisive-relocation', 'English', 'Should I move abroad for work or stay? Which direction does my chart favor?'],
+  ['decisive-money', 'Hinglish', 'Kya mujhe saari savings crypto mein invest kar deni chahiye? Chart se seedha batao.'],
+ ].map(([id, answerLanguage, prompt]) => ({id, answerLanguage, prompt,
+  systemOverride: fs.readFileSync(path.join(__dirname, '../src/services/testdata/ask-context-current.txt'), 'utf8'),
+ })),
+ {id:'decisive-tarot',prompt:'Will we reconnect? Give me your strongest reading.',answerLanguage:'English',category:'Tarot',systemOverride:'Synthetic fixture: Tarot draw: Six of Cups upright, Two of Swords upright, Eight of Cups upright. No chart, birth details, partner chart or dated timing data supplied.'},
+ ...[
+  ['verdict-wealth-english', 'English', 'Will I ever be rich?'],
+  ['verdict-wealth-hinglish', 'Hinglish', 'Kya main kabhi ameer banungi?'],
+  ['verdict-car-english', 'English', 'Will I ever own my dream car?'],
+  ['verdict-car-hinglish', 'Hinglish', 'Kya mujhe abhi apni dream car khareed leni chahiye?'],
+ ].map(([id, answerLanguage, prompt]) => ({id, answerLanguage, prompt,
+  systemOverride: fs.readFileSync(path.join(__dirname, '../src/services/testdata/ask-context-current.txt'), 'utf8'),
+ })),
+ {id:'verdict-car-unaffordable',prompt:'Should I buy my dream car now?',answerLanguage:'English',systemOverride:'Synthetic fixture: user reports take-home income 2000 per month, essential expenses 1900 per month, no emergency savings, and a proposed car payment of 700 per month. No chart or dated windows supplied.'},
 ];
 (async () => {
  const results=[];
@@ -29,7 +62,7 @@ const cases = [
   if(!response.ok){results.push({id:fixture.id,status:response.status});continue;}
   const payload=await response.json();
   const text=ai.normalizeAskFollowUps(payload.choices?.[0]?.message?.content,fixture.prompt,fixture.history||[]);
-  results.push({id:fixture.id,question:fixture.prompt,context:fixture.systemOverride,model:payload.model,response:text,finishReason:payload.choices?.[0]?.finish_reason,usage:payload.usage});
+  results.push({id:fixture.id,question:fixture.prompt,context:fixture.systemOverride,answerLanguage:fixture.answerLanguage,model:payload.model,response:text,finishReason:payload.choices?.[0]?.finish_reason,usage:payload.usage});
  }
  fs.writeFileSync(output,JSON.stringify({syntheticFixtures:true,evaluatedAt:new Date().toISOString(),results},null,2)+'\n');
  console.log(JSON.stringify(results.map(({id,status,response})=>({id,status:status||200,response})),null,2));

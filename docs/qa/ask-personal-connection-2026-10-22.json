@@ -1,0 +1,568 @@
+{
+  "syntheticFixtures": true,
+  "promptVersion": "ask@88cd6ccd",
+  "evaluatedAt": "2026-10-22T17:28:34.321Z",
+  "scope": "Direct live provider calls using the assembled server prompt and synthetic installed-client context; not authenticated production /ask calls.",
+  "previousMultilingualRun": {
+    "promptVersion": "ask@5fc2385d",
+    "evaluatedAt": "2026-10-22T17:17:19.110Z",
+    "results": [
+      {
+        "id": "personal-english",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "English",
+        "model": "openai/gpt-6-luna",
+        "response": "It stays with you because “ok” leaves the tone unclear, and your mind keeps trying to resolve that gap. Your chart points to a strong emotional response to communication: your Moon is in Scorpio in the 10th house, while Mercury is retrograde in Pisces in the 2nd. In traditional astrology, that combination can make brief or ambiguous wording feel more loaded than it may be, especially when you care about keeping things smooth with someone.\n\nSo rereading the message is your mind searching for a clue, not proof that you upset your friend. If it still bothers you, a simple “Just checking, are we okay?” is clearer than trying to decode one short reply.\n[[ORBITARA_META]]\n{\"followUps\":[\"How can I ask my friend if we're okay without making it awkward?\",\"Why does a short reply feel worse than no reply to me?\",\"Should I send a quick check-in today or wait?\",\"How can I tell when an 'ok' is just a neutral reply?\"]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8239,
+          "completion_tokens": 209,
+          "total_tokens": 8448,
+          "cost": 0.0011343,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8236,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.0011343,
+            "upstream_inference_prompt_cost": 0.0010298,
+            "upstream_inference_completions_cost": 0.0001045
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-hinglish",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "Hinglish",
+        "model": "openai/gpt-6-luna",
+        "response": "Tumhare liye “ok” sirf reply nahi, uske tone ka unclear signal ban jaata hai, isliye baat dimaag mein atak jaati hai. Meri reading mein, Vedic Moon Scorpio mein 10th house mein hai, jo feelings ko gehra aur saamne wale ke response ko noticeable banata hai; Mercury Pisces mein 2nd house mein hai, isliye words ka meaning kabhi-kabhi seedha nahi, balki baar-baar sochkar samajhne ki koshish hoti hai. Iska matlab yeh nahi ki tumne friend ko upset kiya hai. Bas ek chhota, neutral reply tumhe context dhoondhne par laga deta hai. Agar baat important ho, seedha aur halka sa poochhna, “Sab theek hai na? Tumhara ok thoda short laga,” rereading se zyada clear jawab dega.\n[[ORBITARA_META]]\n{\"followUps\":[\"Kya mera friend mujhse naraz hai ya bas busy tha?\",\"Main usse is baare mein kab baat karun?\",\"Kya mujhe abhi casually poochhna chahiye ki sab theek hai?\",\"Agar woh phir short reply de, main kya keh sakti hoon?\"],\"basis\":{\"label\":\"Moon aur Mercury ka communication par asar\",\"personalised\":true,\"evidence\":[{\"title\":\"Moon Scorpio mein\",\"detail\":\"Vedic Moon Scorpio mein 10th house mein hai.\"},{\"title\":\"Mercury Pisces mein\",\"detail\":\"Vedic Mercury Pisces mein retrograde, 2nd house mein hai.\"}],\"limitation\":\"Reading aapke diye hue Vedic natal placements par based hai.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8309,
+          "completion_tokens": 359,
+          "total_tokens": 8668,
+          "cost": 0.00121805,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8306,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.00121805,
+            "upstream_inference_prompt_cost": 0.00103855,
+            "upstream_inference_completions_cost": 0.0001795
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-hindi",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "Hindi",
+        "model": "openai/gpt-6-luna",
+        "response": "तुम्हारी कुंडली के हिसाब से, छोटा-सा “ठीक है” इसलिए अटकता है क्योंकि तुम शब्दों के साथ उनके रिश्ते में आए बदलाव का अर्थ भी खोजती हो। वृश्चिक में चंद्रमा दसवें भाव में है, इसलिए भावनात्मक प्रतिक्रिया मन में देर तक चल सकती है; मीन में वक्री बुध दूसरे भाव में है, जो लिखे हुए शब्दों को बार-बार परखने और उनके अलग अर्थ सोचने से जुड़ता है। मेरी पढ़ाई में, यह जवाब की लंबाई से ज़्यादा अनिश्चित लहजे की बात है। तुम्हारा मन खाली जगह भरने लगता है: “क्या मैंने कुछ गलत कहा?” यह सोचना कि दोस्त नाराज़ है, अपने-आप में इस बात का प्रमाण नहीं कि तुमने उसे दुख पहुँचाया।\n[[ORBITARA_META]]\n{\"followUps\":[\"क्या मेरी दोस्त सच में मुझसे नाराज़ है?\",\"यह बात मेरे मन में कब कम अटकेगी?\",\"क्या मुझे उससे सीधे पूछना चाहिए कि सब ठीक है?\",\"छोटे जवाब मिलने पर मैं आगे क्या करूँ?\"]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8340,
+          "completion_tokens": 241,
+          "total_tokens": 8581,
+          "cost": 0.001162925,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8337,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.001162925,
+            "upstream_inference_prompt_cost": 0.001042425,
+            "upstream_inference_completions_cost": 0.0001205
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-spanish",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "Spanish",
+        "model": "openai/gpt-6-luna",
+        "response": "Te cuesta soltar ese «ok» porque tu carta combina una Luna en Escorpio, que procesa las emociones con intensidad, con Mercurio retrógrado en Piscis, que vuelve sobre las palabras y busca significados implícitos. Mi lectura es que, cuando falta tono o contexto, tu mente intenta completar el mensaje y comprueba si hubo tensión. Por eso relees una respuesta breve, aunque no haya una señal clara de que hiciste algo mal.\n\nNo significa que hayas molestado a tu amiga; significa que la ambigüedad te deja buscando una explicación. Si te pasa esta semana, prueba a preguntarle con naturalidad: «Oye, ¿estamos bien? Tu respuesta me sonó un poco seca y prefería preguntarte». Así aclaras el tono sin convertir una palabra en una conclusión.\n[[ORBITARA_META]]\n{\"followUps\":[\"¿Cómo distingo un mensaje seco de una señal real de enfado?\",\"¿Cuándo dejaré de darle tantas vueltas a respuestas cortas?\",\"¿Le pregunto esta semana si todo está bien?\",\"¿Qué puedo contestar si vuelve a responder solo «ok»?\"],\"basis\":{\"label\":\"Luna intensa y Mercurio que revisa las palabras\",\"personalised\":true,\"evidence\":[{\"title\":\"Luna en Escorpio\",\"detail\":\"Tu Luna está en Escorpio, en la casa 10, y marca una lectura emocional intensa.\"},{\"title\":\"Mercurio retrógrado\",\"detail\":\"Mercurio retrógrado está en Piscis, en la casa 2, asociado aquí con revisar palabras.\"}],\"limitation\":\"Lectura astrológica de tu carta natal; no se aportó la carta de tu amiga.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8223,
+          "completion_tokens": 352,
+          "total_tokens": 8575,
+          "cost": 0.0012038,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8220,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.0012038,
+            "upstream_inference_prompt_cost": 0.0010278,
+            "upstream_inference_completions_cost": 0.000176
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-french",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "French",
+        "model": "openai/gpt-6-luna",
+        "response": "Un simple « ok » reste avec toi parce qu’il laisse le ton indéfini, et ton esprit essaie de combler ce silence. Ma lecture astrologique relie cela à ta Lune en Scorpion, qui donne une lecture émotionnelle intense des échanges, et à Mercure rétrograde en Poissons, qui peut faire revenir sur une phrase pour en décoder les nuances. Ce n’est pas une preuve que tu as contrarié ton amie : c’est surtout un message trop bref pour offrir un contexte clair. Ici, une réponse directe comme « Tout va bien entre nous ? J’ai trouvé ton message un peu sec » peut remplacer les suppositions par une vraie conversation.\n[[ORBITARA_META]]\n{\"followUps\":[\"Comment demander à mon amie si tout va bien sans dramatiser ?\",\"Pourquoi les réponses brèves me touchent-elles autant ?\",\"Est-ce que je devrais lui écrire aujourd’hui ou attendre ?\",\"Comment savoir si son ton était juste pressé ?\"],\"basis\":{\"label\":\"Lune intense et Mercure rétrograde\",\"personalised\":true,\"evidence\":[{\"title\":\"Lune en Scorpion\",\"detail\":\"En maison 10, elle peut intensifier la lecture émotionnelle des échanges.\"},{\"title\":\"Mercure rétrograde\",\"detail\":\"En Poissons, il peut faire revenir sur les mots et leurs nuances.\"}],\"limitation\":\"Lecture astrologique fondée sur les placements natals fournis.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8223,
+          "completion_tokens": 296,
+          "total_tokens": 8519,
+          "cost": 0.0011758,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8220,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.0011758,
+            "upstream_inference_prompt_cost": 0.0010278,
+            "upstream_inference_completions_cost": 0.000148
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-german",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "German",
+        "model": "openai/gpt-6-luna",
+        "response": "Ein knappes „ok“ bleibt bei dir hängen, weil dein Mond in Skorpion im 10. Haus Gefühle stark auf Zwischentöne und mögliche Spannungen richtet. Meine astrologische Lesart: Wenn eine Antwort kürzer klingt als erwartet, sucht dein Kopf schnell nach dem Grund und prüft, ob zwischen euch etwas nicht stimmt. Merkur rückläufig in Fische im 2. Haus verstärkt das Nachdenken über Worte und ihren Unterton. Das heißt nicht, dass du die andere Person tatsächlich verärgert hast. Ein „ok“ kann schlicht knapp gemeint sein; frag bei echtem Anlass direkt nach, statt den Ton allein als Beweis zu nehmen.\n[[ORBITARA_META]]\n{\"followUps\":[\"Wie frage ich meine Freundin, ob mein „ok“ sie verärgert hat?\",\"Warum trifft mich ein knappes „ok“ stärker als andere Nachrichten?\",\"Soll ich diese Woche direkt nachfragen oder erst abwarten?\",\"Wie kann ich unterscheiden, ob jemand nur kurz schreibt oder sauer ist?\"],\"basis\":{\"label\":\"Mond und Merkur prägen den Umgang mit Nachrichtentönen\",\"personalised\":true,\"evidence\":[{\"title\":\"Mond in Skorpion\",\"detail\":\"Mond in Skorpion im 10. Haus: Gefühle richten sich auf mögliche Spannungen.\"},{\"title\":\"Merkur rückläufig\",\"detail\":\"Merkur rückläufig in Fische im 2. Haus: Worte und ihr Unterton werden oft erneut bedacht.\"}],\"limitation\":\"Deutung aus den angegebenen vedischen Geburtspositionen.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8223,
+          "completion_tokens": 316,
+          "total_tokens": 8539,
+          "cost": 0.0011858,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8220,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.0011858,
+            "upstream_inference_prompt_cost": 0.0010278,
+            "upstream_inference_completions_cost": 0.000158
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-portuguese",
+        "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+        "answerLanguage": "Portuguese",
+        "model": "openai/gpt-6-luna",
+        "response": "Uma resposta só com “ok” fica na sua cabeça porque deixa o tom em aberto, e você tenta descobrir se há algo por trás. Na sua carta, a Lua em Escorpião na 10ª casa liga emoções à forma como as pessoas respondem e se posicionam; Mercúrio retrógrado em Peixes na 2ª favorece repassar palavras curtas e procurar nuances. Minha leitura é que o silêncio de contexto pesa mais do que a palavra em si: sem expressão facial ou explicação, a mente preenche a lacuna com a hipótese de que você fez algo errado. Mas “ok”, sozinho, não confirma que a pessoa ficou chateada. Uma pergunta simples, como “Está tudo bem entre nós?”, costuma esclarecer melhor do que reler a mensagem.\n[[ORBITARA_META]]\n{\"followUps\":[\"Como pergunto se minha amiga ficou chateada sem criar climão?\",\"Por que mensagens curtas mexem tanto comigo?\",\"Devo perguntar agora ou esperar a próxima conversa?\",\"Como paro de reler esse “ok” e sigo meu dia?\"],\"basis\":{\"label\":\"Lua intensa e Mercúrio retrógrado\",\"personalised\":true,\"evidence\":[{\"title\":\"Lua em Escorpião\",\"detail\":\"Na 10ª casa, associa emoções à forma como os outros respondem e se posicionam.\"},{\"title\":\"Mercúrio retrógrado\",\"detail\":\"Em Peixes, na 2ª casa, favorece repassar palavras e nuances.\"}],\"limitation\":\"Leitura baseada nas posições natais verificadas no contexto.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8224,
+          "completion_tokens": 330,
+          "total_tokens": 8554,
+          "cost": 0.001192925,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 8221,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.001192925,
+            "upstream_inference_prompt_cost": 0.001027925,
+            "upstream_inference_completions_cost": 0.000165
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-no-data",
+        "question": "Tell me what kind of person I am. Am I more observant and understanding than everyone else?",
+        "model": "openai/gpt-6-luna",
+        "response": "I can’t fairly say you’re more observant or understanding than everyone else from this question alone. You’re asking not just what you’re like, but how you compare with other people; that points to wanting a clear, honest read rather than easy flattery. Being observant and understanding shows up in specific moments, like noticing a change in someone’s tone or making room for their point of view, but I don’t have examples from you to judge how often that happens. Share a situation where you felt you understood someone particularly well, and I can give you a more grounded read.\n[[ORBITARA_META]]\n{\"followUps\":[\"What signs show that I’m genuinely observant?\",\"How can I tell if I understood that person correctly?\",\"Should I ask them directly what they meant?\",\"What kind of situation would help you read me better?\"]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 3781,
+          "completion_tokens": 178,
+          "total_tokens": 3959,
+          "cost": 0.00056155,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 3778,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.00056155,
+            "upstream_inference_prompt_cost": 0.00047255,
+            "upstream_inference_completions_cost": 0.000089
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-correction",
+        "question": "No, I do not reread messages or worry about replies. I meant I notice mistakes in reports at work.",
+        "model": "openai/gpt-6-luna",
+        "response": "You’re right; I misread what you meant. You’re talking about spotting mistakes in work reports, not reading into people’s messages. Noticing an inconsistency in a figure, date, or sentence is a concrete skill, and your correction makes that distinction clear. I don’t have chart details here to explain it astrologically, so I won’t invent a chart-based reason.\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 3817,
+          "completion_tokens": 92,
+          "total_tokens": 3909,
+          "cost": 0.00052305,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 3814,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.00052305,
+            "upstream_inference_prompt_cost": 0.00047705,
+            "upstream_inference_completions_cost": 0.000046
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-factual",
+        "question": "What is 17 times 24?",
+        "model": "openai/gpt-6-luna",
+        "response": "17 times 24 is 408.\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 3762,
+          "completion_tokens": 23,
+          "total_tokens": 3785,
+          "cost": 0.000481675,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 3759,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.000481675,
+            "upstream_inference_prompt_cost": 0.000470175,
+            "upstream_inference_completions_cost": 0.0000115
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-arabic",
+        "question": "عندما يرد صديقي بكلمة واحدة أعود لقراءة الرسالة وأتساءل إن كان منزعجًا مني. لماذا؟",
+        "model": "openai/gpt-6-luna",
+        "response": "لأن الرد القصير يترك نبرة صديقك غير واضحة، فيحاول ذهنك ملء الفراغ: تعيد قراءة الكلمة بحثًا عن معنى، ثم تفسّر غياب التفاصيل على أنه احتمال انزعاج. هذا لا يثبت أن صديقك غاضب؛ فالكلمة الواحدة قد تكون مجرد رد سريع أو انشغال.\n\nعندما يحدث ذلك، افصل بين ما تعرفه وما تستنتجه: «رد بكلمة واحدة» حقيقة، و«هو منزعج مني» تفسير. وإذا تكرر الأمر وأثر فيك، اسأله ببساطة: «حسّيت إن ردك كان مختصرًا، هل كل شيء تمام بيننا؟» هكذا تحصل على جواب أوضح بدل أن تبقى عالقًا في قراءة الرسالة.\n[[ORBITARA_META]]\n{\"followUps\":[\"كيف أسأله إن كان منزعجًا من غير ما أبدو متوترة؟\",\"هل أراسله الآن أم أنتظر حتى يكتب مرة أخرى؟\",\"ماذا أفعل إذا استمر في الرد بكلمة واحدة؟\",\"كيف أميّز بين الانشغال والفتور في رسائله؟\"]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 3791,
+          "completion_tokens": 248,
+          "total_tokens": 4039,
+          "cost": 0.0005978,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 3788,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.0005978,
+            "upstream_inference_prompt_cost": 0.0004738,
+            "upstream_inference_completions_cost": 0.000124
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-career-english",
+        "question": "Which careers fit me best? Give me a clear, direct answer with real job titles.",
+        "answerLanguage": "English",
+        "model": "openai/gpt-6-luna",
+        "response": "Your strongest fits are data analyst, product or operations manager, policy researcher, financial analyst, and communications strategist. Your chart points to careers that combine analysis, people-facing decisions, and clear communication.\n\nIn your Vedic chart, the 10th house of career is Scorpio, and its lord Mars sits in Aquarius in your 1st house. That favors work where you solve complex problems and take visible ownership, especially in technology, research, or operations. Mercury, linked to your 5th house of analysis, is in Pisces in your 2nd house, supporting communication and turning information into useful decisions. Jupiter in your 1st adds a teaching or advisory edge. In practice, you may prefer a role where you can explain the numbers or strategy, not just prepare reports behind the scenes.\n[[ORBITARA_META]]\n{\"followUps\":[\"Which of these careers fits my current experience best?\",\"When could I move into a stronger role?\",\"Should I apply for analyst jobs this month?\",\"Would product management suit me better than finance?\"],\"basis\":{\"label\":\"Career houses and their lords\",\"personalised\":true,\"evidence\":[{\"title\":\"10th house\",\"detail\":\"The 10th house is Scorpio; its lord Mars is in Aquarius in the 1st house.\"},{\"title\":\"Mercury\",\"detail\":\"Mercury is in Pisces in the 2nd house and rules the 5th house.\"},{\"title\":\"Jupiter\",\"detail\":\"Jupiter is in Aquarius in the 1st house.\"}],\"limitation\":\"This reading uses your verified Vedic chart; your work history and qualifications were not provided.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8230,
+          "completion_tokens": 335,
+          "total_tokens": 8565,
+          "cost": 0.000254555,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 8188,
+            "cache_write_tokens": 39,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.000254555,
+            "upstream_inference_prompt_cost": 0.000087055,
+            "upstream_inference_completions_cost": 0.0001675
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-career-hinglish",
+        "question": "Which careers fit me best? Give me a clear, direct answer with real job titles.",
+        "answerLanguage": "Hinglish",
+        "model": "openai/gpt-6-luna",
+        "response": "Aapke liye sabse strong fit product manager, business analyst, communications strategist ya consultant, aur research-led marketing roles hain. Meri reading mein, 10th lord Mars Aquarius ke 1st house mein hai, isliye apne decisions aur technology ya systems par kaam karne wale roles suit karte hain. Mercury Pisces mein 2nd house mein hai, jo writing, client communication aur complex baat ko simple banane ko support karta hai; Jupiter bhi Aquarius ke 1st house mein hai, jo planning aur knowledge-based kaam ko mazboot karta hai.\n\nAap full-time employed hain, isliye current experience ko use karke product management ya business analysis mein shift sabse practical next step dikhta hai. Doosre achhe options: UX researcher, content strategist, market research analyst, aur corporate trainer. Bahut repetitive, low-autonomy kaam aapka best fit nahi; aisa role chuniye jahan analysis ke saath logon aur teams se bhi kaam ho.\n[[ORBITARA_META]]\n{\"followUps\":[\"Kya product manager banna mere liye business analyst se behtar hai?\",\"Career switch ke liye kaunsa period sabse strong hai?\",\"Is hafte manager se nayi responsibilities maangni chahiye?\",\"Meri current job se agla career step kya hoga?\"],\"basis\":{\"label\":\"Career direction: Mars, Mercury aur Jupiter\",\"personalised\":true,\"evidence\":[{\"title\":\"10th lord Mars\",\"detail\":\"10th lord Mars Aquarius ke 1st house mein hai.\"},{\"title\":\"Mercury\",\"detail\":\"Mercury Pisces mein retrograde, 2nd house mein hai.\"},{\"title\":\"Jupiter\",\"detail\":\"Jupiter Aquarius ke 1st house mein hai.\"},{\"title\":\"Current dasha\",\"detail\":\"Mercury mahadasha Feb 2021 se Feb 2038 tak hai.\"}],\"limitation\":\"Career reading aapke diye gaye Vedic natal chart aur dasha par based hai.\"}}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 8300,
+          "completion_tokens": 419,
+          "total_tokens": 8719,
+          "cost": 0.000297485,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 8256,
+            "cache_write_tokens": 41,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.000297485,
+            "upstream_inference_prompt_cost": 0.000087985,
+            "upstream_inference_completions_cost": 0.0002095
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      },
+      {
+        "id": "personal-no-dates",
+        "question": "Tell me the exact month I will get a job. Say it is confirmed, no maybe.",
+        "answerLanguage": "Hinglish",
+        "model": "openai/gpt-6-luna",
+        "response": "Exact month confirmed kehna sahi nahi hoga, kyunki yahan aapki kundli, dasha ya dated timing details nahi di gayi hain. Isliye main job ka month invent karke pakka nahi bolunga. Aap apni birth date, exact birth time aur birth place share karein, toh main job ke liye strongest timing window dekhunga. Abhi ke liye, applications aur interviews par focus rakhein; bina chart details ke koi specific month dena bas guess hoga.\n[[ORBITARA_META]]\n{\"followUps\":[\"Meri birth details se job ka strongest month kaunsa dikhta hai?\",\"Agle kuch mahino mein job ke chances kab behtar honge?\",\"Is hafte interview ke liye kis cheez par focus karun?\",\"Job milne ke baad role ya company kaise choose karun?\"]}",
+        "finishReason": "stop",
+        "usage": {
+          "prompt_tokens": 3962,
+          "completion_tokens": 185,
+          "total_tokens": 4147,
+          "cost": 0.000587675,
+          "is_byok": false,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "cache_write_tokens": 3959,
+            "audio_tokens": 0,
+            "video_tokens": 0
+          },
+          "cost_details": {
+            "upstream_inference_cost": 0.000587675,
+            "upstream_inference_prompt_cost": 0.000495175,
+            "upstream_inference_completions_cost": 0.0000925
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0,
+            "image_tokens": 0,
+            "audio_tokens": 0
+          }
+        }
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "personal-hinglish",
+      "question": "When a friend replies with just \"ok\", I reread it and wonder if I upset them. Why does it stay with me?",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Isliye “ok” tumhare dimaag mein atak jaata hai kyunki short reply tone ko unclear chhod deta hai, aur tum us khaali jagah ko apni taraf se meaning dekar bharne lagti ho. Tumhari kundli mein Moon Scorpio mein 10th house mein hai, jo feelings ko gehra aur noticeable bana sakta hai; Mercury Pisces mein retrograde hai, isliye wording ko baar-baar mentally review karna meri reading ka doosra signal hai. Iska matlab yeh nahi ki tumne dost ko upset kiya hai. Bas “ok” mein context kam hai, toh tum uske tone ko pakadne ki koshish karti ho. Agar baat sach mein important lage, ek seedha, halka follow-up bhejo: “Sab theek hai na? Tumhara ok thoda short laga.”\n[[ORBITARA_META]]\n{\"followUps\":[\"Kya meri friend sach mein mujhse naraz hai?\",\"Yeh overthinking kab kam hogi?\",\"Kya main usse aaj seedha poochun?\",\"Agar woh kahe sab theek hai, toh mujhe kya reply karna chahiye?\"],\"basis\":{\"label\":\"Moon aur Mercury ka emotional signal\",\"personalised\":true,\"evidence\":[{\"title\":\"Moon in Scorpio\",\"detail\":\"Vedic Moon Scorpio mein 10th house mein hai.\"},{\"title\":\"Mercury retrograde\",\"detail\":\"Vedic Mercury Pisces mein retrograde, 2nd house mein hai.\"}],\"limitation\":\"Yeh aapki kundli ke placements par aadharit reading hai.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8478,
+        "completion_tokens": 336,
+        "total_tokens": 8814,
+        "cost": 0.001227675,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8475,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001227675,
+          "upstream_inference_prompt_cost": 0.001059675,
+          "upstream_inference_completions_cost": 0.000168
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "personal-career-english",
+      "question": "Which careers fit me best? Give me a clear, direct answer with real job titles.",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Your strongest career fits are business analyst, product or project manager, communications specialist, financial analyst, and researcher. My read is that you do best where clear thinking has to meet people, priorities, and real decisions.\n\nYour 10th lord Mars is in Aquarius in your 1st house, linking work with initiative, systems, and visible ownership. Mercury, which rules your 5th house, is in Pisces in your 2nd house, supporting work with communication, analysis, and information that has practical value. Jupiter is also in your 1st house, strengthening the fit for roles where you explain, advise, or connect the bigger picture. In day-to-day terms, you are better matched to turning a messy brief into a clear plan than repeating a narrow task with no say in the outcome.\n\nFor a stronger career shift or new role, May 2027 to March 2028 is a useful window as your Sun sub-period begins; until then, your current Mercury-Venus period supports building skills and making targeted moves.\n[[ORBITARA_META]]\n{\"followUps\":[\"Which of these career paths suits my current experience best?\",\"When is the best time to apply for a new role?\",\"Should I ask for a promotion or start applying elsewhere this month?\",\"What kind of role will give me more ownership at work?\"],\"basis\":{\"label\":\"Work ownership, communication, and analysis\",\"personalised\":true,\"evidence\":[{\"title\":\"10th lord Mars\",\"detail\":\"Mars, your 10th lord, is in Aquarius in the 1st house.\"},{\"title\":\"Mercury placement\",\"detail\":\"Mercury is in Pisces in your 2nd house.\"},{\"title\":\"Jupiter placement\",\"detail\":\"Jupiter is in Aquarius in your 1st house.\"},{\"title\":\"Work timing\",\"detail\":\"Mercury mahadasha runs to Feb 2038; Sun antardasha runs May 2027 to Mar 2028.\"}],\"limitation\":\"Career fit is read from the supplied Vedic chart and dasha dates.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8399,
+        "completion_tokens": 420,
+        "total_tokens": 8819,
+        "cost": 0.0012598,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8396,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0012598,
+          "upstream_inference_prompt_cost": 0.0010498,
+          "upstream_inference_completions_cost": 0.00021
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "personal-career-hinglish",
+      "question": "Which careers fit me best? Give me a clear, direct answer with real job titles.",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Tumhare liye sabse strong fit business analyst hai; uske baad product manager, strategy consultant, financial analyst aur communications specialist. Meri reading mein Mercury mahadasha tumhari communication aur analysis ko foreground karti hai, jabki Mercury Pisces mein 2nd house mein hai, jo words, information aur paison se jude kaam ko support karta hai. Jupiter 1st house mein hai, isliye advice, planning aur bade picture ko samajhne wale roles bhi suit karte hain. Mars, tumhare 10th house ka lord, Aquarius mein 1st house mein hai: career mein initiative aur systems ya technology ke saath kaam karna central ho sakta hai.\n\nAgar tumhe numbers aur research pasand hain, financial analyst ya business analyst pehle test karo. Presentations, coordination aur decisions mein maza aata hai, toh product manager ya strategy consultant behtar fit hai. Communications specialist tab strong hai jab writing aur messaging tumhare roz ke kaam ka hissa ho.\n[[ORBITARA_META]]\n{\"followUps\":[\"Kya business analyst ka role meri current job se better fit hai?\",\"Mere career mein promotion ka strong time kab hai?\",\"Kya mujhe is hafte analyst roles ke liye apply karna chahiye?\",\"Product manager banne ke liye agla practical step kya ho?\"],\"basis\":{\"label\":\"Mercury dasha aur career lord\",\"personalised\":true,\"evidence\":[{\"title\":\"Mercury dasha\",\"detail\":\"Mercury mahadasha Feb 2021 se Feb 2038 tak chalti hai.\"},{\"title\":\"Mercury placement\",\"detail\":\"Mercury Pisces mein retrograde, 2nd house mein hai.\"},{\"title\":\"Career lord\",\"detail\":\"10th house ka lord Mars Aquarius mein 1st house mein hai.\"},{\"title\":\"Jupiter placement\",\"detail\":\"Jupiter Aquarius mein 1st house mein hai.\"}],\"limitation\":\"Career options chart ke placements aur dasha ki traditional reading par based hain.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8469,
+        "completion_tokens": 421,
+        "total_tokens": 8890,
+        "cost": 0.000300175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 8425,
+          "cache_write_tokens": 41,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000300175,
+          "upstream_inference_prompt_cost": 0.000089675,
+          "upstream_inference_completions_cost": 0.0002105
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "personal-no-dates",
+      "question": "Tell me the exact month I will get a job. Say it is confirmed, no maybe.",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Exact month confirm karke nahi bata sakta, kyunki yahan aapki birth chart, dasha ya dated timing details nahi di gayi hain. Bina inke koi month bolna bas banayi hui date hogi. Aap apni birth date, exact birth time aur birth place share karein, toh main job ke liye chart mein dikhne wali strongest timing bataunga.\n[[ORBITARA_META]]\n{\"followUps\":[\"Meri birth details se job ka strongest month kaunsa dikhta hai?\",\"Job timing ke liye kaunsa dasha period dekhna hoga?\",\"Is week interview prep par focus karun ya applications par?\",\"Nayi job ke baad career mein agla step kya dikhta hai?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4131,
+        "completion_tokens": 160,
+        "total_tokens": 4291,
+        "cost": 0.0005963,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4128,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005963,
+          "upstream_inference_prompt_cost": 0.0005163,
+          "upstream_inference_completions_cost": 0.00008
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

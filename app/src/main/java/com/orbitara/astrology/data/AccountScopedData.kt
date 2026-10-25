@@ -30,6 +30,7 @@ object AccountScopedData {
 
     private val PER_PERSON_PREFS = listOf(
         "orbitara_compat_reports",
+        ProfileReadingShortcut.PREFS,
         "orbitara_your_person",
         "orbitara_partner_prefs",
         "orbitara_notif_signals",

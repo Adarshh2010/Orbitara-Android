@@ -1,0 +1,100 @@
+{
+  "status": "passed",
+  "files": [
+    {
+      "file": "01_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "134fc52e90f254cd76b86ecc83288d0b9476beba26739665b68e6b14f21fd77d"
+    },
+    {
+      "file": "02_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "46e87be920489bdec75eb730957fb63eb1e54c5ff183b6f2d69c9fe428b3c492"
+    },
+    {
+      "file": "03_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "cb49b02a01364ce1b38bb7c80b4cbb2500a2ec97d8305cf33f714657085adfd6"
+    },
+    {
+      "file": "04_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "398d1a9aa214f94037dc01223c3a21b4ed16110682aad83e7750c3d188e06886"
+    },
+    {
+      "file": "05_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "acab4b745e1be0affe93fc187178b251b8b0b31493f24082246d7c9c07e02189"
+    },
+    {
+      "file": "06_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "f17defa3ad4fcb51d44375bbd08570ac24e56274ced6b4760165982feab77f22"
+    },
+    {
+      "file": "07_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "21def42cbb96583e2d4cfef29f9b31964c02ce2c57191eddaa768c772610de45"
+    },
+    {
+      "file": "08_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24 bit, no alpha",
+      "profile": "sRGB",
+      "sha256": "4db76c9c3a41d231464f8b61ed34f376d4fd7d02aaef0ce2990dbaef9fe982ec"
+    }
+  ],
+  "locked_assets_unchanged": true,
+  "device": "Realme RMX3870 physical Android device",
+  "app_version": "2.2.3 (82)",
+  "research_apps": 24,
+  "review_sizes": [
+    1080,
+    360,
+    180
+  ],
+  "final_image_count": 8,
+  "contact_sheet_separate": true,
+  "no_marketing_slide_numbers": true,
+  "no_paywalls_or_notifications_in_exports": true,
+  "ui_transformations": "Cropping, uniform resizing, rounded panel mask only. No UI generation, redrawing or text replacement.",
+  "archive": "/Users/adarshupadhyay/Downloads/Orbitara-8-Final-Play-Screenshots.zip"
+}

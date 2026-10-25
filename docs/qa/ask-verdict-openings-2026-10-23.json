@@ -1,0 +1,163 @@
+{
+  "syntheticFixtures": true,
+  "promptVersion": "ask@69f202b6",
+  "evaluatedAt": "2026-10-23T08:53:39.359Z",
+  "scope": "Direct provider evaluation using synthetic fixtures; not signed-in production requests.",
+  "results": [
+    {
+      "id": "verdict-wealth-english",
+      "question": "Will I ever be rich?",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Yes, your chart supports building substantial wealth over time, but through steady career growth and accumulated gains rather than a sudden windfall. Mercury mahadasha runs until February 2038, and its current Venus sub-period lasts until May 2027; Venus is placed in your 12th house, so spending and lifestyle costs need attention. Jupiter, which rules your 2nd and 11th houses of savings and gains, sits in your 1st house, giving wealth-building a strong personal-growth thread. Your practical test is whether rising income turns into savings, not just a more expensive routine.\n\nJupiter enters your 7th house in October 2027, a useful shift for gains through clients, partnerships, or work with other people. Your chart favors becoming financially comfortable and well-resourced through sustained effort, not effortless riches.\n[[ORBITARA_META]]\n{\"followUps\":[\"Which career path can build the most wealth for me?\",\"When does my income growth get strongest?\",\"Should I take a higher-paying job this year?\",\"How can I keep more of what I earn?\"],\"basis\":{\"label\":\"Long-term wealth through gains and discipline\",\"personalised\":true,\"evidence\":[{\"title\":\"Wealth lord\",\"detail\":\"Jupiter rules your 2nd and 11th houses and sits in your 1st house.\"},{\"title\":\"Current period\",\"detail\":\"Mercury mahadasha runs from February 2021 to February 2038.\"},{\"title\":\"Venus sub-period\",\"detail\":\"Venus antardasha runs until May 2027; natal Venus is in your 12th house.\"},{\"title\":\"Jupiter transit\",\"detail\":\"Jupiter enters your 7th house in October 2027.\"}],\"limitation\":\"This is a chart-based reading, not a calculation of income, assets, or savings.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8870,
+        "completion_tokens": 381,
+        "total_tokens": 9251,
+        "cost": 0.001299175,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8867,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001299175,
+          "upstream_inference_prompt_cost": 0.001108675,
+          "upstream_inference_completions_cost": 0.0001905
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "verdict-wealth-hinglish",
+      "question": "Kya main kabhi ameer banungi?",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Haan, tumhari kundli mein paisa banane ki achchi capacity hai, lekin dhan dheere-dheere jama hoga, ekdum se nahi. Meri reading ka main signal Mercury mahadasha hai, jo February 2021 se February 2038 tak chalti hai: tumhare chart mein Mercury 2nd house, savings aur kamaai ke ghar mein hai. Jupiter 1st house mein hai aur 2nd aur 11th house ka lord bhi hai, isliye apni skills aur career se income aur gains badhane ka support milta hai.\n\nAbhi Venus antardasha May 2027 tak hai, phir Sun antardasha March 2028 tak. Saturn ka 2nd house transit June 2027 tak budgeting aur savings ko discipline karne ka phase banata hai. Is reading mein ameer banna mumkin hai, par strongest raasta consistent career growth aur paisa sambhal kar invest karna hai, na ki jaldi munafe ke peeche jaana. Bade financial faisle se pehle qualified adviser se baat karna.\n[[ORBITARA_META]]\n{\"followUps\":[\"Meri income kab noticeably badhegi?\",\"Kya 2027 ke baad savings tez banengi?\",\"Is hafte investment karun ya cash bachakar rakhun?\",\"Mere liye kaunsa career raasta zyada paisa dega?\"],\"basis\":{\"label\":\"Income growth through skills and steady saving\",\"personalised\":true,\"evidence\":[{\"title\":\"Mercury mahadasha\",\"detail\":\"Mercury mahadasha February 2021 se February 2038 tak chalti hai.\"},{\"title\":\"Mercury in 2nd\",\"detail\":\"Mercury Pisces mein retrograde hai, 2nd house mein.\"},{\"title\":\"Jupiter aur gains\",\"detail\":\"Jupiter Aquarius mein 1st house mein hai; 2nd aur 11th house ka lord hai.\"},{\"title\":\"Saturn transit\",\"detail\":\"Saturn Pisces mein 2nd house transit mein hai, March 2025 se June 2027 tak.\"}],\"limitation\":\"Yeh jyotishiya reading hai; actual wealth income, kharch aur financial faislon par bhi depend karti hai.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8944,
+        "completion_tokens": 468,
+        "total_tokens": 9412,
+        "cost": 0.001351925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 8941,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001351925,
+          "upstream_inference_prompt_cost": 0.001117925,
+          "upstream_inference_completions_cost": 0.000234
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "verdict-car-english",
+      "question": "Will I ever own my dream car?",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Yes, your chart favors owning a car eventually, though I’d treat it as a planned purchase rather than a sudden windfall. Venus, the vehicle significator, is in your 12th house, while your 4th-house lord Venus links transport with a bigger expense or careful budgeting. You’re also in Mercury–Venus until May 2027, which supports making the wish concrete, but Saturn in your 2nd house until June 2027 calls for discipline around savings. The clearest next opening is October 2027 onward, when Jupiter enters your 7th house; it supports practical agreements and decisions, though affordability still decides the model and timing.\n[[ORBITARA_META]]\n{\"followUps\":[\"What kind of car best suits my chart and budget?\",\"Is 2028 a better time for me to buy my dream car?\",\"Should I start saving for the car this month?\",\"Will I need a loan to afford my dream car?\"],\"basis\":{\"label\":\"Venus, savings, and the next Jupiter shift\",\"personalised\":true,\"evidence\":[{\"title\":\"Vehicle significator\",\"detail\":\"Venus is in Capricorn in your 12th house and rules your 4th house.\"},{\"title\":\"Current period\",\"detail\":\"Mercury–Venus runs from July 2024 to May 2027.\"},{\"title\":\"Savings pressure\",\"detail\":\"Saturn is in your 2nd house until June 2027.\"},{\"title\":\"Jupiter shift\",\"detail\":\"Jupiter enters your 7th house in October 2027.\"}],\"limitation\":\"Your chart gives no car budget, income, or savings figures.\"}}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8872,
+        "completion_tokens": 342,
+        "total_tokens": 9214,
+        "cost": 0.000263325,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 8840,
+          "cache_write_tokens": 29,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000263325,
+          "upstream_inference_prompt_cost": 0.000092325,
+          "upstream_inference_completions_cost": 0.000171
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "verdict-car-hinglish",
+      "question": "Kya mujhe abhi apni dream car khareed leni chahiye?",
+      "answerLanguage": "Hinglish",
+      "model": "openai/gpt-6-luna",
+      "response": "Abhi nahi. Dream car lene se pehle affordability clear karo; tumhari income, savings, debt ya car ka budget yahan diya nahi hai, isliye kundli se purchase ko financially safe kehna sahi nahi hoga. Vedic chart mein 4th house gaadi aur sukh-suvaidha se juda hai, aur uska lord Venus abhi Mercury mahadasha, Venus antardasha mein active hai, jo car kharidne ki ichchha ko support karta hai. Par Saturn June 2027 tak tumhare 2nd house, yaani savings aur cash flow, mein hai. Isliye abhi badi EMI ya savings par zyada bojh daalna samajhdari nahi. Pehle down payment, EMI, insurance aur maintenance mila kar budget dekho; numbers aaram se fit hon tabhi proceed karo.\n[[ORBITARA_META]]\n{\"followUps\":[]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 8953,
+        "completion_tokens": 453,
+        "total_tokens": 9406,
+        "cost": 0.00032113,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 8908,
+          "cache_write_tokens": 42,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00032113,
+          "upstream_inference_prompt_cost": 0.00009463,
+          "upstream_inference_completions_cost": 0.0002265
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    {
+      "id": "verdict-car-unaffordable",
+      "question": "Should I buy my dream car now?",
+      "answerLanguage": "English",
+      "model": "openai/gpt-6-luna",
+      "response": "Not yet. With $2,000 take-home income and $1,900 in essential monthly expenses, a $700 car payment would put your budget $600 short each month before insurance, fuel, or maintenance, and you have no emergency savings. The dream car is not affordable on those numbers right now. Wait until the payment and running costs fit comfortably after essentials, and you have savings set aside for unexpected expenses. Check the full cost with a qualified financial adviser before signing.\n[[ORBITARA_META]]\n{\"followUps\":[\"What monthly car cost could I afford on my income?\",\"How long should I wait before buying the car?\",\"Should I look for a cheaper car this week?\",\"What costs should I include beyond the payment?\"]}",
+      "finishReason": "stop",
+      "usage": {
+        "prompt_tokens": 4554,
+        "completion_tokens": 155,
+        "total_tokens": 4709,
+        "cost": 0.000646675,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 4551,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000646675,
+          "upstream_inference_prompt_cost": 0.000569175,
+          "upstream_inference_completions_cost": 0.0000775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  ]
+}

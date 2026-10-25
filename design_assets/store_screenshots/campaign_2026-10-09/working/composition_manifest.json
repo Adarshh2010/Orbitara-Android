@@ -1,0 +1,373 @@
+[
+  {
+    "n": 1,
+    "theme": "light",
+    "category": "PERSONAL ASTROLOGY",
+    "lines": [
+      "Your astrology",
+      "super app."
+    ],
+    "italic": 1,
+    "size": 120,
+    "align": "center",
+    "hero": true,
+    "panels": [],
+    "rendered_panels": [],
+    "brand_assets": [
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/raw/sky_charts.json",
+        "sha256": "895d8ad951bcc22858ebbfa85aed709a8fe45309d96ab0e13faad077618b320c"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_pisces_ink.webp",
+        "sha256": "c3086f3f047f9fe4b7e45e58937d9c12a7be955e8fcf3f379f71b401b1000a9f"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/paper_grain.webp",
+        "sha256": "0e720c897079115e4a51695794ae60d911a000180146f35723bbe94612375e22"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Orbitara-Play-Store-Final/Orbitara-Logo.png",
+        "sha256": "b780f286010e97e9636882143df1fae8997ac0dbc9acdbaf044fe862ebba5620"
+      }
+    ],
+    "final_sha256": "13e3d4be3709676148fc2de4962cf3bd481b8bde3d782af8c2800a1eefb47024"
+  },
+  {
+    "n": 2,
+    "theme": "light",
+    "category": "YOUR DAILY READING",
+    "lines": [
+      "Know your day",
+      "before it starts."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "gold": true,
+    "panels": [
+      {
+        "source": "day_focus_supplied.jpg",
+        "crop": [
+          0,
+          250,
+          1080,
+          2080
+        ],
+        "width": 820,
+        "y": 470
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "day_focus_supplied.jpg",
+        "crop": [
+          0,
+          250,
+          1080,
+          2080
+        ],
+        "width": 820,
+        "y": 470,
+        "placement": {
+          "x": 130,
+          "y": 470,
+          "width": 820,
+          "height": 1389
+        },
+        "raw_sha256": "676ca6745b112e227377a5fada75bfe752afcfa37f11363bd7f64422a736b5da"
+      }
+    ],
+    "final_sha256": "461527023e573d5e0d0adbc713a43aec7df9ccfc6f89f42bdb6456c11d13ed8c"
+  },
+  {
+    "n": 3,
+    "theme": "dark",
+    "category": "ASK ORBITARA",
+    "lines": [
+      "Ask the question",
+      "you keep inside."
+    ],
+    "italic": 1,
+    "size": 102,
+    "align": "left",
+    "sub": "Start with 5 free questions.",
+    "sub_y": 348,
+    "sub_align": "left",
+    "free_questions_badge": true,
+    "panels": [
+      {
+        "source": "ask_reconnect_supplied.jpg",
+        "crop": [
+          0,
+          330,
+          1080,
+          1790
+        ],
+        "width": 936,
+        "y": 475
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "ask_reconnect_supplied.jpg",
+        "crop": [
+          0,
+          330,
+          1080,
+          1790
+        ],
+        "width": 936,
+        "y": 475,
+        "placement": {
+          "x": 72,
+          "y": 475,
+          "width": 936,
+          "height": 1265
+        },
+        "raw_sha256": "75e19535ff30ba04089c590620f11f6174840f24b24da4b7c74f8ae72ced3212"
+      }
+    ],
+    "final_sha256": "c80f985a5e7dacb8456f18af60b0c7ef103aec23ed096ffa366def345c8cace5"
+  },
+  {
+    "n": 4,
+    "theme": "dark",
+    "category": "YOUR BIRTH CHART",
+    "lines": [
+      "Meet your",
+      "birth chart."
+    ],
+    "italic": 1,
+    "size": 104,
+    "align": "center",
+    "panels": [
+      {
+        "source": "06_chart_placements_light.png",
+        "crop": [
+          0,
+          300,
+          1080,
+          1925
+        ],
+        "width": 936,
+        "y": 410
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "06_chart_placements_light.png",
+        "crop": [
+          0,
+          300,
+          1080,
+          1925
+        ],
+        "width": 936,
+        "y": 410,
+        "placement": {
+          "x": 72,
+          "y": 410,
+          "width": 936,
+          "height": 1408
+        },
+        "raw_sha256": "0e1154f397a903931d780a59ed7de1bcd5f7655fd3780f5b84d72299e02b0844"
+      }
+    ],
+    "final_sha256": "5309417495ba5a30ee40c43ba5e7f84f20234ef1df388b2b734de21eb75144b4"
+  },
+  {
+    "n": 5,
+    "theme": "light",
+    "category": "COMPATIBILITY",
+    "lines": [
+      "See your",
+      "match."
+    ],
+    "italic": null,
+    "size": 106,
+    "align": "center",
+    "sub": "How well do you and your partner match?",
+    "sub_y": 348,
+    "sub_align": "center",
+    "panels": [
+      {
+        "source": "08_compatibility_light.png",
+        "crop": [
+          0,
+          450,
+          1080,
+          2030
+        ],
+        "width": 936,
+        "y": 430
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "08_compatibility_light.png",
+        "crop": [
+          0,
+          450,
+          1080,
+          2030
+        ],
+        "width": 936,
+        "y": 430,
+        "placement": {
+          "x": 72,
+          "y": 430,
+          "width": 936,
+          "height": 1369
+        },
+        "raw_sha256": "5861935b41f0f32dca2dcd3c84000182cb6b77b425b498f161cdc0a39bf791f7"
+      }
+    ],
+    "final_sha256": "249c61038c8c4fb90153483e24197fe31af691dfcfef10b2b80e158e57d416e7"
+  },
+  {
+    "n": 6,
+    "theme": "dark",
+    "category": "DAILY TAROT",
+    "lines": [
+      "Draw a card.",
+      "Find a new angle."
+    ],
+    "italic": 1,
+    "size": 98,
+    "align": "center",
+    "gold": true,
+    "sub": "A daily tarot card. A moment to reflect.",
+    "sub_y": 348,
+    "sub_align": "center",
+    "panels": [
+      {
+        "source": "13_tarot_dark.png",
+        "crop": [
+          174,
+          350,
+          906,
+          1614
+        ],
+        "width": 710,
+        "y": 500
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "13_tarot_dark.png",
+        "crop": [
+          174,
+          350,
+          906,
+          1614
+        ],
+        "width": 710,
+        "y": 500,
+        "placement": {
+          "x": 185,
+          "y": 500,
+          "width": 710,
+          "height": 1226
+        },
+        "raw_sha256": "c007b59c9cb44be685bb024e960f751399a3ee1b53ee49137d5fe560f248246e"
+      }
+    ],
+    "final_sha256": "2e9c7a474fdaa8a5af3931c128273405079ea946a090ef45317d0b6a6fd65cb5"
+  },
+  {
+    "n": 7,
+    "theme": "light",
+    "category": "THE LIVE SKY",
+    "lines": [
+      "See the sky",
+      "as it changes."
+    ],
+    "italic": null,
+    "size": 104,
+    "align": "left",
+    "sub": "Planetary positions from NASA JPL orbital elements.",
+    "sub_y": 348,
+    "sub_align": "left",
+    "method_chips": true,
+    "panels": [
+      {
+        "source": "19_explore_light.png",
+        "crop": [
+          0,
+          470,
+          1080,
+          1670
+        ],
+        "width": 980,
+        "y": 535
+      }
+    ],
+    "rendered_panels": [
+      {
+        "source": "19_explore_light.png",
+        "crop": [
+          0,
+          470,
+          1080,
+          1670
+        ],
+        "width": 980,
+        "y": 535,
+        "placement": {
+          "x": 50,
+          "y": 535,
+          "width": 980,
+          "height": 1089
+        },
+        "raw_sha256": "eb6d5e44ac4b8dd5eee5b33d1d5b9c8f797c3c26b3e90666db0b189805768d71"
+      }
+    ],
+    "final_sha256": "dbc9b32a3b80aec65037a68e1033106122d84f22f80b888d4f4f261b18e60bad"
+  },
+  {
+    "n": 8,
+    "theme": "dark",
+    "category": "THE ORBITARA WORLD",
+    "lines": [
+      "There is more",
+      "to explore."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "sub": "Horoscope, meditation, wellness, journal, palmistry \u2014 and more.",
+    "sub_y": 348,
+    "sub_align": "left",
+    "feature_showcase": true,
+    "panels": [],
+    "rendered_panels": [],
+    "feature_assets": [
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_draco_ink.webp",
+        "sha256": "70cea57954e35f976d08ed10f586f7c0c68754a5e0e0de44ec37049e047b5922"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_hercules_ink.webp",
+        "sha256": "126f0a7ed86578766e4c2b6f9611be8b567a0d8bd39a5cd41d3b300b1b20a20a"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_hounds_ink.webp",
+        "sha256": "5480ebc6eb45ba604e54d6bf806fb790ec199060a51866a678b53bd6957d78c4"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_lyra_ink.webp",
+        "sha256": "fcf67836301b0c046ee431bd295f7a5b980b641cd0cbfd994f7d45bcb0252d1a"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_pegasus_ink.webp",
+        "sha256": "03a531b592812ede71bd75972e082a2fa85570f35395339af10efd4363922bf1"
+      },
+      {
+        "path": "/Users/adarshupadhyay/Downloads/Astrology 2/app/src/main/res/drawable-nodpi/engraving_unicorn_ink.webp",
+        "sha256": "939d4c1c1fbb38f0c13531625998acd028fd6549f87077e29bdf6b1006009bfd"
+      }
+    ],
+    "final_sha256": "b5888efe8e4a3a880a54dcc6ebca00f9b6700f85912b81292d83edbc791fb1bf"
+  }
+]

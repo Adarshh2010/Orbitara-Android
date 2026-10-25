@@ -147,7 +147,7 @@ internal fun PlanetSheet(
                 if (!locked) {
                     Spacer(Modifier.height(10.dp))
                     com.orbitara.astrology.ui.components.ReadableLink(
-                        com.orbitara.astrology.data.readables.Readables.planetId(story.id),
+                        com.orbitara.astrology.data.readables.Readables.planetId(story.id), onAsk = onAsk,
                     )
                 }
                 Spacer(Modifier.height(24.dp))
@@ -155,7 +155,7 @@ internal fun PlanetSheet(
                     TodayPrimaryPill(text = "Read ${story.name}'s story with Pro", onClick = onUnlock)
                 } else {
                     TodayPrimaryPill(
-                        text = "Ask about ${story.name}",
+                        text = "See how this affects you",
                         onClick = {
                             onAsk(
                                 if (sign.isNotBlank()) "What does ${story.name} in $sign mean for me right now?"

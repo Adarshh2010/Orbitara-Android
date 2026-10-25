@@ -1,0 +1,238 @@
+[
+  {
+    "n": 1,
+    "theme": "light",
+    "category": "PERSONAL ASTROLOGY",
+    "lines": [
+      "Astrology,",
+      "made personal."
+    ],
+    "italic": 1,
+    "size": 108,
+    "align": "left",
+    "source": "02_home_light_collapsed.png",
+    "crop": [
+      0,
+      320,
+      1080,
+      2340
+    ],
+    "width": 790,
+    "y": 355,
+    "panel": {
+      "x": 145,
+      "y": 355,
+      "width": 790,
+      "height": 1478
+    },
+    "raw_sha256": "2357a89c9f65c49a042272e256b07e20ab0a7a9b2e67435972853266332607ef",
+    "final_sha256": "134fc52e90f254cd76b86ecc83288d0b9476beba26739665b68e6b14f21fd77d"
+  },
+  {
+    "n": 2,
+    "theme": "dark",
+    "category": "YOUR DAILY READING",
+    "lines": [
+      "A little clarity.",
+      "Every day."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "gold": true,
+    "source": "18_daily_dark.png",
+    "crop": [
+      0,
+      250,
+      1080,
+      2060
+    ],
+    "width": 872,
+    "y": 365,
+    "panel": {
+      "x": 104,
+      "y": 365,
+      "width": 872,
+      "height": 1461
+    },
+    "raw_sha256": "f2e1247d9703da1026fadd0eb6e5d8b454c2b39f870b6f4ce3062f1d704b145e",
+    "final_sha256": "46e87be920489bdec75eb730957fb63eb1e54c5ff183b6f2d69c9fe428b3c492"
+  },
+  {
+    "n": 3,
+    "theme": "light",
+    "category": "ASK ORBITARA",
+    "lines": [
+      "Ask what\u2019s",
+      "on your mind."
+    ],
+    "italic": null,
+    "size": 106,
+    "align": "left",
+    "source": "10_ask_dark.png",
+    "crop": [
+      0,
+      320,
+      1080,
+      2124
+    ],
+    "width": 866,
+    "y": 360,
+    "panel": {
+      "x": 107,
+      "y": 360,
+      "width": 866,
+      "height": 1447
+    },
+    "raw_sha256": "ab01fe7c45345a28149615ecee64c9c7738797337be8203e9654a82d0de25af0",
+    "final_sha256": "cb49b02a01364ce1b38bb7c80b4cbb2500a2ec97d8305cf33f714657085adfd6"
+  },
+  {
+    "n": 4,
+    "theme": "dark",
+    "category": "YOUR BIRTH CHART",
+    "lines": [
+      "Meet your",
+      "birth chart."
+    ],
+    "italic": 1,
+    "size": 104,
+    "align": "center",
+    "source": "06_chart_placements_light.png",
+    "crop": [
+      0,
+      300,
+      1080,
+      1925
+    ],
+    "width": 936,
+    "y": 410,
+    "panel": {
+      "x": 72,
+      "y": 410,
+      "width": 936,
+      "height": 1408
+    },
+    "raw_sha256": "0e1154f397a903931d780a59ed7de1bcd5f7655fd3780f5b84d72299e02b0844",
+    "final_sha256": "398d1a9aa214f94037dc01223c3a21b4ed16110682aad83e7750c3d188e06886"
+  },
+  {
+    "n": 5,
+    "theme": "light",
+    "category": "COMPATIBILITY",
+    "lines": [
+      "See how",
+      "you connect."
+    ],
+    "italic": null,
+    "size": 106,
+    "align": "center",
+    "source": "08_compatibility_light.png",
+    "crop": [
+      0,
+      110,
+      1080,
+      2030
+    ],
+    "width": 820,
+    "y": 360,
+    "panel": {
+      "x": 130,
+      "y": 360,
+      "width": 820,
+      "height": 1458
+    },
+    "raw_sha256": "5861935b41f0f32dca2dcd3c84000182cb6b77b425b498f161cdc0a39bf791f7",
+    "final_sha256": "acab4b745e1be0affe93fc187178b251b8b0b31493f24082246d7c9c07e02189"
+  },
+  {
+    "n": 6,
+    "theme": "dark",
+    "category": "DAILY TAROT",
+    "lines": [
+      "One card.",
+      "A fresh perspective."
+    ],
+    "italic": 1,
+    "size": 98,
+    "align": "center",
+    "gold": true,
+    "source": "13_tarot_dark.png",
+    "crop": [
+      174,
+      350,
+      906,
+      1614
+    ],
+    "width": 764,
+    "y": 440,
+    "border": false,
+    "panel": {
+      "x": 158,
+      "y": 440,
+      "width": 764,
+      "height": 1319
+    },
+    "raw_sha256": "c007b59c9cb44be685bb024e960f751399a3ee1b53ee49137d5fe560f248246e",
+    "final_sha256": "f17defa3ad4fcb51d44375bbd08570ac24e56274ced6b4760165982feab77f22"
+  },
+  {
+    "n": 7,
+    "theme": "light",
+    "category": "THE LIVE SKY",
+    "lines": [
+      "See the sky",
+      "as it changes."
+    ],
+    "italic": null,
+    "size": 104,
+    "align": "left",
+    "sub": "Planetary positions from NASA JPL orbital elements.",
+    "source": "19_explore_light.png",
+    "crop": [
+      0,
+      110,
+      1080,
+      1898
+    ],
+    "width": 842,
+    "y": 406,
+    "panel": {
+      "x": 119,
+      "y": 406,
+      "width": 842,
+      "height": 1394
+    },
+    "raw_sha256": "eb6d5e44ac4b8dd5eee5b33d1d5b9c8f797c3c26b3e90666db0b189805768d71",
+    "final_sha256": "21def42cbb96583e2d4cfef29f9b31964c02ce2c57191eddaa768c772610de45"
+  },
+  {
+    "n": 8,
+    "theme": "dark",
+    "category": "ORBITARA WELLNESS",
+    "lines": [
+      "Make room",
+      "to breathe."
+    ],
+    "italic": 1,
+    "size": 106,
+    "align": "left",
+    "source": "15_sound_active_dark.png",
+    "crop": [
+      0,
+      230,
+      1080,
+      2125
+    ],
+    "width": 824,
+    "y": 360,
+    "panel": {
+      "x": 128,
+      "y": 360,
+      "width": 824,
+      "height": 1446
+    },
+    "raw_sha256": "8918f08f604e369f30909786c6b9cc0e1769995dac22d93896a54bc7f19d6752",
+    "final_sha256": "4db76c9c3a41d231464f8b61ed34f376d4fd7d02aaef0ce2990dbaef9fe982ec"
+  }
+]

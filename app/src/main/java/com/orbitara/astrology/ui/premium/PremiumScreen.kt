@@ -47,7 +47,6 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
     var selected by rememberSaveable { mutableStateOf(ProPlan.Annual) }
     var showTerms by remember { mutableStateOf(false) }
-    var restoring by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var completed by remember { mutableStateOf(false) }
@@ -77,25 +76,22 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         if (loaded && products[selected] == null) products.entries.firstOrNull { it.value != null }?.key?.let { selected = it }
     }
     LaunchedEffect(result, purchaseState.surface, entitled) {
-        val relevant = purchaseState.surface == AnalyticsManager.PaywallSurface.Subscription || restoring
+        val relevant = purchaseState.surface == AnalyticsManager.PaywallSurface.Subscription
         if (!relevant) return@LaunchedEffect
         when (result) {
-            is PurchaseResult.Error -> { error = result.message; note = null; restoring = false }
+            is PurchaseResult.Error -> { error = result.message; note = null }
             is PurchaseResult.Success -> {
                 note = result.message
                 error = null
                 if (entitled && !completed) {
                     completed = true
-                    if (!restoring) {
-                        AnalyticsManager.logUnlockConfirmed(AnalyticsManager.PaywallSurface.Subscription, selected.productId)
-                        SubscriptionManager.showCelebration("Orbitara Pro ${selected.title}")
-                    }
+                    AnalyticsManager.logUnlockConfirmed(AnalyticsManager.PaywallSurface.Subscription, selected.productId)
+                    SubscriptionManager.showCelebration("Orbitara Pro ${selected.title}")
                     billing?.consumePurchaseResult()
                     onDismiss()
                 }
-                if (!result.deliveryPending) restoring = false
             }
-            PurchaseResult.Cancelled -> { error = null; note = null; restoring = false }
+            PurchaseResult.Cancelled -> { error = null; note = null }
             else -> Unit
         }
     }
@@ -127,7 +123,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         subtitle = remoteCopy?.subtitle?.takeIf(String::isNotBlank) ?: copy.second,
         benefits = proBenefits(activeContext), options = options, selected = selected,
         loaded = loaded || billing == null, busy = busy,
-        processingLabel = if (pendingDelivery) "Activating Pro…" else if (restoring) "Restoring…" else "Opening checkout…",
+        processingLabel = if (pendingDelivery) "Activating Pro…" else "Opening checkout…",
         entitled = entitled, message = error ?: note, isError = error != null,
         onSelect = { plan ->
             selected = plan; error = null; note = null
@@ -142,12 +138,6 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             }
         },
         onRetry = { error = null; billing?.refreshOfferings() },
-        onRestore = {
-            if (!busy) {
-                if (billing == null) error = "The store is unavailable. Please reopen Orbitara and try again."
-                else { restoring = true; error = null; note = null; billing.restorePurchases() }
-            }
-        },
         onTerms = { showTerms = true },
         onClose = { if (result !is PurchaseResult.InProgress) dismiss() },
         closeEnabled = result !is PurchaseResult.InProgress, modifier = modifier,

@@ -139,8 +139,8 @@ internal fun CompatibilityResultPane(
         cardType = "synastry_story",
         caption = run {
             val who = userName.trim().substringBefore(' ').takeIf { it.isNotBlank() && !it.equals("Me", true) }
-            "${who ?: "I"} checked our compatibility on Orbitara: ${reading.overall}% alignment. " +
-                "Tap to see where we click, and where we clash."
+            "${who ?: "I"} explored our chart patterns on Orbitara. " +
+                "See what draws us together and how we handle our differences."
         },
         renderKey = listOf(userName, partnerName, userSign, partnerSign, reading),
         onDismiss = { showShareStudio = false }, allowNames = true,
@@ -176,15 +176,6 @@ internal fun CompatibilityResultPane(
             DataInfoButton(info = DataInfos.compatibility)
         }
 
-        HeartScore(
-            score = reading.overall,
-            love = love,
-            ink = c.ink,
-            animate = !reduceMotion,
-        )
-
-        Spacer(Modifier.height(20.dp))
-
         CoupleRow(
             userName = userName.ifBlank { "You" },
             partnerName = partnerName.ifBlank { "Them" },
@@ -193,6 +184,18 @@ internal fun CompatibilityResultPane(
             c = c,
             love = love,
         )
+
+        if (story != null) {
+            Spacer(Modifier.height(24.dp))
+            ReadMoreRow(
+                minutes = story.minutes,
+                description = "A free reading of your attraction, communication and the patterns you share",
+                featured = true,
+            ) {
+                haptic.play(HapticFeedbackType.Selection)
+                showStory = true
+            }
+        }
 
         Spacer(Modifier.height(28.dp))
 
@@ -207,6 +210,15 @@ internal fun CompatibilityResultPane(
             color = c.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp),
+        )
+
+        Spacer(Modifier.height(24.dp))
+        HeartScore(score = reading.overall, love = love, ink = c.ink, animate = !reduceMotion)
+        Text(
+            "An astrological comparison of your patterns, rather than the odds of a relationship lasting.",
+            style = com.orbitara.astrology.theme.ReadingTypography.Caption,
+            color = c.inkSecondary, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
 
         if (facets.isNotEmpty()) {
@@ -236,14 +248,6 @@ internal fun CompatibilityResultPane(
             onUnlock = { haptic.play(HapticFeedbackType.Medium); onShowReport() },
         )
 
-        if (story != null) {
-            Spacer(Modifier.height(18.dp))
-            ReadMoreRow(minutes = story.minutes) {
-                haptic.play(HapticFeedbackType.Selection)
-                showStory = true
-            }
-        }
-
         Spacer(Modifier.height(22.dp))
 
         com.orbitara.astrology.ui.components.ShareMomentCard(
@@ -268,7 +272,7 @@ internal fun CompatibilityResultPane(
                 .padding(12.dp),
         )
 
-        Spacer(Modifier.height(FloatingNavClearance))
+        Spacer(Modifier.height(FloatingNavClearance + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
     }
 }
 
@@ -326,7 +330,7 @@ private fun HeartScore(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(width = 220.dp, height = 200.dp)
-            .semantics { contentDescription = "$score percent match" },
+            .semantics { contentDescription = "Chart alignment score $score out of 100" },
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokePx = 14.dp.toPx()
@@ -356,18 +360,18 @@ private fun HeartScore(
             modifier = Modifier.padding(bottom = 18.dp),
         ) {
             Text(
-                text = "$shown%",
+                text = "$shown / 100",
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 46.sp,
+                    fontSize = 36.sp,
                     lineHeight = 48.sp,
                     letterSpacing = (-1.5).sp,
                 ),
                 color = ink,
             )
             Text(
-                text = "match",
+                text = "chart alignment",
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Medium,

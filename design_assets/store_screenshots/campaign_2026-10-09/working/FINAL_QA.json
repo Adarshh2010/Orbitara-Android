@@ -1,0 +1,148 @@
+{
+  "status": "passed",
+  "final_count": 8,
+  "files": [
+    {
+      "file": "01_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 484315,
+      "sha256": "13e3d4be3709676148fc2de4962cf3bd481b8bde3d782af8c2800a1eefb47024",
+      "ui_source_checks": []
+    },
+    {
+      "file": "02_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 1159351,
+      "sha256": "461527023e573d5e0d0adbc713a43aec7df9ccfc6f89f42bdb6456c11d13ed8c",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/campaign_2026-10-09/captures/day_focus_supplied.jpg",
+          "sha256": "676ca6745b112e227377a5fada75bfe752afcfa37f11363bd7f64422a736b5da",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "03_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 1203852,
+      "sha256": "c80f985a5e7dacb8456f18af60b0c7ef103aec23ed096ffa366def345c8cace5",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/campaign_2026-10-09/captures/ask_reconnect_supplied.jpg",
+          "sha256": "75e19535ff30ba04089c590620f11f6174840f24b24da4b7c74f8ae72ced3212",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "04_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 1687793,
+      "sha256": "5309417495ba5a30ee40c43ba5e7f84f20234ef1df388b2b734de21eb75144b4",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/launch_2026-10-08/captures/06_chart_placements_light.png",
+          "sha256": "0e1154f397a903931d780a59ed7de1bcd5f7655fd3780f5b84d72299e02b0844",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "05_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 1430581,
+      "sha256": "249c61038c8c4fb90153483e24197fe31af691dfcfef10b2b80e158e57d416e7",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/launch_2026-10-08/captures/08_compatibility_light.png",
+          "sha256": "5861935b41f0f32dca2dcd3c84000182cb6b77b425b498f161cdc0a39bf791f7",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "06_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 172696,
+      "sha256": "2e9c7a474fdaa8a5af3931c128273405079ea946a090ef45317d0b6a6fd65cb5",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/launch_2026-10-08/captures/13_tarot_dark.png",
+          "sha256": "c007b59c9cb44be685bb024e960f751399a3ee1b53ee49137d5fe560f248246e",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "07_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 1469575,
+      "sha256": "dbc9b32a3b80aec65037a68e1033106122d84f22f80b888d4f4f261b18e60bad",
+      "ui_source_checks": [
+        {
+          "source": "/Users/adarshupadhyay/Downloads/Astrology 2/design_assets/store_screenshots/launch_2026-10-08/captures/19_explore_light.png",
+          "sha256": "eb6d5e44ac4b8dd5eee5b33d1d5b9c8f797c3c26b3e90666db0b189805768d71",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "08_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "bytes": 696105,
+      "sha256": "b5888efe8e4a3a880a54dcc6ebca00f9b6700f85912b81292d83edbc791fb1bf",
+      "ui_source_checks": []
+    }
+  ],
+  "review_sizes": [
+    180,
+    360,
+    1080
+  ],
+  "research_apps_reviewed": 28,
+  "locked_assets_unchanged": true,
+  "supplied_ask_capture_unchanged": true,
+  "device_used_this_pass": false,
+  "first_frame": "Brand introduction, no app UI, as explicitly requested."
+}

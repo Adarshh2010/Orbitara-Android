@@ -21,16 +21,16 @@ function view(d) {
     kpiCard({ label: 'MRR', metric: d.mrr, kind: 'money', sub: 'monthly recurring' }),
     kpiCard({ label: 'ARPU', metric: d.arpu, kind: 'usd', sub: 'per active user' }),
     kpiCard({ label: 'ARPPU', metric: d.arppu, kind: 'usd', sub: 'per paying user' }),
-    kpiCard({ label: 'Conversion', metric: d.conversionRate, kind: 'ratio', sub: 'users who paid' }),
+    kpiCard({ label: 'New-user conversion', metric: d.conversionRate, kind: 'ratio', sub: 'joined signup and payment dates' }),
     kpiCard({ label: 'Refunds', metric: d.refunds, kind: 'money', invert: true }),
-    kpiCard({ label: 'Churn', metric: d.churnRate, kind: 'ratio', invert: true, sub: 'subscriptions, 30 d' }));
+    kpiCard({ label: 'Renewals', metric: d.renewals, kind: 'number', sub: 'observed subscription renewals' }));
 
   const s = Array.isArray(d.series) ? d.series : [];
   const chartEl = s.length
     ? chart({
       type: 'bar', stacked: true, labels: s.map((r) => fmt.dateShort(r.date)),
       series: [
-        { label: 'Net', data: s.map((r) => (r.grossUsd == null ? null : Math.max(0, r.grossUsd - (r.refundsUsd || 0)))), color: 'c1' },
+        { label: 'After refunds', data: s.map((r) => (r.grossUsd == null ? null : r.grossUsd - (r.refundsUsd || 0))), color: 'c1' },
         { label: 'Refunds', data: s.map((r) => r.refundsUsd ?? null), color: 'bad', alpha: 0.75 },
       ],
       yFormat: (v) => fmt.usdShort(v), size: 'lg', ariaLabel: 'Daily gross revenue split into net and refunds',
@@ -48,7 +48,7 @@ function view(d) {
 
   return h('div', { class: 'stack lg' },
     tiles,
-    card({ title: 'Gross vs refunds', meta: s.length ? `${s.length} days` : null, tools: legend([['Net', 'c1'], ['Refunds', 'bad']]), body: chartEl }),
+    card({ title: 'Gross vs refunds', meta: s.length ? `${s.length} days` : null, tools: legend([['After refunds', 'c1'], ['Refunds', 'bad']]), body: chartEl }),
     card({ title: 'By product', meta: 'Last 30 days', flush: true, body: prodTable }),
-    sourceNote(`Source: ${d.source === 'revenuecat_api' ? 'RevenueCat API' : 'RevenueCat webhook events'}. Amounts are what stores report before their commission.`));
+    sourceNote(`Source: ${d.source === 'revenuecat_api' ? 'RevenueCat API' : 'RevenueCat webhook events'}. Amounts are before platform fees, generation costs and acquisition spend. Revenue after refunds is not profit.`));
 }

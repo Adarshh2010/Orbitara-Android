@@ -560,12 +560,7 @@ fun PalmistryScanner(
                                         // The Ask screen has no access to this reading, so it is
                                         // passed along; otherwise the answer would be invented.
                                         SubscriptionManager.autoSubmitQuestion.value =
-                                            "Here is my palm reading. " +
-                                                "Life line: ${result.lifeLine} " +
-                                                "Heart line: ${result.heartLine} " +
-                                                "Head line: ${result.headLine} " +
-                                                (if (SubscriptionManager.isPremiumUser.value) "Mounts: ${result.mounts} " else "") +
-                                                "What should I take from it right now?"
+                                            com.orbitara.astrology.data.palmFollowUpQuestion(result, SubscriptionManager.isPremiumUser.value)
                                         onNavigateToAsk()
                                     },
                                     modifier = Modifier.fillMaxWidth(),
@@ -576,13 +571,16 @@ fun PalmistryScanner(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     TodaySecondaryPill(
-                                        text = "Make a share card",
+                                        text = "Share reading",
                                         onClick = {
                                             haptic.play(HapticFeedbackType.Selection)
                                             palmShareDraft = ReadingShareDraft(
                                                 title = "A little palm perspective",
-                                                body = "${result.lifeLine}\n\n${result.heartLine}\n\n${result.headLine}",
+                                                body = com.orbitara.astrology.data.visiblePalmSections(result, SubscriptionManager.isPremiumUser.value)
+                                                    .joinToString("\n\n") { it.second },
                                                 name = userProfile.name,
+                                                highlight = result.heartLine.split(Regex("\\n\\s*\\n")).drop(1).firstOrNull(),
+                                                caption = "A page from my palm reading on Orbitara. What does yours say?",
                                             )
                                         },
                                         modifier = Modifier.weight(1f),
@@ -1228,9 +1226,8 @@ private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
         TodayHairline()
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Palmistry is an interpretive tradition, not a measurement. This reading " +
-                "was written by Orbitara from your photo. It says nothing about health, " +
-                "illness or lifespan. For anything about your health, talk to a doctor.",
+            text = "A traditional reading for reflection, based on the visible features of your photograph. " +
+                "Palm lines do not establish personality, health or lifespan.",
             style = TodayCaption,
             color = c.inkMuted,
         )

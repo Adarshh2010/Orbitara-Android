@@ -56,6 +56,8 @@ import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,7 +93,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     userProfile: UserProfile,
@@ -270,6 +272,20 @@ fun ProfileScreen(
         }
     }
     val birthTimeKnown = !effectiveUserProfile.hasUnknownBirthTime()
+    val storyChart = remember(chartData, effectiveUserProfile) { chartData?.westernView(effectiveUserProfile.birthDateOrNull()) }
+    val chartStory = remember(storyChart, effectiveUserProfile.name, birthTimeKnown) {
+        storyChart?.let { com.orbitara.astrology.data.readings.ChartStory.build(
+            effectiveUserProfile.name, it.sunSign, it.moonSign,
+            it.ascendant.takeIf { birthTimeKnown && it.isNotBlank() },
+        ) }
+    }
+    var showChartStory by rememberSaveable { mutableStateOf(false) }
+    val shortcutEpoch = AccountScopedData.epoch.intValue
+    var readingShortcutHidden by remember(context, shortcutEpoch) {
+        mutableStateOf(ProfileReadingShortcut.isHidden(context))
+    }
+    var chartActionsHeightPx by remember { mutableIntStateOf(0) }
+    val chartActionsHeight = with(LocalDensity.current) { chartActionsHeightPx.toDp() }
     val missingBirthDetails: List<String> = buildList {
         if (birthDateText == null) add("date of birth")
         if (!birthTimeKnown) add("birth time")
@@ -302,10 +318,14 @@ fun ProfileScreen(
         showPlacements ||
         showCompatibilityOverlay ||
         showSavedCompatibilityOverlay ||
-        showJournalOverlay
+        showJournalOverlay ||
+        showChartStory
+
+    val showChartActions = chartStory != null && !readingShortcutHidden && !hasActiveProfileOverlay && !WindowInsets.isImeVisible
 
     BackHandler(enabled = hasActiveProfileOverlay) {
         when {
+            showChartStory -> showChartStory = false
             showSavedCompatibilityOverlay -> showSavedCompatibilityOverlay = false
             showCompatibilityOverlay -> showCompatibilityOverlay = false
             showJournalOverlay -> showJournalOverlay = false
@@ -418,6 +438,7 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(bottom = if (showChartActions) chartActionsHeight else 0.dp)
                         .statusBarsPadding()
                         .verticalScroll(profileScrollState),
                 ) {
@@ -540,6 +561,19 @@ fun ProfileScreen(
                 // ── Natal wheel card ──
                 if (sign != null) {
                     ProfileSectionHeader("Your birth chart", modifier = Modifier.padding(top = 32.dp).entrance(2, entrance))
+                    if (readingShortcutHidden && chartStory != null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showChartStory = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text("Read more about you", color = tc.gold)
+                            }
+                            TextButton(onClick = {
+                                readingShortcutHidden = false
+                                ProfileReadingShortcut.setHidden(context, false)
+                            }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Show shortcut", color = tc.inkMuted)
+                            }
+                        }
+                    }
                     val chart = chartData
                     val failure = chartFailure
                     Box(
@@ -828,15 +862,40 @@ icon = OrbitaraIcons.Gem,
                     }
                 }
                 if (showMethodology) {
-                    CalculationMethodologySheet(onDismiss = { showMethodology = false })
+                    CalculationMethodSheet(
+                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
+                        onDismiss = { showMethodology = false },
+                    )
                 }
                 if (showImageCredits) {
                     ImageCreditsSheet(onDismiss = { showImageCredits = false })
                 }
 
                 // Clears the floating tab bar and the system navigation bar.
-                Spacer(modifier = Modifier.navigationBarsPadding().height(112.dp))
+                Spacer(modifier = Modifier.height(if (showChartActions) 24.dp else 112.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
             }
+            }
+            if (showChartActions) chartStory?.let { story ->
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .onSizeChanged { chartActionsHeightPx = it.height }
+                    .navigationBarsPadding()
+                    .padding(bottom = com.orbitara.astrology.ui.main.MainDockLayout.occupiedHeight(LocalDensity.current.fontScale))) {
+                    com.orbitara.astrology.ui.natal.ChartReadingActions(
+                        ownsChart = SubscriptionManager.hasNatalChartAccess,
+                        minutes = story.minutes,
+                        working = reportWorking,
+                        onDismiss = {
+                            readingShortcutHidden = true
+                            ProfileReadingShortcut.setHidden(context, true)
+                        },
+                        onReadMore = { haptic.play(HapticFeedbackType.Selection); showChartStory = true },
+                        onFullChart = {
+                            haptic.play(HapticFeedbackType.Medium)
+                            if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
+                            else SubscriptionManager.showNatalChartUnlock.value = true
+                        },
+                    )
+                }
             }
             // A flat strip under the system navigation bar; the floating tab bar needs no fade.
             val page = profilePageColor()
@@ -848,6 +907,18 @@ icon = OrbitaraIcons.Gem,
                     .background(page.copy(alpha = 0.92f)),
             )
         }
+    }
+
+    if (showChartStory && chartStory != null) {
+        com.orbitara.astrology.ui.natal.ChartStoryReader(
+            story = chartStory,
+            ownsReport = SubscriptionManager.hasNatalChartAccess,
+            onReport = {
+                if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
+                else SubscriptionManager.showNatalChartUnlock.value = true
+            },
+            onClose = { showChartStory = false },
+        )
     }
 
     // ── 1. BIRTH DETAILS EDITOR ──
@@ -2435,97 +2506,26 @@ private fun SavedCompatibilityReportRow(
     }
 }
 
-/**
- * Membership, in the page's own vellum: the same surface as Today's cards in both themes, a
- * fine inset rule like an engraved certificate, the wordmark in Cinzel, your sign's engraving
- * faint at the right edge (the night plate by night, the ink plate by day), three plain
- * promises and the theme's own action. Free readers see what Pro opens (each line an enforced
- * gate, see PAYWALL_COMPARISON_FEATURES); members see that it is theirs.
- */
+/** A quiet membership entry; the full offer belongs on its own page. */
 @Composable
 private fun ProfileMembershipCard(isPro: Boolean, signName: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    val shape = RoundedCornerShape(24.dp)
-    val plate = remember(signName) {
-        signName?.let { com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(it) }
-            ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS
-    }
-    val wordmark = androidx.compose.ui.text.TextStyle(fontFamily = CinzelFamily, fontSize = 12.sp, letterSpacing = 3.sp)
-    val depth = if (c.isDark) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color(0x14503C28), spotColor = Color(0x1F503C28))
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(depth)
-            .clip(shape)
-            .background(c.cardTop)
-            .border(0.8.dp, c.hairline, shape)
-            .pressable(scaleTo = 0.985f, haptic = HapticFeedbackType.Medium, onClick = onClick),
-    ) {
-        Image(
-            painter = painterResource(if (c.isDark) plate.night else plate.day),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alpha = if (c.isDark) 0.30f else 0.22f,
-            modifier = Modifier.matchParentSize().padding(start = 150.dp),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(6.dp)
-                .border(0.6.dp, c.gold.copy(alpha = 0.22f), RoundedCornerShape(19.dp)),
-        )
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("ORBITARA", style = wordmark, color = c.gold)
-                Spacer(Modifier.width(7.dp))
-                Box(Modifier.size(4.dp).graphicsLayer { rotationZ = 45f }.background(c.gold))
-                Spacer(Modifier.width(7.dp))
-                Text("PRO", style = wordmark, color = c.gold, modifier = Modifier.weight(1f))
-                if (isPro) {
-                    Text(
-                        "Active",
-                        style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.gold,
-                        modifier = Modifier
-                            .border(0.8.dp, c.gold.copy(alpha = 0.5f), CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = if (isPro) "Every truth,\nopen to you" else "Unlock deeper\ntruths",
-                style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 36.sp),
-                color = c.ink,
-            )
-            if (!isPro) {
-                Spacer(Modifier.height(14.dp))
-                listOf(
-                    "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
-                    "Deep Reading for the big ones",
-                    "Your whole chart, every house",
-                ).forEach { line ->
-                    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(4.dp).graphicsLayer { rotationZ = 45f }.background(c.gold))
-                        Spacer(Modifier.width(12.dp))
-                        Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp), color = c.inkSecondary)
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
-                TodayPrimaryPill(text = "Get Orbitara Pro", onClick = onClick, modifier = Modifier.fillMaxWidth())
-            } else {
-                Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Manage plan",
-                        style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.gold,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(15.dp))
-                }
-            }
+    Column(modifier.fillMaxWidth().pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+        .padding(horizontal = 8.dp, vertical = 14.dp)) {
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Orbitara Pro", style = ReadingTypography.Heading.copy(fontSize = 27.sp, lineHeight = 33.sp),
+                color = c.ink, modifier = Modifier.weight(1f))
+            if (isPro) Text("Active", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
+            else Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.inkSecondary)
         }
+        Text(if (isPro) "Your membership, all in one place."
+            else "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions each day. Deep Readings. Your complete birth chart.",
+            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 22.sp), color = c.inkSecondary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+        Text(if (isPro) "Manage plan" else "Explore Pro", style = TodayCaption.copy(fontSize = 13.sp), color = c.gold,
+            modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight())
+        com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
 

@@ -30,9 +30,9 @@ test('palm metrics keep only bounded, observed numbers', () => {
 
 test('book-length palm paragraphs survive normalization without losing breaks or accepting oversized text', () => {
   const chapter = 'A visible detail. '.repeat(28).trim() + '\n\n' +
-    'An everyday possibility. '.repeat(24).trim() + '\n\n' + 'One practical thought. '.repeat(16).trim();
+    'An everyday possibility. '.repeat(24).trim() + '\n\n' + 'One practical thought. '.repeat(16).trim() + '\n\n' + 'A question to reflect on. '.repeat(16).trim();
   const result = normalizePalmReading({ ...reading, heartLine: chapter });
   assert.equal(result.heartLine, chapter);
-  assert.equal(result.heartLine.split('\n\n').length, 3);
-  assert.throws(() => normalizePalmReading({ ...reading, heartLine: 'x'.repeat(2201) }));
+  assert.equal(result.heartLine.split('\n\n').length, 4);
+  assert.throws(() => normalizePalmReading({ ...reading, heartLine: 'x'.repeat(2801) }));
 });

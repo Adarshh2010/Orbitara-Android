@@ -1,0 +1,174 @@
+package com.orbitara.astrology.ui.design
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import com.orbitara.astrology.data.AnalyticsManager
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.ReadingFeedback
+import com.orbitara.astrology.ui.main.BottomNavBar
+import com.orbitara.astrology.ui.main.MainDestination
+import com.orbitara.astrology.ui.onboarding.WelcomeScreen
+import com.orbitara.astrology.ui.premium.*
+import com.orbitara.astrology.utils.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h800dp-xhdpi")
+class PremiumReadinessTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Composable private fun Theme(dark: Boolean = false, scale: Float = 1f, content: @Composable () -> Unit) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(
+            LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
+            LocalMotionPreferences provides MotionPreferences(reduceMotion = true, lowPowerDevice = false),
+            LocalDensity provides Density(density.density, scale),
+        ) {
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), typography = CosmicTypography) {
+                Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) { content() }
+            }
+        }
+    }
+
+    @Test fun navigationLabelsRemainReadableAndTappableAtEveryTestedScale() {
+        var scale by mutableFloatStateOf(1f)
+        var dark by mutableStateOf(false)
+        var selected by mutableStateOf(MainDestination.Home)
+        compose.setContent { Theme(dark, scale) {
+            Box(Modifier.fillMaxSize()) {
+                BottomNavBar(selected, { selected = it }, Modifier.align(Alignment.BottomCenter).testTag("dock"))
+            }
+        } }
+        for (size in listOf(1f, 1.5f, 2f)) for (night in listOf(false, true)) {
+            compose.runOnIdle { scale = size; dark = night }
+            for (item in MainDestination.entries) {
+                val node = compose.onNodeWithText(item.name, useUnmergedTree = true)
+                node.assertIsDisplayed()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertTrue("${item.name} at $size: ${layouts.map { "${it.size} lines=${it.lineCount} width=${it.didOverflowWidth} height=${it.didOverflowHeight}/${it.multiParagraph.height} right=${it.getLineRight(0)} max=${it.multiParagraph.didExceedMaxLines} root=${compose.onRoot().getUnclippedBoundsInRoot()}" }}", layouts.isNotEmpty() && layouts.all { layout ->
+                    layout.multiParagraph.height <= layout.size.height + 1f && !layout.multiParagraph.didExceedMaxLines &&
+                        (0 until layout.lineCount).all { layout.getLineRight(it) <= layout.size.width + 1f }
+                })
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(250))
+                node.performClick()
+                compose.runOnIdle { assertEquals(item, selected) }
+            }
+        }
+    }
+
+    @Test fun firstBenefitAndAccessibleStartRemainReachableAtDoubleTextSize() {
+        var started = false
+        compose.setContent { Theme(scale = 2f) { WelcomeScreen(onNext = { started = true }, onLoginClick = {}) } }
+        compose.onNodeWithText("Personal readings for your day, your relationships and the questions on your mind.")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Create my chart").performScrollTo().performClick()
+        assertTrue(started)
+    }
+
+    @Test fun subscriptionFooterIsReadableAndReportDisclosureAppearsOnceAtLargeText() {
+        var termsOpened = 0
+        compose.setContent { Theme(scale = 2f) {
+            ProPaywallContent(
+                headline = "For the questions\nyou come back to", subtitle = "Your daily questions and in-app readings",
+                benefits = emptyList(), options = ProPlan.entries.map { ProPlanOption(it, "₹1,23,456.78/${it.period}", "") },
+                selected = ProPlan.Annual, loaded = true, busy = false, processingLabel = "Confirming purchase",
+                entitled = false, message = null, isError = false,
+                onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = { termsOpened++ }, onClose = {}, closeEnabled = true,
+            )
+        } }
+        compose.onNodeWithText("Downloadable reports are separate purchases.")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Your full birth chart").assertDoesNotExist()
+        compose.onAllNodesWithText("Downloadable reports are separate purchases.").assertCountEquals(1)
+        compose.onNodeWithText("Restore purchases").assertDoesNotExist()
+        compose.onNodeWithText("Terms and privacy").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, termsOpened)
+    }
+
+    @Test fun feedbackIsOptionalAndNotSentAgainAfterRestoringTheScreen() {
+        var votes = 0
+        val state = StateRestorationTester(compose)
+        state.setContent { Theme(scale = 2f) {
+            ReadingFeedback(AnalyticsManager.ReadingKind.Chart, "synthetic-reading", onFeedback = { votes++ })
+        } }
+        compose.onNodeWithText("Not this time").performClick()
+        state.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Thank you for telling us").assertIsDisplayed()
+        compose.onNodeWithText("Yes, it helped").assertDoesNotExist()
+        assertEquals(1, votes)
+    }
+
+    @Test fun readingInkAndSmallAnnotationsHaveEnoughContrastOnReadingSurfaces() {
+        for (palette in listOf(SolarParchmentPalette, CelestialObsidianPalette)) {
+            for (background in listOf(palette.canvas, palette.card, palette.cardElevated)) {
+                for (ink in listOf(palette.textPrimary, palette.textSecondary, palette.textMuted, palette.accentGold)) {
+                    val a = ink.luminance(); val b = background.luminance()
+                    val contrast = (maxOf(a, b) + .05f) / (minOf(a, b) + .05f)
+                    assertTrue("Contrast $contrast on $background", contrast >= 4.5f)
+                }
+            }
+        }
+    }
+
+    @Test fun paragraphBreathingRoomPreservesEnglishHindiAndCjkContent() {
+        for (sentence in listOf(
+            "Your question deserves a clear answer. ",
+            "आपकी बात सुनने और समझने के लिए समय देना ज़रूरी है। ",
+            "自分の気持ちを言葉にして、相手の話にも耳を傾けてください。",
+        )) {
+            val source = sentence.repeat(24)
+            val paragraphs = readingParagraphs(source)
+            assertTrue(paragraphs.size > 1)
+            assertEquals(source.filterNot(Char::isWhitespace), paragraphs.joinToString("").filterNot(Char::isWhitespace))
+        }
+        assertEquals(listOf("One paragraph", "Another paragraph"), readingParagraphs("One paragraph\n\nAnother paragraph"))
+    }
+
+    @Test fun readingNotesExplainOnlyTheSuppliedEvidenceWhenRequested() {
+        compose.setContent { Theme(scale = 1.5f) {
+            com.orbitara.astrology.ui.ask.ReadingBasisNote(
+                com.orbitara.astrology.viewmodel.ReadingBasis("Your chart",
+                    personalised = true,
+                    evidence = listOf(com.orbitara.astrology.viewmodel.ReadingEvidence("Mercury in Virgo", "The supplied placement connects with careful communication.")),
+                    limitation = "Birth time is unknown; houses are not used."), "synthetic-evidence",
+            )
+        } }
+        compose.onNodeWithText("Mercury in Virgo").assertDoesNotExist()
+        compose.onNodeWithText("The astrology behind this").performClick()
+        compose.onNodeWithText("Mercury in Virgo").assertIsDisplayed()
+        compose.onNodeWithText("Birth time is unknown; houses are not used.").assertIsDisplayed()
+        compose.onNodeWithText("Close the reading notes").performClick()
+        compose.onNodeWithText("Mercury in Virgo").assertDoesNotExist()
+    }
+
+    @Test fun dailySkyExplanationMakesTheSunSignScopeClear() {
+        compose.setContent { Theme {
+            com.orbitara.astrology.ui.home.today.ReceiptLine("Moon in Scorpio brings attention to shared plans", "Pisces")
+        } }
+        compose.onNodeWithText("Moon in Scorpio brings attention to shared plans").assertIsDisplayed()
+        compose.onNodeWithText("How to read this").performClick()
+        compose.onNodeWithText("shared by people with that Sun sign", substring = true).assertIsDisplayed()
+    }
+}

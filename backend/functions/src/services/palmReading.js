@@ -36,7 +36,7 @@ function normalizePalmReading(value) {
   if (!value.isValidPalm) return { isValidPalm: false, lifeLine: '', heartLine: '', headLine: '', mounts: '', traces: [], metrics: {} };
   const result = { isValidPalm: true };
   for (const key of ['lifeLine', 'heartLine', 'headLine', 'mounts']) {
-    if (typeof value[key] !== 'string' || !value[key].trim() || value[key].length > 2200) {
+    if (typeof value[key] !== 'string' || !value[key].trim() || value[key].length > 2800) {
       throw new Error('Incomplete palm response');
     }
     result[key] = value[key].trim();

@@ -52,6 +52,21 @@ object AnalyticsManager {
             }
         }
     }
+
+    enum class ReadingKind(val id: String) { Ask("ask"), Chart("chart"), Match("match") }
+
+    fun logReadingStarted(kind: ReadingKind) {
+        OpsTelemetry.track("reading_started", mapOf("reading_kind" to kind.id))
+        logCustomEvent("reading_started", mapOf("reading_kind" to kind.id))
+    }
+    fun logReadingCompleted(kind: ReadingKind) {
+        OpsTelemetry.track("reading_completed", mapOf("reading_kind" to kind.id))
+        logCustomEvent("reading_completed", mapOf("reading_kind" to kind.id))
+    }
+    fun logReadingFeedback(kind: ReadingKind, helpful: Boolean) {
+        OpsTelemetry.track("reading_feedback", mapOf("reading_kind" to kind.id, "helpful" to helpful))
+        logCustomEvent("reading_feedback", mapOf("reading_kind" to kind.id, "helpful" to helpful))
+    }
     
     // ============================================
     // User Events

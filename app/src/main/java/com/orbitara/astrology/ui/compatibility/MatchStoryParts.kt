@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.theme.ReadingTypography
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,9 +158,9 @@ internal fun RestOfStoryCard(
     plate: SkyPlate = SkyPlate.CYGNUS,
     excerptLabel: String? = null,
     excerpt: String? = null,
+    details: List<String> = emptyList(),
 ) {
     val c = rememberTodayColors()
-    val serif = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(120.dp).clipToBounds()) {
             EngravedSky(plate = plate, placement = SkyPlacement.Vignette, intensity = 0.7f, grain = false)
@@ -173,8 +177,19 @@ internal fun RestOfStoryCard(
         )
         Spacer(Modifier.height(22.dp))
         TodayHairline()
-        lines.forEach { line ->
-            Text(line, style = serif, color = c.ink, modifier = Modifier.fillMaxWidth().padding(vertical = 15.dp))
+        lines.forEachIndexed { index, line ->
+            Row(Modifier.fillMaxWidth().pressable(onClick = onUnlock).padding(vertical = 20.dp), verticalAlignment = Alignment.Top) {
+                Text((index + 1).toString().padStart(2, '0'), style = TodayCaption.copy(fontSize = 12.sp), color = c.gold,
+                    modifier = Modifier.width(32.dp).padding(top = 6.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(line, style = ReadingTypography.forText(line, ReadingTypography.Heading.copy(fontSize = 24.sp, lineHeight = 30.sp)), color = c.ink)
+                    details.getOrNull(index)?.let { detail ->
+                        Spacer(Modifier.height(7.dp))
+                        Text(detail, style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 21.sp), color = c.inkSecondary)
+                    }
+                }
+                Icon(OrbitaraIcons.Lock, "Included in the full report", Modifier.padding(start = 12.dp, top = 7.dp).size(14.dp), tint = c.gold)
+            }
             TodayHairline()
         }
         if (excerpt != null) {
@@ -231,13 +246,19 @@ internal fun FoldedReportCard(
     firstChapter: Int = 1,
 ) {
     RestOfStoryCard(
-        eyebrow = "The rest of your story",
+        eyebrow = "Inside your full report",
         headline = "Written only for ${if (you == "You") "you" else you} and $them",
         lines = listOf(
-            "The dark secret $them keeps in love",
-            "What $them loves about you",
-            "What you love about $them",
-            "How long you two last",
+            "The private patterns in your love",
+            "What draws $them to you",
+            "What draws you to $them",
+            "The way you grow together",
+        ),
+        details = listOf(
+            "How closeness, trust and independence meet in your two charts",
+            "The qualities your chart brings into this connection",
+            "Where their way of loving meets what matters to you",
+            "Your shared strengths, recurring tensions and ways to care for the bond",
         ),
         cta = cta,
         note = note,
@@ -246,21 +267,37 @@ internal fun FoldedReportCard(
             else if (firstChapter > 1) "From chapter ${CHAPTER_WORDS.getOrElse(firstChapter - 1) { "$firstChapter" }}"
             else "From your report",
         excerpt = if (!teaser) null
-            else "$them has a way of loving you that you have only half noticed. It shows up in the small " +
-                "things first: the way $them waits for you to speak, the thing $them always remembers, " +
-                "the moment every evening when \u2014",
+            else "A connection has more than one rhythm. Your full report brings the two charts together to explore attraction, communication, independence and the choices that help a relationship grow.",
     )
 }
 
-/** The quiet row under the report card that opens the long read. */
+/** A free reading entry, featured before the score breakdown and paid chapters. */
 @Composable
-internal fun ReadMoreRow(minutes: Int, title: String = "Read more about your match", onClick: () -> Unit) {
+internal fun ReadMoreRow(
+    minutes: Int,
+    title: String = "Read more about your match",
+    description: String? = null,
+    featured: Boolean = false,
+    onClick: () -> Unit,
+) {
     val c = rememberTodayColors()
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().then(if (featured) Modifier.background(c.gold.copy(alpha = .05f)) else Modifier)) {
         TodayHairline()
-        Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 18.dp)) {
-            Text(title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 27.sp), color = c.ink)
-            Spacer(Modifier.height(3.dp))
+        Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick)
+            .padding(horizontal = if (featured) 18.dp else 0.dp, vertical = 20.dp)) {
+            if (featured) {
+                TodayEyebrow("Your story together")
+                Spacer(Modifier.height(10.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = ReadingTypography.Heading.copy(fontSize = if (featured) 26.sp else 22.sp, lineHeight = if (featured) 32.sp else 27.sp), color = c.ink, modifier = Modifier.weight(1f))
+                Icon(OrbitaraIcons.ChevronRight, null, Modifier.padding(start = 12.dp).size(18.dp), tint = c.gold)
+            }
+            if (description != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(description, style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 21.sp), color = c.inkSecondary)
+            }
+            Spacer(Modifier.height(8.dp))
             Text("$minutes min read", style = TodayCaption, color = c.gold)
         }
         TodayHairline()

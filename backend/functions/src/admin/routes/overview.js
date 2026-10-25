@@ -241,16 +241,15 @@ function register(router, kit) {
     const connected = await Rev.revenueConnected(db);
     const rc = await Rev.revenueCatOverview({ now });
 
-    const fields = ['today', 'd7', 'd30', 'lifetime', 'mrr', 'arpu', 'arppu', 'conversionRate', 'refunds', 'churnRate'];
+    const fields = ['today', 'd7', 'd30', 'lifetime', 'mrr', 'arpu', 'arppu', 'conversionRate', 'refunds', 'renewals', 'churnRate'];
     if (!connected && !rc) {
       const out = Object.fromEntries(fields.map((f) => [f, R.notConnected(HINTS.revenue)]));
       return res.json({ ...out, series: [], byProduct: [], source: 'webhook', range: { label: range.label, from: range.from, to: range.to } });
     }
 
-    const [daily, analytics, subsAtStart, events, mrr, active] = await Promise.all([
+    const [daily, analytics, events, mrr, active] = await Promise.all([
       R.readDaily('revenue_daily', R.EPOCH_DATE, today, db),
       R.readDaily('analytics_daily', range.from, range.to, db),
-      Rev.subscriptionsSince(range.fromMs, db),
       Rev.paymentEvents(range.fromMs, range.toMs, db),
       Rev.mrrNow(now, db),
       R.activeUsersSince(range.fromMs, db),
@@ -263,11 +262,13 @@ function register(router, kit) {
     const revenueInRange = gross(range.from, range.to);
     const payers = Rev.payingUids(events).size;
     const newUsers = sumRange(analytics, range.from, range.to, 'newUsers');
-    const expirations = events.filter((e) => e.status === 'expired' || e.type === 'EXPIRATION').length;
-    const cancellations = sumRange(daily, range.from, range.to, 'cancellations');
-    const churn = Rev.computeChurn({ cancellations, expirations, subs: subsAtStart, fromMs: range.fromMs });
+    const cohortPayers = await Rev.newPayingUsers(events, range.fromMs, range.toMs, db);
+    const renewals = events.filter((e) => e.environment !== 'SANDBOX' && e.status === 'renewal').length;
+    const conversionKnown = !cohortPayers.sampled && !cohortPayers.unknownSignup && newUsers > 0 && cohortPayers.count <= newUsers;
 
-    let mrrMetric = mrr.active || connected
+    let mrrMetric = mrr.active && !mrr.counted
+      ? R.noData('Active subscriptions have no observed payer prices yet. Reference prices are not substituted.')
+      : mrr.active || connected
       ? R.metric(mrr.mrrUsd, mrr.priceUnknown ? { hint: `${mrr.priceUnknown} active subscription(s) without a known price are excluded.` } : {})
       : R.noData('No active subscriptions.');
     let source = 'webhook';
@@ -297,9 +298,10 @@ function register(router, kit) {
       mrr: mrrMetric,
       arpu: active ? R.metric(revenueInRange / active, { hint: `Revenue / ${active} active users in range.` }) : R.noData('No active users in range.'),
       arppu: payers ? R.metric(revenueInRange / payers, { hint: `Revenue / ${payers} paying users in range.` }) : R.noData('No paying users in range.'),
-      conversionRate: newUsers ? R.metric(payers / newUsers, { hint: 'Paying users / new users in range (0..1).' }) : R.noData('No new users recorded in range.'),
+      conversionRate: conversionKnown ? R.metric(cohortPayers.count / newUsers, { hint: 'Users who signed up and paid in these dates / new users in these dates. Not a day-35 conversion cohort.' }) : R.noData('Complete signup dates and matching new-user counts are required. Existing payers are excluded.'),
       refunds: R.metric(sumRange(daily, range.from, range.to, 'refundsUsd')),
-      churnRate: churn.rate == null ? R.noData('No subscriptions were active at the start of the range.') : R.metric(churn.rate, { hint: `(cancellations + expirations) / ${churn.activeAtStart} active at range start.` }),
+      renewals: R.metric(renewals, { hint: 'Observed production subscription renewal events in the selected dates.' }),
+      churnRate: R.noData('Historical paid cohorts are required. A cancellation is not expired access.'),
       series: seriesDays.map((date) => ({
         date,
         grossUsd: round(num(daily.get(date) && daily.get(date).grossUsd), 2),

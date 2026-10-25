@@ -112,21 +112,27 @@ fun MainScreen(
         CosmicOracleManager.initialize(effectiveProfile)
     }
 
-    /**
-     * Switch tabs smoothly with 120fps animated scroll.
-     */
+    // Tab taps keep each destination’s state and return path. Adjacent tabs move together.
+    val reduceTabMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    var tabSwitchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var tabSwitchRevision by remember { mutableStateOf(0) }
     fun goToDestination(target: MainDestination) {
         if (target == selectedDestination && pagerState.currentPage == target.ordinal) return
         destinationHistory = destinationHistory
             .filterNot { it == target.name }
             .plus(selectedDestination.name)
         selectedDestinationName = target.name
+        tabSwitchRevision += 1
+        val revision = tabSwitchRevision
+        tabSwitchJob?.cancel()
         isProgrammaticScroll = true
-        coroutineScope.launch {
+        tabSwitchJob = coroutineScope.launch {
             try {
-                pagerState.scrollToPage(target.ordinal)
+                if (!reduceTabMotion && kotlin.math.abs(pagerState.currentPage - target.ordinal) == 1) {
+                    pagerState.animateScrollToPage(target.ordinal, animationSpec = androidx.compose.animation.core.tween(240))
+                } else pagerState.scrollToPage(target.ordinal)
             } finally {
-                isProgrammaticScroll = false
+                if (revision == tabSwitchRevision) isProgrammaticScroll = false
             }
         }
     }
@@ -141,6 +147,8 @@ fun MainScreen(
 
     // Back retraces the tab route, then falls through to the system on the last one.
     BackHandler(enabled = !hasActiveOverlay && (destinationHistory.isNotEmpty() || pagerState.currentPage != 0)) {
+        tabSwitchRevision += 1
+        tabSwitchJob?.cancel()
         if (destinationHistory.isNotEmpty()) {
             val last = destinationHistory.last()
             destinationHistory = destinationHistory.dropLast(1)

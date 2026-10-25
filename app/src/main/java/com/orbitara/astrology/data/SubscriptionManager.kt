@@ -352,6 +352,13 @@ object SubscriptionManager {
     val hasNatalChartAccess: Boolean
         get() = natalChartUnlocked.value
 
+    /** Recheck at export time too: a subscription never substitutes for this purchase. */
+    fun requireNatalChartExportAccess(): Boolean {
+        if (hasNatalChartAccess) return true
+        showNatalChartUnlock.value = true
+        return false
+    }
+
     /**
      * Whether the 2027 Celestial Year-Ahead Dossier ($14.99) has been unlocked.
      * Stored locally so it opens instantly offline.

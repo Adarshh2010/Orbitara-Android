@@ -231,7 +231,7 @@ fun Modifier.pressable(
     val pressed by interaction.collectIsPressedAsState()
     val motion = LocalMotionPreferences.current
     val hapticFeedback = rememberHapticFeedback()
-    var lastClickTime by remember { mutableStateOf(0L) }
+    var lastClickTime by remember { mutableStateOf(-debounceMs) }
 
     val target = if (pressed && enabled) scaleTo else 1f
     val scale by animateFloatAsState(

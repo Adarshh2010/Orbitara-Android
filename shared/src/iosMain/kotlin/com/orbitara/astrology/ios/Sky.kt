@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ios
 
+import com.orbitara.astrology.data.BirthClock
 import com.orbitara.astrology.data.LocalMoon
 import com.orbitara.astrology.data.LocalMoonSky
 import com.orbitara.astrology.data.LocalNatalChart
@@ -51,10 +52,11 @@ object Sky {
         longitude: Double,
     ): NatalChartData? {
         val date = runCatching { LocalDate(year, month, day) }.getOrNull() ?: return null
-        val time = runCatching { LocalTime.parse(time24) }.getOrNull() ?: return null
+        val normalized = BirthClock.normalize(time24) ?: return null
+        val time = LocalTime.parse(normalized)
         val zone = runCatching { TimeZone.of(zoneId) }.getOrNull() ?: return null
         val offset = zone.offsetAt(LocalDateTime(date, time).toInstant(zone))
-        return LocalNatalChart.cast(date, time24, offset, latitude, longitude)
+        return LocalNatalChart.cast(date, normalized, offset, latitude, longitude)
     }
 
     /** [chart] in the Western (seasonal) zodiac, as every screen but the kundali shows it. */

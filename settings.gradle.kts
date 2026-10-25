@@ -31,3 +31,5 @@ plugins {
 
 rootProject.name = "Orbitara"
 include(":app")
+// The Android release stays independent; opt in when checking the shared engine's parity.
+if (providers.gradleProperty("includeShared").orNull == "true") include(":shared")

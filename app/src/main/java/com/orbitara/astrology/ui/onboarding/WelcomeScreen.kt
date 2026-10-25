@@ -11,6 +11,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -80,12 +82,12 @@ private data class StoryBeat(val line: String, val fact: String)
 
 private val STORY = listOf(
     StoryBeat(
-        "This is the sky right now.",
-        "Every planet on this wheel is where it is tonight, worked out on your phone.",
+        "Your life, read through your chart.",
+        "Personal readings for your day, your relationships and the questions on your mind.",
     ),
     StoryBeat(
-        "Yours happened once.",
-        "The sky at the minute you were born never repeats. Orbitara draws it from your birth details.",
+        "A moment that is yours.",
+        "Your birth date, time and place give the chart its own structure.",
     ),
     StoryBeat(
         "Then we read it for you.",
@@ -113,6 +115,8 @@ fun WelcomeScreen(
     val isDark = palette.isDark
     val c = rememberTodayColors()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val scrollWelcome = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f ||
+        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
 
     // ── The live sky, computed once on open ──
     val jd = remember { PlanetaryTransitEngine.julianDay() }
@@ -191,6 +195,7 @@ fun WelcomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .then(if (scrollWelcome) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -222,25 +227,24 @@ fun WelcomeScreen(
                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MarginNote(label = "The sky at", value = dateLine, alignEnd = false)
-                Spacer(modifier = Modifier.weight(1f))
-                if (moonLine != null) MarginNote(label = "Moon", value = moonLine.uppercase(), alignEnd = true)
+                MarginNote(label = "The sky at", value = dateLine, alignEnd = false, modifier = Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(16.dp))
+                if (moonLine != null) MarginNote(label = "Moon", value = moonLine, alignEnd = true, modifier = Modifier.weight(1f))
             }
 
             // ── The promise, in one line ──
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Astrology that shows its work.",
-                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
-                color = c.ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
+            com.orbitara.astrology.ui.components.ObservatorySignature(
+                expanded = true,
+                calculation = remember { com.orbitara.astrology.data.ChartCalculation.local() }
+                    .copy(referenceFrame = "tropical"),
+                modifier = Modifier.graphicsLayer { alpha = enter.value },
             )
 
             // ── The live wheel ──
             BoxWithConstraints(
                 modifier = Modifier
-                    .weight(1f)
+                    .then(if (scrollWelcome) Modifier.height(200.dp) else Modifier.weight(1f))
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
@@ -331,14 +335,14 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // ── Begin ──
-            SwipeToUnlockSlider(
-                text = "Slide to begin",
-                onUnlock = onNext,
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                text = "Create my chart",
+                onClick = onNext,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "About a minute · your birth date, time and place",
+                text = "Start with your birth date, time and place",
                 style = TextStyle(fontSize = 12.sp, letterSpacing = 0.2.sp),
                 color = c.inkMuted,
                 textAlign = TextAlign.Center,
@@ -355,9 +359,9 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun MarginNote(label: String, value: String, alignEnd: Boolean) {
+private fun MarginNote(label: String, value: String, alignEnd: Boolean, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
-    Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
+    Column(modifier = modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
         Text(
             text = label.uppercase(),
             style = TextStyle(fontSize = 9.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
@@ -365,7 +369,8 @@ private fun MarginNote(label: String, value: String, alignEnd: Boolean) {
         )
         Text(
             text = value,
-            style = TextStyle(fontSize = 11.sp, letterSpacing = 0.8.sp),
+            textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
+            style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = .2.sp),
             color = c.inkSecondary,
         )
     }

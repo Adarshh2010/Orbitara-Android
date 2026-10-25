@@ -39,7 +39,8 @@ class BannedWordsAuditTest {
                     val t = line.trim()
                     if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*")) return@forEachIndexed
                     Regex(""""((?:[^"\\]|\\.)*)"""").findAll(line).map { it.groupValues[1] }
-                        .filter { ' ' in it && (banned.containsMatchIn(it) || bannedExact.containsMatchIn(it)) }
+                        // Explicit product purchase label requested by the user, not generic motivational copy.
+                        .filter { ' ' in it && (banned.containsMatchIn(it) || (bannedExact.containsMatchIn(it) && it != "Unlock your full chart")) }
                         .forEach { hits += "${file.name}:${i + 1}: $it" }
                 }
                 file.extension == "xml" && file.parentFile.name.startsWith("values") -> file.readLines().forEachIndexed { i, line ->

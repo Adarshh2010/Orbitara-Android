@@ -72,7 +72,7 @@ class StoryReadingUiTest {
         compose.setContent { Theme { Column(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).verticalScroll(rememberScrollState()).padding(24.dp)) {
             com.orbitara.astrology.ui.compatibility.CompatibilityResultPane("Alex Morgan", "Sam", "Aries", "Libra", reading, "", 0, 3, 3, { reports++ }, {})
         } } }
-        compose.onNodeWithText("The rest of your story", ignoreCase = true).performScrollTo()
+        compose.onNodeWithText("Inside your full report", ignoreCase = true).performScrollTo()
         capture("compatibility_result_offer_light")
         compose.onNodeWithText("Read more about your match").performScrollTo()
         capture("compatibility_result_readmore_light")
@@ -94,7 +94,8 @@ class StoryReadingUiTest {
         compose.setContent { Theme { Column(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).verticalScroll(rememberScrollState()).padding(24.dp)) {
             PalmLineReport(result, null, isPro = false, onUnlock = { unlocks++ })
         } } }
-        compose.onNodeWithText("77%").assertIsDisplayed()
+        compose.onNodeWithText("82%").assertExists()
+        compose.onNodeWithText("77%").assertDoesNotExist()
         compose.onNodeWithText("64%").assertExists()
         capture("palm_scorecard_free_light")
         compose.onNodeWithText("Ambition and confidence").performScrollTo().performClick()

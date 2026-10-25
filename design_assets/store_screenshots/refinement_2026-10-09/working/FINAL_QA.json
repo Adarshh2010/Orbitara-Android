@@ -1,0 +1,165 @@
+{
+  "status": "passed",
+  "final_count": 8,
+  "files": [
+    {
+      "file": "01_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "edc59b1e5b00b7d7acf4389de7474d1d06f4a162dfb4b3e18b1814df91b80708",
+      "ui_source_checks": [
+        {
+          "source": "02_home_light_collapsed.png",
+          "sha256": "2357a89c9f65c49a042272e256b07e20ab0a7a9b2e67435972853266332607ef",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "02_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "2d54c65d168b5cc9322872ee0e611734d387337a25c45690919ecab8a00a5fef",
+      "ui_source_checks": [
+        {
+          "source": "18_daily_dark.png",
+          "sha256": "f2e1247d9703da1026fadd0eb6e5d8b454c2b39f870b6f4ce3062f1d704b145e",
+          "interior_pixel_difference": 0
+        },
+        {
+          "source": "18_daily_dark.png",
+          "sha256": "f2e1247d9703da1026fadd0eb6e5d8b454c2b39f870b6f4ce3062f1d704b145e",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "03_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "8662f9be0b572cfd5539b4df10346cbe738a2fa206c98020d1c50bfc5191e334",
+      "ui_source_checks": [
+        {
+          "source": "ask_reconnect_supplied.jpg",
+          "sha256": "75e19535ff30ba04089c590620f11f6174840f24b24da4b7c74f8ae72ced3212",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "04_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "2dcb962a372557f6b044d9d59c6e223acb83a15304304eec7b1bd31df37885dd",
+      "ui_source_checks": [
+        {
+          "source": "06_chart_placements_light.png",
+          "sha256": "0e1154f397a903931d780a59ed7de1bcd5f7655fd3780f5b84d72299e02b0844",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "05_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "055a3998cfc456fe213e6f51405b9cf3964d2e7e85f9e1d7ff9b545c5ddbd94c",
+      "ui_source_checks": [
+        {
+          "source": "08_compatibility_light.png",
+          "sha256": "5861935b41f0f32dca2dcd3c84000182cb6b77b425b498f161cdc0a39bf791f7",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "06_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "fd4cb8dfe7bec5da56e61b0fe4424c640d6149121d346b6f945c334531417c01",
+      "ui_source_checks": [
+        {
+          "source": "13_tarot_dark.png",
+          "sha256": "c007b59c9cb44be685bb024e960f751399a3ee1b53ee49137d5fe560f248246e",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "07_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "0a85159c783ce7af3a2a3ee6361a510258dfa9481196c775e1d47a6a863564a4",
+      "ui_source_checks": [
+        {
+          "source": "19_explore_light.png",
+          "sha256": "eb6d5e44ac4b8dd5eee5b33d1d5b9c8f797c3c26b3e90666db0b189805768d71",
+          "interior_pixel_difference": 0
+        }
+      ]
+    },
+    {
+      "file": "08_final.png",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "mode": "RGB, 24-bit PNG, no alpha",
+      "profile": "sRGB",
+      "sha256": "db2625de51d766f6f6f78419a3f9faae3abc506bbad7561f65f681851555ece7",
+      "ui_source_checks": [
+        {
+          "source": "15_sound_active_dark.png",
+          "sha256": "8918f08f604e369f30909786c6b9cc0e1769995dac22d93896a54bc7f19d6752",
+          "interior_pixel_difference": 0
+        },
+        {
+          "source": "15_sound_active_dark.png",
+          "sha256": "8918f08f604e369f30909786c6b9cc0e1769995dac22d93896a54bc7f19d6752",
+          "interior_pixel_difference": 0
+        }
+      ]
+    }
+  ],
+  "research_current_listings": 28,
+  "locked_logo_and_feature_graphic": "unchanged, matching initial SHA-256",
+  "reviews": "all eight full resolution plus 180 px and 360 px thumbnail/mobile sheets",
+  "source_scope": "7 prior physical Android captures plus 1 user-supplied Android screenshot; no device accessed in this refinement",
+  "no_marketing_slide_numbers": true,
+  "no_website_footers": true,
+  "no_paywalls_notifications_or_fake_hardware": true,
+  "welcome_questions_verified_in_source": 5,
+  "swiss_ephemeris_claim": "omitted: not substantiated",
+  "NASA_JPL": "attribution to published orbital elements only",
+  "delivery_directory": "/Users/adarshupadhyay/Downloads/Orbitara-Play-Screenshots-Refined",
+  "archive": "/Users/adarshupadhyay/Downloads/Orbitara-Play-Screenshots-Refined.zip",
+  "archive_checked": true
+}

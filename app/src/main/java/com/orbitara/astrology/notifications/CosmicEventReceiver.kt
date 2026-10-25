@@ -60,9 +60,8 @@ class CosmicEventReceiver : BroadcastReceiver() {
         )
 
         val builder = NotificationCompat.Builder(context, DailyNotificationManager.CHANNEL_ID_TRANSIT)
-            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setSmallIcon(R.drawable.orbitara_logo_white)
             .setColor(0xFFC8A96E.toInt())
-            .setLargeIcon(com.orbitara.astrology.utils.NotificationLogo.bitmap(context))
             .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

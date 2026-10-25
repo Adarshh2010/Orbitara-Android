@@ -153,14 +153,14 @@ const REPORT_MODEL = 'openai/gpt-6.1-sol';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  // Answers run up to about 220 words plus the follow-up line: about 550 tokens in English and
-  // 800 in Devanagari Hindi, which takes about twice the tokens per word. 1250 leaves room for a
-  // Hindi answer without cutting it mid-sentence, and keeps every plan funding 50 Deep answers.
-  free: 1250,
-  standard: 1250,
+  // Fuller readings include structured evidence and follow-ups. Leave room for scripts
+  // such as Devanagari and Arabic, which can use more tokens than English. These are
+  // ceilings, not minimum spend; the router still measures actual usage per call.
+  free: 1800,
+  standard: 1800,
   // Deep Reading may think first; thinking and the answer share this ceiling.
-  deep: 2400,
-  horoscope: 900,
+  deep: 3600,
+  horoscope: 1400,
   // The in-app written reading: six chapters at roughly 340 words each.
   //
   // This budget no longer sizes the PDF. The Compatibility and 2027 PDFs are
@@ -168,7 +168,7 @@ const MAX_OUTPUT_TOKENS = {
   // YearForecast2027DocumentBuilder) and contain no model-written text at all,
   // which is why their COGS is zero and why a generation retry after a failure
   // costs nothing to honour. This ceiling covers the chapters shown in the app.
-  report: 3000,
+  report: 4800,
   // The free sample. Writes the opening chapter only — page 1 of the same document,
   // which is then shown sharp while the remaining pages are rendered blurred. The
   // text generated here is *kept* and reused verbatim when the report is bought, so

@@ -18,8 +18,13 @@ import kotlinx.coroutines.launch
 class CosmicApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.orbitara.astrology.data.ChartCacheManager.initialize(this)
         // The real logo for printed charts and report PDFs (a 320x248 PNG).
-        com.orbitara.astrology.utils.BrandLogo.prepare(this)
+        try {
+            com.orbitara.astrology.utils.BrandLogo.prepare(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "BrandLogo prepare failed", e)
+        }
 
         // Global safety net: ensure non-fatal background thread crashes do not terminate the process,
         // and record any fatal exceptions to logcat and disk for post-mortem diagnostics.
@@ -95,7 +100,11 @@ class CosmicApplication : Application() {
         }
 
         // Report artwork (engraving plates, paper grain, typefaces) loads lazily from this.
-        com.orbitara.astrology.utils.report.ReportArt.init(this)
+        try {
+            com.orbitara.astrology.utils.report.ReportArt.init(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "ReportArt init failed", e)
+        }
 
         // Initialize UI sound pool for interactive micro-haptics (without background music)
         try {

@@ -222,8 +222,10 @@ object DailyHoroscopeRepository {
      * The reading published for [signName] on a past [date], read-only: the server returns
      * what it already stored and never writes one after the fact. Null when none exists.
      */
-    suspend fun published(signName: String, date: LocalDate): DailyHoroscopeResult? =
-        fetch(signName, dateKeyOf(date))?.takeIf { it.text.isNotBlank() && !isCorruptedOrPromptLeak(it.text) }
+    suspend fun published(signName: String, date: LocalDate): DailyHoroscopeResult? = withContext(Dispatchers.IO) {
+        val payload = BackendApiClient.fetchPublishedHoroscope(signName, dateKeyOf(date)) ?: return@withContext null
+        parsePayload(payload.toString())?.takeIf { it.text.isNotBlank() && !isCorruptedOrPromptLeak(it.text) }
+    }
 
     private suspend fun fetch(signName: String, dateKey: String): DailyHoroscopeResult? =
         withContext(Dispatchers.IO) {

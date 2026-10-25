@@ -76,7 +76,8 @@ data class NatalChartData(
      * wrong time, on every device, permanently. Empty on documents written before this
      * field existed, which reads as a mismatch and re-casts once.
      */
-    var birthFingerprint: String = ""
+    var birthFingerprint: String = "",
+    var calculation: ChartCalculation? = null,
 ) {
     fun getPlanet(name: String): PlanetPosition? =
         planets.firstOrNull { it.name.equals(name, ignoreCase = true) }
@@ -291,7 +292,7 @@ object NatalChartCache {
         }.getOrNull() ?: return null
         val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: UNKNOWN_BIRTH_TIME_NOON
         val fp = birthFingerprintOf(birthDate, birthTime, userProfile.birthPlace.trim())
-        return if (cachedFingerprint == fp && cachedChart != null) cachedChart else null
+        return cachedChart?.takeIf { cachedFingerprint == fp && it.calculation?.isReusable() != false }
     }
 
     fun put(chart: NatalChartData) {
@@ -316,6 +317,10 @@ suspend fun getNatalChart(
     val inMemory = NatalChartCache.get(userProfile)
     if (inMemory != null) {
         return NatalChartResult.Success(inMemory)
+    }
+    ChartCacheManager.restore(userProfile)?.let { saved ->
+        NatalChartCache.put(saved)
+        return NatalChartResult.Success(saved)
     }
 
     val birthPlace = userProfile.birthPlace.trim()
@@ -354,9 +359,11 @@ suspend fun getNatalChart(
                 val cachedChart = doc.toObject(NatalChartData::class.java)?.withEnglishSigns()
                 if (cachedChart != null &&
                     cachedChart.planets.isNotEmpty() &&
+                    cachedChart.calculation?.isReusable() != false &&
                     cachedChart.birthFingerprint == fingerprint
                 ) {
                     NatalChartCache.put(cachedChart)
+                    ChartCacheManager.persist(userProfile, cachedChart)
                     return NatalChartResult.Success(cachedChart)
                 }
             }
@@ -382,6 +389,17 @@ suspend fun getNatalChart(
     val geo = GeoLocationProvider.getCoordinates(birthPlace, birthLocal)
         ?: return NatalChartResult.UnresolvedBirthPlace
 
+    fun withBirthInputs(calculation: ChartCalculation): ChartCalculation = calculation.copy(
+        birthJulianDay = birthLocal?.let { local ->
+            runCatching { local.toInstant(java.time.ZoneOffset.of(geo.timezoneOffset)) }
+                .getOrNull()?.let { PlanetaryTransitEngine.julianDay(it.toEpochMilli()) }
+        },
+        birthUtcOffset = geo.timezoneOffset,
+        birthLatitude = geo.latitude,
+        birthLongitude = geo.longitude,
+        usedNoonReference = userProfile.hasUnknownBirthTime(),
+    )
+
     onPhase(NatalChartPhase.CalculatingPositions)
     val chart = AstrologyApiClient.getPlanetPositions(
         datetime = dateStr,
@@ -394,7 +412,9 @@ suspend fun getNatalChart(
     // chart. Passing it on would render a wheel with nothing on it.
     return if (chart != null && chart.planets.isNotEmpty()) {
         chart.birthFingerprint = fingerprint
+        chart.calculation = withBirthInputs(chart.calculation ?: ChartCalculation.ephemeris())
         NatalChartCache.put(chart)
+        ChartCacheManager.persist(userProfile, chart)
         if (docRef != null) {
             try {
                 docRef.set(chart)
@@ -415,7 +435,9 @@ suspend fun getNatalChart(
 
         if (localChart != null && localChart.planets.isNotEmpty()) {
             localChart.birthFingerprint = fingerprint
+            localChart.calculation = withBirthInputs(localChart.calculation ?: ChartCalculation.local())
             NatalChartCache.put(localChart)
+            ChartCacheManager.persist(userProfile, localChart)
             Log.i("KundliData", "Ephemeris unavailable; cast chart locally.")
             NatalChartResult.Success(localChart)
         } else {

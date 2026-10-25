@@ -728,7 +728,7 @@ object CosmicOracleManager {
             """.trimIndent()
         } else ""
 
-        // The single biggest lever on both readability and cost. Without a shape rule here
+        // Keep richer readings readable across chat messages. Without a shape rule here
         // the model wrote whatever length it felt like — routinely 300 words of preamble
         // that arrived as one unbroken bubble and went unread. Length is stated as a hard
         // ceiling rather than a suggestion because "be concise" alone does not hold.
@@ -739,7 +739,7 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words; a why, which, when or love question 100 to 170; only a question asking for several things up to about 220. Message one: the answer and the chart story behind it. A second message only when how it plays out and when adds something. No closing advice.
+            - Astrology answer: length fitted to the question. A yes/no or quick question 140 to 220 words; a why, which, when or love question 180 to 280; only a question asking for several things up to about 350. Message one: the answer and the chart story behind it. Use two or three short messages to explain the chart connection, a relevant everyday example and any supported timing. Each part adds a new detail. No generic closing advice.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -749,7 +749,7 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: give the richest reading in the app.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: three messages, 180 to 320 words in total, fitted to the question.
+            - Astrology reading: three messages, 320 to 480 words in total, fitted to the question.
               Message one: the answer and the strongest chart facts behind it.
               Message two: how it plays out in their real life, and every timing window that applies.
               Message three: a short paragraph of practical advice for their situation: what to do, say or watch for.
@@ -759,7 +759,7 @@ object CosmicOracleManager {
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 90 to 170 words, no message markers.
+            One continuous reading, 180 to 280 words, no message markers.
             The answer first, then the chart story, how it plays out in their life, and the timing.
             """.trimIndent()
         }

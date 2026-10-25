@@ -9,7 +9,7 @@ const { bootApp, installFetch, jsonResponse } = require('../../telemetry/testKit
  * the revenue math against seeded webhook data.
  */
 
-const ROUTES = ['/admin/overview', '/admin/realtime', '/admin/revenue', '/admin/analytics/funnel', '/admin/analytics/retention',
+const ROUTES = ['/admin/overview', '/admin/realtime', '/admin/revenue', '/admin/analytics/readings', '/admin/analytics/funnel', '/admin/analytics/retention',
   '/admin/analytics/revenue', '/admin/analytics/breakdown?dimension=country&metric=installs', '/admin/analytics/dimensions', '/admin/ai', '/admin/system'];
 
 function dayId(offset = 0) {
@@ -86,8 +86,8 @@ test('revenue: MRR, ARPPU, conversion and refunds from webhook data', async (t) 
     'payment_events/e2': { uid: 'b', productId: 'orbitara_pro_weekly', status: 'completed', amountUsd: 6.99, atMs: now - 900 },
     'subscriptions/a': { uid: 'a', productId: 'orbitara_pro_annual', period: 'yearly', status: 'active', startedAtMs: now - 1000, expiresAtMs: future },
     'subscriptions/b': { uid: 'b', productId: 'orbitara_pro_weekly', period: 'weekly', status: 'active', startedAtMs: now - 900, expiresAtMs: future },
-    'users/a': { lastActiveAt: new Date(now - 1000), country: 'IN' },
-    'users/b': { lastActiveAt: new Date(now - 1000), country: 'US' },
+    'users/a': { signupAt: new Date(now - 2000), lastActiveAt: new Date(now - 1000), country: 'IN' },
+    'users/b': { signupAt: new Date(now - 2000), lastActiveAt: new Date(now - 1000), country: 'US' },
   });
   const r = (await app.call('GET', '/admin/revenue?range=7d', { token: 'owner' })).body;
   assert.equal(r.source, 'webhook');
@@ -193,4 +193,39 @@ test('API requests are measured by the request middleware and appear in /realtim
   const minute = app.fake.paths().find((p) => p.startsWith('ops_minute/'));
   assert.ok(app.fake.read(minute).routes['GET /health'].n >= 1);
   assert.ok(app.fake.read(minute).routes['GET unmatched'].n >= 1);
+});
+
+test('reading experience reports only observed counts and leaves absent votes unknown', async (t) => {
+  const app = await boot(t, {
+    [`analytics_daily/${dayId()}`]: { readings: { chart: { started: 12, completed: 5, helpful: 3, notHelpful: 1 } } },
+  });
+  const result = await app.call('GET', '/admin/analytics/readings?range=7d', { token: 'owner' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.status, 'ok');
+  const chart = result.body.rows.find((r) => r.kind === 'chart');
+  assert.equal(chart.started, 12);
+  assert.equal(chart.completed, 5);
+  assert.equal(chart.votes, 4);
+  assert.equal(chart.helpfulRate, .75);
+  assert.equal(result.body.rows.find((r) => r.kind === 'ask').helpfulRate, null);
+  assert.ok(result.body.note.includes('voters only'));
+});
+
+test('revenue joins the new-user cohort, excludes test buyers, and reports actual renewals', async (t) => {
+  const now = Date.now();
+  const app = await boot(t, {
+    [`analytics_daily/${dayId()}`]: { newUsers: 2 },
+    [`revenue_daily/${dayId()}`]: { grossUsd: 30 },
+    'users/new': { signupAt: new Date(now - 1000) },
+    'users/old': { signupAt: new Date(now - 45 * 86400000) },
+    'payment_events/new': { uid: 'new', productId: 'orbitara_pro_monthly', status: 'completed', amountUsd: 10, atMs: now - 500 },
+    'payment_events/old': { uid: 'old', productId: 'orbitara_pro_monthly', status: 'completed', amountUsd: 10, atMs: now - 400 },
+    'payment_events/renew': { uid: 'old', productId: 'orbitara_pro_monthly', status: 'renewal', amountUsd: 10, atMs: now - 300 },
+    'payment_events/test': { uid: 'tester', productId: 'orbitara_pro_monthly', status: 'completed', amountUsd: 999, atMs: now - 200, environment: 'SANDBOX' },
+  });
+  const r = (await app.call('GET', '/admin/revenue?range=7d', { token: 'owner' })).body;
+  assert.equal(r.conversionRate.value, .5, 'one new payer among two new users');
+  assert.equal(r.arppu.value, 15, 'only two production payers');
+  assert.equal(r.renewals.value, 1);
+  assert.equal(r.churnRate.value, null, 'cancellations are not counted as churn');
 });

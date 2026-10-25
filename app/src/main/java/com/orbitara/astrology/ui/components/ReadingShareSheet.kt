@@ -23,6 +23,8 @@ data class ReadingShareDraft(
     val name: String = "",
     val provenance: List<String> = emptyList(),
     val sign: String = "",
+    val highlight: String? = null,
+    val caption: String = "This one is so me. What does yours say? Ask your chart on Orbitara.",
 ) : java.io.Serializable
 
 /** A reading as a story card: the highlight or the whole reading, words the reader can edit. */
@@ -30,13 +32,13 @@ data class ReadingShareDraft(
 fun ReadingShareSheet(draft: ReadingShareDraft, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val c = rememberTodayColors()
-    val highlight = remember(draft) { ShareCardKit.splitLead(draft.body, maxLead = 180).first }
+    val highlight = remember(draft) { draft.highlight?.takeIf { it.isNotBlank() } ?: ShareCardKit.splitLead(draft.body, maxLead = 180).first.removeSuffix("…") }
     var text by androidx.compose.runtime.saveable.rememberSaveable(draft) { mutableStateOf(highlight) }
     ShareStudio(
         title = "Did this sound like you?",
         subtitle = "Your reading",
         cardType = "reading",
-        caption = "This one is so me. What does yours say? Ask your chart on Orbitara.",
+        caption = draft.caption,
         renderKey = draft to text,
         onDismiss = onDismiss,
         canRender = text.isNotBlank(),

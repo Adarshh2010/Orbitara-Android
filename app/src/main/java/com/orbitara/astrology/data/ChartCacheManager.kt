@@ -9,6 +9,27 @@ import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 
 object ChartCacheManager {
+    @Volatile private var applicationContext: Context? = null
+    fun initialize(context: Context) { applicationContext = context.applicationContext }
+    fun restore(profile: UserProfile): NatalChartData? = applicationContext?.let { getChart(it, profile) }
+    fun persist(profile: UserProfile, chart: NatalChartData) {
+        applicationContext?.let { saveChart(it, profile, chart) }
+    }
+
+    internal fun savedLocation(key: String): GeoCoordinates? = applicationContext?.let { context ->
+        runCatching {
+            getPrefs(context).getString("location_${digest(key)}", null)?.let {
+                Json.decodeFromString<GeoCoordinates>(it)
+            }
+        }.getOrNull()
+    }
+    internal fun saveLocation(key: String, coordinates: GeoCoordinates) {
+        applicationContext?.let { context ->
+            runCatching { getPrefs(context).edit().putString("location_${digest(key)}", Json.encodeToString(coordinates)).apply() }
+        }
+    }
+    private fun digest(value: String) = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
     private const val PREF_NAME = "chart_cache_prefs"
     private const val KEY_NATAL_CHART = "cached_natal_chart"
 
@@ -83,7 +104,7 @@ object ChartCacheManager {
         // cached from now on. Every device that already stored a positionless chart still holds
         // it, and without this they would keep seeing it. Dropping the entry means the next
         // read re-casts the chart properly.
-        if (!chart.hasRealPositions()) {
+        if (!chart.hasRealPositions() || chart.calculation?.isReusable() == false) {
             getPrefs(context).edit().remove(cacheKey(userProfile)).apply()
             return null
         }

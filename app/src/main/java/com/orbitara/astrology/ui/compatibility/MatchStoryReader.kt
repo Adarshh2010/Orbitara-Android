@@ -27,6 +27,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +60,11 @@ import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import com.orbitara.astrology.data.AnalyticsManager
+import com.orbitara.astrology.theme.ReadingTypography
+import com.orbitara.astrology.theme.readingParagraphs
+import com.orbitara.astrology.ui.components.ReadingFeedback
 
 /** The free match read, full screen. Opening or finishing it never spends a report. */
 @Composable
@@ -118,6 +125,7 @@ internal fun StoryBook(
     onClose: () -> Unit,
     cover: @Composable ColumnScope.(start: () -> Unit) -> Unit,
     ending: @Composable ColumnScope.() -> Unit,
+    readingKind: AnalyticsManager.ReadingKind = AnalyticsManager.ReadingKind.Match,
 ) {
     val c = rememberTodayColors()
     val list = rememberLazyListState()
@@ -134,7 +142,18 @@ internal fun StoryBook(
             else ((list.firstVisibleItemIndex + within.coerceIn(0f, 1f)) / (total - 1)).coerceIn(0f, 1f)
         }
     }
-    val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp)
+    val body = ReadingTypography.Body
+    val readingKey = remember(eyebrow, chapters) { "$eyebrow:${chapters.hashCode()}" }
+    var began by rememberSaveable(readingKey) { mutableStateOf(false) }
+    var completed by rememberSaveable(readingKey) { mutableStateOf(false) }
+    LaunchedEffect(readingKey) {
+        if (!began) { began = true; AnalyticsManager.logReadingStarted(readingKind) }
+        if (!completed) {
+            snapshotFlow { list.layoutInfo.totalItemsCount == total && !list.canScrollForward }.first { it }
+            completed = true
+            AnalyticsManager.logReadingCompleted(readingKind)
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -212,6 +231,8 @@ internal fun StoryBook(
                     Spacer(Modifier.height(36.dp))
                     TodayHairline()
                     Spacer(Modifier.height(26.dp))
+                    ReadingFeedback(readingKind, readingKey)
+                    Spacer(Modifier.height(24.dp))
                     ending(this)
                 }
             }
@@ -257,8 +278,10 @@ private fun StoryBlock(block: MatchStory.Block, body: TextStyle) {
             Text(block.text, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.inkSecondary)
         }
         is MatchStory.Block.Para -> {
-            Spacer(Modifier.height(16.dp))
-            Text(block.text, style = body, color = c.ink)
+            readingParagraphs(block.text).forEach { paragraph ->
+                Spacer(Modifier.height(16.dp))
+                Text(paragraph, style = ReadingTypography.forText(paragraph, body), color = c.ink)
+            }
         }
         is MatchStory.Block.Heading -> {
             Spacer(Modifier.height(26.dp))

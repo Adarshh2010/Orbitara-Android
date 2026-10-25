@@ -22,6 +22,7 @@ export async function render(ctx) {
   const filters = () => ({ country: country.value, appVersion: appVersion.value, source: source.value, platform: platform.value, from: from.value, to: to.value });
 
   const funnelBox = h('div');
+  const readingsBox = h('div');
   const retentionBox = h('div');
   const revenueBox = h('div');
   const dim = select(DIMENSIONS, query.dimension || 'country', { 'aria-label': 'Breakdown dimension' });
@@ -44,6 +45,16 @@ export async function render(ctx) {
   }, { skeleton: () => skeletonBlock(260) });
 
   const apply = () => {
+    load(readingsBox, () => api.get('/analytics/readings', { from: from.value, to: to.value }), (d) => {
+      if (d.status !== 'ok') return emptyState({ icon: 'book-open', title: 'No reading feedback yet', text: 'Openings, completed stories and optional feedback appear after readers use the new build.' });
+      return h('div', { class: 'stack' }, table([
+        { key: 'kind', label: 'Reading', render: (r) => fmt.label(r.kind) },
+        { key: 'started', label: 'Openings', num: true, render: (r) => fmt.num(r.started) },
+        { key: 'completed', label: 'Reached end', num: true, render: (r) => r.kind === 'ask' ? '—' : fmt.num(r.completed) },
+        { key: 'votes', label: 'Feedback votes', num: true, render: (r) => fmt.num(r.votes) },
+        { key: 'helpfulRate', label: 'Found useful', num: true, render: (r) => r.helpfulRate == null ? '—' : fmt.pct(r.helpfulRate * 100) },
+      ], d.rows || []), h('p', { class: 'small muted', style: { padding: '0 18px' } }, d.note));
+    }, { skeleton: () => skeletonTable() });
     const f = filters();
     ctx.setQuery({ ...f, dimension: dim.value, metric: met.value });
     load(funnelBox, () => api.get('/analytics/funnel', f), (d) => funnelView(d), { skeleton: () => skeletonTable(6, 4) });
@@ -64,6 +75,7 @@ export async function render(ctx) {
     h('div', { class: 'card', style: { marginBottom: '20px' } }, h('div', { class: 'filters', style: { borderBottom: 0 } }, country, appVersion, source, platform, h('span', { class: 'small muted' }, 'From'), from, h('span', { class: 'small muted' }, 'to'), to,
       btn('Reset', { kind: 'ghost', onClick: () => { country.value = ''; appVersion.value = ''; source.value = ''; platform.value = ''; from.value = todayIso(-29); to.value = todayIso(0); apply(); } }))),
     h('div', { class: 'stack lg' },
+      card({ title: 'Reading experience', meta: 'Selected dates, all countries', flush: true, body: readingsBox }),
       card({ title: 'Funnel', meta: 'Unique users reaching each step', flush: true, body: funnelBox }),
       h('div', null, h('div', { class: 'section-title', style: { marginTop: 0 } }, 'Revenue efficiency'), revenueBox),
       card({ title: 'Retention cohorts', meta: 'Share of each signup day’s users who came back', flush: true, body: retentionBox }),

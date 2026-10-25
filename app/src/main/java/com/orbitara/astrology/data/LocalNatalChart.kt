@@ -145,6 +145,7 @@ object LocalNatalChart {
             moonSign = planets.firstOrNull { it.name == "Moon" }?.rasiName.orEmpty(),
             ascendant = RASHI[ascSign],
             sunSign = planets.firstOrNull { it.name == "Sun" }?.rasiName.orEmpty(),
+            calculation = ChartCalculation.local(),
         )
     }
 
@@ -181,7 +182,9 @@ object LocalNatalChart {
         if (userProfile.birthPlace.isBlank()) return NatalChartData()
 
         val birthTime = parseBirthTimeTo24Hour(userProfile.birthTime) ?: "12:00"
-        val geo = runCatching { GeoLocationProvider.getCoordinates(userProfile.birthPlace) }.getOrNull()
+        val birthLocal = runCatching { LocalDateTime.of(birthDate, LocalTime.parse(birthTime)) }.getOrNull()
+            ?: return NatalChartData()
+        val geo = runCatching { GeoLocationProvider.getCoordinates(userProfile.birthPlace, birthLocal) }.getOrNull()
             ?: return NatalChartData()
         val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return NatalChartData()
         return cast(birthDate, birthTime, offset, geo.latitude, geo.longitude) ?: NatalChartData()

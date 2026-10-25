@@ -356,22 +356,43 @@ object PlanetaryTransitEngine {
         return norm360(q + 1.915 * sin(rad(g)) + 0.020 * sin(rad(2 * g)))
     }
 
-    /** Moon tropical longitude, ~1° accuracy */
+    /** Moon tropical longitude, truncated Meeus 47.A periodic series, ecliptic of date.
+     * The evection and variation terms are positive; reversing their signs displaces
+     * the Moon by several degrees. Independent Horizons fixtures guard that regression.
+     */
     internal fun moonLongitude(jd: Double): Double {
-        val D = jd - 2_451_545.0
-        val L0 = norm360(218.316 + 13.176396 * D)
-        val M  = norm360(134.963 + 13.064993 * D)
-        val F  = norm360(93.272  + 13.229350 * D)
-        val Ds = norm360(297.85  + 12.190749 * D)   // Moon's elongation from Sun
-        return norm360(
-            L0
-            + 6.289  * sin(rad(M))
-            - 1.274  * sin(rad(2 * Ds - M))
-            + 0.658  * sin(rad(2 * Ds))
-            - 0.214  * sin(rad(2 * M))
-            - 0.110  * sin(rad(Ds))
-            + 0.060  * sin(rad(F))
-        )
+        val t = T(jd)
+        val t2 = t * t
+        val t3 = t2 * t
+        val t4 = t3 * t
+        val l = norm360(218.3164477 + 481267.88123421 * t - .0015786 * t2 + t3 / 538841 - t4 / 65194000)
+        val d = norm360(297.8501921 + 445267.1114034 * t - .0018819 * t2 + t3 / 545868 - t4 / 113065000)
+        val m = norm360(357.5291092 + 35999.0502909 * t - .0001536 * t2 + t3 / 24490000)
+        val mp = norm360(134.9633964 + 477198.8675055 * t + .0087414 * t2 + t3 / 69699 - t4 / 14712000)
+        val f = norm360(93.2720950 + 483202.0175233 * t - .0036539 * t2 - t3 / 3526000 + t4 / 863310000)
+        val e = 1 - .002516 * t - .0000074 * t2
+        val correction =
+            6.288774 * sin(rad(mp)) +
+            1.274027 * sin(rad(2 * d - mp)) +
+            .658314 * sin(rad(2 * d)) +
+            .213618 * sin(rad(2 * mp)) -
+            .185116 * e * sin(rad(m)) -
+            .114332 * sin(rad(2 * f)) +
+            .058793 * sin(rad(2 * d - 2 * mp)) +
+            .057066 * e * sin(rad(2 * d - m - mp)) +
+            .053322 * sin(rad(2 * d + mp)) +
+            .045758 * e * sin(rad(2 * d - m)) -
+            .040923 * e * sin(rad(m - mp)) -
+            .034720 * sin(rad(d)) -
+            .030383 * e * sin(rad(m + mp)) +
+            .015327 * sin(rad(2 * d - 2 * f)) -
+            .012528 * sin(rad(mp + 2 * f)) +
+            .010980 * sin(rad(mp - 2 * f)) +
+            .010675 * sin(rad(4 * d - mp)) +
+            .010034 * sin(rad(3 * mp)) +
+            .008548 * sin(rad(4 * d - 2 * mp)) -
+            .007888 * e * sin(rad(2 * d + m - mp))
+        return norm360(l + correction)
     }
 
     /**
@@ -539,15 +560,22 @@ object PlanetaryTransitEngine {
     }
 
     /**
-     * Apparent geocentric ecliptic longitude of [orbit], in degrees.
+     * Approximate geocentric tropical longitude of [orbit], in degrees.
      *
      * This is the quantity astrology actually uses, and the one that goes retrograde.
      */
     private fun geocentricLongitude(orbit: Orbit, jd: Double): Double {
         val planet = heliocentric(orbit, jd)
         val earth = heliocentric(Orbits.EARTH, jd)
+        // JPL elements are referred to the J2000 ecliptic. A tropical chart uses the
+        // equinox of date, so carry longitude forward with general precession first.
+        // Without this, a 2049 chart is displaced by roughly 0.69 degrees before
+        // the separate Lahiri conversion is applied. The omitted ecliptic tilt and
+        // apparent-place corrections are below this Keplerian model's resolution.
+        val t = T(jd)
+        val precession = (5029.0966 * t + 1.11113 * t * t - .000006 * t * t * t) / 3600.0
         return norm360(
-            toDegrees(kotlin.math.atan2(planet.y - earth.y, planet.x - earth.x))
+            toDegrees(kotlin.math.atan2(planet.y - earth.y, planet.x - earth.x)) + precession
         )
     }
 

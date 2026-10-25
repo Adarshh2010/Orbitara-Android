@@ -565,9 +565,8 @@ object DailyLoop {
         val dismissPi = PendingIntent.getBroadcast(context, id + 500, dismiss, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         val builder = NotificationCompat.Builder(context, item.beat.channel)
-            .setSmallIcon(R.drawable.ic_stat_orbitara)
+            .setSmallIcon(R.drawable.orbitara_logo_white)
             .setColor(0xFFC8A96E.toInt())
-            .setLargeIcon(com.orbitara.astrology.utils.NotificationLogo.bitmap(context))
             .setContentTitle(item.title)
             .setContentText(item.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(item.body))
@@ -592,9 +591,8 @@ object DailyLoop {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(
                     NotificationCompat.Builder(context, item.beat.channel)
-                        .setSmallIcon(R.drawable.ic_stat_orbitara)
+                        .setSmallIcon(R.drawable.orbitara_logo_white)
                         .setColor(0xFFC8A96E.toInt())
-                        .setLargeIcon(com.orbitara.astrology.utils.NotificationLogo.bitmap(context))
                         .setContentTitle("Orbitara")
                         .setContentText("Something new for you today")
                         .build()

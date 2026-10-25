@@ -63,7 +63,7 @@ const val READABLE_INDEX = "index"
  * own chart, say).
  */
 @Composable
-fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null) {
+fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null, onAsk: ((String) -> Unit)? = null) {
     var stack by rememberSaveable(startId) { mutableStateOf(listOf(startId)) }
     val back: () -> Unit = { if (stack.size > 1) stack = stack.dropLast(1) else onDismiss() }
     Dialog(
@@ -77,12 +77,17 @@ fun ReadableDialog(startId: String, onDismiss: () -> Unit, lead: String? = null)
             lead = lead,
             onOpen = { id -> if (id != stack.last()) stack = stack + id },
             onClose = onDismiss,
+            onAsk = { question ->
+                onDismiss()
+                if (onAsk != null) onAsk(question)
+                else com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = question
+            },
         )
     }
 }
 
 @Composable
-internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String) -> Unit, onClose: () -> Unit) {
+internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String) -> Unit, onClose: () -> Unit, onAsk: (String) -> Unit = { com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = it }) {
     val c = rememberTodayColors()
     Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         AnimatedContent(
@@ -107,7 +112,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
                     ReadableIndex(onOpen)
                 } else {
                     Readables.get(id)?.let { readable ->
-                        ReadableArticle(readable, lead.takeIf { pages.size == 1 }, onOpen)
+                        ReadableArticle(readable, lead.takeIf { pages.size == 1 }, onOpen, onAsk)
                     }
                 }
             }
@@ -116,7 +121,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
 }
 
 @Composable
-private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit) {
+private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
     val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 28.sp)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
@@ -157,9 +162,24 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
                 TodayEyebrow(it, color = c.inkMuted)
                 Spacer(Modifier.height(8.dp))
             }
-            Text(section.body, style = body, color = c.ink)
+            com.orbitara.astrology.theme.readingParagraphs(section.body).forEachIndexed { index, paragraph ->
+                if (index > 0) Spacer(Modifier.height(16.dp))
+                Text(paragraph, style = body, color = c.ink)
+            }
         }
 
+        if (readable.kind == Readable.Kind.PLANET || readable.kind == Readable.Kind.HOUSE) {
+            Spacer(Modifier.height(30.dp))
+            readable.reflectionPrompt.takeIf { it.isNotBlank() }?.let { prompt ->
+                Text(prompt, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 30.sp), color = c.ink)
+                Spacer(Modifier.height(18.dp))
+            }
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                text = "See how this affects you",
+                onClick = { onAsk("How does ${readable.shortName} in my birth chart affect my everyday life? Give me a fuller reading and something useful to reflect on.") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         val next = readable.related.mapNotNull { Readables.get(it) }
         if (next.isNotEmpty()) {
             Spacer(Modifier.height(36.dp))
@@ -223,7 +243,7 @@ private fun ReadableIndex(onOpen: (String) -> Unit) {
 
 /** A quiet gold line that opens a long read: "The story of Venus · 3 min". */
 @Composable
-fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = null, label: String? = null) {
+fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = null, label: String? = null, onAsk: ((String) -> Unit)? = null) {
     val readable = id?.let { Readables.get(it) } ?: return
     val c = rememberTodayColors()
     var open by remember(id) { mutableStateOf(false) }
@@ -233,7 +253,7 @@ fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = nul
         color = c.gold,
         modifier = modifier.heightIn(min = 44.dp).pressable { open = true }.padding(vertical = 12.dp),
     )
-    if (open) ReadableDialog(startId = id, onDismiss = { open = false }, lead = lead)
+    if (open) ReadableDialog(startId = id, onDismiss = { open = false }, lead = lead, onAsk = onAsk)
 }
 
 /**

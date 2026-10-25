@@ -157,8 +157,11 @@ fun AskScreen(
 
     // ── Suggestions while typing: the same question bank as the library and the tabs ──
     val suggestPersonName = YourPerson.current.value?.name
-    val suggestPool = remember(suggestPersonName, isPremium) {
-        AskQuestionBank.allForSuggest(suggestPersonName, includePro = isPremium)
+    val discoveryLanguage = UserManager.getSelectedLanguage(context)
+    val suggestPool = remember(suggestPersonName, isPremium, discoveryLanguage) {
+        AskQuestionBank.topics.filter { isPremium || !it.isPro }.flatMap {
+            com.orbitara.astrology.data.FeaturedQuestions.discovery(it, suggestPersonName, discoveryLanguage, 0)
+        }.distinct()
     }
     val autoSuggestions = remember(inputQuery, suggestPool) {
         val trimmed = inputQuery.trim()
@@ -221,21 +224,23 @@ fun AskScreen(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson) {
+    val questionLanguage = UserManager.getSelectedLanguage(context)
+    val questionDay = java.time.LocalDate.now().dayOfYear
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionDay) {
         if (chatMessages.isEmpty()) {
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
             if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
-                AskQuestionBank.shuffled(AskQuestionBank.Topic.LOVE, yourPerson?.name, 6)
+                com.orbitara.astrology.data.FeaturedQuestions.discovery(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionDay, 6)
             } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
-                AskQuestionBank.shuffled(bankTopic, yourPerson?.name, 5)
+                com.orbitara.astrology.data.FeaturedQuestions.discovery(bankTopic, yourPerson?.name, questionLanguage, questionDay, 5)
             } else {
                 // A category that is not a tab ("Astrology", "Vastu"): one strong question from
                 // each of the everyday topics, never the generic pool.
                 AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
                     .shuffled().take(5)
-                    .mapNotNull { AskQuestionBank.shuffled(it, yourPerson?.name, 1).firstOrNull() }
+                    .mapNotNull { com.orbitara.astrology.data.FeaturedQuestions.discovery(it, yourPerson?.name, questionLanguage, questionDay, 1).firstOrNull() }
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()
@@ -400,21 +405,8 @@ fun AskScreen(
         }
     }
 
-    // "Not sure what to ask?" appears on its own on the first Ask visit, then at most once in
-    // any three hours. The short wait keeps a half-finished swipe past the Ask tab from counting
-    // as a visit, and it stays away when a question is already on its way in.
-    LaunchedEffect(Unit) {
-        delay(700)
-        val arrivingQuestion = SubscriptionManager.autoSubmitQuestion.value.isNotEmpty() ||
-            SubscriptionManager.prefillQuestion.value.isNotEmpty()
-        if (!arrivingQuestion && !hasActiveAskOverlay && !personEditorOpen &&
-            viewModel.askState.value == AskState.IDLE && AskPromptSchedule.shouldShow(context)
-        ) {
-            AskPromptSchedule.markShown(context)
-            keyboardController?.hide()
-            showNotSurePopup = true
-        }
-    }
+    // Discovery is already on the page. The full library opens when the reader asks for it;
+    // an automatic sheet would cover both those questions and the composer.
 
     LaunchedEffect(SubscriptionManager.autoSubmitQuestion.value, SubscriptionManager.autoCategory.value) {
         val autoCategory = AskQuestionBank.tabFor(SubscriptionManager.autoCategory.value)
@@ -555,8 +547,9 @@ fun AskScreen(
     val isKeyboardOpen = WindowInsets.isImeVisible
 
     // Live sky line under the title: computed on the phone, true for this minute.
-    val skyLine = remember(userProfile.latitude, userProfile.longitude) {
-        runCatching {
+    val skyLine by produceState<String?>(null, userProfile.latitude, userProfile.longitude) {
+        while (true) {
+        value = runCatching {
             val m = LocalMoon.at(
                 latitude = userProfile.latitude ?: 0.0,
                 longitude = userProfile.longitude ?: 0.0,
@@ -564,6 +557,8 @@ fun AskScreen(
             val moonSign = m.moonSignWestern.ifBlank { m.moonRashi }
             "Moon in $moonSign · ${m.phaseName} · ${m.illuminatedPercent}% lit"
         }.getOrNull()
+        delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
+        }
     }
     val hasChart = remember(userProfile) {
         runCatching { ChartCacheManager.getChart(context, userProfile)?.planets?.isNotEmpty() == true }
@@ -637,7 +632,7 @@ fun AskScreen(
         val topic = AskQuestionBank.topicForTab(selectedCategory)
             ?.takeIf { !(it.isPro && !isPremium) }
             ?: AskQuestionBank.topics.filter { !it.isPro }.random()
-        val q = AskQuestionBank.shuffled(topic, yourPerson?.name, 1).firstOrNull() ?: return
+        val q = com.orbitara.astrology.data.FeaturedQuestions.discovery(topic, yourPerson?.name, questionLanguage, questionDay).randomOrNull() ?: return
         haptic.play(HapticFeedbackType.CelestialResonance)
         askFromBank(q, topic)
     }
@@ -646,7 +641,6 @@ fun AskScreen(
     Box(modifier = modifier.fillMaxSize().background(a.canvas)) {
         // Leave long answers on quiet paper. Keep the celestial plate for the welcome state.
         if (chatMessages.isEmpty()) {
-            AskLivingSky(thinking = askState == AskState.ANALYZING)
             com.orbitara.astrology.ui.components.sky.EngravedSky(
                 plate = askPlate,
                 placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
@@ -682,7 +676,7 @@ fun AskScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     if (!inConversation) {
                         Text(
-                            text = "${sign.symbol} ${sign.name.uppercase()} SUN",
+                            text = "${sign.symbol}\uFE0E ${sign.name.uppercase()} SUN",
                             style = OrbitaraEyebrow.copy(fontSize = 10.sp),
                             color = a.gold,
                         )
@@ -806,7 +800,12 @@ fun AskScreen(
                                     onTypingDone = { viewModel.onTypewriterComplete(msg.id) },
                                 )
                                 if (isLastBeat && !msg.showTypewriter && cleanText.length > 30) {
+                                    var observed by androidx.compose.runtime.saveable.rememberSaveable(msg.id) { mutableStateOf(false) }
+                                    LaunchedEffect(msg.id) {
+                                        if (!observed) { observed = true; AnalyticsManager.logReadingStarted(AnalyticsManager.ReadingKind.Ask) }
+                                    }
                                     val fullAnswer = remember(chatMessages.size, msg.id) { answerTextEndingAt(chatMessages, index) }
+                                    ReadingBasisNote(msg.readingBasis, readingKey = msg.id)
                                     Spacer(Modifier.height(14.dp))
                                     AskAnswerActions(
                                         text = fullAnswer,
@@ -849,6 +848,11 @@ fun AskScreen(
                                                 size = 30.dp,
                                             )
                                         },
+                                    )
+                                    com.orbitara.astrology.ui.components.ReadingFeedback(
+                                        kind = AnalyticsManager.ReadingKind.Ask,
+                                        readingKey = msg.id.toString(),
+                                        modifier = Modifier.padding(top = 12.dp),
                                     )
                                 }
                             }
@@ -997,7 +1001,7 @@ fun AskScreen(
                     end = 14.dp,
                     top = 6.dp,
                     // The floating tab bar is 64 dp plus 12 dp of margin.
-                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 78.dp),
+                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 78.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()),
                 ),
             )
         }
@@ -1022,7 +1026,7 @@ fun AskScreen(
                 Row(
                     modifier = Modifier
                         .padding(horizontal = 24.dp)
-                        .padding(bottom = 170.dp)
+                        .padding(bottom = 170.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight())
                         .clip(RoundedCornerShape(50))
                         .background(a.surfaceRaised)
                         .border(0.8.dp, a.hairline, RoundedCornerShape(50))
@@ -1274,7 +1278,7 @@ private fun AskEmptyHero(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Ask about love, work, money or timing — or what to text back, what to decide, what to do next. Every answer is read from your own chart.",
+            text = "The message you have not sent. The move you keep considering. Start with what is really on your mind.",
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
@@ -1295,7 +1299,7 @@ private fun AskEmptyHero(
                 ) {
                     Text(
                         text = question,
-                        style = AskSerif.copy(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+                        style = com.orbitara.astrology.theme.ReadingTypography.forText(question, AskSerif.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Normal)),
                         color = a.ink,
                         modifier = Modifier.weight(1f),
                     )

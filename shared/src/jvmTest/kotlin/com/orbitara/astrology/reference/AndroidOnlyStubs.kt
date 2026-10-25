@@ -16,7 +16,7 @@ class GeoCoordinates(val latitude: Double, val longitude: Double, val timezoneOf
 
 object GeoLocationProvider {
     @Suppress("UNUSED_PARAMETER")
-    suspend fun getCoordinates(place: String): GeoCoordinates? = null
+    suspend fun getCoordinates(place: String, at: java.time.LocalDateTime? = null): GeoCoordinates? = null
 }
 
 @Suppress("UNUSED_PARAMETER")

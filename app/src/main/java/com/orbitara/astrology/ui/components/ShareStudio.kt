@@ -87,6 +87,11 @@ fun ShareStudio(
     editor: @Composable () -> Unit = {},
     wallpaper: Boolean = false,
 ) {
+    // Saved sheet state and revoked entitlements must not expose a paid chart preview.
+    if (cardType == "natal_chart" && !com.orbitara.astrology.data.SubscriptionManager.hasNatalChartAccess) {
+        LaunchedEffect(Unit) { com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess() }
+        return
+    }
     val context = LocalContext.current
     val c = rememberTodayColors()
     val scope = rememberCoroutineScope()
@@ -125,6 +130,11 @@ fun ShareStudio(
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val sourcePath = saveSourcePath
         if (uri != null && sourcePath != null) scope.launch {
+            if (cardType == "natal_chart" && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) {
+                saveSourcePath = null
+                busy = false
+                return@launch
+            }
             busy = true
             try {
                 withContext(Dispatchers.IO) {
@@ -140,6 +150,7 @@ fun ShareStudio(
         } else { saveSourcePath = null; busy = false }
     }
     fun saveImage() {
+        if (cardType == "natal_chart" && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) return
         val selected = bitmap
         if (selected != null) scope.launch {
             busy = true
@@ -162,6 +173,7 @@ fun ShareStudio(
         }
     }
     fun share(destination: ShareExport.Destination) {
+        if (cardType == "natal_chart" && !com.orbitara.astrology.data.SubscriptionManager.requireNatalChartExportAccess()) return
         val image = bitmap ?: return
         if (busy) return
         busy = true

@@ -73,7 +73,8 @@ data class NatalChartData(
      * wrong time, on every device, permanently. Empty on documents written before this
      * field existed, which reads as a mismatch and re-casts once.
      */
-    var birthFingerprint: String = ""
+    var birthFingerprint: String = "",
+    var calculation: ChartCalculation? = null,
 ) {
     fun getPlanet(name: String): PlanetPosition? =
         planets.firstOrNull { it.name.equals(name, ignoreCase = true) }

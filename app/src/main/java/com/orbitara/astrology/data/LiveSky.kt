@@ -77,14 +77,14 @@ sealed interface LiveSkyState {
     /** Where a set of positions came from. Both options are real astronomy. */
     enum class Source {
         /**
-         * Computed on this device from JPL Keplerian elements. Works offline, accurate to
-         * well under a degree, which is finer than any sign or nakshatra boundary needs.
+         * Computed from JPL Keplerian elements and approximate solar/lunar formulae.
+         * Works offline; this is not the service ephemeris and does not supply nakshatras.
          */
         ON_DEVICE,
 
         /**
          * Returned by the Prokerala ephemeris. Carries nakshatra and house data the on-device
-         * solver does not produce, so it is preferred when reachable.
+         * solver does not produce. Available as a fallback source.
          */
         EPHEMERIS_SERVICE,
     }
@@ -97,21 +97,7 @@ sealed interface LiveSkyState {
     val hasLiveData: Boolean get() = this is Live
 }
 
-/**
- * Resolves the current sky, preferring the ephemeris service and falling back to the
- * on-device solver — never to invented positions.
- *
- * ## Why the fallback order is service-then-device rather than device-only
- *
- * Both are correct; they differ in what they carry. The service returns nakshatra, nakshatra
- * lord and house numbers, which the Cosmic Weather detail sheet shows and the on-device solver
- * does not compute. The device solver returns longitude, sign and retrograde status, which is
- * everything the summary cards need. So the service is preferred for richness and the device
- * is the floor for availability, and the floor is high enough that [LiveSkyState.Unavailable]
- * should essentially never be seen.
- *
- * The one thing neither path does is guess. If both fail the state says so.
- */
+/** Current positions resolve locally first; the ephemeris is a fallback if calculation fails. */
 object LiveSkyRepository {
 
     /** Bodies shown in the live sky modules, in the order a reader expects them. */
@@ -135,7 +121,7 @@ object LiveSkyRepository {
      */
     private var cachedSkyState: LiveSkyState? = null
     private var cachedSkyTimeMs: Long = 0
-    private const val CACHE_DURATION_MS = 6 * 60 * 60 * 1000L // 6 hours
+    private const val CACHE_DURATION_MS = 60 * 1000L // current sky, not a six-hour snapshot
 
     fun getCachedSkyState(): LiveSkyState? = cachedSkyState
     fun invalidateCache() {
@@ -150,6 +136,19 @@ object LiveSkyRepository {
             return cached
         }
 
+        // Longitude does not require a location or a network. Resolve it first so a slow
+        // ephemeris or geocoder cannot hold the real-time sky behind a loading skeleton.
+        val localPlanets = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { PlanetaryTransitEngine.currentPositions() }.getOrNull()
+                ?.filter { it.rashiName.isNotBlank() }?.map(::toPlanetPosition)
+                ?.sortedBy { displayRank(it.name) }.orEmpty()
+        }
+        if (localPlanets.isNotEmpty()) {
+            val state = LiveSkyState.Live(localPlanets, LiveSkyState.Source.ON_DEVICE, System.currentTimeMillis())
+            cachedSkyState = state
+            cachedSkyTimeMs = state.computedAtMs
+            return state
+        }
         val coordinates = runCatching {
             ObserverLocation.current(fallbackPlace = userProfile?.birthPlace.orEmpty())
         }.getOrNull()

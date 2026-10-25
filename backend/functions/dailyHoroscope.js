@@ -273,7 +273,7 @@ function isArchiveDate(dateId) {
 async function readArchivedHoroscope(sign, dateId, deps) {
   const snap = await deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign)).get();
   const data = snap.exists ? snap.data() : null;
-  return data?.status === 'ready' && data.text ? publicShape(data) : null;
+  return data?.status === 'ready' && !isCorruptedHoroscope(data) ? publicShape(data) : null;
 }
 
 function docId(dateId, sign) {
@@ -730,11 +730,15 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'HOW TO WRITE (this matters more than what you say):',
     '- Write it like a real daily horoscope someone reads with their morning coffee: warm,',
     '  clear, and about the day ahead. Open with how today is likely to feel.',
+    '- Be encouraging through a useful choice, not blanket reassurance. No ominous warnings,',
+    '  shame, fated failures or fear-based hooks. A challenge deserves a manageable next step.',
+    '- Give the reader a recognisable situation, not a self-help seminar. Avoid automatic',
+    '  healing language, generic compliments and claims to know unshared habits or private events.',
     '- Simple English for readers everywhere, including people who speak English as a second',
     '  language. Short sentences, around 8 to 14 words. One idea per sentence.',
     '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
     '  flow", "on the same page". Say the plain thing instead.',
-    '- The "text" field must be strictly between 70 and 100 words in length.',
+    '- The "text" field must be strictly between 120 and 160 words in length.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
     '- A 12-year-old and a 70-year-old must both understand it on the first read.',
@@ -771,7 +775,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'Reply with strictly this JSON object and nothing else:',
     '{',
     `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
-    '  "text": "Strictly 70 to 100 words across 5 to 7 detailed sentences. Do not write fewer than 70 words. First: how the day is likely to feel and why (the Moon). Then one concrete work or money situation with specific details. Then one about the people close to them. End with the caution, tied to a time of day.",',
+    '  "text": "120 to 160 words in two or three short paragraphs. Give each paragraph a different useful detail. First: how the day is likely to feel and why (the Moon). Choose a concrete everyday situation that fits the supplied Moon and house theme, then one recognisable interaction with another person. End with a manageable choice. Never invent an event or an exact time when something will happen.",',
     '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
     '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
@@ -1153,6 +1157,25 @@ function registerDailyHoroscopeRoutes(app, deps) {
     req.user = { uid: 'guest_user', isGuest: true };
     return next();
   };
+
+  // Unlike /daily this route never creates a missing reading, even yesterday while
+  // it is still in the generation window. Clients must not fall back to /daily.
+  app.get('/horoscope/published', softAuth, deps.perUserLimiter, async (req, res) => {
+    const sign = String(req.query.sign || '').toLowerCase();
+    const dateId = String(req.query.date || '');
+    if (!ZODIAC_SIGNS.includes(sign)) return res.status(400).json({ error: 'Valid zodiac sign is required' });
+    if (!isArchiveDate(dateId) && !isServableDate(dateId)) {
+      return res.status(400).json({ error: 'Date is outside the servable window' });
+    }
+    try {
+      const published = await readArchivedHoroscope(sign, dateId, deps);
+      if (!published) return res.status(404).json({ error: 'No reading was published for that date' });
+      return res.json({ ...published, archived: true });
+    } catch (error) {
+      console.error('Error reading published horoscope:', error.message);
+      return res.status(503).json({ error: 'Reading service temporarily unavailable' });
+    }
+  });
 
   app.get(
     '/horoscope/daily',
