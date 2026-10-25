@@ -23,8 +23,9 @@ feedback. Existing NASA/JPL image assets are reused; no extra assets are downloa
 There is no Skip animation button. When the real result is late, the film waits at chart
 geometry and then gives the finale its full 2.9 seconds. Failed calculations offer Retry
 and the existing Continue for now recovery action. Results are never fabricated. Unknown
-birth time retains the noon-reference explanation and withholds Rising. Approximate
-local calculations retain their provenance label; the copy makes no accuracy guarantee.
+birth time retains the noon-reference explanation and withholds Rising. The copy makes
+no accuracy guarantee. The technical source footer and segmented progress track are
+omitted; the instruments and chapter transitions carry the sequence.
 
 Remove Animations shows a static result and a Continue action. Large text and short
 screens scroll, results wrap, and decorative instruments are hidden from accessibility

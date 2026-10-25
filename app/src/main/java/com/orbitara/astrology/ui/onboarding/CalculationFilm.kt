@@ -156,8 +156,6 @@ internal fun CalculationFilmFrame(
                 }
                 Spacer(Modifier.height(24.dp))
                 if (!failed) {
-                    FilmSegments(scene, progress)
-                    Spacer(Modifier.height(18.dp))
                     val caption = when {
                         scene == 5 && shown != null -> "A personal reading, rooted in your birth chart."
                         shown != null -> listOf("NEXT / YOUR MOMENT", "NEXT / YOUR SUN", "NEXT / YOUR MOON",
@@ -179,13 +177,6 @@ internal fun CalculationFilmFrame(
                         Spacer(Modifier.height(16.dp))
                         TodayPrimaryPill("Continue", onComplete, Modifier.fillMaxWidth())
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Text(when (metadata?.origin) {
-                        "local" -> "JPL orbital elements · approximate model"
-                        "ephemeris" -> "Planetary ephemeris · birth chart geometry"
-                        else -> "BIRTHPLACE  /  TIME  /  SKY"
-                    }, fontFamily = OrbitaraSansFamily, fontSize = 9.sp, lineHeight = 15.sp,
-                        letterSpacing = .3.sp, color = c.textMuted, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -294,21 +285,6 @@ private fun FilmDetail(text: String) {
     Spacer(Modifier.height(8.dp))
     Text(text, fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, lineHeight = 17.sp,
         color = OrbitaraTheme.colors.textSecondary, textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun FilmSegments(scene: Int, progress: () -> Float) {
-    val c = OrbitaraTheme.colors
-    Canvas(Modifier.width(168.dp).height(2.dp)) {
-        val gap = 6.dp.toPx()
-        val w = (size.width - gap * 5) / 6
-        repeat(6) { index ->
-            val start = Offset(index * (w + gap), 0f)
-            drawLine(c.separator, start, start + Offset(w, 0f), size.height)
-            val portion = if (index < scene) 1f else if (index == scene) CalculationFilmTiming.inScene(progress(), scene) else 0f
-            drawLine(c.accentGold, start, start + Offset(w * portion, 0f), size.height)
-        }
-    }
 }
 
 /** Engraved instruments, not a physical solar-system simulation. Longitudes come from the chart. */
