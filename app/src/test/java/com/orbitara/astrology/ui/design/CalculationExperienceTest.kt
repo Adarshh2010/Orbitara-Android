@@ -36,7 +36,8 @@ class CalculationExperienceTest {
         PlanetPosition(name = "Sun", longitude = 280.5, rasiName = "Capricorn"),
         PlanetPosition(name = "Moon", longitude = 217.2, rasiName = "Scorpio"),
         PlanetPosition(name = "Ascendant", longitude = 30.0, rasiName = "Taurus")), ascendant = "Taurus",
-        calculation = ChartCalculation.ephemeris().copy(birthJulianDay = 2451545.0, birthUtcOffset = "+00:00"))
+        calculation = ChartCalculation.ephemeris().copy(birthJulianDay = 2451545.0, birthUtcOffset = "+00:00",
+            birthLatitude = 51.5074, birthLongitude = -.1278))
     @Composable private fun Theme(dark: Boolean = false, scale: Float = 1f, moving: Boolean = false, content: @Composable () -> Unit) {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
@@ -60,11 +61,11 @@ class CalculationExperienceTest {
     @Test fun anUnknownTimeNeverRevealsTheNoonAscendantAsTheReadersRising() {
         compose.setContent { Theme(dark = true) {
             CalculationFilmFrame(profile.copy(birthTime = ""), NatalChartPhase.CalculatingPositions,
-                NatalChartResult.Success(chart), chart, scene = 3, progress = { 1f }, onComplete = {}, onRetry = {}, onSkip = {})
+                NatalChartResult.Success(chart), chart, scene = 5, progress = { 1f }, onComplete = {}, onRetry = {}, onSkip = {})
         } }
         compose.onNodeWithText("Taurus").assertDoesNotExist()
-        compose.onNodeWithText("Open").assertIsDisplayed()
-        compose.onNodeWithText("Your Moon uses a noon reference; Rising needs a birth time").assertIsDisplayed()
+        compose.onNodeWithText("Open").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Your Moon uses a noon reference; Rising needs a birth time").performScrollTo().assertIsDisplayed()
     }
     @Test fun failureOffersRetryWithoutInventingAChart() {
         var retried = false
@@ -76,16 +77,20 @@ class CalculationExperienceTest {
         compose.onNodeWithText("Try the calculation again").performClick()
         assertTrue(retried)
     }
-    @Test fun calculationFilmRevealsTheResultAfterItsShortSequence() {
+    @Test fun calculationFilmHasNoSkipAndPlaysTheFullFourteenAndAHalfSeconds() {
         var completed = 0
         compose.mainClock.autoAdvance = false
         compose.setContent { Theme(moving = true) {
             CalculationFilm(profile, NatalChartPhase.CalculatingPositions, NatalChartResult.Success(chart), chart,
                 onComplete = { completed++ }, onRetry = {}, onSkip = {})
         } }
-        compose.mainClock.advanceTimeBy(4000)
+        compose.onNodeWithText("Skip animation").assertDoesNotExist()
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(14000)
         compose.runOnIdle { assertEquals(0, completed) }
-        compose.mainClock.advanceTimeBy(4100)
+        compose.mainClock.advanceTimeBy(700)
+        compose.runOnIdle { assertEquals(1, completed) }
+        compose.mainClock.advanceTimeBy(5000)
         compose.runOnIdle { assertEquals(1, completed) }
     }
     @Test fun slowCalculationNeverRevealsAFabricatedResultWhenTheStoryboardEnds() {
@@ -97,25 +102,42 @@ class CalculationExperienceTest {
                 (result as? NatalChartResult.Success)?.chart,
                 onComplete = { completed++ }, onRetry = {}, onSkip = {})
         } }
-        compose.mainClock.advanceTimeBy(10000)
+        compose.mainClock.advanceTimeBy(20000)
         compose.runOnIdle { assertEquals(0, completed) }
-        compose.onNodeWithText("Your chart is ready").assertDoesNotExist()
+        compose.onNodeWithText("Where astrology\nmeets mathematics.").assertDoesNotExist()
+        compose.onNodeWithText("Calculating the sky for your birth moment").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { result = NatalChartResult.Success(chart) }
-        compose.mainClock.advanceTimeBy(3000)
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(3200)
         compose.runOnIdle { assertEquals(1, completed) }
     }
     @Test fun everyCinematicSceneRendersWithTheExistingOrbitaraPalette() {
         var scene by mutableIntStateOf(0)
         var dark by mutableStateOf(false)
-        compose.setContent { Theme(dark = dark) {
+        compose.setContent { Theme(dark = dark, moving = true) {
             CalculationFilmFrame(profile, NatalChartPhase.CalculatingPositions, NatalChartResult.Success(chart), chart,
-                scene, progress = { listOf(.18f, .4f, .68f, 1f)[scene] }, onComplete = {}, onRetry = {}, onSkip = {})
+                scene, progress = { listOf(.14f, .31f, .47f, .63f, .79f, 1f)[scene] }, onComplete = {}, onRetry = {}, onSkip = {})
         } }
-        val titles = listOf("The moment\nyou arrived.", "Time becomes\na number.", "Your sky is\ntaking shape.", "Three lights.\nYour beginning.")
-        for (night in listOf(false, true)) for (step in 0..3) {
+        val titles = listOf("A place in\nthe world.", "Time becomes\na number.", "The Sun.\nYour centre.",
+            "The Moon.\nYour rhythm.", "The pattern\ncomes together.", "Where astrology\nmeets mathematics.")
+        for (night in listOf(false, true)) for (step in 0..5) {
             compose.runOnIdle { dark = night; scene = step }
             compose.onNodeWithText(titles[step]).assertIsDisplayed()
             compose.onRoot().captureRoboImage(java.io.File("design_renders", "calculation_film_${if (night) "night" else "day"}_$step.png").path)
+        }
+    }
+    @Test fun filmPreviewUsesTheActualAnimationClock() {
+        // Optional review artifact, rendered on the JVM; never starts a device or emulator.
+        org.junit.Assume.assumeTrue(java.lang.Boolean.getBoolean("roborazzi.test.record"))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Theme(dark = true, moving = true) {
+            CalculationFilm(profile, NatalChartPhase.CalculatingPositions, NatalChartResult.Success(chart), chart,
+                onComplete = {}, onRetry = {}, onSkip = {})
+        } }
+        repeat(228) { frame ->
+            compose.mainClock.advanceTimeBy(64)
+            compose.onRoot().captureRoboImage(java.io.File("design_renders/calculation_motion", "frame_%03d.png".format(frame)).path)
         }
     }
     @Test fun bigThreeHasExpandableReadingAndRetainsItsNextActionAtDoubleSize() {
