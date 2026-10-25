@@ -46,4 +46,16 @@ A debug-only `CalculationPreviewActivity` can open the exact onboarding sequence
 
 The earlier full Android suite passed 454 tests. The backend remains at its successfully deployed 361-test pass; this film revision changes Android only. User-facing copy and whitespace checks pass. No emulator was used.
 
-Final package and device outcome are appended after assembly.
+## Saved delivery verification
+
+The final Android candidate was rebuilt from saved local commit `89c2eb1a845887598e2bc63fced592ff7659698b`, retaining the original Orbitara design and notification branding. All film and reading changes listed above are present in that commit. The temporary isolated reconstruction was reconciled to this saved version before verification.
+
+- `:app:testDebugUnitTest :app:assembleDebug --offline --max-workers=2`: **BUILD SUCCESSFUL**, 460 tests across 81 suites, zero failures, errors or skipped tests
+- Backend: 361 tests passed, zero failures or skips; backend source is unchanged from that tested candidate
+- User-facing copy check: passed; whitespace check: passed
+- Live API `/health`: HTTP 200, `{"status":"ok"}`
+- Debug APK: `build/calculation-delivery/orbitara-calculation-film.apk` in the original local checkout; 146,886,792 bytes
+- SHA-256: `9f5665d151df82cefa57af2307c7e2a15658550f57ece6f08237fbaa4442ce7d`
+- APK signature: verified with Android `apksigner`
+
+The physical phone was absent from ADB at the delivery check. Installation and the physical-device motion review remain pending reconnection; the package and passing headless UI tests do not establish that physical review. No emulator was started or used for this verification, and no app data was cleared.
