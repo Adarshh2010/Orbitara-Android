@@ -13,6 +13,7 @@ with its source and licence, so the app is safe at Play review and for later aud
 | `res/raw/sky_charts.json` | https://github.com/ofrohn/d3-celestial | Olaf Frohn (d3-celestial) / Yale Bright Star & Hipparcos | BSD-3-Clause | Yes (credited in App) |
 | `res/drawable-nodpi/orbitara_pro_webb.webp` | https://www.nasa.gov/image-article/webb-opens-treasure-chest/ | NASA, ESA, CSA, STScI / M. Reiter | Public domain (NASA / STScI guidelines) | Yes |
 | `res/drawable-nodpi/paywall_*.jpg` | NASA / STScI Archive | NASA, ESA | Public domain | Yes |
+| `res/raw/calculation_coastlines.json` | https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson | Natural Earth | Public domain (https://www.naturalearthdata.com/about/terms-of-use/) | No |
 | `res/drawable/planet_*.jpg` | NASA / JPL-Caltech Solar System Exploration | NASA / JPL-Caltech | Public domain | No |
 | `res/font/cinzel_regular.ttf` | https://fonts.google.com/specimen/Cinzel | Natanael Gama | SIL Open Font License 1.1 | Yes (in notices) |
 | `res/font/cormorantgaramond_regular.ttf` | https://fonts.google.com/specimen/Cormorant+Garamond | Christian Thalmann (Catharsis Fonts) | SIL Open Font License 1.1 | Yes (in notices) |
@@ -56,3 +57,7 @@ with its source and licence, so the app is safe at Play review and for later aud
 - Licence: BSD-3-Clause.
 - Catalogues: Yale Bright Star Catalogue (5th Revised Ed.) & Hipparcos Catalogue.
 
+
+## Calculation globe
+- Natural Earth 1:110m land coastline, public domain. Outer rings with at least 12 vertices are retained; coordinates rounded to 0.001 degrees.
+- The globe uses orthographic projection, showing the visible hemisphere around the resolved birthplace. Geographic outlines are decorative; they do not supply birth coordinates or alter calculation results.

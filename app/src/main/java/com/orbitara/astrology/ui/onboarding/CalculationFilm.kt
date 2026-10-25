@@ -2,7 +2,6 @@ package com.orbitara.astrology.ui.onboarding
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,15 +12,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import com.orbitara.astrology.R
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
@@ -119,39 +114,44 @@ internal fun CalculationFilmFrame(
                 Text("O R B I T A R A", fontFamily = OrbitaraSansFamily, fontSize = 10.sp,
                     letterSpacing = 2.sp, color = c.accentGold)
                 Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
-                AnimatedContent(if (failed) -1 else scene, transitionSpec = {
-                    if (motion.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                    else (fadeIn(tween(700, delayMillis = 180)) + slideInVertically(tween(1000)) { it / 40 }) togetherWith
-                        fadeOut(tween(400)) using SizeTransform(clip = false)
-                }, modifier = Modifier.fillMaxWidth(), label = "calculation_chapter") { chapter ->
-                    if (chapter < 0) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            FilmTitle("Let’s find\nyour sky.", compact)
-                            Spacer(Modifier.height(28.dp))
-                            Text(when (result) {
-                                NatalChartResult.IncompleteBirthData -> "A complete birth date and place are needed. You can add them in Profile."
-                                NatalChartResult.UnresolvedBirthPlace -> "We couldn’t locate that birth place. Try again, or update the place in Profile."
-                                else -> "The calculation couldn’t finish. Your birth details are saved so you can try again."
-                            }, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 24.sp,
-                                color = c.textSecondary, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(28.dp))
-                            TodayPrimaryPill("Try the calculation again", onRetry, Modifier.fillMaxWidth())
-                            TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Continue for now", color = c.textSecondary)
-                            }
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(listOf("01 / THE COORDINATES", "02 / THE MOMENT", "03 / THE SUN", "04 / THE MOON",
-                                "05 / THE GEOMETRY", "06 / YOUR BIRTH CHART")[chapter],
-                                fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, letterSpacing = 1.2.sp, color = c.textMuted)
+                if (failed) {
+                    FilmTitle("Let’s find\nyour sky.", compact)
+                    Spacer(Modifier.height(28.dp))
+                    Text(when (result) {
+                        NatalChartResult.IncompleteBirthData -> "A complete birth date and place are needed. You can add them in Profile."
+                        NatalChartResult.UnresolvedBirthPlace -> "We couldn’t locate that birth place. Try again, or update the place in Profile."
+                        else -> "The calculation couldn’t finish. Your birth details are saved so you can try again."
+                    }, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 24.sp,
+                        color = c.textSecondary, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(28.dp))
+                    TodayPrimaryPill("Try the calculation again", onRetry, Modifier.fillMaxWidth())
+                    TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Continue for now", color = c.textSecondary)
+                    }
+                } else {
+                    AnimatedContent(scene, transitionSpec = {
+                        if (motion.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(tween(650, delayMillis = 140)) togetherWith fadeOut(tween(300)) using SizeTransform(clip = false)
+                    }, label = "calculation_heading") { chapter ->
+                        Column(Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 124.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(listOf("THE COORDINATES", "THE MOMENT", "THE SUN", "THE MOON",
+                                "THE GEOMETRY", "YOUR BIRTH CHART")[chapter],
+                                fontFamily = OrbitaraSansFamily, fontSize = 9.sp, letterSpacing = 1.8.sp, color = c.textMuted)
                             Spacer(Modifier.height(14.dp))
                             FilmTitle(listOf("A place in\nthe world.", "Time becomes\na number.", "The Sun.\nYour centre.",
                                 "The Moon.\nYour rhythm.", "The pattern\ncomes together.", "Where astrology\nmeets mathematics.")[chapter], compact || chapter == 5)
-                            CalculationInstrument(chapter, progress, metadata, shown, knownTime,
-                                Modifier.fillMaxWidth().height(if (scroll) 170.dp else (contentHeight - 520.dp).coerceIn(160.dp, 240.dp)))
-                            FilmDerivation(chapter, progress, profile, metadata, shown, knownTime)
                         }
+                    }
+                    // One drawing surface survives every chapter; the instrument never fades out with the copy.
+                    CalculationInstrument(scene, progress, metadata, shown, knownTime,
+                        Modifier.fillMaxWidth().height(if (scroll) 190.dp else (contentHeight - 480.dp).coerceIn(190.dp, 270.dp)))
+                    Spacer(Modifier.height(12.dp))
+                    AnimatedContent(scene, transitionSpec = {
+                        if (motion.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(tween(550, delayMillis = 160)) togetherWith fadeOut(tween(250)) using SizeTransform(clip = false)
+                    }, label = "calculation_derivation") { chapter ->
+                        FilmDerivation(chapter, progress, profile, metadata, shown, knownTime)
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -185,8 +185,8 @@ internal fun CalculationFilmFrame(
 
 @Composable
 private fun FilmTitle(text: String, compact: Boolean) {
-    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = if (compact) 34.sp else 40.sp,
-        lineHeight = if (compact) 38.sp else 44.sp, textAlign = TextAlign.Center, color = OrbitaraTheme.colors.textPrimary)
+    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = if (compact) 34.sp else 36.sp,
+        lineHeight = if (compact) 38.sp else 40.sp, textAlign = TextAlign.Center, color = OrbitaraTheme.colors.textPrimary)
 }
 
 /** Formula, substitution, result. Only supplied chart values are ever presented as results. */
@@ -201,7 +201,7 @@ private fun FilmDerivation(scene: Int, progress: () -> Float, profile: UserProfi
         1 -> "UTC = local time − UTC offset\nJD = t ÷ 86,400,000 + 2,440,587.5"
         2, 3 -> "sign = ⌊λ ÷ 30°⌋\ndegree = λ mod 30°"
         4 -> if (knownTime) "360° ÷ 12 = 30° per sign\nAscendant = eastern horizon ∩ ecliptic"
-            else "Δλ = min(|λ☽ − λ☉|, 360° − |λ☽ − λ☉|)"
+            else "Δλ = min(d, 360° − d)\nd = |λMoon − λSun|"
         else -> "A moment in time. Written in the sky."
     }
     Column(Modifier.fillMaxWidth().heightIn(min = 154.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -277,7 +277,7 @@ private fun FilmDerivation(scene: Int, progress: () -> Float, profile: UserProfi
     }
 }
 
-private fun filmArrival(local: Float, delay: Float, duration: Float): Float =
+internal fun filmArrival(local: Float, delay: Float, duration: Float): Float =
     FastOutSlowInEasing.transform(((local - delay) / duration).coerceIn(0f, 1f))
 
 @Composable
@@ -285,152 +285,4 @@ private fun FilmDetail(text: String) {
     Spacer(Modifier.height(8.dp))
     Text(text, fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, lineHeight = 17.sp,
         color = OrbitaraTheme.colors.textSecondary, textAlign = TextAlign.Center)
-}
-
-/** Engraved instruments, not a physical solar-system simulation. Longitudes come from the chart. */
-@Composable
-private fun CalculationInstrument(scene: Int, progress: () -> Float, metadata: ChartCalculation?,
-    shown: NatalChartData?, knownTime: Boolean, modifier: Modifier,
-) {
-    val c = OrbitaraTheme.colors
-    val reduced = LocalMotionPreferences.current.reduceMotion
-    val sun = ImageBitmap.imageResource(R.drawable.planet_sun)
-    val moon = ImageBitmap.imageResource(R.drawable.planet_moon)
-    val desaturate = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(.2f) }) }
-    Canvas(modifier.clearAndSetSemantics {}) {
-        val local = if (reduced) 1f else CalculationFilmTiming.inScene(progress(), scene)
-        val settle = FastOutSlowInEasing.transform(local)
-        val center = this.center
-        val radius = min(size.width * .35f, size.height * .36f)
-        val ink = c.accentGold
-        val faint = ink.copy(alpha = .20f)
-        val fine = .6.dp.toPx()
-        fun point(angle: Double, r: Float): Offset = center + Offset(cos(angle).toFloat(), sin(angle).toFloat()) * r
-        fun disc(bitmap: ImageBitmap, pos: Offset, r: Float, filter: ColorFilter? = null, opacity: Float = 1f) {
-            clipPath(Path().apply { addOval(Rect(pos - Offset(r, r), Size(r * 2, r * 2))) }) {
-                drawImage(bitmap, dstOffset = IntOffset((pos.x - r).roundToInt(), (pos.y - r).roundToInt()),
-                    dstSize = IntSize((r * 2).roundToInt().coerceAtLeast(1), (r * 2).roundToInt().coerceAtLeast(1)),
-                    colorFilter = filter, alpha = opacity)
-            }
-        }
-        // Four restrained registration marks, shared by the instruments as they dissolve.
-        repeat(4) { i ->
-            val angle = i * PI / 2
-            drawLine(faint, point(angle, radius * 1.25f), point(angle, radius * 1.33f), fine)
-        }
-        when (scene) {
-            0 -> {
-                // Orthographic globe: hide the back hemisphere instead of drawing overlapping ellipses.
-                val yaw = -Math.toRadians(metadata?.birthLongitude ?: 0.0) + (1f - settle) * .32
-                val tilt = Math.toRadians(metadata?.birthLatitude ?: 15.0)
-                fun project(lat: Double, lon: Double): Pair<Offset, Double> {
-                    val x = cos(lat) * sin(lon + yaw)
-                    val y = sin(lat) * cos(tilt) - cos(lat) * cos(lon + yaw) * sin(tilt)
-                    val z = sin(lat) * sin(tilt) + cos(lat) * cos(lon + yaw) * cos(tilt)
-                    return (center + Offset(x.toFloat() * radius, -y.toFloat() * radius)) to z
-                }
-                fun trace(latitude: Double?, longitude: Double?) {
-                    val path = Path()
-                    var visible = false
-                    for (step in 0..180) {
-                        val lat = latitude ?: (-PI / 2 + step * PI / 180)
-                        val lon = longitude ?: (-PI + step * PI / 90)
-                        val (p, depth) = project(lat, lon)
-                        if (depth >= 0) { if (visible) path.lineTo(p.x, p.y) else path.moveTo(p.x, p.y) }
-                        visible = depth >= 0
-                    }
-                    drawPath(path, faint, style = Stroke(fine))
-                }
-                for (lat in -60..60 step 30) trace(Math.toRadians(lat.toDouble()), null)
-                for (lon in -180 until 180 step 30) trace(null, Math.toRadians(lon.toDouble()))
-                drawCircle(ink.copy(alpha = .55f), radius, center, style = Stroke(.8.dp.toPx()))
-                drawArc(faint, -50f, 280f, false, center - Offset(radius * 1.12f, radius * 1.12f),
-                    Size(radius * 2.24f, radius * 2.24f), style = Stroke(fine))
-                if (metadata?.birthLatitude != null && metadata.birthLongitude != null) {
-                    val pin = project(Math.toRadians(metadata.birthLatitude), Math.toRadians(metadata.birthLongitude)).first
-                    drawCircle(c.canvas, 6.dp.toPx(), pin)
-                    drawCircle(ink, 2.4.dp.toPx(), pin)
-                    drawCircle(ink.copy(alpha = .45f), 6.dp.toPx(), pin, style = Stroke(fine))
-                    drawLine(faint, pin + Offset(9.dp.toPx(), 0f), pin + Offset(radius * .60f, 0f), fine)
-                }
-            }
-            1 -> {
-                repeat(60) { i ->
-                    val angle = i * PI / 30 - PI / 2
-                    val major = i % 5 == 0
-                    drawLine(if (major) ink.copy(alpha = .55f) else faint, point(angle, radius),
-                        point(angle, radius - (if (major) 8.dp else 3.dp).toPx()), fine)
-                }
-                drawCircle(faint, radius * .76f, center, style = Stroke(fine))
-                val angle = -.5 * PI + settle * PI * .45
-                drawLine(ink.copy(alpha = .7f), center, point(angle, radius * .68f), .8.dp.toPx())
-                drawLine(faint, center, point(-.5 * PI + settle * .22, radius * .45f), 1.dp.toPx())
-                drawCircle(ink, 2.dp.toPx(), center)
-                drawArc(ink.copy(alpha = .6f), -90f, 35f + settle * 75f, false,
-                    center - Offset(radius * 1.12f, radius * 1.12f), Size(radius * 2.24f, radius * 2.24f), style = Stroke(fine))
-            }
-            2, 3 -> {
-                val body = shown?.getPlanet(if (scene == 2) "Sun" else "Moon")
-                drawCircle(faint, radius, center, style = Stroke(fine))
-                repeat(12) { i ->
-                    val angle = i * PI / 6 - PI / 2
-                    drawLine(faint, point(angle, radius * .94f), point(angle, radius * 1.06f), fine)
-                }
-                val longitude = body?.longitude?.takeIf { it.isFinite() }
-                if (longitude != null) {
-                    val angle = Math.toRadians(longitude - 90)
-                    val sweep = (((longitude % 360) + 360) % 360).toFloat()
-                    drawArc(ink.copy(alpha = .65f), -90f, sweep * settle, false,
-                        center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
-                    drawLine(faint, point(angle, radius * .57f), point(angle, radius), fine)
-                    // The reading mark travels with the arc and rests at the supplied longitude.
-                    drawCircle(ink, 2.4.dp.toPx(), point(Math.toRadians((sweep * settle - 90).toDouble()), radius))
-                }
-                // Real planetary photographs; the circle around them is a longitude instrument.
-                val r = radius * (.52f + settle * .035f)
-                disc(if (scene == 2) sun else moon, center, r, if (scene == 2) desaturate else null)
-            }
-            4 -> {
-                drawCircle(ink.copy(alpha = .45f), radius, center, style = Stroke(fine))
-                drawCircle(faint, radius * .83f, center, style = Stroke(fine))
-                repeat(12) { i ->
-                    val angle = i * PI / 6 - PI / 2
-                    drawLine(faint, point(angle, radius * .83f), point(angle, radius * 1.06f), fine)
-                }
-                val bodies = shown?.planets.orEmpty().filter {
-                    it.longitude.isFinite() && (knownTime || it.name !in listOf("Ascendant", "Rising"))
-                }
-                bodies.forEachIndexed { index, body ->
-                    val angle = Math.toRadians(body.longitude - 90)
-                    val arrive = ((local * 2f) - index * .045f).coerceIn(0f, 1f)
-                    drawLine(ink.copy(alpha = .16f * arrive), center, point(angle, radius * .76f), fine)
-                    drawCircle(ink.copy(alpha = .8f * arrive), 2.dp.toPx(), point(angle, radius * .76f))
-                }
-                drawLine(ink.copy(alpha = .35f), point(PI, radius * 1.14f), point(0.0, radius * 1.14f), fine)
-                drawCircle(ink, 2.dp.toPx(), center)
-            }
-            else -> {
-                val positions = listOf(Offset(size.width * .18f, center.y), center, Offset(size.width * .82f, center.y))
-                val join = if (reduced) 1f else filmArrival(local, .08f, .50f)
-                drawLine(faint, positions.first(), positions.first() + (positions.last() - positions.first()) * join, fine)
-                positions.forEachIndexed { index, target ->
-                    val arrival = if (reduced) 1f else filmArrival(local, .10f + index * .12f, .26f)
-                    val pos = target + Offset(0f, (1f - arrival) * 4.dp.toPx())
-                    val r = radius * .26f
-                    drawCircle(c.canvas, r * 1.4f, pos)
-                    drawArc(ink.copy(alpha = .32f * arrival), -90f, 360f * arrival, false,
-                        pos - Offset(r * 1.4f, r * 1.4f), Size(r * 2.8f, r * 2.8f), style = Stroke(fine))
-                    when (index) {
-                        0 -> disc(sun, pos, r, desaturate, arrival)
-                        1 -> disc(moon, pos, r, opacity = arrival)
-                        2 -> {
-                            drawLine(ink.copy(alpha = arrival), pos - Offset(r, 0f), pos + Offset(r, 0f), fine)
-                            drawArc(ink.copy(alpha = arrival * if (knownTime) 1f else .3f), 180f, 180f, false,
-                                pos - Offset(r * .7f, r * .7f), Size(r * 1.4f, r * 1.4f), style = Stroke(.9.dp.toPx()))
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
