@@ -170,8 +170,8 @@ fun CosmicFocusScreen(
             }
         }
 
-        // Pinned Bottom Continue Button with Gradient Scrim
-        val scrimCanvas = OrbitaraTheme.colors.canvas
+        // Keep the shared onboarding sky visible around the pinned action.
+        val scrimCanvas = com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(OrbitaraTheme.colors.canvas)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

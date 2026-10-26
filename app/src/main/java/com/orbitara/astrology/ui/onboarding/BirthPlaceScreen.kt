@@ -570,12 +570,14 @@ fun BirthPlaceScreen(
             }
         }
 
-        // ── PINNED BOTTOM CONTINUE BUTTON WITH GRADIENT SCRIM ──
+        // Keep the shared onboarding sky visible around the pinned action.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2))
+                .background(com.orbitara.astrology.ui.onboarding.cinematic.onboardingGround(
+                    if (isDark) Color(0xFF080808) else Color(0xFFFAF7F2)
+                ))
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
