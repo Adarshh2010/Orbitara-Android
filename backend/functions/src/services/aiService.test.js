@@ -214,9 +214,9 @@ test('an answer that says what the chart cannot tell gets one more try on the sa
   assert.equal(text, answers[1]);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].model, calls[0].model, 'the retry stays on the same model');
-  assert.match(calls[1].system, /REWRITE NOTE/);
-  assert.match(calls[1].system, /Preserve necessary uncertainty and missing-data honesty/);
-  assert.match(calls[1].system, /Never turn a possible personal observation into a fact/);
+  assert.match(calls[1].system, /REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed/);
+  assert.match(calls[1].system, /The first words are the verdict/);
+  assert.match(calls[1].system, /Use only placements, periods and dates present in the context/);
 });
 
 test('a clean answer is not retried, and a retry that hedges as much keeps the first answer', async (t) => {

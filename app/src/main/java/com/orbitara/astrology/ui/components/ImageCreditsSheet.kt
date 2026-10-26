@@ -46,7 +46,7 @@ private val CREDITS = listOf(
     ),
     CreditEntry(
         title = "Typography",
-        description = "Cormorant Garamond, DM Sans and Cinzel are licensed under the SIL Open Font License (OFL).",
+        description = "Cormorant Garamond, DM Sans, Newsreader, Cinzel and IBM Plex Mono are licensed under the SIL Open Font License (OFL).",
         license = "SIL OFL 1.1"
     ),
 )

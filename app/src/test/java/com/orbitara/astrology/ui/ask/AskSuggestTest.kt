@@ -14,13 +14,17 @@ class AskSuggestTest {
         val hits = AskQuestionBank.suggest("which car", pool)
         assertTrue(hits.isNotEmpty())
         assertTrue(hits.all { it.lowercase().contains("which") })
-        assertTrue(hits.contains("Which career paths suit me?"))
+        assertTrue(hits.contains("Which career actually fits me?"))
     }
 
     @Test
     fun `free readers never see Pro questions while typing`() {
-        val pro = AskQuestionBank.questions(AskQuestionBank.Topic.INTIMACY, null).toSet()
+        val pro = AskQuestionBank.topics.filter { it.isPro }.flatMap { AskQuestionBank.questions(it, null) }.toSet()
         assertTrue(pool.none { it in pro })
+        // Every free topic is searchable.
+        AskQuestionBank.topics.filter { !it.isPro }.forEach { t ->
+            assertTrue(t.name, AskQuestionBank.questions(t, null).all { it in pool })
+        }
     }
 
     @Test

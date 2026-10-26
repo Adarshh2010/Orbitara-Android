@@ -107,14 +107,10 @@ private const val POPUP_QUESTIONS = 4
 private data class TopicLook(val plate: SkyPlate, val tagline: String)
 
 private fun lookOf(topic: Topic): TopicLook = when (topic) {
+    Topic.SELF -> TopicLook(SkyPlate.SAGITTARIUS, "What you want, and what keeps stopping you")
     Topic.LOVE -> TopicLook(SkyPlate.LIBRA, "Who it is, when it happens, whether it lasts")
-    Topic.CAREER -> TopicLook(SkyPlate.CAPRICORN, "The job, the raise, the right month to move")
-    Topic.MONEY -> TopicLook(SkyPlate.TAURUS, "The car, the house, when money finally eases")
-    Topic.FUTURE -> TopicLook(SkyPlate.AQUARIUS, "What the next six months are carrying")
-    Topic.FAMILY -> TopicLook(SkyPlate.CANCER, "Parents, children, peace at home")
-    Topic.HEALTH -> TopicLook(SkyPlate.VIRGO, "Stamina, stress, when you feel like you again")
-    Topic.GROWTH -> TopicLook(SkyPlate.SAGITTARIUS, "Why you keep doing that, and what's next")
-    Topic.INTIMACY -> TopicLook(SkyPlate.SCORPIO, "What you rarely say out loud")
+    Topic.WORK -> TopicLook(SkyPlate.CAPRICORN, "The job, the money, the right month to move")
+    Topic.SOCIAL -> TopicLook(SkyPlate.AQUARIUS, "Friends, family, who is really on your side")
 }
 
 /**

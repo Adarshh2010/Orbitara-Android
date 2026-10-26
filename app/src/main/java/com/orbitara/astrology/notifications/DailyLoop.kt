@@ -425,8 +425,7 @@ object DailyLoop {
         val bank = com.orbitara.astrology.data.AskQuestionBank
         val tab = com.orbitara.astrology.data.RecommendedQuestions.categoryForGoal(goal).askTab
         val topic = bank.topicForTab(tab)
-            ?.takeIf { it != AskTopic.HEALTH && it != AskTopic.INTIMACY }
-            ?: listOf(AskTopic.MONEY, AskTopic.CAREER, AskTopic.FUTURE)[Math.floorMod(date.dayOfYear, 3)]
+            ?: listOf(AskTopic.WORK, AskTopic.SELF, AskTopic.SOCIAL)[Math.floorMod(date.dayOfYear, 3)]
         val pool = bank.questions(topic, personName = null)
         pool.getOrNull(Math.floorMod(date.toEpochDay().toInt(), pool.size))
     }.getOrNull()

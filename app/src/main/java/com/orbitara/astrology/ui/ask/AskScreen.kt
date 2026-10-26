@@ -577,6 +577,26 @@ fun AskScreen(
     var rewardMessage by remember { mutableStateOf<String?>(null) }
     // One quiet suggestion after an answer, for the part of the app that fits the question.
     var nudge by remember { mutableStateOf<com.orbitara.astrology.data.FeatureNudges.Nudge?>(null) }
+    // The report line: only for a question about exactly what a report covers, written from the
+    // reader's own computed year and chart. Worked out quietly after the screen settles.
+    var reportOffer by remember { mutableStateOf<com.orbitara.astrology.data.ReportBridge.Offer?>(null) }
+    val westernChart by androidx.compose.runtime.produceState<com.orbitara.astrology.data.reports.WesternChart?>(null, userProfile) {
+        delay(2_500)
+        value = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.orbitara.astrology.data.reports.WesternCharts.castProfile(userProfile)
+            }
+        }.getOrNull()
+    }
+    val yearFacts by androidx.compose.runtime.produceState<com.orbitara.astrology.data.reports.YearFacts?>(null, westernChart) {
+        val chart = westernChart ?: return@produceState
+        if (SubscriptionManager.hasForecast2027Access) return@produceState
+        value = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                com.orbitara.astrology.data.reports.Year2027Facts.build(chart, java.util.Locale.getDefault().toLanguageTag())
+            }
+        }.getOrNull()
+    }
     var lastSeenState by remember { mutableStateOf(askState) }
     LaunchedEffect(askState) {
         val landed = lastSeenState == AskState.RESPONDING && askState == AskState.IDLE
@@ -590,7 +610,19 @@ fun AskScreen(
                 haptic.play(HapticFeedbackType.Success)
                 AskSessionStats.milestoneLine(n)?.let { rewardMessage = it }
                 val asked = viewModel.messages.value.lastOrNull { it.sender == "user" }?.text.orEmpty()
-                nudge = runCatching {
+                reportOffer = runCatching {
+                    com.orbitara.astrology.data.ReportBridge.after(
+                        context, asked,
+                        person = com.orbitara.astrology.data.partner.YourPerson.current.value?.name,
+                        owned = buildSet {
+                            if (SubscriptionManager.hasForecast2027Access) add(com.orbitara.astrology.data.ReportBridge.Report.YEAR_2027)
+                            if (SubscriptionManager.hasNatalChartAccess) add(com.orbitara.astrology.data.ReportBridge.Report.NATAL)
+                        },
+                        facts = yearFacts,
+                        chart = westernChart,
+                    )
+                }.getOrNull()
+                if (reportOffer == null) nudge = runCatching {
                     com.orbitara.astrology.data.FeatureNudges.after(
                         context, asked,
                         person = com.orbitara.astrology.data.partner.YourPerson.current.value?.name?.substringBefore(' ')?.takeIf { it.isNotBlank() },
@@ -758,10 +790,13 @@ fun AskScreen(
                                 openers = suggestedFollowUps.take(3),
                                 onOpener = { submitQuestion(it) },
                                 onLibrary = {
-                                    val topic = AskQuestionBank.topicForTab(selectedCategory) ?: AskQuestionBank.Topic.GROWTH
+                                    val topic = AskQuestionBank.topicForTab(selectedCategory) ?: AskQuestionBank.Topic.SELF
                                     libraryTopicName = topic.name
                                 },
                                 onSurprise = { surpriseMe() },
+                                trait = remember(westernChart) {
+                                    westernChart?.let { com.orbitara.astrology.data.RelatableTraits.forDay(it) }
+                                },
                             )
                         }
                     }
@@ -925,9 +960,39 @@ fun AskScreen(
                 }
             }
 
+            // ── The report line: the end of the answer, never a popup ──
+            AnimatedVisibility(
+                visible = reportOffer != null && askState == AskState.IDLE && !showSharePrompt,
+                enter = fadeIn(tween(420, delayMillis = 650, easing = FastOutSlowInEasing)) +
+                    expandVertically(tween(420, delayMillis = 650, easing = FastOutSlowInEasing)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(160)),
+            ) {
+                reportOffer?.let { o ->
+                    ReportBridgeLine(
+                        offer = o,
+                        onAction = {
+                            reportOffer = null
+                            com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("ask_report_${o.report.name.lowercase()}")
+                            when (o.report) {
+                                com.orbitara.astrology.data.ReportBridge.Report.YEAR_2027 ->
+                                    SubscriptionManager.showForecast2027Paywall.value = true
+                                com.orbitara.astrology.data.ReportBridge.Report.NATAL ->
+                                    SubscriptionManager.showNatalChartUnlock.value = true
+                                com.orbitara.astrology.data.ReportBridge.Report.COMPATIBILITY ->
+                                    com.orbitara.astrology.data.DeepLinkRouter.handle(context, android.net.Uri.parse("orbitara://match"))
+                            }
+                        },
+                        onDismiss = {
+                            com.orbitara.astrology.data.ReportBridge.closed(context, o.report)
+                            reportOffer = null
+                        },
+                    )
+                }
+            }
+
             // ── A quiet suggestion, gone as soon as the next question is asked ──
             AnimatedVisibility(
-                visible = nudge != null && askState == AskState.IDLE && !showSharePrompt,
+                visible = reportOffer == null && nudge != null && askState == AskState.IDLE && !showSharePrompt,
                 enter = expandVertically() + fadeIn(tween(240)),
                 exit = shrinkVertically() + fadeOut(tween(160)),
             ) {
@@ -1237,6 +1302,64 @@ private fun FeatureNudgeLine(line: String, action: String, onAction: () -> Unit,
     }
 }
 
+/**
+ * The report line under an answer. Typeset like the end of a page rather than a banner: a small
+ * gold label, one serif sentence, the fact it rests on in mono, and a quiet text link. No box,
+ * no shadow, no badge; the hairlines are the only frame.
+ */
+@Composable
+private fun ReportBridgeLine(
+    offer: com.orbitara.astrology.data.ReportBridge.Offer,
+    onAction: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val a = rememberAskPalette()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)) {
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+        Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    offer.eyebrow,
+                    style = AskSans.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
+                    color = a.gold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).pressable(haptic = HapticFeedbackType.Light, onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(OrbitaraIcons.Close, contentDescription = "Not now", tint = a.inkMuted, modifier = Modifier.size(13.dp))
+                }
+            }
+            Text(
+                offer.line,
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 19.sp, lineHeight = 26.sp),
+                color = a.ink,
+                modifier = Modifier.padding(top = 2.dp, end = 12.dp),
+            )
+            offer.receipt?.let {
+                Text(
+                    it,
+                    style = OrbitaraTechnical.copy(fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.6.sp),
+                    color = a.inkSecondary,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+            Row(
+                Modifier.padding(top = 8.dp).heightIn(min = 44.dp)
+                    .pressable(haptic = HapticFeedbackType.Light, onClick = onAction),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(offer.action, style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = a.gold)
+                Spacer(Modifier.width(6.dp))
+                Icon(OrbitaraIcons.ArrowRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(14.dp))
+            }
+        }
+        com.orbitara.astrology.ui.home.today.TodayHairline()
+    }
+}
+
 private fun greetingForNow(): String {
     val h = java.time.LocalTime.now().hour
     return when (h) {
@@ -1254,6 +1377,7 @@ private fun AskEmptyHero(
     onOpener: (String) -> Unit,
     onLibrary: () -> Unit,
     onSurprise: () -> Unit,
+    trait: com.orbitara.astrology.data.RelatableTraits.Trait? = null,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
@@ -1282,6 +1406,48 @@ private fun AskEmptyHero(
             style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
+
+        // A line about the reader, from a placement they rarely see written about. It arrives once
+        // the chart is cast, and leads straight into the question it raises.
+        AnimatedVisibility(
+            visible = trait != null,
+            enter = fadeIn(tween(520, easing = FastOutSlowInEasing)) + expandVertically(tween(520, easing = FastOutSlowInEasing)),
+        ) {
+            trait?.let { t ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 26.dp)
+                        .pressable(haptic = HapticFeedbackType.Light, onClick = { onOpener(t.question) })
+                        .semantics { contentDescription = "Sounds like you. ${t.line} Ask about it." },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "SOUNDS LIKE YOU",
+                            style = AskSans.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
+                            color = a.gold,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            t.receipt,
+                            style = OrbitaraTechnical.copy(fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp),
+                            color = a.inkMuted,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        t.line,
+                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Italic),
+                        color = a.ink,
+                    )
+                    Row(Modifier.padding(top = 8.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Ask why", style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = a.gold)
+                        Spacer(Modifier.width(6.dp))
+                        Icon(OrbitaraIcons.ArrowRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(14.dp))
+                    }
+                }
+            }
+        }
 
         // The openers, set like Today's: serif questions between hairlines, no box, no arrows.
         if (openers.isNotEmpty()) {

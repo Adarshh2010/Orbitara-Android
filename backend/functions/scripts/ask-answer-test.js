@@ -1,7 +1,9 @@
 'use strict';
 // Ask answer quality check: the production prompt (built from the app's and the server's real
-// prompt text), 20 real questions, the production Ask model. Counts refusals and hedges
-// ("your chart can't tell", "I can't say what he feels"), banned words and follow-ups.
+// prompt text), 25 real questions, the production Ask model. Scores every answer against the
+// Oct 2026 voice with the production guard (answerGuard.js): refusals and disclaimers, hedge
+// stacks (more than one soft word, "ho sakta hai", "shayad"...), length against the question
+// kind (yes/no and timing 40 to 70 words, open 90 to 150), plus banned words and follow-ups.
 //
 // Usage: OPENROUTER_API_KEY=... [ASK_MODEL=openai/gpt-6-luna] [BUDGET_USD=0.06] [ONLY=L1,LG2]
 //        node scripts/ask-answer-test.js <repoRoot> <outFile.json> [label]
@@ -18,6 +20,8 @@ let spent = 0;
 
 process.env.TELEMETRY_DISABLED = 'true';
 const ai = require(path.join(ROOT, 'backend/functions/src/services/aiService.js'));
+const guard = require(path.join(ROOT, 'backend/functions/src/services/answerGuard.js'));
+const pricingLib = require(path.join(ROOT, 'backend/functions/src/pricing.js'));
 const MODEL = process.env.ASK_MODEL || 'openai/gpt-6-luna';
 
 // ── The client context, from the app's own source text ───────────────────────────────────
@@ -216,7 +220,8 @@ async function ask(q) {
     taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English',
   });
   const messages = [{ role: 'system', content: system }, { role: 'user', content: query }];
-  const maxTokens = Number(process.env.MAX_TOKENS || 1400);
+  // The production cap for this question's script (pricing.askMaxOutputTokens), unless overridden.
+  const maxTokens = Number(process.env.MAX_TOKENS || pricingLib.askMaxOutputTokens('standard', ai.answerScript(q.lang || 'English', q.text)));
   let r = await post({ model: MODEL, messages, max_tokens: maxTokens, reasoning: { enabled: false } });
   if (r.status === 400) r = await post({ model: MODEL, messages, max_tokens: maxTokens });
   const text = r.data?.choices?.[0]?.message?.content || '';
@@ -232,6 +237,7 @@ function finish(q, status, ms, text, extra) {
   const hedges = HEDGES.filter((re) => re.test(plain)).map((re) => plain.match(re)[0]);
   const serverHedges = typeof ai.countHedges === 'function' ? ai.countHedges(answer) : null;
   const lower = answer.toLowerCase();
+  const voice = guard.review(visible, { question: q.text, depth: process.env.DEPTH === 'deep' ? 'deep' : 'standard' });
   const want = q.lang || 'English';
   const got = detectLanguage(answer);
   const fuGot = followUps.length ? detectLanguage(followUps.join(' ')) : want;
@@ -239,7 +245,9 @@ function finish(q, status, ms, text, extra) {
     id: q.id, topic: q.topic, question: q.text, status, ms,
     language: { want, answer: got, followUps: fuGot, ok: got === want && fuGot === want },
     ...extra,
-    words: answer.split(/\s+/).filter(Boolean).length,
+    words: voice.words, kind: voice.kind, wordLimit: voice.limit,
+    refusals: voice.refusals, softWords: voice.softWords, hedgeStack: voice.hedgeStack, overLength: voice.overLength,
+    verdictFirst: /^(?:yes|no|not yet|haan|nahi|abhi nahi|हाँ|नहीं|sí|oui|non|ja|nein|sim|não)\b|^[^.!?।]{1,40}[.!?।]/iu.test(answer),
     hedges, serverHedges, banned: BANNED_LIST.filter((w) => lower.includes(w)),
     followUps, answer,
   };
@@ -268,7 +276,10 @@ function finish(q, status, ms, text, extra) {
     label: LABEL, model: MODEL, questions: results.length, spentUsd: Number(spent.toFixed(4)),
     hedgedAnswers: hedged.length, hedgedIds: hedged.map((r) => r.id),
     serverHedgedIds: results.filter((r) => r.serverHedges).map((r) => r.id),
-    under120: results.filter((r) => r.words && r.words < 120).map((r) => `${r.id}:${r.words}`),
+    refusalIds: results.filter((r) => r.refusals && r.refusals.length).map((r) => r.id),
+    hedgeStackIds: results.filter((r) => r.hedgeStack).map((r) => `${r.id}:${r.softWords.length}`),
+    overLength: results.filter((r) => r.overLength).map((r) => `${r.id}:${r.words}/${r.wordLimit}`),
+    noVerdictFirst: results.filter((r) => r.answer && !r.verdictFirst).map((r) => r.id),
     bannedWordAnswers: results.filter((r) => r.banned && r.banned.length).map((r) => `${r.id}:${r.banned.join('/')}`),
     followUpsNot4: results.filter((r) => r.followUps && r.followUps.length !== 4).map((r) => r.id),
     wrongLanguage: results.filter((r) => r.language && !r.language.ok).map((r) => `${r.id}:${r.language.want}->${r.language.answer}/${r.language.followUps}`),

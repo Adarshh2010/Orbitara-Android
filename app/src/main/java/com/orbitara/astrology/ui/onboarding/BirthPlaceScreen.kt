@@ -112,19 +112,34 @@ fun BirthPlaceScreen(
     var coordinates by remember { mutableStateOf<GeoCoordinates?>(null) }
     var remoteSuggestions by remember { mutableStateOf<List<CitySuggestion>>(emptyList()) }
     var suppressLookup by remember { mutableStateOf(false) }
+    // The birth place is compulsory: Continue needs a place chosen from the results *and* real
+    // coordinates for it, because the rising sign and every house are computed from them.
+    var resolving by remember { mutableStateOf(false) }
+    var lookupFailed by remember { mutableStateOf(false) }
+    var searchHint by remember { mutableStateOf<String?>(null) }
 
     // Resolve coordinates whenever selectedPlace changes
     LaunchedEffect(selectedPlace) {
         val q = selectedPlace.trim()
+        lookupFailed = false
         if (q.length >= 2) {
-            val coords = runCatching {
+            resolving = coordinates == null
+            val coords = try {
                 GeoLocationProvider.getCoordinates(q)
-            }.getOrNull()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) { null }
             if (coords != null) {
                 coordinates = coords
+            } else if (coordinates == null) {
+                lookupFailed = true
             }
+            resolving = false
+        } else {
+            resolving = false
         }
     }
+    val canContinue = isPlaceConfirmed && selectedPlace.isNotBlank() && coordinates != null
 
     // Instant local suggestions (0ms latency, priority prefix matches)
     val localSuggestions = remember(searchQuery) {
@@ -136,10 +151,11 @@ fun BirthPlaceScreen(
                 val coords = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
                     it.name.equals(name, ignoreCase = true) || it.name.contains(name, ignoreCase = true)
                 }
+                // No offline coordinates: NaN, resolved by the geocoder once chosen, never a stand-in city.
                 CitySuggestion(
                     displayName = name,
-                    latitude = coords?.latitude ?: 52.3676,
-                    longitude = coords?.longitude ?: 4.9041
+                    latitude = coords?.latitude ?: Double.NaN,
+                    longitude = coords?.longitude ?: Double.NaN
                 )
             }
         } else {
@@ -238,8 +254,10 @@ fun BirthPlaceScreen(
                 value = searchQuery,
                 onValueChange = {
                     searchQuery = it
+                    searchHint = null
                     if (isPlaceConfirmed) {
                         isPlaceConfirmed = false
+                        coordinates = null
                     }
                     if (!isSearchFocused) isSearchFocused = true
                 },
@@ -308,25 +326,29 @@ fun BirthPlaceScreen(
                                 suppressLookup = true
                                 selectedPlace = matchedSuggestion.displayName
                                 searchQuery = matchedSuggestion.displayName
-                                coordinates = GeoCoordinates(
-                                    latitude = matchedSuggestion.latitude,
-                                    longitude = matchedSuggestion.longitude,
-                                    timezoneOffset = "+00:00"
-                                )
+                                coordinates = matchedSuggestion.coordinatesOrNull()
                                 isPlaceConfirmed = true
                                 isSearchFocused = false
                                 remoteSuggestions = emptyList()
                                 keyboardController?.hide()
                             } else {
-                                selectedPlace = q
-                                isPlaceConfirmed = true
-                                isSearchFocused = false
-                                keyboardController?.hide()
+                                // Free text is never accepted as a birth place: it has no coordinates.
+                                searchHint = "Choose your city from the list as it appears."
                             }
                         }
                     }
                 ),
             )
+
+            searchHint?.let { hint ->
+                Text(
+                    text = hint,
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = 13.sp,
+                    color = LabelSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp),
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -365,11 +387,7 @@ fun BirthPlaceScreen(
                                         suppressLookup = true
                                         selectedPlace = item.displayName
                                         searchQuery = item.displayName
-                                        coordinates = GeoCoordinates(
-                                            latitude = item.latitude,
-                                            longitude = item.longitude,
-                                            timezoneOffset = "+00:00",
-                                        )
+                                        coordinates = item.coordinatesOrNull()
                                         isPlaceConfirmed = true
                                         isSearchFocused = false
                                         remoteSuggestions = emptyList()
@@ -447,6 +465,8 @@ fun BirthPlaceScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    PlaceStatus(resolving = resolving && coordinates == null, failed = lookupFailed && coordinates == null)
+
                     Text(
                         text = "Geographic coordinates determine your rising sign and the precise placement of your astrological houses.",
                         fontFamily = OrbitaraSansFamily,
@@ -489,13 +509,14 @@ fun BirthPlaceScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            "Mumbai, India",
-                            "Delhi, India",
-                            "Bengaluru, India",
-                            "Hyderabad, India",
-                            "Chennai, India",
-                            "Kolkata, India",
-                            "Pune, India"
+                            "New York, USA",
+                            "London, UK",
+                            "Toronto, Canada",
+                            "Sydney, Australia",
+                            "Los Angeles, USA",
+                            "Paris, France",
+                            "Berlin, Germany",
+                            "Dublin, Ireland"
                         ).forEach { city ->
                             CityChip(
                                 city = city,
@@ -508,9 +529,7 @@ fun BirthPlaceScreen(
                                     val exact = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
                                         it.name.contains(city.split(",").first().trim(), ignoreCase = true)
                                     }
-                                    if (exact != null) {
-                                        coordinates = GeoCoordinates(exact.latitude, exact.longitude, exact.timezoneOffset)
-                                    }
+                                    coordinates = exact?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
                                     keyboardController?.hide()
                                 }
                             )
@@ -527,14 +546,14 @@ fun BirthPlaceScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            "New York, USA",
-                            "London, UK",
-                            "Dubai, UAE",
-                            "Singapore",
-                            "Tokyo, Japan",
+                            "Chicago, USA",
+                            "Manchester, UK",
+                            "Melbourne, Australia",
+                            "Vancouver, Canada",
                             "San Francisco, USA",
-                            "Toronto, Canada",
-                            "Sydney, Australia"
+                            "Amsterdam, Netherlands",
+                            "Madrid, Spain",
+                            "Auckland, New Zealand"
                         ).forEach { city ->
                             CityChip(
                                 city = city,
@@ -547,9 +566,7 @@ fun BirthPlaceScreen(
                                     val exact = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
                                         it.name.contains(city.split(",").first().trim(), ignoreCase = true)
                                     }
-                                    if (exact != null) {
-                                        coordinates = GeoCoordinates(exact.latitude, exact.longitude, exact.timezoneOffset)
-                                    }
+                                    coordinates = exact?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
                                     keyboardController?.hide()
                                 }
                             )
@@ -581,17 +598,30 @@ fun BirthPlaceScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
-            CinematicContinueButton(
-                text = "Continue",
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    keyboardController?.hide()
-                    onPlaceCollected(selectedPlace)
-                    onNext()
-                },
-                enabled = selectedPlace.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!canContinue) {
+                    Text(
+                        text = "Choose your birthplace from the search results to continue.",
+                        fontFamily = OrbitaraSansFamily,
+                        fontSize = 13.sp,
+                        color = LabelSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    )
+                }
+                CinematicContinueButton(
+                    text = "Continue",
+                    onClick = {
+                        if (!canContinue) return@CinematicContinueButton
+                        haptic.play(HapticFeedbackType.Selection)
+                        keyboardController?.hide()
+                        onPlaceCollected(selectedPlace)
+                        onNext()
+                    },
+                    enabled = canContinue,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -929,4 +959,27 @@ private fun WorldMapPreview(isDark: Boolean) {
             },
         )
     }
+}
+
+/** Coordinates a suggestion actually carries, or null so the geocoder resolves them. */
+private fun CitySuggestion.coordinatesOrNull(): GeoCoordinates? =
+    if (latitude.isFinite() && longitude.isFinite()) GeoCoordinates(latitude, longitude, timezoneOffset = "+00:00") else null
+
+/** A calm line while the chosen place resolves, or when it cannot be found. */
+@Composable
+private fun PlaceStatus(resolving: Boolean, failed: Boolean) {
+    val text = when {
+        failed -> "We couldn\u2019t find coordinates for this place. Try the nearest larger city."
+        resolving -> "Finding the coordinates for this place\u2026"
+        else -> return
+    }
+    Text(
+        text = text,
+        fontFamily = OrbitaraSansFamily,
+        fontSize = 13.sp,
+        color = if (failed) LabelPrimary else LabelSecondary,
+        textAlign = TextAlign.Center,
+        lineHeight = 18.sp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
+    )
 }

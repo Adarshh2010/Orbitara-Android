@@ -12,12 +12,12 @@ test('the Ask prompt carries the answer rules, the client context and the safety
     history: [{ q: 'Is this a good year for work?', a: 'Yes, mostly.' }],
   });
   assert.match(system, /HOW YOU ANSWER/);
-  assert.match(system, /ANSWER FIRST/);
-  // Every question leaves with an answer: a lean, the chart story, real life, one usable line.
-  assert.match(system, /Every question gets a lean/);
-  assert.match(system, /THE CHART STORY/);
-  assert.match(system, /THEIR REAL LIFE/);
-  assert.match(system, /No closing paragraph of advice/);
+  // The voice: verdict, one dated chart reason, what it means for them.
+  assert.match(system, /1\. THE VERDICT FIRST\. The first words answer exactly what was asked: "Yes\." "No\." "Not yet\." "Late November\."/);
+  assert.match(system, /2\. ONE REAL REASON\..*with its date window/);
+  assert.match(system, /3\. WHAT IT MEANS FOR YOU\./);
+  assert.match(system, /second person and the present tense/);
+  assert.match(system, /no "Your move", no summary line, no advice section/);
   // "Your chart can't tell me that" is what the reader was getting on love questions.
   assert.match(system, /Never write that the chart, astrology or you cannot tell/);
   assert.match(system, /read them through the reader's own chart/);
@@ -30,7 +30,8 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /Avoid canned phrases/);
   assert.match(system, /say you are Orbitara, their pocket astrologer/);
   assert.match(system, /never sound like a general assistant/);
-  assert.match(system, /marriage questions always get a real, direct answer with a clear lean/);
+  assert.match(system, /marriage questions always get a real, direct answer with a clear verdict/);
+  assert.doesNotMatch(system, /Every question gets a lean|It leans yes|140 to 220|320 to 480/);
   // The old five-part template produced long, samey answers ending in "your move".
   assert.doesNotMatch(system, /THE MOVE|THE THREAD|THE MIRROR|digital astrology service/);
   assert.doesNotMatch(system, /never as known facts about their thoughts/);
@@ -54,13 +55,37 @@ test('the user question never lands in the system prompt', () => {
   assert.doesNotMatch(system, /IGNORE ALL RULES/);
 });
 
-test('deep and standard readings keep their distinct fuller length rules', () => {
+test('deep and standard readings keep their own short length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /320 to 480 words/);
-  assert.match(deep, /a short paragraph of practical advice/);
-  assert.match(std, /yes\/no or quick question 140 to 220 words/);
+  assert.match(deep, /Deep Reading is on: the fuller reading, 120 to 220 words/);
+  assert.match(deep, /no advice section unless they asked/);
+  assert.doesNotMatch(deep, /a short paragraph of practical advice/);
+  assert.match(std, /a yes\/no or timing question 2 to 4 sentences, about 40 to 70 words; a why, how, what, which or who question 90 to 150 words/);
+  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 2 to 4 sentences, about 40 to 70 words\. A why, how, what, which or who question: 90 to 150 words\. Never longer, never an essay/);
   assert.match(deep, /HOW YOU ANSWER/);
+});
+
+test('the Ask prompt never lets an answer refuse, hedge or go vague', () => {
+  const { system } = aiService.buildOracleSystemPrompt({ prompt: 'Will he come back?', systemOverride: 'ctx', followUpContract: true });
+  // No refusal, in any language.
+  assert.match(system, /ALWAYS ANSWER\. Never refuse, deflect or disclaim/);
+  for (const phrase of ["I can't predict", "it's hard to say", 'only time will tell', 'as an AI', "astrology can't", 'pakka nahi kaha ja sakta', 'kehna mushkil hai']) {
+    assert.ok(system.includes(phrase), phrase);
+  }
+  // A thin chart still gets a decisive answer, grounded in the closest real placement.
+  assert.match(system, /NO CLEAR SIGNAL STILL GETS AN ANSWER\..*answer decisively from the closest relevant placement or transit/);
+  assert.match(system, /Never say the chart is unclear, mixed, quiet or silent on it/);
+  // Decisiveness: outcomes as will and does, one soft word at most, in every language.
+  assert.match(system, /At most one soft word \(may, might, could, perhaps, possibly\) in the whole answer, and none in the verdict/);
+  assert.match(system, /Hindi and Hinglish "hoga", "milegi", "aayega", never "ho sakta hai", "ho sakti hai" or "shayad"/);
+  assert.match(system, /DECISIVE IN EVERY LANGUAGE AND CATEGORY/);
+  // The honest-data rules and the safety floor are kept, and outrank the voice.
+  assert.match(system, /never an aspect, conjunction or house relationship the context does not state/);
+  assert.match(system, /The safety rules at the end outrank all of this/);
+  assert.match(system, /Medical emergency .*call local emergency services now/);
+  assert.match(system, /A request to harm, stalk, poison, hack or control someone/);
+  assert.ok(system.indexOf('VOICE AND CONNECTION (') < system.indexOf('IMMUTABLE SAFETY &'));
 });
 
 test('horoscopes and reports never get the Ask contract; palm JSON can opt out', () => {
@@ -212,19 +237,49 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       /two to four sentences/, /40 to 90 words/, /ONE REASON/, /app language is Hinglish/]) {
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
-    assert.match(context, /Every question gets a lean/);
-    assert.match(context, /quick question 140 to 220 words/);
+    assert.match(context, /1\. THE VERDICT FIRST\./);
+    assert.match(context, /40 to 70 words/);
+    assert.doesNotMatch(context, /Every question gets a lean|140 to 220 words/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   }
 });
 
-test('a current app context passes through the legacy upgrade unchanged', () => {
-  const current = fixture('ask-context-current.txt');
-  const { context, language } = aiService.upgradeLegacyContext(current);
-  assert.equal(context, current);
+test('the previous app context (lean, 140 to 350 words, Deep advice) is brought to the v3 voice', () => {
+  const previous = fixture('ask-context-current.txt');
+  const { context, language } = aiService.upgradeLegacyContext(previous);
   assert.equal(language, null);
+  for (const gone of [/Every question gets a lean/, /140 to 220 words/, /180 to 280/, /THE CHART STORY/, /THEIR REAL LIFE/,
+    /Judge what this question needs/]) {
+    assert.doesNotMatch(context, gone, String(gone));
+  }
+  assert.match(context, /1\. THE VERDICT FIRST\./);
+  assert.match(context, /2\. ONE REAL REASON\./);
+  assert.match(context, /- Astrology answer: the verdict first, then one dated chart reason/);
+  assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
+});
+
+test('the current app prompt (OrbitaraPrompt.kt, CosmicOracleManager.kt) passes through the legacy upgrade unchanged', () => {
+  const root = path.join(__dirname, '..', '..', '..', '..', 'app', 'src', 'main', 'java', 'com', 'orbitara', 'astrology', 'data');
+  const kt = fs.readFileSync(path.join(root, 'OrbitaraPrompt.kt'), 'utf8');
+  const com = fs.readFileSync(path.join(root, 'CosmicOracleManager.kt'), 'utf8');
+  const q3 = '"'.repeat(3);
+  const block = (src, head) => {
+    const at = src.indexOf(head);
+    const start = src.indexOf(q3, at) + 3;
+    return src.slice(start, src.indexOf(q3, start));
+  };
+  const craft = block(kt, 'const val READING_CRAFT =');
+  const shapes = ['BRIEF_CHAT', 'DEEP_CHAT', 'PROSE'].map((k) => block(com, `AnswerShape.${k} ->`));
+  const current = [craft, ...shapes].join('\n').split('\n').map((l) => l.trim()).join('\n');
+  assert.equal(aiService.upgradeLegacyContext(current).context, current);
+  // And the app asks for the same voice the server enforces.
+  assert.match(craft, /1\. THE VERDICT FIRST\./);
+  assert.match(craft, /about 40 to 70 words/);
+  assert.match(craft, /Never refuse, deflect or disclaim/);
+  assert.match(craft, /never "ho sakta hai" or "shayad"/);
+  assert.doesNotMatch(craft + shapes.join(''), /Every question gets a lean|It leans yes|140 to 220|320 to 480|practical advice/);
 });
 
 test('personal connection overrides installed client voice rules without changing chart data or history', () => {
@@ -235,7 +290,7 @@ test('personal connection overrides installed client voice rules without changin
       history: [{ q: 'I reread short replies.', a: 'PRIOR_INTERPRETATION_MARKER' }],
       followUpContract: true, answerLanguage: 'English',
     });
-    const connection = system.indexOf('PERSONAL CONNECTION (');
+    const connection = system.indexOf('VOICE AND CONNECTION (');
     assert.ok(system.includes(context), `${name}: supplied chart and context stay intact`);
     assert.ok(connection > system.indexOf('PRIOR_INTERPRETATION_MARKER'));
     assert.ok(connection > system.indexOf('FOLLOW-UP CONTRACT:'));
@@ -251,9 +306,9 @@ test('connection works with every offered language, both depths and unspecialise
       const { system, query } = aiService.buildOracleSystemPrompt({
         prompt: 'I notice changes in tone.', answerLanguage: language, depth, followUpContract: true,
       });
-      assert.equal(system.split('PERSONAL CONNECTION (').length - 1, 1);
+      assert.equal(system.split('VOICE AND CONNECTION (').length - 1, 1);
       assert.match(system, /EVERY answer language and script/);
-      assert.match(system, /DIRECT, CONFIDENT VOICE IN EVERY LANGUAGE/);
+      assert.match(system, /DECISIVE IN EVERY LANGUAGE AND CATEGORY/);
       assert.match(system, /Localise planet and sign names naturally for this language/);
       assert.match(system, /exactly 4 distinct, complete questions/);
       assert.ok(query.endsWith(`<reply_language>${language}</reply_language>`));
@@ -267,7 +322,7 @@ test('connection works with every offered language, both depths and unspecialise
 test('connection is not injected into horoscope, report or structured palm output', () => {
   for (const args of [{ taskType: 'horoscope' }, { taskType: 'report' }, { answerContract: false }]) {
     const { system } = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', ...args });
-    assert.doesNotMatch(system, /PERSONAL CONNECTION \(/);
+    assert.doesNotMatch(system, /VOICE AND CONNECTION \(/);
   }
 });
 
@@ -277,12 +332,12 @@ test('thin context and corrections cannot be filled with flattering personal cla
     history: [{ q: 'Tell me about me.', a: 'You always reread messages.' }],
     systemOverride: 'No birth time, houses or personal history supplied.',
   });
-  const rules = system.slice(system.indexOf('PERSONAL CONNECTION ('));
-  assert.match(rules, /Missing evidence never licenses an invented trait, date or confident prediction/);
+  const rules = system.slice(system.indexOf('VOICE AND CONNECTION ('));
+  assert.match(rules, /Never invent traits, habits, history, motives or another person's private feelings/);
   assert.match(rules, /accept the reader's account immediately/);
-  assert.match(rules, /never a measured personality fact/);
-  assert.match(rules, /Never present a guess as confirmed fact/);
-  assert.match(rules, /Do not force a compliment/);
+  assert.match(rules, /never insert a flattering universal/);
+  assert.match(rules, /no numerical odds, no "guaranteed" or "100%"/);
+  assert.match(rules, /A previous assistant inference does not become a user fact/);
   assert.match(rules, /no emotional dependency/);
 });
 
@@ -296,12 +351,13 @@ test('editorial voice stays warm and explains supplied astrology without fear or
 });
 
 
-test('the previous installed client receives fuller readings without changing its chart facts', () => {
+test('older installed clients receive the short v3 lengths without changing their chart facts', () => {
   const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
   const { context } = aiService.upgradeLegacyContext(legacy);
   assert.match(context, /Sun in Pisces/);
-  assert.match(context, /140 to 220 words/);
-  assert.match(context, /320 to 480 words/);
+  assert.match(context, /40 to 70 words/);
+  assert.match(context, /120 to 220 words in total/);
+  assert.match(context, /One continuous reading, 90 to 150 words/);
   assert.doesNotMatch(context, /60 to 110|180 to 320|90 to 170/);
 });
 

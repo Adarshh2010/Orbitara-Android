@@ -679,7 +679,7 @@ object CosmicOracleManager {
                 Relationship: the reader has not added their person in the app.
                 LOVE & RELATIONSHIP RULE:
                 - For marriage timing, when they will meet someone, or what kind of partner suits them, answer straight from the user's own chart below.
-                - For a question about a specific person (does he love me, will my ex come back, is he the one, will my parents agree), read that person and the bond through the user's own chart: the 7th house, its lord and any planet in it for a partner, Venus and the 5th house for romance, the Moon for feelings, the 4th and 9th for parents, and the running dasha, antardasha and Jupiter or Saturn transits over those houses. Give a clear lean about the person and the bond, with the reason and how it shows up. Never guess that person's own placements, and never say you cannot read them.
+                - For a question about a specific person (does he love me, will my ex come back, is he the one, will my parents agree), read that person and the bond through the user's own chart: the 7th house, its lord and any planet in it for a partner, Venus and the 5th house for romance, the Moon for feelings, the 4th and 9th for parents, and the running dasha, antardasha and Jupiter or Saturn transits over those houses. Give a clear verdict about the person and the bond, with the reason and how it shows up. Never guess that person's own placements, and never say you cannot read them.
                 - At most one short closing line, and not when an earlier answer here already said it: adding their name and date of birth under "Your person" lets you read the two charts together.
                 """.trimIndent()
             }
@@ -739,28 +739,28 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: length fitted to the question. A yes/no or quick question 140 to 220 words; a why, which, when or love question 180 to 280; only a question asking for several things up to about 350. Message one: the answer and the chart story behind it. Use two or three short messages to explain the chart connection, a relevant everyday example and any supported timing. Each part adds a new detail. No generic closing advice.
+            - Astrology answer: the verdict first, then one dated chart reason, then what it means for them. A yes/no or timing question: one message of 2 to 4 sentences (40 to 70 words). A why, how, what or which question: 90 to 150 words in one or two messages. No closing advice.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.DEEP_CHAT -> """
 
             # ANSWER SHAPE (Deep Reading)
-            The reader turned on Deep Reading: give the richest reading in the app.
+            The reader turned on Deep Reading: the fuller reading, still never an essay.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: three messages, 320 to 480 words in total, fitted to the question.
-              Message one: the answer and the strongest chart facts behind it.
-              Message two: how it plays out in their real life, and every timing window that applies.
-              Message three: a short paragraph of practical advice for their situation: what to do, say or watch for.
+            - Astrology reading: two or three messages, 120 to 220 words in total.
+              First: the verdict and the two or three chart facts behind it, each with its date window.
+              Then: every timing window that applies, and what it means for them day to day.
+              No advice section unless they asked what to do.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 180 to 280 words, no message markers.
-            The answer first, then the chart story, how it plays out in their life, and the timing.
+            One continuous reading, 90 to 150 words, no message markers.
+            The verdict first, then one dated chart reason, then what it means for them.
             """.trimIndent()
         }
 
@@ -873,7 +873,7 @@ object CosmicOracleManager {
             }
             appendLine("Relationship guidance:")
             appendLine("- For love questions about ${person.name}, use their name and only the placements and contacts above, together with the reader's 7th house, Venus, Moon and running dasha. Never invent another placement for them.")
-            append("- Give a clear lean about ${person.name} and the two of them, warm and honest. No percentages or scores.")
+            append("- Give a clear verdict about ${person.name} and the two of them, warm and honest. No percentages or scores.")
         }
     }
 

@@ -82,7 +82,7 @@ class ObservatoryExperienceTest {
             compose.setContent { Theme(false) { AskScreen(profile, {}) } }
             org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
             compose.onNodeWithText("Every question").performScrollTo().performClick()
-            val first = FeaturedQuestions.forTopic(AskQuestionBank.Topic.GROWTH, "Hindi", java.time.LocalDate.now().dayOfYear).first()
+            val first = FeaturedQuestions.forTopic(AskQuestionBank.Topic.SELF, "Hindi", java.time.LocalDate.now().dayOfYear).first()
             compose.onAllNodesWithText(first).onLast().assertIsDisplayed()
             capture("question_library_hindi")
         } finally { UserManager.setSelectedLanguage(context, "English") }

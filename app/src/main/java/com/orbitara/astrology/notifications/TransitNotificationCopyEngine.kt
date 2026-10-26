@@ -302,7 +302,7 @@ Say what it changes in real life (a job, money, a message, a relationship, a dec
                     )
                 }
 
-                val best = events.firstOrNull() ?: return morningFallback(user)
+                val best = events.firstOrNull() ?: return personalMorning(user) ?: morningFallback(user)
                 val copy = if (best.priority >= 8) aiCopy(best, user) else null
                 copy ?: offlineCopy(best, user)
             }
@@ -380,6 +380,23 @@ Say what it changes in real life (a job, money, a message, a relationship, a dec
         Pair("Slow down before you reply", "Impulses run louder than judgement today. Read this before you act."),
         Pair("A good day to push", "Today favours one move at work or in love. See which.")
     )
+
+    /**
+     * The reader's own transit of the day, from the on-device library: the headline is the whole
+     * notification's point, so it is the title; the body says which contact it is and one thing
+     * to do. Null when the chart cannot be cast or nothing is in orb.
+     */
+    private suspend fun personalMorning(user: UserProfile): NotificationCopy? = runCatching {
+        val chart = withTimeoutOrNull(4_000) { com.orbitara.astrology.data.reports.WesternCharts.castProfile(user) }
+            ?: return@runCatching null
+        val pick = com.orbitara.astrology.data.TodayTransit.pick(chart) ?: return@runCatching null
+        val point = if (pick.point == "Rising") "rising sign" else pick.point
+        NotificationCopy(
+            title = pick.line.headline,
+            body = "${pick.moving} ${pick.aspect} your $point today. Do: ${pick.line.doList.first().lowercase()}. Skip: ${pick.line.dontList.first().lowercase()}.",
+            autoAskQuestion = "${pick.moving} is ${pick.aspect} my $point today. What does that mean for me?",
+        )
+    }.getOrNull()
 
     private fun morningFallback(user: UserProfile): NotificationCopy {
         val name = addressFor(user)

@@ -72,7 +72,7 @@ class LoopCopyTest {
 
     @Test fun `every everyday bank question makes an acceptable lock screen line`() {
         val bank = com.orbitara.astrology.data.AskQuestionBank
-        val topics = bank.topics.filter { it != com.orbitara.astrology.data.AskQuestionBank.Topic.HEALTH && it != com.orbitara.astrology.data.AskQuestionBank.Topic.INTIMACY }
+        val topics = bank.topics.filter { !it.isPro }
         topics.flatMap { bank.questions(it, personName = null) }.forEach { q ->
             val lines = LoopCopy.lines(LoopBeat.ASK_THREAD, facts().copy(curiosity = q))
             assertTrue(q, lines.isNotEmpty())

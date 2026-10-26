@@ -153,13 +153,15 @@ const REPORT_MODEL = 'openai/gpt-6.1-sol';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
-  // Fuller readings include structured evidence and follow-ups. Leave room for scripts
-  // such as Devanagari and Arabic, which can use more tokens than English. These are
-  // ceilings, not minimum spend; the router still measures actual usage per call.
-  free: 1800,
-  standard: 1800,
-  // Deep Reading may think first; thinking and the answer share this ceiling.
-  deep: 3600,
+  // Ask (Oct 2026 voice): short verdict-first answers, so the ceilings came down from
+  // 1800 / 3600. These are the per-class ceilings, sized for the worst script (Devanagari)
+  // with the metadata line; a normal call is capped tighter by askMaxOutputTokens below.
+  // The cross-provider backup and the failover get the ceiling itself, so a model that
+  // thinks before it writes is never starved into an empty answer.
+  free: 1100,
+  standard: 1100,
+  // Deep Reading: a longer reading (120 to 220 words), still never an essay.
+  deep: 1500,
   horoscope: 1400,
   // The in-app written reading: six chapters at roughly 340 words each.
   //
@@ -177,13 +179,13 @@ const MAX_OUTPUT_TOKENS = {
 };
 
 /**
- * Daily ceilings. Pro is sold as "Up to 15 personal questions a day" — this
+ * Daily ceilings. Pro is sold as "Up to 10 personal questions a day" — this
  * number IS the product promise, shown on the paywall and Profile. Never call Pro
  * "unlimited". The app's SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS must match.
  */
-const PRO_DAILY_QUESTION_CAP = 15;
+const PRO_DAILY_QUESTION_CAP = 10;
 // Reference ceiling only (not enforced; free questions are bounded by credits). Kept below Pro.
-const FREE_DAILY_QUESTION_CAP = 10;
+const FREE_DAILY_QUESTION_CAP = 5;
 const FREE_DAILY_EPHEMERIS_CAP = 120;
 const PRO_DAILY_EPHEMERIS_CAP = 400;
 
@@ -263,6 +265,69 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
 }
 
 /**
+ * Ask output budget per call: the visible answer plus the metadata line, scaled for script.
+ *
+ * Visible answer, in English tokens (about 1.33 tokens a word, plus message markers):
+ *   - standard / free: 150 words at most (yes/no and timing 40 to 70) -> 200 tokens, 240 cap.
+ *   - deep: 220 words at most -> 295 tokens, 400 cap.
+ * Metadata ([[ORBITARA_META]] + JSON): four follow-ups of up to 90 characters, two to four
+ * basis items (title under 24, detail under 110 characters), label and limitation -> about
+ * 260 tokens, 320 cap. It shares the answer's budget, which is why the cap is not 220.
+ * Script factor: other Latin-script languages (and Hinglish) take about 1.3x the tokens of
+ * English; Devanagari and other non-Latin scripts about 1.9x on current tokenizers.
+ */
+const ASK_ANSWER_TOKENS = { free: 240, standard: 240, deep: 400 };
+const ASK_META_TOKENS = 320;
+const ASK_SCRIPT_FACTOR = { english: 1, latin: 1.3, nonLatin: 1.9 };
+
+/** Output cap for one Ask call: (answer + metadata) x script factor, never above the class ceiling. */
+function askMaxOutputTokens(responseClass = 'standard', script = 'english') {
+  const answer = ASK_ANSWER_TOKENS[responseClass] || ASK_ANSWER_TOKENS.standard;
+  const factor = ASK_SCRIPT_FACTOR[script] || ASK_SCRIPT_FACTOR.nonLatin;
+  const ceiling = MAX_OUTPUT_TOKENS[responseClass] || MAX_OUTPUT_TOKENS.standard;
+  return Math.min(ceiling, Math.ceil((answer + ASK_META_TOKENS) * factor));
+}
+
+/**
+ * Worst-case input of one Ask call, in tokens: the app's context clipped at 24,000 characters
+ * (~6,000 tokens), the server's rules (~18,600 characters, ~4,700 tokens), four turns of history
+ * (~800) and a question of up to 6,000 characters (~1,500, more in Devanagari). Rounded up.
+ */
+const ASK_WORST_INPUT_TOKENS = 14_000;
+
+/**
+ * COST AND MARGIN PER QUESTION (Oct 2026, at the MODEL_COSTS rates above, which already carry a
+ * 10% reserve). Worst script (Devanagari), Deep Reading caps, 14,000 input tokens:
+ *
+ *   one STANDARD_MODEL answer (GPT-6 Luna, $0.11 / $0.55 per M):
+ *       14,000 x 0.11e-6 + 1,368 x 0.55e-6                       = $0.0023
+ *   the pathological question, every attempt billed in full: Luna, the cross-provider backup
+ *   (Gemini 3.5 Flash Lite, $0.33 / $2.75, at the 1,500 ceiling), the one guard retry on that
+ *   backup, and the Gemini 2.5 Flash failover (same rates)        = $0.0023 + 3 x $0.0087 = $0.029
+ *
+ * Price per question: the cheapest question we sell is the 40-pack, $16.99 / 40 = $0.425, or
+ * $0.361 after the 15% store fee. Worst case $0.029 -> 92% margin; a normal answer (one Luna
+ * call, English, ~9,000 input tokens, 560 output cap, ~$0.0013) -> 99.6%.
+ * Pro, priced the hardest way (annual plan, every one of the 10 daily questions used every day:
+ * $79.99 x 0.85 / 12 / 300 = $0.0189 a question): one answer at the worst caps $0.0023 -> 82%;
+ * plan-level margins are proven separately by worstCaseMargin(). Tests assert both >= 80%.
+ * (Before this change a Luna answer could bill 1,800 / 3,600 output tokens; the caps above
+ * cut worst-case output cost per answer by 41 to 80%, depending on script and depth.)
+ */
+function askCallCostUsd(modelId, responseClass, script, { atCeiling = false, inputTokens = ASK_WORST_INPUT_TOKENS } = {}) {
+  const out = atCeiling ? (MAX_OUTPUT_TOKENS[responseClass] || MAX_OUTPUT_TOKENS.standard) : askMaxOutputTokens(responseClass, script);
+  return estimateCallCost(modelId, inputTokens, out);
+}
+
+/** Every attempt one Ask question can bill, all in full: primary, backup, one retry, failover. */
+function askQuestionWorstCaseCostUsd(responseClass = 'deep', script = 'nonLatin') {
+  return askCallCostUsd(STANDARD_MODEL, responseClass, script)
+    + askCallCostUsd(CROSS_PROVIDER_MODEL, responseClass, script, { atCeiling: true })
+    + askCallCostUsd(CROSS_PROVIDER_MODEL, responseClass, script, { atCeiling: true })
+    + askCallCostUsd(FAILOVER_MODEL, responseClass, script, { atCeiling: true });
+}
+
+/**
  * Question packs — the non-subscriber path.
  *
  * For people who want more questions but will not take a subscription. Priced per
@@ -300,6 +365,56 @@ function questionPackCatalog() {
       popular: Boolean(pack.popular),
     };
   });
+}
+
+/** The lowest price we charge for one question: the largest pack, per question. */
+function cheapestPricePerQuestionUsd() {
+  return Math.min(...QUESTION_PACKS.map((p) => p.priceUsd / p.questions));
+}
+
+/** Margin on the cheapest question we sell, when every Ask attempt bills in full (see above). */
+function askWorstCaseMarginPerQuestion() {
+  const net = netRevenue(cheapestPricePerQuestionUsd());
+  return (net - askQuestionWorstCaseCostUsd('deep', 'nonLatin')) / net;
+}
+
+/** Margin on one Pro answer at the worst caps, priced as annual Pro at the full fair-use cap. */
+function askProAnswerMargin() {
+  const perQuestion = netRevenue(monthlyGross('annual')) / (PRO_DAILY_QUESTION_CAP * DAYS_PER_MONTH);
+  return (perQuestion - askCallCostUsd(STANDARD_MODEL, 'deep', 'nonLatin')) / perQuestion;
+}
+
+/** Floor a single Ask answer is priced to clear. */
+const ASK_MIN_MARGIN = 0.8;
+/**
+ * Floor for the voice retry. Quality comes before margin here: when the first answer hedges,
+ * refuses or runs long, the reader gets a properly rewritten answer rather than a trimmed one,
+ * as long as the question still keeps 70% of its value. With Pro at 10 a day this covers every
+ * question, including a worst-case Hindi Deep Reading (about 76%).
+ */
+const ASK_RETRY_MIN_MARGIN = 0.7;
+
+/**
+ * Net revenue one question is worth, priced the hardest way: Pro as annual Pro with all 10 daily
+ * questions used every day ($0.0189); everyone else at the cheapest pack price ($0.361).
+ */
+function askValuePerQuestionUsd(isPremium) {
+  return isPremium
+    ? netRevenue(monthlyGross('annual')) / (PRO_DAILY_QUESTION_CAP * DAYS_PER_MONTH)
+    : netRevenue(cheapestPricePerQuestionUsd());
+}
+
+/**
+ * Whether the answer guard may spend a second model call on this question. The retry costs the
+ * first call's measured input again plus a full output cap; it runs only if the first call and
+ * the retry together leave at least ASK_RETRY_MIN_MARGIN of the question's value. A pack
+ * question always can; so can every Pro question at the current caps (worst case two $0.0023
+ * calls against a $0.0189 question). The deterministic clean-and-trim stays as the fallback if
+ * model prices ever rise past that.
+ */
+function askRetryAffordable({ isPremium, firstCostUsd, retryCostUsd }) {
+  if (!(firstCostUsd >= 0) || !(retryCostUsd >= 0)) return false;
+  return firstCostUsd + retryCostUsd <= (1 - ASK_RETRY_MIN_MARGIN) * askValuePerQuestionUsd(isPremium);
 }
 
 /**
@@ -481,6 +596,20 @@ module.exports = {
   NOTIFICATION_MODEL,
   PALM_MODEL,
   MAX_OUTPUT_TOKENS,
+  ASK_ANSWER_TOKENS,
+  ASK_META_TOKENS,
+  ASK_SCRIPT_FACTOR,
+  ASK_WORST_INPUT_TOKENS,
+  askMaxOutputTokens,
+  askCallCostUsd,
+  askQuestionWorstCaseCostUsd,
+  cheapestPricePerQuestionUsd,
+  askWorstCaseMarginPerQuestion,
+  askProAnswerMargin,
+  ASK_MIN_MARGIN,
+  ASK_RETRY_MIN_MARGIN,
+  askValuePerQuestionUsd,
+  askRetryAffordable,
   PRO_DAILY_QUESTION_CAP,
   FREE_DAILY_QUESTION_CAP,
   FREE_DAILY_EPHEMERIS_CAP,

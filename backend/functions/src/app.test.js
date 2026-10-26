@@ -246,7 +246,7 @@ test('switching between valid offsets never moves the free-question day backward
   }
 });
 
-test('Pro gets 15 a day; past that, purchased questions carry on, and time zones cannot reopen a day', async (t) => {
+test('Pro gets 10 a day; past that, purchased questions carry on, and time zones cannot reopen a day', async (t) => {
   // At today's cap with no purchased questions: refused, whatever the offset.
   const api = await boot({
     ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 0, credits: 0 }),
@@ -264,7 +264,7 @@ test('Pro gets 15 a day; past that, purchased questions carry on, and time zones
   assert.equal(api.aiCalls.length, 0);
 });
 
-test('a Pro reader past today\'s 15 can keep asking with a question pack', async (t) => {
+test('a Pro reader past today\'s 10 can keep asking with a question pack', async (t) => {
   const api = await boot({
     ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 3, credits: 3 }),
     [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
@@ -304,7 +304,7 @@ test('one number of questions: Pro sees today\'s remaining plus the wallet; free
   assert.equal(asked.body.account.questionsAvailable, pricing.PRO_DAILY_QUESTION_CAP - 4 + 5);
 });
 
-test('Pro\'s 15 come back at the reader\'s midnight, not 20 hours after the first question', async (t) => {
+test('Pro\'s 10 come back at the reader\'s midnight, not 20 hours after the first question', async (t) => {
   const yesterday = utcDateId(new Date(Date.now() - 24 * 3600 * 1000));
   const api = await boot({
     ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 0, credits: 0 }),
@@ -338,7 +338,7 @@ test('a free reader\'s questionsAvailable is the wallet', async (t) => {
   assert.equal(res.body.dailyQuestionsRemaining, 0);
 });
 
-test('a Pro reader past today\'s 15 must send a real request id before a pack question is spent', async (t) => {
+test('a Pro reader past today\'s 10 must send a real request id before a pack question is spent', async (t) => {
   const api = await boot({
     ...account(UID, { isPremium: true, premiumPlan: 'monthly', questions: 3, credits: 3 }),
     [`users/${UID}/daily_limits/${utcDateId()}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },

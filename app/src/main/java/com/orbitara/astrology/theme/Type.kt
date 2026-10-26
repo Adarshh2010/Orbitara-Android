@@ -135,8 +135,17 @@ val CinzelFamily = FontFamily(
     Font(R.font.cinzel_regular, weight = FontWeight.Bold)
 )
 
-// ── Monospace — technical astrology data (degrees, coordinates) ──
-val OrbitaraMonoFamily = FontFamily.Monospace
+// ── IBM Plex Mono — the mathematics: degrees, orbs, dates, coordinates, and nothing else ──
+//
+// Mono is reserved for data, so on any screen it reads as "this part was calculated". The
+// system monospace it replaces differed by phone and looked like a terminal; Plex Mono is drawn
+// to sit beside a serif. SIL Open Font License 1.1 (IBM Corp.), subset to Latin plus °, ·, ′, →.
+val OrbitaraMonoFamily = FontFamily(
+    Font(R.font.ibmplexmono_regular, weight = FontWeight.Normal),
+    Font(R.font.ibmplexmono_medium, weight = FontWeight.Medium),
+    Font(R.font.ibmplexmono_medium, weight = FontWeight.SemiBold),
+    Font(R.font.ibmplexmono_medium, weight = FontWeight.Bold),
+)
 
 /**
  * The scale itself. Wrapped by [CosmicTypography], which applies the metric polish.

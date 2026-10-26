@@ -587,7 +587,7 @@ private fun CelestialLocationRadarCard(
             // ── Layer 2: Subtle Cardinal Meridian Ticks ──
             val labelStyle = TextStyle(
                 fontSize = 8.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
                 color = Color(0xFF6B728E).copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium
             )
@@ -651,7 +651,7 @@ private fun CelestialLocationRadarCard(
         ) {
             Text(
                 text = quadrantTag,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
                 fontSize = 9.sp,
                 color = AccentGold,
                 letterSpacing = 0.8.sp,
@@ -677,7 +677,7 @@ private fun CelestialLocationRadarCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = formattedCoord,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
                 fontSize = 12.sp,
                 color = Color(0xFF9E9EA8),
                 letterSpacing = 0.8.sp,

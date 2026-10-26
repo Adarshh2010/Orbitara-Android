@@ -254,7 +254,7 @@ test('paywall: placements, experiment lifecycle, app-config variant, results fro
 
     assert.equal((await owner.put('/paywall/placements/pro', { benefits: Array(7).fill('x'), ...REASON })).status, 400);
     assert.equal((await owner.put('/paywall/placements/pro', { priceDisplay: 'yearly', ...REASON })).status, 400);
-    const put = await owner.put('/paywall/placements/pro', { headline: 'See your whole year', benefits: ['Up to 15 personal questions a day'], priceDisplay: 'per_week', ...REASON });
+    const put = await owner.put('/paywall/placements/pro', { headline: 'See your whole year', benefits: ['Up to 10 personal questions a day'], priceDisplay: 'per_week', ...REASON });
     assert.equal(put.status, 200);
     assert.equal(put.body.headline, 'See your whole year');
 

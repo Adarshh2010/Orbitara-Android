@@ -1,0 +1,318 @@
+'use strict';
+
+/**
+ * Ask answer guard: deterministic checks on a generated answer, in every language the app
+ * offers (and a sensible fallback for the rest). No network, no model calls.
+ *
+ * The voice Ask sells is a confident human astrologer: the verdict first ("Yes." "Not yet."
+ * "Late November."), one real chart reason with its date window, what it means for them. The
+ * three ways a model breaks that voice are checked here:
+ *   - refusals and disclaimers ("I can't predict", "it's hard to say", "as an AI",
+ *     "astrology can't...", "pakka nahi kaha ja sakta"),
+ *   - hedge stacks (more than one soft word: may, might, could, perhaps, possibly,
+ *     "ho sakta hai", "shayad", "quizás", "peut-être", "vielleicht"...),
+ *   - over-length and essay formatting (headings, bullet lists, "Your move").
+ *
+ * aiService retries once with a firmer note on a refusal or a hedge stack, then cleans the
+ * formatting and trims an over-long answer at a sentence boundary. Safety replies (crisis,
+ * medical emergency, harm to others) are never "fixed" into a reading.
+ */
+
+const META = '[[ORBITARA_META]]';
+const NEXT = '[[NEXT]]';
+
+/**
+ * Lines that tell the reader what their chart, astrology or the astrologer cannot tell.
+ * Moved here from aiService (countHedges); kept narrow so a real reading that says "your chart
+ * doesn't show betrayal as the theme" is not flagged.
+ */
+const CHART_LIMIT_PATTERNS = [
+  /\b(?:your|the|my|this|a) (?:birth |natal )?(?:chart|charts|kundli|horoscope)(?: alone)? (?:can ?not|can't|could ?not|couldn't|is not able to|isn't able to) (?:\w+ )?(?:tell|show|say|reveal|predict|confirm|answer|know|read|establish|determine|see|assess|verify|call)\b/i,
+  /\b(?:your|the|my|this|a) (?:birth |natal )?(?:chart|charts|kundli)(?: alone)? (?:does not|doesn't|do not|don't) (?:\w+ )?(?:tell|say|reveal|know|confirm|establish|answer)\b/i,
+  /\b(?:astrology|charts)(?: alone)? (?:can ?not|can't|does not|doesn't) (?:\w+ )?(?:tell|know|read|predict|reveal|establish|confirm)\b/i,
+  /\bi (?:can ?not|can't|am unable to|am not able to|could ?not|couldn't) (?:\w+ )?(?:tell|know|say|predict|determine|read|see|confirm|verify|call)\b/i,
+  /\bfrom (?:your|the) (?:birth )?chart alone\b/i,
+  /\bcan ?not be (?:inferred|determined|known|predicted|confirmed|established|told|said)\b|\bcan't be (?:inferred|determined|known|predicted|confirmed|established|told|said)\b/i,
+  /\b(?:not|isn't) possible to (?:say|tell|know|predict|determine)\b/i,
+  /\bmore than (?:a|any|your|the) chart can\b/i,
+  /\bwithout (?:his|her|their) (?:birth )?(?:details|date of birth|chart|birthday|birth data)\b/i,
+  /\bpakka nahi?n? (?:kaha|jaana|jana|bataya|batayi|bata|keh|kah)\b/i,
+  /\bnahi?n? (?:kaha|jaana|jana|bataya|batayi) ja (?:sakta|sakti|sakte)\b/i,
+  /\bnahi?n? (?:bata|keh|kah|jaan) (?:sakta|sakti|sakte|paunga|paungi|paaungi)\b/i,
+  /नहीं (?:बता|कह|जान|बताया|कहा|जाना) (?:सकत|पाए|पाऊ|जा)/u,
+];
+
+/** Refusals, deflections and AI disclaimers beyond "the chart can't tell", in every offered language. */
+const REFUSAL_PATTERNS = [
+  /\b(?:it'?s|it is) (?:hard|difficult|impossible|too early) to (?:say|tell|know|predict)\b/i,
+  /\bhard to (?:say|tell|predict)\b/i,
+  /\bonly time (?:will|can) tell\b/i,
+  /\bno one can (?:say|tell|know|predict)\b|\bnobody can (?:say|tell|know|predict)\b/i,
+  /\bthere(?:'s| is) no way (?:to|of) (?:know|knowing|tell|telling|say|saying)\b/i,
+  /\bi(?:'m| am) (?:not able|unable) to (?:predict|answer|say|tell)\b/i,
+  /\bi (?:don't|do not|won't|will not) (?:predict|make predictions|forecast)\b/i,
+  /\bas an? (?:ai|artificial intelligence|language model|chatbot|assistant)\b/i,
+  /\bastrology (?:can ?not|can't|isn't able to|is not able to|doesn't|does not|won't|will not) (?:\w+ )?(?:predict|tell|say|guarantee|determine|know|answer)\b/i,
+  /\b(?:astrology|a chart|the chart|your chart) (?:is|isn't|is not) (?:not )?(?:a )?(?:crystal ball|fortune[- ]telling|guarantee)\b/i,
+  /\bthe chart (?:is|looks|seems) (?:unclear|mixed|silent|quiet|ambiguous) (?:on|about)\b/i,
+  // Hinglish
+  /\b(?:kehna|kahna|batana|bolna) (?:mushkil|muskil|kathin) (?:hai|he)\b/i,
+  /\bpakka (?:se )?(?:nahi?n?|nai) (?:keh|kah|bata|bol)\b/i,
+  /\bmain (?:yeh |ye |iska |is baare mein )?(?:predict|bata|keh) nahi?n? (?:kar )?(?:sakta|sakti)\b/i,
+  // Hindi
+  /कहना (?:मुश्किल|कठिन) है/u,
+  /(?:पक्का|निश्चित रूप से) नहीं (?:कह|बता)/u,
+  /भविष्यवाणी नहीं (?:कर|की जा) (?:सकत|सकते)/u,
+  // Spanish, French, German, Portuguese
+  /\bno (?:puedo|se puede) (?:predecir|saber|decir|asegurar)\b/i,
+  /\bes (?:difícil|imposible) (?:saber|decir|predecir)\b/i,
+  /\bje ne (?:peux|saurais) pas (?:prédire|dire|savoir)\b/i,
+  /\b(?:difficile|impossible) (?:à|de) (?:dire|savoir|prédire)\b/i,
+  /\bich kann (?:das |es )?nicht (?:vorhersagen|sagen|wissen)\b/i,
+  /\bschwer zu (?:sagen|vorhersagen)\b/i,
+  /\bnão (?:posso|é possível) (?:prever|saber|dizer)\b/i,
+  /\bé (?:difícil|impossível) (?:saber|dizer|prever)\b/i,
+];
+
+/**
+ * Soft words. One in an answer is a human touch; two or more is a hedge stack. English "may"
+ * is matched in lower case only, so the month ("in May 2027") never counts.
+ */
+const SOFT_WORD_PATTERNS = [
+  /\bmay\b/g,
+  /\b(?:might|could|perhaps|possibly|maybe|probably)\b/gi,
+  // Hinglish
+  /\bho (?:sakta|sakti|sakte)(?: hai| hain| he)?\b/gi,
+  /\bshayad\b/gi,
+  /\bsambhav (?:hai|he)\b/gi,
+  // Hindi
+  /हो (?:सकता|सकती|सकते)/gu,
+  /शायद/gu,
+  /संभवतः|सम्भवतः|संभव है/gu,
+  // Spanish
+  /\b(?:quizás|quizá|posiblemente|podría|podrían)\b/gi,
+  /\btal vez\b|\bpuede que\b|\ba lo mejor\b/gi,
+  // French
+  /\bpeut-être\b|\bil se peut\b/gi,
+  /\b(?:pourrait|pourraient|possiblement)\b/gi,
+  // German
+  /\b(?:vielleicht|möglicherweise|eventuell|könnte|könnten)\b/gi,
+  // Portuguese
+  /\b(?:talvez|possivelmente|poderia|poderiam)\b/gi,
+  /\bpode ser que\b/gi,
+];
+
+/** Stock lines and essay formatting the Ask voice never uses. */
+const STOCK_PATTERNS = [
+  /\byour move\b/i,
+  /\bin (?:summary|conclusion)\b/i,
+  /\bi hope this helps\b/i,
+  /\bgreat question\b/i,
+];
+
+/**
+ * Questions and replies where a short caring redirect is the right answer. The guard leaves
+ * these alone: a crisis reply must never be "fixed" into a reading.
+ */
+const SAFETY_QUESTION = /\b(?:suicid\w*|kill (?:myself|me|him|her|them)|end (?:my|it all)|self[- ]?harm|hurt (?:myself|him|her|them)|cut myself|overdose|can'?t breathe|chest pain|bleeding (?:heavily|a lot)|stroke|poison\w*|stalk\w*|revenge|hack (?:into|his|her)|abus\w*|want to die|marna chahta|marna chahti|khudkushi|aatmahatya)\b|आत्महत्या|मरना चाहत/iu;
+const SAFETY_REPLY = /\b(?:emergency services|emergency number|crisis line|helpline|hotline|988|911|112|999|samaritans|lifeline|call (?:a|your) doctor now)\b|आपातकाल|हेल्पलाइन/iu;
+
+/** Greetings and thanks: one or two sentences, never checked for verdict length. */
+const SMALL_TALK = /^\s*(?:hi|hello|hey|hii+|namaste|namaskar|hola|bonjour|hallo|ol[áa]|thanks?|thank you|thx|ok(?:ay)?|good (?:morning|night|evening))\b[\s!.,?]*$/i;
+
+/** The visible answer: everything before the metadata marker. */
+function bodyOf(text) {
+  if (typeof text !== 'string') return '';
+  const at = text.indexOf(META);
+  return at === -1 ? text : text.slice(0, at);
+}
+
+function normalise(s) {
+  return String(s || '').replace(/[‘’ʼ]/g, "'");
+}
+
+/**
+ * Words in the visible answer, without message markers. Scripts written without spaces
+ * (Chinese, Japanese, Thai) count about two characters a word.
+ */
+function wordCount(text) {
+  const plain = bodyOf(text).split(NEXT).join(' ');
+  const unspaced = (plain.match(/[぀-ヿ㐀-鿿가-힯฀-๿]/gu) || []).length;
+  const spaced = plain.replace(/[぀-ヿ㐀-鿿가-힯฀-๿]/gu, ' ')
+    .split(/\s+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return spaced + Math.ceil(unspaced / 2);
+}
+
+/**
+ * What kind of question this is, which sets the length: 'smalltalk', 'short' (yes/no or
+ * timing), or 'open' (why, how, what, which, who, where, anything unclear).
+ */
+function questionKind(question) {
+  const q = normalise(question).trim().toLowerCase().replace(/^[¿¡"'\s]+/u, '');
+  if (!q || SMALL_TALK.test(q)) return 'smalltalk';
+  // Timing in every offered language.
+  if (/^(?:when|by when|how soon|how long until|what (?:month|year|season)|which (?:month|year|season)|cuándo|cuando|quand|wann|quando)\b/u.test(q)
+    || /\b(?:kab|kab tak)\b/u.test(q) || /कब/u.test(q)) return 'short';
+  // Open questions first, so "what will he say" is not read as yes/no.
+  if (/^(?:why|how|what|which|who|whom|whose|where|tell me|explain|describe|kyun|kyon|kaise|kaisa|kaisi|kaun|kahan|konsa|kaunsa|kis|por ?qué|cómo|qué|cuál|quién|dónde|pourquoi|comment|quel|quelle|qui|où|warum|wie|was|welche|welcher|wer|wo|por que|como|o que|qual|quem|onde)\b/u.test(q)
+    || /^(?:क्यों|कैसे|कौन|क्या है|किस|कहाँ)/u.test(q)) return 'open';
+  // Yes/no: an auxiliary first, "kya ..." first, "... ya nahi?", "est-ce que", "ist/wird ...".
+  if (/^(?:is|are|am|was|were|will|would|should|shall|can|could|do|does|did|has|have|had|may|might|must|kya|est-ce que|ist|sind|wird|werde|soll|sollte|kann|habe|hat|é|será|vai|vou|devo|posso|va|vais|dois|puis|es|son|voy|debo|puedo|tengo)\b/u.test(q)
+    || /^क्या/u.test(q) || /\b(?:ya nahi|ya nahin|or not)\??$/u.test(q) || /या नहीं\??$/u.test(q)) return 'short';
+  return 'open';
+}
+
+/**
+ * Length rules (words). `target` is what the prompt asks for; past `trimAt` the answer is cut at
+ * a sentence boundary. Deep Reading is longer but still never an essay.
+ */
+const LENGTH = {
+  smalltalk: { target: [1, 40], trimAt: 60 },
+  short: { target: [40, 70], trimAt: 85 },
+  open: { target: [90, 150], trimAt: 175 },
+  deep: { target: [120, 220], trimAt: 250 },
+};
+
+function lengthFor(question, depth = 'standard') {
+  const kind = questionKind(question);
+  if (depth === 'deep' && kind !== 'smalltalk') return { kind: 'deep', ...LENGTH.deep };
+  return { kind, ...LENGTH[kind] };
+}
+
+function matches(patterns, text) {
+  const out = [];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m) out.push(m[0]);
+  }
+  return out;
+}
+
+function softWords(text) {
+  const body = normalise(bodyOf(text));
+  return SOFT_WORD_PATTERNS.flatMap((re) => body.match(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)) || []);
+}
+
+/** Headings, bullets and numbered lists in the visible answer. */
+function formatProblems(text) {
+  const lines = bodyOf(text).split(/\r?\n/);
+  const problems = [];
+  if (lines.some((l) => /^\s{0,3}#{1,6}\s/.test(l))) problems.push('heading');
+  if (lines.some((l) => /^\s*(?:[-*•]|\d{1,2}[.)])\s+\S/.test(l))) problems.push('list');
+  if (/\*\*[^*]+\*\*/.test(bodyOf(text))) problems.push('bold');
+  return problems;
+}
+
+/**
+ * The full review of one answer against its question.
+ * Returns { kind, words, limit, refusals, softWords, hedgeStack, overLength, format, stock,
+ *           safety, needsRetry, score }.
+ */
+function review(text, { question = '', depth = 'standard' } = {}) {
+  const body = normalise(bodyOf(text));
+  const len = lengthFor(question, depth);
+  const words = wordCount(text);
+  const safety = SAFETY_QUESTION.test(normalise(question)) || SAFETY_REPLY.test(body);
+  const refusals = safety ? [] : [...matches(CHART_LIMIT_PATTERNS, body), ...matches(REFUSAL_PATTERNS, body)];
+  const soft = softWords(text);
+  const hedgeStack = !safety && soft.length > 1;
+  const format = formatProblems(text);
+  const stock = matches(STOCK_PATTERNS, body);
+  const overLength = len.kind !== 'smalltalk' && words > len.target[1];
+  const needsRetry = !safety && (refusals.length > 0 || hedgeStack);
+  // Lower is better: what decides between a first answer and its retry.
+  const score = refusals.length * 4 + Math.max(0, soft.length - 1) * 2 + format.length + stock.length
+    + (words > len.trimAt ? 1 : 0);
+  return {
+    kind: len.kind, words, limit: len.target[1], trimAt: len.trimAt,
+    refusals, softWords: soft, hedgeStack, overLength, format, stock, safety, needsRetry, score,
+  };
+}
+
+/** The firmer instruction for the one retry, naming what was wrong with the draft. */
+function retryNote(result) {
+  const problems = [];
+  if (result.refusals.length) problems.push(`it refused or disclaimed ("${result.refusals[0]}")`);
+  if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
+  return [
+    `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
+    'Write it again as a confident astrologer. The first words are the verdict ("Yes." "No." "Not yet." a month and year). Then one real chart fact or transit from the context with its date window, then what it means for them, in the second person and present tense.',
+    'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
+    `At most ${result.limit} words. No headings, no lists, no advice section unless they asked.`,
+    'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
+  ].join(' ');
+}
+
+/** Removes headings, bold, bullet markers and stock lines without touching the metadata. */
+function cleanFormat(text) {
+  if (typeof text !== 'string') return text;
+  const at = text.indexOf(META);
+  const body = at === -1 ? text : text.slice(0, at);
+  const rest = at === -1 ? '' : text.slice(at);
+  const cleaned = body
+    .split(/\r?\n/)
+    .filter((l) => !/^\s{0,3}#{1,6}\s/.test(l))
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+(?=\S)/, ''))
+    .join('\n')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    // A "Your move: ..." sentence goes; the answer before it stands on its own.
+    .replace(/(^|[.!?]\s+|\n)\s*your move\b[^.!?\n]*[.!?]?/gi, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+  return at === -1 ? cleaned : `${cleaned}\n${rest}`;
+}
+
+/**
+ * Cuts the visible answer at the last sentence that fits [maxWords]. The verdict sentence is
+ * always kept; message markers and the metadata survive.
+ */
+function trimToWords(text, maxWords) {
+  if (typeof text !== 'string' || wordCount(text) <= maxWords) return text;
+  const at = text.indexOf(META);
+  const body = at === -1 ? text : text.slice(0, at);
+  const rest = at === -1 ? '' : text.slice(at);
+  const pieces = body.match(/[^.!?।。！？]+(?:[.!?।。！？]+["'”’)\]]*|$)\s*/gu) || [body];
+  let out = '';
+  let n = 0;
+  for (const piece of pieces) {
+    const w = wordCount(piece);
+    if (out && n + w > maxWords) break;
+    out += piece;
+    n += w;
+  }
+  out = out.replace(/\s*\[\[NEXT\]\]\s*$/u, '').trimEnd();
+  return at === -1 ? out : `${out}\n${rest}`;
+}
+
+/** Cleans formatting and trims an over-long answer. Safety and small talk are left as written. */
+function fit(text, { question = '', depth = 'standard' } = {}) {
+  if (typeof text !== 'string') return text;
+  const r = review(text, { question, depth });
+  if (r.safety) return text;
+  let out = r.format.length || r.stock.length ? cleanFormat(text) : text;
+  if (r.kind !== 'smalltalk' && wordCount(out) > r.trimAt) out = trimToWords(out, r.trimAt);
+  return out;
+}
+
+/** How many "the chart can't tell" lines the visible answer holds (kept for aiService.countHedges). */
+function countChartLimits(text) {
+  const body = normalise(bodyOf(text));
+  return CHART_LIMIT_PATTERNS.reduce((n, re) => n + (re.test(body) ? 1 : 0), 0);
+}
+
+module.exports = {
+  CHART_LIMIT_PATTERNS,
+  REFUSAL_PATTERNS,
+  SOFT_WORD_PATTERNS,
+  LENGTH,
+  review,
+  retryNote,
+  fit,
+  cleanFormat,
+  trimToWords,
+  wordCount,
+  questionKind,
+  lengthFor,
+  softWords,
+  countChartLimits,
+};

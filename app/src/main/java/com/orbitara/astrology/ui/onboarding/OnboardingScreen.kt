@@ -73,6 +73,9 @@ private const val PROFILE_INPUT_STEP_COUNT = 5
  */
 private const val PAGE_DESTINY_PAYWALL = 7
 
+/** The birth place step. Compulsory: nothing after it runs without a resolved place. */
+private const val PAGE_BIRTH_PLACE = 3
+
 /** The signup page index, referenced by the auto-skip and the back handler. */
 private const val PAGE_SIGNUP = 6
 
@@ -225,6 +228,14 @@ fun OnboardingScreen(
             AnalyticsManager.logScreenView(onboardingStepName(currentPage), "Onboarding")
         }
 
+        // The birth place is compulsory. A draft resumed past the place step without one (an
+        // older build allowed free text and skipping) returns to it instead of casting nothing.
+        LaunchedEffect(currentPage, birthPlace) {
+            if (currentPage in (PAGE_BIRTH_PLACE + 1)..PAGE_SKY_ASSEMBLY && birthPlace.isBlank()) {
+                currentPage = PAGE_BIRTH_PLACE
+            }
+        }
+
         // Checkpoint on every step change.
         //
         // Keyed on the collected values as well as the page, because a screen can revise a
@@ -310,7 +321,7 @@ fun OnboardingScreen(
                         birthTime = time
                     }
                 )
-                3 -> BirthPlaceScreen(
+                PAGE_BIRTH_PLACE -> BirthPlaceScreen(
                     onNext = goToNext,
                     initialPlace = birthPlace,
                     onPlaceCollected = { place ->

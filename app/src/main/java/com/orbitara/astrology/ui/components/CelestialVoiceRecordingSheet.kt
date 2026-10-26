@@ -77,13 +77,11 @@ private sealed interface VoiceStage {
     data object Closed : VoiceStage
 }
 
-/** How long the heard question waits, visibly, before it sends itself. */
-private const val AUTO_SEND_MS = 1800
-
 /**
  * Ask with your voice, as the big assistants do it: the microphone opens straight away, the
- * words appear as they are spoken, the orb follows your voice, and when you stop it shows what it
- * heard and sends it after a short visible countdown, unless you tap Edit.
+ * words appear as they are spoken, the line follows your voice, and when you stop it shows what it
+ * heard and waits. Nothing is ever sent on its own: the reader chooses Send, Retry or Edit, because
+ * a question sent in someone's name has to be the one they meant.
  *
  * When the phone has no speech service the app can bind to, the system voice dialog (Google)
  * is offered instead of a dead button.
@@ -166,13 +164,12 @@ fun CelestialVoiceRecordingSheet(
         }
     }
 
-    // The countdown before a heard question sends itself; Edit stops it by changing the stage.
-    val countdown = remember { Animatable(0f) }
-    LaunchedEffect(stage) {
-        val heard = stage as? VoiceStage.Heard ?: return@LaunchedEffect
-        countdown.snapTo(0f)
-        countdown.animateTo(1f, tween(AUTO_SEND_MS, easing = LinearEasing))
-        onTranscriptionComplete(heard.text)
+    /** Sends once: the stage leaves Heard first, so a double tap cannot send twice. */
+    fun send(text: String) {
+        if (stage !is VoiceStage.Heard) return
+        stage = VoiceStage.Closed
+        haptic.play(HapticFeedbackType.Medium)
+        onTranscriptionComplete(text)
     }
 
     val level by animateFloatAsState(
@@ -263,7 +260,7 @@ fun CelestialVoiceRecordingSheet(
             VoiceLine(
                 level = level,
                 active = stage == VoiceStage.Listening,
-                progress = if (stage is VoiceStage.Heard) countdown.value else null,
+                progress = null,
                 reduceMotion = reduceMotion,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             )
@@ -274,17 +271,36 @@ fun CelestialVoiceRecordingSheet(
                     // Done asks the engine for the final words; they arrive as Heard.
                     TodayPrimaryPill(text = "Done", onClick = { engine.finish() }, modifier = Modifier.weight(1f))
                 }
-                is VoiceStage.Heard -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TodaySecondaryPill(
-                        text = "Edit",
-                        onClick = {
-                            val text = s.text
-                            stage = VoiceStage.Closed // stops the countdown
-                            onEdit?.invoke(text) ?: onTranscriptionComplete(text)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TodayPrimaryPill(text = "Send now", onClick = { onTranscriptionComplete(s.text) }, modifier = Modifier.weight(1f))
+                is VoiceStage.Heard -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TodaySecondaryPill(
+                            text = "Retry",
+                            onClick = { haptic.play(HapticFeedbackType.Light); begin() },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Retry. Speak the question again" },
+                        )
+                        TodayPrimaryPill(
+                            text = "Send",
+                            onClick = { send(s.text) },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Send this question" },
+                        )
+                    }
+                    if (onEdit != null) {
+                        Text(
+                            "Edit before sending",
+                            style = TodayCaption.copy(fontSize = 14.sp),
+                            color = c.inkSecondary,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .heightIn(min = 44.dp)
+                                .clickable {
+                                    val text = s.text
+                                    stage = VoiceStage.Closed
+                                    haptic.play(HapticFeedbackType.Light)
+                                    onEdit(text)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
                 }
                 VoiceStage.Closed -> Unit
                 is VoiceStage.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -311,7 +327,7 @@ fun CelestialVoiceRecordingSheet(
 
 /**
  * A slim line of gold bars. While listening it rises and falls with the voice, rippling from the
- * middle; idle it rests as a row of dots; once heard it fills left to right as the send countdown.
+ * middle; idle and once heard it rests as a calm row of dots.
  */
 @Composable
 private fun VoiceLine(level: Float, active: Boolean, progress: Float?, reduceMotion: Boolean, modifier: Modifier) {

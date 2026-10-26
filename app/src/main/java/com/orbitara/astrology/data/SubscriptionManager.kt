@@ -272,14 +272,14 @@ object SubscriptionManager {
     /**
      * Fair-use ceiling for Pro, in questions per day.
      *
-     * Pro is sold as "Up to 15 personal questions a day" — the number is the promise, stated
+     * Pro is sold as "Up to 10 personal questions a day" — the number is the promise, stated
      * plainly on the paywall and Profile. The word "unlimited" is never used for Pro.
      *
      * Must equal `PRO_DAILY_QUESTION_CAP` in backend/functions/src/pricing.js — the server is
      * what actually enforces it, and a client that advertises a different figure is lying in
      * one direction or the other. [SubscriptionManagerTest] pins the pair.
      */
-    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 15
+    const val PREMIUM_FAIR_USE_DAILY_QUESTIONS = 10
 
     var questionsRemaining = mutableIntStateOf(FREE_STARTING_QUESTIONS)
         private set

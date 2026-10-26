@@ -753,14 +753,63 @@ internal fun LegacyHomeScreen(
 
 
 
+                                // ── 3b. Your own sky: today's transit to your chart, from the on-device library ──
+                                val todayTransit by androidx.compose.runtime.produceState<com.orbitara.astrology.data.TodayTransit.Pick?>(null, userProfile) {
+                                    value = runCatching {
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                            com.orbitara.astrology.data.reports.WesternCharts.castProfile(userProfile)
+                                                ?.let { com.orbitara.astrology.data.TodayTransit.pick(it) }
+                                        }
+                                    }.getOrNull()
+                                }
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = todayTransit != null,
+                                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(380)) +
+                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(380)),
+                                ) {
+                                    todayTransit?.let { t ->
+                                        Column(modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) {
+                                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(AccentGold.copy(alpha = 0.22f)))
+                                            Spacer(modifier = Modifier.height(14.dp))
+                                            Text(
+                                                text = "YOUR SKY",
+                                                style = OrbitaraEyebrow,
+                                                color = AccentGold,
+                                                letterSpacing = 1.5.sp,
+                                                fontSize = 9.sp,
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text = t.line.headline,
+                                                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 26.sp),
+                                                color = LabelPrimary,
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = t.receipt,
+                                                style = OrbitaraTechnical,
+                                                color = LabelTertiary,
+                                                fontSize = 10.sp,
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text = t.line.body,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = OrbitaraTheme.colors.textSecondary,
+                                                lineHeight = 21.sp,
+                                            )
+                                        }
+                                    }
+                                }
+
                                 Spacer(modifier = Modifier.height(20.dp))
 
                                 // ── 4. Cosmic Currents: Harmonic Flows vs Shadow Tensions ──
                                 val dayOfYear = remember { java.time.LocalDate.now().dayOfYear }
-                                val embraceRelease = remember(dailyHoroscopeResult, dayOfYear) {
+                                val embraceRelease = remember(dailyHoroscopeResult, dayOfYear, todayTransit) {
                                     val serverEmbrace = dailyHoroscopeResult?.embrace ?: emptyList()
                                     val serverRelease = dailyHoroscopeResult?.release ?: emptyList()
-                                    if (serverEmbrace.isNotEmpty() && serverRelease.isNotEmpty()) {
+                                    val base = if (serverEmbrace.isNotEmpty() && serverRelease.isNotEmpty()) {
                                         com.orbitara.astrology.data.EmbraceReleaseCatalog.EmbraceReleaseSet(
                                             embrace = serverEmbrace,
                                             release = serverRelease
@@ -771,6 +820,12 @@ internal fun LegacyHomeScreen(
                                             elementHint = sign.element
                                         )
                                     }
+                                    // The first Do and Don't come from the reader's own transit, when there is one.
+                                    val t = todayTransit
+                                    if (t == null) base else com.orbitara.astrology.data.EmbraceReleaseCatalog.EmbraceReleaseSet(
+                                        embrace = (t.line.doList.take(1) + base.embrace).distinct().take(maxOf(3, base.embrace.size)),
+                                        release = (t.line.dontList.take(1) + base.release).distinct().take(maxOf(3, base.release.size)),
+                                    )
                                 }
 
                                 Row(

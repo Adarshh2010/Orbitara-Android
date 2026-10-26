@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.ReadingFeedback
@@ -81,7 +82,7 @@ class PremiumReadinessTest {
     @Test fun firstBenefitAndAccessibleStartRemainReachableAtDoubleTextSize() {
         var started = false
         compose.setContent { Theme(scale = 2f) { WelcomeScreen(onNext = { started = true }, onLoginClick = {}) } }
-        compose.onNodeWithText("Personal readings for your day, your relationships and the questions on your mind.")
+        compose.onNodeWithText("Astrology that works.")
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Create my chart").performScrollTo().performClick()
         assertTrue(started)
@@ -98,13 +99,36 @@ class PremiumReadinessTest {
                 onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = { termsOpened++ }, onClose = {}, closeEnabled = true,
             )
         } }
-        compose.onNodeWithText("Downloadable reports are separate purchases.")
+        compose.onNodeWithText("Downloadable birth chart, compatibility and 2027 reports are separate.")
             .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Your full birth chart").assertDoesNotExist()
-        compose.onAllNodesWithText("Downloadable reports are separate purchases.").assertCountEquals(1)
+        compose.onAllNodesWithText("Downloadable birth chart, compatibility and 2027 reports are separate.").assertCountEquals(1)
         compose.onNodeWithText("Restore purchases").assertDoesNotExist()
-        compose.onNodeWithText("Terms and privacy").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("  ·  Terms").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, termsOpened)
+    }
+
+    @Test fun restoredPaywallRendersInBothPalettes() {
+        var dark by mutableStateOf(false)
+        compose.setContent { Theme(dark = dark) {
+            ProPaywallContent(
+                headline = "Your whole sky,\nfully open.", subtitle = "Your daily questions and in-app readings",
+                benefits = emptyList(), options = listOf(
+                    ProPlanOption(ProPlan.Annual, "₹2,999/year", "", saving = 37, perDay = "₹8.22"),
+                    ProPlanOption(ProPlan.Monthly, "₹399/month", "", perDay = "₹13.30"),
+                    ProPlanOption(ProPlan.Weekly, "₹149/week", "", perDay = "₹21.29")),
+                selected = ProPlan.Annual, loaded = true, busy = false, processingLabel = "Opening checkout…",
+                entitled = false, message = null, isError = false,
+                onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = {}, onClose = {}, closeEnabled = true,
+                firstName = "Asha", signName = "Pisces",
+            )
+        } }
+        for (night in listOf(false, true)) {
+            compose.runOnIdle { dark = night }
+            compose.onNodeWithText("Your whole sky,\nfully open.").performScrollTo().assertIsDisplayed()
+            compose.onRoot().captureRoboImage("design_renders/restored_paywall_${if (night) "night" else "day"}_top.png")
+            compose.onNodeWithText("Less than your weekly takeout.\nBetter for you, too.").performScrollTo().assertIsDisplayed()
+            compose.onRoot().captureRoboImage("design_renders/restored_paywall_${if (night) "night" else "day"}_bottom.png")
+        }
     }
 
     @Test fun feedbackIsOptionalAndNotSentAgainAfterRestoringTheScreen() {

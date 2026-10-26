@@ -50,7 +50,7 @@ data class CreditPack(
  * Not subscribers — Pro questions are unmetered, so a pack buys a Pro member nothing. Packs
  * exist for the reader who wants more than the free tier allows but will not take a recurring
  * charge, and they are deliberately worse value per question than Pro at any realistic usage.
- * The largest pack is 40 questions for $16.99; a month of Pro is $12.99 and Pro allows up to 15
+ * The largest pack is 40 questions for $16.99; a month of Pro is $12.99 and Pro allows up to 10
  * personal questions a day. That contrast is the point of the page, not an accident of it.
  *
  * ## Why the catalog is here rather than in the screen

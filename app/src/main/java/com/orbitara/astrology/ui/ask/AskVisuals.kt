@@ -387,7 +387,8 @@ internal fun AskCategoryRail(
             ) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
-                        text = category,
+                        // Tabs are category ids ("Career"); the rail shows the topic's word ("Work").
+                        text = com.orbitara.astrology.data.AskQuestionBank.tabLabel(category),
                         style = AskSans.copy(
                             fontSize = 15.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,

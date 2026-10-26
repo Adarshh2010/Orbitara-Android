@@ -167,10 +167,10 @@ android {
         targetSdk = 36
         versionCode = findProperty("versionCode")?.toString()?.toIntOrNull()
             ?: localProperties.getProperty("VERSION_CODE")?.toIntOrNull()
-            ?: 85
+            ?: 95
         versionName = findProperty("versionName")?.toString()
             ?: localProperties.getProperty("VERSION_NAME")
-            ?: "2.2.6"
+            ?: "2.3.9"
         buildConfigField("String", "META_APP_ID", quoteBuildConfig(metaAppId))
     }
 

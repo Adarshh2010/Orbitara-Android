@@ -65,15 +65,17 @@ fun ObservatorySignature(
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
-                Text("NASA/JPL", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium, letterSpacing = .7.sp, color = c.textPrimary)
+                // The brand lockup: mathematics meets astrology. Quiet on purpose; the story
+                // below carries the promise ("Astrology that works"), this carries the proof.
+                Text("MATHEMATICS", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp, color = c.textPrimary)
                 Text("+", fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, color = c.accentGold,
-                    modifier = Modifier.padding(horizontal = 16.dp))
-                Text("Mathematics", fontFamily = OrbitaraSansFamily, fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium, letterSpacing = .2.sp, color = c.textPrimary)
+                    modifier = Modifier.padding(horizontal = 14.dp))
+                Text("ASTROLOGY", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp, color = c.textPrimary)
             }
-            Text("Orbital data · real-time calculations", fontFamily = OrbitaraSansFamily,
-                fontSize = 10.sp, lineHeight = 16.sp, color = c.textSecondary,
+            Text("NASA/JPL ORBITAL DATA  \u00B7  VEDIC + WESTERN", fontFamily = OrbitaraSansFamily,
+                fontSize = 10.sp, lineHeight = 16.sp, letterSpacing = 2.sp, color = c.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 10.dp))
             Canvas(Modifier.fillMaxWidth().height(2.dp)) {

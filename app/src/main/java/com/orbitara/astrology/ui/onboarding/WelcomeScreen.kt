@@ -77,22 +77,23 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
-/** One beat of the brand story: a line, and the plain fact under it. */
-private data class StoryBeat(val line: String, val fact: String)
+/**
+ * One beat of the brand story: a single line, and a small true working under it — never a
+ * second sentence explaining the first. The story opens on the promise, "Astrology that works",
+ * and the next two beats are why it is true: mathematics meets astrology, and Vedic and Western
+ * read side by side. The lockup above carries the proof quietly (MATHEMATICS + ASTROLOGY, NASA/JPL
+ * orbital data), the way a good credit line sits under a title. "{JD}" is this minute's real
+ * Julian Day.
+ */
+private data class StoryBeat(val line: String, val working: String)
 
 private val STORY = listOf(
-    StoryBeat(
-        "Your life, read through your chart.",
-        "Personal readings for your day, your relationships and the questions on your mind.",
-    ),
-    StoryBeat(
-        "A moment that is yours.",
-        "Your birth date, time and place give the chart its own structure.",
-    ),
-    StoryBeat(
-        "Then we read it for you.",
-        "Your chart, your day and your questions, answered in plain words.",
-    ),
+    // The promise. This minute's Julian Day: the sky every reading starts from.
+    StoryBeat("Astrology that works.", "JD {JD}"),
+    // The method. The Sun's mean longitude (Meeus): the first term of every chart Orbitara draws.
+    StoryBeat("Where mathematics meets astrology.", "L\u2609 = 280.46\u00B0 + 0.9856\u00B0 \u00D7 d"),
+    // The range. Lahiri ayanamsa for 2026: the measured gap between the two zodiacs.
+    StoryBeat("Vedic and Western, read side by side.", "TROPICAL  \u2194  SIDEREAL  \u00B7  24.2\u00B0"),
 )
 
 /**
@@ -306,7 +307,8 @@ fun WelcomeScreen(
                     label = "story",
                 ) { i ->
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp),
+                        // Room for a beat that wraps to three lines, so the story never jumps.
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
@@ -322,11 +324,16 @@ fun WelcomeScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = STORY[i].fact,
-                            style = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
-                            color = c.inkSecondary,
+                            text = STORY[i].working.replace("{JD}", String.format(Locale.US, "%.4f", jd)),
+                            style = TextStyle(
+                                fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
+                                fontSize = 12.sp,
+                                letterSpacing = 1.2.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = c.gold,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
+                            maxLines = 1,
                         )
                     }
                 }
@@ -340,13 +347,7 @@ fun WelcomeScreen(
                 onClick = onNext,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Start with your birth date, time and place",
-                style = TextStyle(fontSize = 12.sp, letterSpacing = 0.2.sp),
-                color = c.inkMuted,
-                textAlign = TextAlign.Center,
-            )
+            Spacer(modifier = Modifier.height(4.dp))
             TextButton(onClick = onLoginClick) {
                 Text(
                     text = "I already have an account",
