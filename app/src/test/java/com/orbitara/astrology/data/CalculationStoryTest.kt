@@ -16,6 +16,20 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class CalculationStoryTest {
+    @Test fun illustrativeCoordinatesAndSeparationPreserveActualChartGeometry() {
+        val east = CalculationStory.projection(0.0)!!
+        assertEquals(1.0, east.x, .000001)
+        assertEquals(0.0, east.y, .000001)
+        val south = CalculationStory.projection(-90.0)!!
+        assertEquals(270.0, south.longitude, .000001)
+        assertEquals(0.0, south.x, .000001)
+        assertEquals(-1.0, south.y, .000001)
+        assertEquals(20.0, CalculationStory.separation(350.0, 10.0)!!, .000001)
+        assertEquals(20.0, CalculationStory.separation(10.0, 350.0)!!, .000001)
+        assertEquals(180.0, CalculationStory.separation(0.0, 180.0)!!, .000001)
+        assertNull(CalculationStory.projection(Double.NaN))
+        assertNull(CalculationStory.separation(Double.POSITIVE_INFINITY, 0.0))
+    }
     @Test fun julianDateMatchesTheJ2000NoonUtcReference() {
         val epoch = Instant.parse("2000-01-01T12:00:00Z").toEpochMilli()
         assertEquals(2451545.0, CalculationStory.julianDay(epoch), .000001)

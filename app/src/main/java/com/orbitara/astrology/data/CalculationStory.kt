@@ -5,6 +5,18 @@ import kotlin.math.floor
 
 /** Display arithmetic only. Positions always come from the chart, never from animation. */
 internal object CalculationStory {
+    data class Projection(val longitude: Double, val x: Double, val y: Double)
+    fun projection(longitude: Double): Projection? {
+        if (!longitude.isFinite()) return null
+        val angle = ((longitude % 360.0) + 360.0) % 360.0
+        val radians = Math.toRadians(angle)
+        return Projection(angle, kotlin.math.cos(radians), kotlin.math.sin(radians))
+    }
+    fun separation(first: Double, second: Double): Double? {
+        if (!first.isFinite() || !second.isFinite()) return null
+        val difference = ((first - second) % 360.0 + 360.0) % 360.0
+        return minOf(difference, 360.0 - difference)
+    }
     fun number(value: Double, places: Int = 4): String = String.format(Locale.US, "%.${places}f", value)
     fun julianDay(epochMillis: Long): Double = epochMillis / 86_400_000.0 + 2_440_587.5
     fun signEquation(longitude: Double): String? {

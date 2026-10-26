@@ -2,6 +2,8 @@ package com.orbitara.astrology.ui.onboarding
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,64 +11,82 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.utils.*
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlin.math.*
+import kotlin.math.roundToInt
 
-/** A presentation clock, independent of the real calculation. Never represents backend progress. */
+/** Editorial presentation time. The independent calculation supplies every result. */
 internal object CalculationFilmTiming {
-    const val AssemblyMs = 11600
-    const val RevealMs = 2900
-    const val TotalMs = AssemblyMs + RevealMs
-    private val cuts = floatArrayOf(0f, .15f, .32f, .48f, .64f, .80f, 1f)
+    const val AssemblyMs = 8000
+    const val ReadingMs = 19200
+    const val RevealMs = 2800
+    const val TotalMs = AssemblyMs + ReadingMs + RevealMs
+    const val ResultGate = AssemblyMs.toFloat() / TotalMs
+    private val cuts = floatArrayOf(0f, 3600f / TotalMs, ResultGate,
+        14400f / TotalMs, 20800f / TotalMs, 27200f / TotalMs, 1f)
+
     fun scene(t: Float): Int = when {
         t < cuts[1] -> 0
-        t < cuts[2] -> 1
+        t <= cuts[2] -> 1 // Wait before personal placements if the real chart is late.
         t < cuts[3] -> 2
         t < cuts[4] -> 3
-        t <= cuts[5] -> 4 // Hold the instrument until the real result arrives.
+        t < cuts[5] -> 4
         else -> 5
     }
-    fun inScene(t: Float, scene: Int): Float =
+    fun inScene(t: Float, scene: Int) =
         ((t - cuts[scene]) / (cuts[scene + 1] - cuts[scene])).coerceIn(0f, 1f)
+    fun at(scene: Int, fraction: Float) =
+        cuts[scene] + (cuts[scene + 1] - cuts[scene]) * fraction.coerceIn(0f, 1f)
 }
 
 @Composable
 internal fun CalculationFilm(
-    profile: UserProfile,
-    phase: NatalChartPhase,
-    result: NatalChartResult?,
-    shown: NatalChartData?,
-    onComplete: () -> Unit,
-    onRetry: () -> Unit,
-    onSkip: () -> Unit,
-    modifier: Modifier = Modifier,
+    profile: UserProfile, phase: NatalChartPhase, result: NatalChartResult?, shown: NatalChartData?,
+    onComplete: () -> Unit, onRetry: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val motion = LocalMotionPreferences.current
-    val playhead = remember { Animatable(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val playhead = rememberSaveable(saver = Saver<Animatable<Float, AnimationVector1D>, Float>(
+        save = { it.value }, restore = { Animatable(it) })) { Animatable(0f) }
     val latestResult by rememberUpdatedState(result)
     val complete by rememberUpdatedState(onComplete)
-    var handedOff by remember { mutableStateOf(false) }
+    var handedOff by rememberSaveable { mutableStateOf(false) }
     val finish = { if (!handedOff) { handedOff = true; complete() } }
-    LaunchedEffect(motion.reduceMotion) {
-        if (motion.reduceMotion) return@LaunchedEffect
-        playhead.animateTo(.80f, tween(CalculationFilmTiming.AssemblyMs, easing = LinearEasing))
-        val resolved = snapshotFlow { latestResult }.filterNotNull().first()
-        if (resolved is NatalChartResult.Success) {
-            playhead.animateTo(1f, tween(CalculationFilmTiming.RevealMs, easing = LinearEasing))
-            finish()
+    val failed = result != null && result !is NatalChartResult.Success
+    LaunchedEffect(motion.reduceMotion, lifecycle, failed) {
+        if (motion.reduceMotion || failed) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            suspend fun advanceTo(target: Float) {
+                if (playhead.value < target) {
+                    val remaining = ((target - playhead.value) * CalculationFilmTiming.TotalMs).roundToInt()
+                    playhead.animateTo(target, tween(remaining.coerceAtLeast(1), easing = LinearEasing))
+                }
+            }
+            advanceTo(CalculationFilmTiming.ResultGate)
+            val resolved = snapshotFlow { latestResult }.filterNotNull().first()
+            if (resolved is NatalChartResult.Success) advanceTo(1f)
+            // No timed navigation. The final invitation belongs to the reader.
         }
     }
     val scene by remember(motion.reduceMotion, shown) { derivedStateOf {
@@ -74,53 +94,44 @@ internal fun CalculationFilm(
     } }
     val haptic = rememberHapticFeedback()
     LaunchedEffect(scene) {
-        // One soft arrival, rather than a buzz on every equation.
         if (scene == 5 && !motion.reduceMotion) haptic.play(HapticFeedbackType.Light)
     }
     CalculationFilmFrame(profile, phase, result, shown, scene,
         progress = { if (motion.reduceMotion) 1f else playhead.value },
-        onComplete = finish, onRetry = onRetry, onSkip = onSkip,
-        failed = result != null && result !is NatalChartResult.Success, modifier = modifier)
+        onComplete = finish, onRetry = onRetry, onSkip = onSkip, failed = failed, modifier = modifier)
 }
 
 @Composable
 internal fun CalculationFilmFrame(
-    profile: UserProfile,
-    phase: NatalChartPhase,
-    result: NatalChartResult?,
-    shown: NatalChartData?,
-    scene: Int,
-    progress: () -> Float,
-    onComplete: () -> Unit,
-    onRetry: () -> Unit,
-    onSkip: () -> Unit,
-    failed: Boolean = false,
-    modifier: Modifier = Modifier,
+    profile: UserProfile, phase: NatalChartPhase, result: NatalChartResult?, shown: NatalChartData?,
+    scene: Int, progress: () -> Float, onComplete: () -> Unit, onRetry: () -> Unit,
+    onSkip: () -> Unit, failed: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val c = OrbitaraTheme.colors
-    val motion = LocalMotionPreferences.current
-    val raw = (result as? NatalChartResult.Success)?.chart
-    val metadata = raw?.calculation
+    val reduced = LocalMotionPreferences.current.reduceMotion
+    val metadata = (result as? NatalChartResult.Success)?.chart?.calculation
     val knownTime = !profile.hasUnknownBirthTime()
+    val ready by remember(reduced, shown, scene, failed) { derivedStateOf {
+        shown != null && !failed && (reduced || (scene == 5 && progress() >= 1f))
+    } }
     BoxWithConstraints(modifier.fillMaxSize().background(c.canvas).clipToBounds()) {
         val largeText = LocalDensity.current.fontScale > 1.35f
         val compact = maxHeight < 700.dp
-        val scroll = largeText || maxHeight < 620.dp
         val contentHeight = (maxHeight - 64.dp).coerceAtLeast(0.dp)
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = contentHeight)
-                .padding(horizontal = 28.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                .padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("O R B I T A R A", fontFamily = OrbitaraSansFamily, fontSize = 10.sp,
                     letterSpacing = 2.sp, color = c.accentGold)
-                Spacer(Modifier.height(if (compact) 18.dp else 24.dp))
+                Spacer(Modifier.height(if (compact) 14.dp else 18.dp))
                 if (failed) {
                     FilmTitle("Let’s find\nyour sky.", compact)
                     Spacer(Modifier.height(28.dp))
                     Text(when (result) {
                         NatalChartResult.IncompleteBirthData -> "A complete birth date and place are needed. You can add them in Profile."
                         NatalChartResult.UnresolvedBirthPlace -> "We couldn’t locate that birth place. Try again, or update the place in Profile."
-                        else -> "The calculation couldn’t finish. Your birth details are saved so you can try again."
+                        else -> "The calculation couldn’t finish. Try again, or return to it from Profile."
                     }, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 24.sp,
                         color = c.textSecondary, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(28.dp))
@@ -130,54 +141,54 @@ internal fun CalculationFilmFrame(
                     }
                 } else {
                     AnimatedContent(scene, transitionSpec = {
-                        if (motion.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else fadeIn(tween(650, delayMillis = 140)) togetherWith fadeOut(tween(300)) using SizeTransform(clip = false)
+                        if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                        else (fadeIn(tween(700, delayMillis = 160)) + slideInVertically(tween(850)) { it / 12 }) togetherWith
+                            fadeOut(tween(320)) using SizeTransform(clip = false)
                     }, label = "calculation_heading") { chapter ->
-                        Column(Modifier.fillMaxWidth().heightIn(min = if (compact) 112.dp else 124.dp),
+                        val copy = CalculationFilmStory.chapter(chapter, profile, metadata, shown)
+                        Column(Modifier.fillMaxWidth().heightIn(min = if (compact) 104.dp else 116.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(listOf("THE COORDINATES", "THE MOMENT", "THE SUN", "THE MOON",
-                                "THE GEOMETRY", "YOUR BIRTH CHART")[chapter],
-                                fontFamily = OrbitaraSansFamily, fontSize = 9.sp, letterSpacing = 1.8.sp, color = c.textMuted)
-                            Spacer(Modifier.height(14.dp))
-                            FilmTitle(listOf("A place in\nthe world.", "Time becomes\na number.", "The Sun.\nYour centre.",
-                                "The Moon.\nYour rhythm.", "The pattern\ncomes together.", "Where astrology\nmeets mathematics.")[chapter], compact || chapter == 5)
+                            Text(copy.label, fontFamily = OrbitaraSansFamily, fontSize = 10.sp,
+                                letterSpacing = 1.8.sp, color = c.textMuted)
+                            Spacer(Modifier.height(12.dp))
+                            FilmTitle(copy.title, compact)
                         }
                     }
-                    // One drawing surface survives every chapter; the instrument never fades out with the copy.
-                    CalculationInstrument(scene, progress, metadata, shown, knownTime,
-                        Modifier.fillMaxWidth().height(if (scroll) 190.dp else (contentHeight - 480.dp).coerceIn(190.dp, 270.dp)))
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(if (largeText) 180.dp else
+                        (contentHeight - 530.dp).coerceIn(168.dp, 260.dp))) {
+                        val plate = remember(shown?.getPlanet("Sun")?.rasiName) {
+                            shown?.getPlanet("Sun")?.rasiName?.let { SkyPlate.forSign(it) } ?: SkyPlate.ORION
+                        }
+                        Image(painterResource(if (c.isDark) plate.night else plate.day), null,
+                            contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize().graphicsLayer {
+                                val arrive = if (scene == 5) filmArrival(CalculationFilmTiming.inScene(progress(), 5), .20f, .65f) else 0f
+                                alpha = arrive * if (c.isDark) .15f else .10f
+                                scaleX = .92f + .08f * arrive
+                                scaleY = scaleX
+                            })
+                        CalculationInstrument(scene, progress, metadata, shown, knownTime, Modifier.matchParentSize())
+                    }
+                    Spacer(Modifier.height(8.dp))
                     AnimatedContent(scene, transitionSpec = {
-                        if (motion.reduceMotion) EnterTransition.None togetherWith ExitTransition.None
-                        else fadeIn(tween(550, delayMillis = 160)) togetherWith fadeOut(tween(250)) using SizeTransform(clip = false)
-                    }, label = "calculation_derivation") { chapter ->
-                        FilmDerivation(chapter, progress, profile, metadata, shown, knownTime)
+                        if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(tween(600, delayMillis = 160)) togetherWith fadeOut(tween(250)) using SizeTransform(clip = false)
+                    }, label = "calculation_story") { chapter ->
+                        if (chapter == 5) FilmInvitation(shown, knownTime, ready, progress, onComplete)
+                        else FilmDerivation(CalculationFilmStory.chapter(chapter, profile, metadata, shown), chapter, progress)
+                    }
+                    if (shown == null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(when (phase) {
+                            NatalChartPhase.LocatingBirthPlace -> "Finding your birth place and historical time zone"
+                            NatalChartPhase.CheckingSaved -> "Reading your birth details"
+                            else -> "Calculating the sky for your birth moment"
+                        }, fontFamily = OrbitaraSansFamily, fontSize = 12.sp, lineHeight = 19.sp,
+                            color = c.textSecondary, textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                if (!failed) {
-                    val caption = when {
-                        scene == 5 && shown != null -> "A personal reading, rooted in your birth chart."
-                        shown != null -> listOf("NEXT / YOUR MOMENT", "NEXT / YOUR SUN", "NEXT / YOUR MOON",
-                            if (knownTime) "NEXT / YOUR EASTERN HORIZON" else "NEXT / THE CONNECTIONS", "NEXT / YOUR BIRTH CHART")[scene]
-                        phase == NatalChartPhase.LocatingBirthPlace -> "Finding your birth place and historical time zone"
-                        phase == NatalChartPhase.CheckingSaved -> "Reading your birth details"
-                        else -> "Calculating the sky for your birth moment"
-                    }
-                    val isTeaser = shown != null && scene < 5
-                    Text(caption, fontFamily = if (isTeaser) OrbitaraMonoFamily else OrbitaraSansFamily,
-                        fontSize = if (isTeaser) 10.sp else 12.sp, lineHeight = 19.sp,
-                        letterSpacing = if (isTeaser) .8.sp else 0.sp,
-                        color = c.textSecondary, textAlign = TextAlign.Center,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = if (motion.reduceMotion || shown == null) 1f else filmArrival(
-                                CalculationFilmTiming.inScene(progress(), scene), if (isTeaser) .56f else .40f, .25f)
-                        }.semantics { liveRegion = LiveRegionMode.Polite })
-                    if (motion.reduceMotion && shown != null) {
-                        Spacer(Modifier.height(16.dp))
-                        TodayPrimaryPill("Continue", onComplete, Modifier.fillMaxWidth())
-                    }
-                }
+                Spacer(Modifier.height(14.dp))
             }
         }
     }
@@ -185,104 +196,104 @@ internal fun CalculationFilmFrame(
 
 @Composable
 private fun FilmTitle(text: String, compact: Boolean) {
-    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = if (compact) 34.sp else 36.sp,
-        lineHeight = if (compact) 38.sp else 40.sp, textAlign = TextAlign.Center, color = OrbitaraTheme.colors.textPrimary)
+    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = if (compact) 35.sp else 39.sp,
+        lineHeight = if (compact) 39.sp else 43.sp, textAlign = TextAlign.Center, color = OrbitaraTheme.colors.textPrimary)
 }
 
-/** Formula, substitution, result. Only supplied chart values are ever presented as results. */
+/** Formula → real substitution → result → a reflective question, with separate arrival times. */
 @Composable
-private fun FilmDerivation(scene: Int, progress: () -> Float, profile: UserProfile,
-    metadata: ChartCalculation?, shown: NatalChartData?, knownTime: Boolean,
-) {
+private fun FilmDerivation(copy: FilmChapter, scene: Int, progress: () -> Float) {
     val c = OrbitaraTheme.colors
     val reduced = LocalMotionPreferences.current.reduceMotion
-    val formula = when (scene) {
-        0 -> "φ = latitude   ·   λ = longitude"
-        1 -> "UTC = local time − UTC offset\nJD = t ÷ 86,400,000 + 2,440,587.5"
-        2, 3 -> "sign = ⌊λ ÷ 30°⌋\ndegree = λ mod 30°"
-        4 -> if (knownTime) "360° ÷ 12 = 30° per sign\nAscendant = eastern horizon ∩ ecliptic"
-            else "Δλ = min(d, 360° − d)\nd = |λMoon − λSun|"
-        else -> "A moment in time. Written in the sky."
-    }
-    Column(Modifier.fillMaxWidth().heightIn(min = 154.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(formula, fontFamily = if (scene == 5) OrbitaraSerifFamily else OrbitaraMonoFamily,
-            fontSize = if (scene == 5) 19.sp else 11.sp, lineHeight = 21.sp,
-            color = c.textSecondary, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.width(32.dp).height(1.dp).background(c.accentGold.copy(alpha = .5f)))
-        Spacer(Modifier.height(16.dp))
-        Column(Modifier.fillMaxWidth().graphicsLayer {
-            val local = CalculationFilmTiming.inScene(progress(), scene)
-            alpha = if (reduced || scene == 5) 1f else filmArrival(local, .16f, .30f)
-            translationY = (1f - alpha) * 6.dp.toPx()
-        }, horizontalAlignment = Alignment.CenterHorizontally) {
-            when (scene) {
-                0 -> {
-                    Text(profile.birthPlace.ifBlank { "Finding your birthplace" }, fontFamily = OrbitaraSerifFamily,
-                        fontSize = 24.sp, lineHeight = 29.sp, color = c.textPrimary, textAlign = TextAlign.Center)
-                    val lat = metadata?.birthLatitude?.takeIf { it.isFinite() }
-                    val lon = metadata?.birthLongitude?.takeIf { it.isFinite() }
-                    FilmDetail(if (lat != null && lon != null) "${CalculationStory.number(abs(lat), 2)}° ${if (lat < 0) "S" else "N"}   /   ${CalculationStory.number(abs(lon), 2)}° ${if (lon < 0) "W" else "E"}"
-                        else "Birth coordinates are being resolved")
+    val step by remember(scene, reduced) { derivedStateOf {
+        val local = CalculationFilmTiming.inScene(progress(), scene)
+        if (reduced || local >= .40f) 2 else if (local >= .20f) 1 else 0
+    } }
+    val showResult by remember(scene, reduced) { derivedStateOf {
+        reduced || CalculationFilmTiming.inScene(progress(), scene) >= .38f
+    } }
+    val showQuestion by remember(scene, reduced) { derivedStateOf {
+        reduced || CalculationFilmTiming.inScene(progress(), scene) >= .58f
+    } }
+    Column(Modifier.fillMaxWidth().heightIn(min = 232.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedContent(copy.equations[step], transitionSpec = {
+            if (reduced) EnterTransition.None togetherWith ExitTransition.None
+            else (fadeIn(tween(450)) + slideInVertically(tween(600)) { it / 3 }) togetherWith
+                (fadeOut(tween(250)) + slideOutVertically(tween(400)) { -it / 3 })
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), label = "equation_substitution") { equation ->
+            Box(Modifier.fillMaxWidth().heightIn(min = 58.dp), contentAlignment = Alignment.Center) {
+                Text(equation, fontFamily = OrbitaraMonoFamily,
+                    fontSize = if (equation.lineSequence().maxOf { it.length } > 30) 12.sp else 15.sp,
+                    lineHeight = 23.sp, color = c.accentGold, textAlign = TextAlign.Center)
+            }
+        }
+        Canvas(Modifier.padding(vertical = 8.dp).width(80.dp).height(1.dp).clearAndSetSemantics {}) {
+            val arrival = if (reduced) 1f else filmArrival(CalculationFilmTiming.inScene(progress(), scene), .10f, .38f)
+            drawLine(c.accentGold.copy(alpha = .35f), Offset(size.width * (1 - arrival) / 2, 0f),
+                Offset(size.width * (1 + arrival) / 2, 0f), size.height)
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 70.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(showResult && copy.result != null,
+                enter = if (reduced) EnterTransition.None else fadeIn(tween(650)) + slideInVertically(tween(800)) { it / 8 },
+                exit = ExitTransition.None) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(copy.result.orEmpty(), fontFamily = if (scene == 1) OrbitaraMonoFamily else OrbitaraSerifFamily,
+                        fontSize = if (scene == 1) 26.sp else 29.sp, lineHeight = 34.sp,
+                        textAlign = TextAlign.Center, color = c.textPrimary)
+                    Spacer(Modifier.height(5.dp))
+                    Text(copy.detail, fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, lineHeight = 16.sp,
+                        color = c.textSecondary, textAlign = TextAlign.Center)
                 }
-                1 -> {
-                    val jd = metadata?.birthJulianDay?.takeIf { it.isFinite() }
-                    Text(jd?.let { CalculationStory.number(it, 5) } ?: "Converting your birth moment", fontFamily = OrbitaraMonoFamily,
-                        fontSize = if (jd == null) 16.sp else 25.sp, color = c.accentGold, textAlign = TextAlign.Center)
-                    FilmDetail(if (!knownTime) "JULIAN DATE · NOON REFERENCE" else metadata?.birthUtcOffset?.let { "JULIAN DATE · UTC $it" } ?: "JULIAN DATE")
-                }
-                2, 3 -> {
-                    val name = if (scene == 2) "Sun" else "Moon"
-                    val body = shown?.getPlanet(name)?.takeIf { it.longitude.isFinite() }
-                    Text(body?.rasiName?.takeIf { it.isNotBlank() } ?: "Finding your $name", fontFamily = OrbitaraSerifFamily,
-                        fontSize = 29.sp, color = c.textPrimary)
-                    FilmDetail(body?.let { CalculationStory.signEquation(it.longitude) } ?: "Waiting for the planetary positions")
-                    if (scene == 3 && !knownTime) FilmDetail("Moon shown for a noon reference")
-                }
-                4 -> {
-                    val rising = shown?.getPlanet("Ascendant")?.takeIf { knownTime && it.longitude.isFinite() }
-                    Text(if (!knownTime) "A sky without a birth time" else shown?.ascendant?.takeIf { it.isNotBlank() }?.let { "$it Rising" }
-                        ?: "Finding the eastern horizon", fontFamily = OrbitaraSerifFamily, fontSize = 25.sp,
-                        color = c.textPrimary, textAlign = TextAlign.Center)
-                    val sun = shown?.getPlanet("Sun")?.longitude
-                    val moon = shown?.getPlanet("Moon")?.longitude
-                    val separation = if (sun != null && moon != null && sun.isFinite() && moon.isFinite()) {
-                        val delta = abs(((sun - moon) % 360.0 + 360.0) % 360.0)
-                        min(delta, 360.0 - delta)
-                    } else null
-                    FilmDetail(if (rising != null) CalculationStory.signEquation(rising.longitude).orEmpty()
-                        else if (!knownTime && separation != null) "Sun–Moon separation = ${CalculationStory.number(separation, 2)}°"
-                        else if (!knownTime) "Rising needs a birth time" else "Mapping your horizon to the zodiac")
-                }
-                else -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Sun", "Moon", "Rising").forEachIndexed { index, label ->
-                            Column(Modifier.weight(1f).graphicsLayer {
-                                alpha = if (reduced) 1f else filmArrival(CalculationFilmTiming.inScene(progress(), scene), .10f + index * .12f, .26f)
-                                translationY = (1f - alpha) * 4.dp.toPx()
-                            }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(label.uppercase(), fontFamily = OrbitaraMonoFamily, fontSize = 9.sp,
-                                    letterSpacing = 1.sp, color = c.accentGold)
-                                Spacer(Modifier.height(7.dp))
-                                val sign = if (label == "Rising") shown?.ascendant?.takeIf { knownTime } else shown?.getPlanet(label)?.rasiName
-                                Text(sign?.takeIf { it.isNotBlank() } ?: "Open", fontFamily = OrbitaraSerifFamily,
-                                    fontSize = 21.sp, color = c.textPrimary, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-                    if (!knownTime) FilmDetail("Your Moon uses a noon reference; Rising needs a birth time")
+            }
+        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(top = 14.dp), contentAlignment = Alignment.TopCenter) {
+            androidx.compose.animation.AnimatedVisibility(showQuestion && copy.question != null,
+                enter = if (reduced) EnterTransition.None else fadeIn(tween(750)) + slideInVertically(tween(850)) { it / 8 },
+                exit = ExitTransition.None) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(copy.questionLabel, fontFamily = OrbitaraSansFamily, fontSize = 9.sp,
+                        letterSpacing = 1.sp, color = c.textMuted)
+                    Spacer(Modifier.height(7.dp))
+                    Text(copy.question.orEmpty(), fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 26.sp,
+                        textAlign = TextAlign.Center, color = c.textPrimary)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun FilmInvitation(shown: NatalChartData?, knownTime: Boolean, ready: Boolean, progress: () -> Float, onComplete: () -> Unit) {
+    val c = OrbitaraTheme.colors
+    val reduced = LocalMotionPreferences.current.reduceMotion
+    Column(Modifier.fillMaxWidth().heightIn(min = 232.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Sun", "Moon", "Rising").forEachIndexed { index, label ->
+                Column(Modifier.weight(1f).graphicsLayer {
+                    alpha = if (reduced) 1f else filmArrival(CalculationFilmTiming.inScene(progress(), 5), .08f + index * .10f, .32f)
+                    translationY = (1f - alpha) * 6.dp.toPx()
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label.uppercase(), fontFamily = OrbitaraMonoFamily, fontSize = 10.sp,
+                        letterSpacing = 1.sp, color = c.accentGold)
+                    Spacer(Modifier.height(7.dp))
+                    val sign = if (label == "Rising") shown?.ascendant?.takeIf { knownTime } else shown?.getPlanet(label)?.rasiName
+                    Text(sign?.takeIf { it.isNotBlank() } ?: "Open", fontFamily = OrbitaraSerifFamily,
+                        fontSize = 23.sp, lineHeight = 28.sp, color = c.textPrimary, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text(if (knownTime) "Your first three placements.\nA whole chart underneath."
+            else "Your Moon uses a noon reference; Rising needs a birth time",
+            fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 22.sp,
+            textAlign = TextAlign.Center, color = c.textSecondary)
+        Spacer(Modifier.height(24.dp))
+        AnimatedVisibility(ready, enter = if (reduced) EnterTransition.None else fadeIn(tween(650)) +
+            slideInVertically(tween(800)) { it / 5 }, exit = ExitTransition.None) {
+            TodayPrimaryPill("See what’s inside", onComplete, Modifier.fillMaxWidth().heightIn(min = 56.dp))
+        }
+    }
+}
+
 internal fun filmArrival(local: Float, delay: Float, duration: Float): Float =
     FastOutSlowInEasing.transform(((local - delay) / duration).coerceIn(0f, 1f))
-
-@Composable
-private fun FilmDetail(text: String) {
-    Spacer(Modifier.height(8.dp))
-    Text(text, fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, lineHeight = 17.sp,
-        color = OrbitaraTheme.colors.textSecondary, textAlign = TextAlign.Center)
-}
