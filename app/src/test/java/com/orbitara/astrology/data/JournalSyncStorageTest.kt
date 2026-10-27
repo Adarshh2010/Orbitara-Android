@@ -90,4 +90,13 @@ class JournalSyncStorageTest {
         assertNotEquals(JournalPayload.storeName("alice"), JournalPayload.storeName("bob"))
         assertFalse(JournalPayload.storeName("alice").contains("alice"))
     }
+
+    @Test fun migrationKeepsADevicesDeletionOverAnOldBackupButNeverReplacesAnAppHead() {
+        val removedOnDevice = JournalMutation(entryId = "old", payload = "[]", deleted = true, migration = true)
+        assertTrue(shouldPublishJournalMutation(removedOnDevice, seen = false, headExists = true, headOrigin = "legacy"))
+        assertFalse(shouldPublishJournalMutation(removedOnDevice, seen = false, headExists = true, headOrigin = "app"))
+        assertFalse(shouldPublishJournalMutation(removedOnDevice, seen = true, headExists = true, headOrigin = "legacy"))
+        val oldEdit = removedOnDevice.copy(deleted = false)
+        assertTrue(shouldPublishJournalMutation(oldEdit, seen = false, headExists = true, headOrigin = "legacy"))
+    }
 }

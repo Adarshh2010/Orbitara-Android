@@ -145,9 +145,9 @@ internal object JournalCloudSync {
             val seen = tx.get(version)
             val before = tx.get(ref)
             if (!seen.exists()) tx.set(version, data)
-            // A replay must never roll the head backwards. Old snapshots are archived,
-            // but never overwrite a newer canonical entry or resurrect a deletion.
-            val publish = !seen.exists() && (!op.migration || !before.exists())
+            // A replay cannot roll the head backwards. Migration may supersede a legacy
+            // snapshot, but never an app-created entry or its deletion tombstone.
+            val publish = shouldPublishJournalMutation(op, seen.exists(), before.exists(), before.getString("origin"))
             if (publish) tx.set(ref, data)
             if (publish) op.revisionId else before.getString("revisionId") ?: op.revisionId
         }.await()

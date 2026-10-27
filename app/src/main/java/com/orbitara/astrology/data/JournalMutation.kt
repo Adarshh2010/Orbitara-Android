@@ -14,6 +14,10 @@ internal data class JournalMutation(
     val migration: Boolean = false,
 )
 
+/** A real device's old edits/deletions supersede legacy snapshots, but not a newer app head. */
+internal fun shouldPublishJournalMutation(op: JournalMutation, seen: Boolean, headExists: Boolean, headOrigin: String?): Boolean =
+    !seen && (!op.migration || !headExists || headOrigin == "legacy")
+
 internal object JournalPayload {
     // A UTF-16 character consumes at most three UTF-8 bytes; keep well below Firestore's 1 MiB.
     const val ChunkChars = 50_000

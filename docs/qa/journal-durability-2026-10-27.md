@@ -23,6 +23,8 @@ Every admin journal request is audited without copying journal text into the aud
   Android/iOS builds. Omitted IDs in these snapshots are never interpreted as deletions:
   those builds trim snapshots to 700 KB. Duplicate/out-of-order trigger deliveries do not
   roll back a newer head, and app-created heads take priority over legacy snapshots.
+  A device's migrated edits and deletions can supersede a legacy-only head so an old backup
+  cannot restore an entry the user already deleted locally.
 - Admin lists are paginated, long text is loaded in chunks, and content is rendered as text,
   never HTML. An entry is pinned to one revision across all chunk requests. The user export
   includes current journal contents rather than just manifest metadata.
@@ -49,6 +51,23 @@ authentication remain in force.
   matching head/version publication, invalid metadata and erased accounts.
 - Android tests cover atomic local/outbox commits, later edits surviving acknowledgement,
   recovery precedence, migration beyond the old limit and Unicode chunk integrity.
+
+### Delivery verification
+
+- 392 backend tests and 14 real Firestore rules tests passed.
+- 28 targeted Android tests passed, including the numerology screen check; the debug APK
+  assembled successfully and its signature verified.
+- A Chrome browser check exercised the admin entry list, reading dialog and saved-version
+  dialog. Text containing script markup remained literal text. The check found and fixed
+  a backdrop stacking issue that otherwise blocked clicks inside admin dialogs.
+- Deployed the API, Firestore rules, `preserveJournalBackup` trigger and hosting. The new
+  Eventarc service agent needed an initial deployment retry; its existing service-agent
+  permission was verified, and the function is now ACTIVE with retries enabled.
+- A temporary live account received an old-format journal backup. The deployed trigger
+  produced the versioned manifest and the complete entry text was read back and compared.
+  The temporary account and all of its documents were removed after the check.
+- No Android emulator or physical-device installation was used. The APK is prepared for
+  the manual installation the user selected.
 
 ## Rollback
 
