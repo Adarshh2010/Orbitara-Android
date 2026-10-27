@@ -57,9 +57,12 @@
 
   <h2>Storage and Security</h2>
   <p>Local data is stored in private app storage and encrypted where supported by the device. Network traffic uses HTTPS/TLS encryption. Orbitara limits collection and strictly avoids logging reading text, personal questions, or birth details in release logs.</p>
+  <p>Saved journal entries are backed up to your Firebase account when a connection is available. Saved versions are retained for recovery while your account exists. Unsynced entries and drafts remain on your device; uninstalling before an upload finishes can remove them. Signing back into the same account restores entries that reached the cloud.</p>
+  <p>Authorized Orbitara administrators can view journal entries and saved versions in our account dashboard to operate and support the service. These views are recorded in an access log without recording the journal text. Journals are not shared with other users.</p>
 
   <h2>Retention and Deletion</h2>
   <p>Data is retained while an account is active or as needed to provide services. You can delete your account at any time:</p>
+  <p>Deleting a journal entry removes it from your active journal; previous cloud versions remain available for recovery. Deleting your account erases the journal and its saved versions.</p>
   <ol>
     <li>Inside the app: Go to <strong>Profile → Delete account</strong>.</li>
     <li>Online: Visit our <a href="delete-account.html">Account Deletion page</a> or email <a href="mailto:support@myorbitara.app">support@myorbitara.app</a>.</li>

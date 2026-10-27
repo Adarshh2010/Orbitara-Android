@@ -1,5 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { getApps, initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldPath } = require('firebase-admin/firestore');
@@ -26,6 +27,25 @@ const SECRETS = [
 const { createApp, buildHoroscopeDeps } = require('./src/app');
 const subscriptionService = require('./src/services/subscriptionService');
 const { warmSharedHoroscopes, pruneSharedHoroscopes } = require('./dailyHoroscope');
+
+// Preserve entries arriving from older Android/iOS clients as individual versioned documents.
+exports.preserveJournalBackup = onDocumentWritten({
+  document: 'users/{uid}/backups/latest', region: 'us-central1', retry: true,
+  memory: '256MiB', timeoutSeconds: 540, maxInstances: 10,
+}, async (event) => {
+  const after = event.data?.after;
+  if (!after?.exists) return;
+  const before = event.data.before.exists ? event.data.before.data().journal : null;
+  try {
+    await require('./src/services/journalService').ingestLegacy(event.params.uid, before, after.data().journal, {
+      sourceAtMs: after.updateTime.toMillis(), eventId: event.id,
+    });
+  } catch (error) {
+    // A malformed old snapshot cannot heal by retrying; leave it intact for recovery.
+    if (!error.permanent) throw error;
+    console.warn('Legacy journal migration rejected an invalid snapshot', { uid: event.params.uid });
+  }
+});
 
 exports.api = onRequest({
   region: 'us-central1',

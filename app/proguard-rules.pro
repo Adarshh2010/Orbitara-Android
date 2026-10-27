@@ -201,3 +201,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+
+# Persisted journal work must retain its class name across app updates.
+-keep class com.orbitara.astrology.data.JournalSyncWorker { *; }

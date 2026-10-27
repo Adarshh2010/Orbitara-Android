@@ -61,7 +61,9 @@ async function enforceAccountStatus(req, res, next) {
  */
 async function eraseAccountData(uid, { deleteAuthUser = true } = {}) {
   const db = getFirestore();
-
+  // Fence journal writers before recursively removing their documents and versions.
+  const account = db.collection('users').doc(uid);
+  if ((await account.get()).exists) await account.set({ status: 'deleted' }, { merge: true });
   await db.recursiveDelete(db.collection('users').doc(uid));
 
   const referralDoc = db.collection('referrals').doc(uid);

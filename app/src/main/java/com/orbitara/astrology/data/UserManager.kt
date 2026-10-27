@@ -217,6 +217,7 @@ object UserManager {
      * signs in on the same device.
      */
     fun clear(context: Context) {
+        JournalCloudSync.detach()
         CloudBackupManager.clearSyncState(context)
         getPrefs(context).edit().clear().apply()
         _profileFlow.value = null

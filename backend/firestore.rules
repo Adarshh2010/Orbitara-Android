@@ -93,6 +93,49 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
+      function journalWritable() {
+        return isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.get('status', 'active') != 'deleted';
+      }
+      function validJournalMetadata(revision) {
+        let d = request.resource.data;
+        return d.keys().hasAll(['formatVersion', 'entryId', 'revisionId', 'deleted', 'chunkCount',
+            'payloadHash', 'dateIso', 'moodName', 'excerpt', 'origin', 'updatedAt'])
+          && d.keys().hasOnly(['formatVersion', 'entryId', 'revisionId', 'deleted', 'chunkCount',
+            'payloadHash', 'dateIso', 'moodName', 'excerpt', 'origin', 'updatedAt'])
+          && d.formatVersion == 1 && d.origin == 'app'
+          && d.entryId is string && d.entryId.size() > 0 && d.entryId.size() <= 1024
+          && d.revisionId == revision && revision.matches('[a-zA-Z0-9_-]{1,100}')
+          && d.deleted is bool && d.chunkCount is int && d.chunkCount >= 0 && d.chunkCount <= 100000
+          && (d.deleted ? d.chunkCount == 0 : d.chunkCount > 0)
+          && d.payloadHash is string && d.payloadHash.matches('[a-f0-9]{64}')
+          && d.dateIso is string && d.dateIso.size() <= 50
+          && d.moodName is string && d.moodName.size() <= 40
+          && d.excerpt is string && d.excerpt.size() <= 1000
+          && d.updatedAt == request.time;
+      }
+      match /journal/{entryKey} {
+        allow read: if isOwner(userId);
+        allow create, update: if journalWritable() && entryKey.matches('[a-f0-9]{64}')
+          && validJournalMetadata(request.resource.data.revisionId)
+          && getAfter(/databases/$(database)/documents/users/$(userId)/journal/$(entryKey)/versions/$(request.resource.data.revisionId)).data == request.resource.data;
+        allow delete: if false;
+        match /versions/{revision} {
+          allow read: if isOwner(userId);
+          allow create: if journalWritable() && validJournalMetadata(revision);
+          allow update, delete: if false;
+          match /chunks/{chunk} {
+            allow read: if isOwner(userId);
+            allow create: if journalWritable() && chunk.matches('[0-9]{1,6}')
+              && request.resource.data.keys().hasOnly(['text'])
+              && request.resource.data.text is string && request.resource.data.text.size() <= 200000;
+            allow update: if journalWritable() && request.resource.data == resource.data;
+            allow delete: if false;
+          }
+        }
+      }
+
       // Server-only: usage counters, streak tally, stored reports and forecasts.
       match /{serverOnly=**} {
         allow read: if isOwner(userId);

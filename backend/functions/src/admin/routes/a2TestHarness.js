@@ -132,7 +132,7 @@ async function boot(seed = {}, options = {}) {
         res.on('end', () => {
           let json = null;
           try { json = JSON.parse(raw); } catch (_) { /* non-JSON */ }
-          resolve({ status: res.statusCode, body: json, raw });
+          resolve({ status: res.statusCode, body: json, raw, headers: res.headers });
         });
       });
       req.on('error', reject);

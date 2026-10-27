@@ -60,6 +60,8 @@ class CosmicApplication : Application() {
             android.util.Log.e("CosmicApplication", "FirebaseApp initialize failed", e)
         }
 
+        com.orbitara.astrology.data.JournalCloudSync.initialize(this)
+
         // Must run before any backend call so requests carry x-client-id and are
         // throttled per user rather than per shared carrier IP. Cheap and synchronous:
         // it only stores the application context.

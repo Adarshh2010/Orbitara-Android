@@ -210,8 +210,9 @@ object AuthManager {
         val user = auth.currentUser
             ?: return DeleteAccountResult.Error("You're already signed out.")
         val uid = user.uid
-
+        JournalCloudSync.suspendAccount(uid)
         if (!BackendApiClient.deleteAccountData()) {
+            JournalCloudSync.resumeAccount(context, uid)
             return DeleteAccountResult.Error(
                 "We couldn't erase your cloud data. Check your connection and try again."
             )
@@ -222,6 +223,8 @@ object AuthManager {
             // Local prefs and the cached Google account go last: only once the account is
             // genuinely gone, so a failed delete never leaves the user logged out of an
             // account that still exists.
+            JournalCloudSync.detach()
+            JournalManager.eraseAccount(context, uid)
             UserManager.clear(context)
             ReferralManager.onSignedOut(context)
         com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)

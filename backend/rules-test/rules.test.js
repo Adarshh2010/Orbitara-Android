@@ -6,7 +6,7 @@ const {
   assertFails,
   assertSucceeds,
 } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch } = require('firebase/firestore');
 
 /**
  * firestore.rules, run against the real Firestore emulator.
@@ -130,4 +130,57 @@ test('Control Center collections are closed to clients', async () => {
     await assertFails(getDoc(doc(alice(), p)));
     await assertFails(setDoc(doc(alice(), p), { any: 1 }));
   }
+});
+
+const journalKey = 'a'.repeat(64);
+const versionPath = `users/alice/journal/${journalKey}/versions/revision1`;
+function journalMeta(extra = {}) {
+  return { formatVersion: 1, entryId: 'entry1', revisionId: 'revision1', deleted: false,
+    chunkCount: 1, payloadHash: 'b'.repeat(64), dateIso: '2026-10-27T10:00:00', moodName: 'CALM',
+    excerpt: 'Private words', origin: 'app', updatedAt: serverTimestamp(), ...extra };
+}
+async function publishJournal(db, extra = {}) {
+  const batch = writeBatch(db);
+  const data = journalMeta(extra);
+  batch.set(doc(db, versionPath), data);
+  batch.set(doc(db, `users/alice/journal/${journalKey}`), data);
+  return batch.commit();
+}
+
+test('journal owners can upload large chunks then atomically publish a matching immutable version and head', async () => {
+  const db = alice();
+  await assertSucceeds(setDoc(doc(db, `${versionPath}/chunks/0`), { text: '🌙'.repeat(25000) }));
+  await assertSucceeds(publishJournal(db));
+  await assertSucceeds(getDoc(doc(db, `${versionPath}/chunks/0`)));
+  await assertFails(getDoc(doc(bob(), `${versionPath}/chunks/0`)));
+  await assertFails(publishJournal(bob()));
+});
+
+test('journal history cannot be changed or deleted, while identical interrupted chunk writes can retry', async () => {
+  const db = alice();
+  const chunk = doc(db, `${versionPath}/chunks/0`);
+  await assertSucceeds(setDoc(chunk, { text: 'Saved words' }));
+  await assertSucceeds(setDoc(chunk, { text: 'Saved words' }));
+  await assertFails(setDoc(chunk, { text: 'Different words' }));
+  await assertSucceeds(publishJournal(db));
+  await assertFails(updateDoc(doc(db, versionPath), { excerpt: 'Replaced' }));
+  await assertFails(deleteDoc(doc(db, versionPath)));
+  await assertFails(deleteDoc(chunk));
+  await assertFails(deleteDoc(doc(db, `users/alice/journal/${journalKey}`)));
+});
+
+test('journal heads need a matching version and deleted or missing accounts cannot publish journals', async () => {
+  await assertFails(setDoc(doc(alice(), `users/alice/journal/${journalKey}`), journalMeta()));
+  await assertFails(publishJournal(alice(), { chunkCount: -1 }));
+  await assertFails(publishJournal(alice(), { origin: 'legacy' }));
+  await assertFails(setDoc(doc(alice(), `${versionPath}/chunks/0`), { text: 'x'.repeat(200001) }));
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { status: 'deleted' }));
+  await assertFails(publishJournal(alice()));
+  await assertFails(setDoc(doc(alice(), `${versionPath}/chunks/0`), { text: 'Later words' }));
+  await assertFails(setDoc(doc(bob(), `users/bob/journal/${journalKey}/versions/revision1/chunks/0`), { text: 'Words' }));
+});
+
+test('an explicit journal deletion publishes a zero-chunk tombstone without erasing old versions', async () => {
+  await assertSucceeds(publishJournal(alice(), { deleted: true, chunkCount: 0, excerpt: '' }));
+  await assertFails(publishJournal(alice(), { deleted: true, chunkCount: 1 }));
 });

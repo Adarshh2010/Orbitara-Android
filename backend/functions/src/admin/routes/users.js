@@ -9,6 +9,7 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const accountService = require('../../services/accountService');
+const journalService = require('../../services/journalService');
 const { toPurchase } = require('../../services/paymentEventsService');
 const {
   toIso, toMs, pageParams, scanPage, userSummary, statusOf, withoutBirthData, jsonSafe,
@@ -234,6 +235,22 @@ async function exportUser(uid, user, { includeBirthData }) {
       if (snap.docs.length) data.collections[name] = snap.docs.map((d) => ({ id: d.id, ...jsonSafe(strip(d.data())) }));
     } catch (_) { /* skip */ }
   }
+  // Journal text lives below version documents, not in the paginated manifest alone.
+  const entries = [];
+  let cursor;
+  do {
+    const page = await journalService.list(uid, { cursor, limit: 50 });
+    for (const item of page.items) {
+      let payload = ''; let chunk = 0;
+      do {
+        const part = await journalService.read(uid, item.key, { revisionId: item.revisionId, chunk });
+        payload += part.payload; chunk = part.nextChunk;
+      } while (chunk !== null);
+      entries.push({ ...item, entries: item.deleted ? [] : journalService.decodeLegacy(payload) });
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+  data.collections.journal = entries;
   const pick = async (label, q) => {
     try {
       const snap = await q.get();
@@ -268,6 +285,35 @@ function register(router, kit) {
     const user = await loadUser(req.params.uid);
     if (!user) return res.status(404).json({ error: 'User not found' });
     return res.json({ events: await buildTimeline(req.params.uid, user) });
+  }));
+
+  // Uses the user page's normal access. No PII-reveal gate, extra permission, or prompt.
+  const journalRead = (action, handler) => [read, safe(async (req, res) => {
+    if (!validUid(req.params.uid)) return res.status(400).json({ error: 'Invalid user' });
+    const user = await loadUser(req.params.uid);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    await auditOrFail(req, action, { target: `user:${req.params.uid}`,
+      meta: { ...(req.params.entry ? { entry: req.params.entry } : {}) } });
+    res.set('Cache-Control', 'no-store');
+    try { return await handler(req, res); }
+    catch (error) { if (error.status === 400) return res.status(400).json({ error: error.message }); throw error; }
+  })];
+  router.get('/users/:uid/journal', ...journalRead('users.journal.list', async (req, res) => {
+    let migrationWarning;
+    try { await journalService.migrateLegacy(req.params.uid); }
+    catch (error) {
+      if (!error.permanent) throw error;
+      migrationWarning = 'An older backup could not be read. It has been preserved; versioned entries are shown below.';
+    }
+    res.json({ ...await journalService.list(req.params.uid, req.query), ...(migrationWarning ? { migrationWarning } : {}) });
+  }));
+  router.get('/users/:uid/journal/:entry/versions', ...journalRead('users.journal.versions', async (req, res) => {
+    res.json(await journalService.versions(req.params.uid, req.params.entry));
+  }));
+  router.get('/users/:uid/journal/:entry', ...journalRead('users.journal.read', async (req, res) => {
+    const entry = await journalService.read(req.params.uid, req.params.entry, req.query);
+    if (!entry) return res.status(404).json({ error: 'Journal entry not found' });
+    return res.json(entry);
   }));
 
   router.post('/users/:uid/reveal', requirePermission('users.read', 'users.pii'), requireRecentLogin(15), requireReason(), safe(async (req, res) => {

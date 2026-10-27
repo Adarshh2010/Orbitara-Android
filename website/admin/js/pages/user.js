@@ -6,6 +6,7 @@ const TABS = [
   { key: 'account', label: 'Account', icon: 'user' },
   { key: 'astrology', label: 'Astrology', icon: 'orbit' },
   { key: 'behavior', label: 'Behavior', icon: 'mouse-pointer-click' },
+  { key: 'journal', label: 'Journal', icon: 'book-open' },
   { key: 'monetization', label: 'Monetization', icon: 'wallet' },
   { key: 'support', label: 'Support', icon: 'life-buoy' },
   { key: 'timeline', label: 'Timeline', icon: 'list' },
@@ -62,7 +63,7 @@ function view(ctx, uid, d, reload) {
   const show = (key) => {
     ctx.setQuery({ tab: key });
     clear(tabBody);
-    const fn = { account, astrology, behavior, monetization, support, timeline }[key];
+    const fn = { account, astrology, behavior, journal, monetization, support, timeline }[key];
     const out = fn(ctx, uid, d);
     if (out) tabBody.append(out);
   };
@@ -146,6 +147,84 @@ function behavior(ctx, uid, d) {
 
 function mini(label, value) {
   return h('div', { class: 'card kpi compact' }, h('div', { class: 'kpi-label' }, label), h('div', { class: 'kpi-value' }, value));
+}
+
+function journal(ctx, uid) {
+  const base = `/users/${enc(uid)}/journal`;
+  const body = h('div', { class: 'stack' });
+  const count = h('span', { class: 'small muted', role: 'status' });
+  let items = [];
+  let cursor = null;
+  let alive = true;
+  let migrationWarning;
+  ctx.onCleanup(() => { alive = false; });
+  const more = btn('Load more entries', { icon: 'chevron-down', onClick: () => fetchPage(false) });
+  const readEntry = async (entry, revisionId) => {
+    revisionId ||= entry.revisionId; // Keep all pages on one version if another device edits.
+    const reading = h('div', { class: 'stack' }, skeletonLines(5));
+    const modal = openModal({ title: 'Journal entry', iconName: 'book-open', body: reading, wide: true });
+    try {
+      let payload = '';
+      let chunk = 0;
+      let result;
+      do {
+        result = await ctx.api.get(`${base}/${enc(entry.key)}`, { revisionId, chunk });
+        payload += result.payload;
+        chunk = result.nextChunk;
+      } while (chunk != null && reading.isConnected);
+      if (!reading.isConnected || chunk != null) return;
+      if (result.deleted) {
+        replace(reading, h('p', { class: 'muted' }, 'This saved version records the deletion of this entry.'));
+      } else {
+        const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload))))
+          .map((n) => n.toString(16).padStart(2, '0')).join('');
+        if (digest !== result.payloadHash) throw new Error('The journal could not be fully loaded. Please retry.');
+        const [saved] = JSON.parse(payload);
+        replace(reading,
+          kv([['Written', saved.dateIso?.replace('T', ' ')], ['Mood', fmt.label(saved.moodName)], ['Synced', fmt.dateTime(entry.updatedAt)]]),
+          saved.astrologicalContext ? h('p', { class: 'small muted', style: { whiteSpace: 'pre-wrap' } }, saved.astrologicalContext) : null,
+          h('div', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: '1.8', fontSize: '16px' } }, saved.content));
+      }
+      const history = h('div');
+      reading.append(btn('Saved versions', { kind: 'ghost', icon: 'history', onClick: () => {
+        load(history, () => ctx.api.get(`${base}/${enc(entry.key)}/versions`), (data) => table([
+          { key: 'updatedAt', label: 'Saved', render: (v) => fmt.dateTime(v.updatedAt) },
+          { key: 'source', label: 'Source', render: (v) => v.deleted ? 'Deleted' : fmt.label(v.source) },
+          { key: 'read', label: '', render: (v) => btn('Read version', { size: 'sm', onClick: () => readEntry(entry, v.revisionId) }) },
+        ], data.items || []));
+      } }), history);
+    } catch (error) {
+      replace(reading, emptyState({ icon: 'triangle-alert', title: 'Journal could not load', text: error.message }),
+        btn('Retry', { onClick: () => { modal.close(); readEntry(entry, revisionId); } }));
+    }
+  };
+  const paint = () => {
+    count.textContent = `${items.length} saved ${items.length === 1 ? 'entry' : 'entries'} loaded`;
+    replace(body, migrationWarning ? h('p', { class: 'small muted', role: 'status' }, migrationWarning) : null, table([
+      { key: 'dateIso', label: 'Written', render: (e) => e.dateIso ? e.dateIso.replace('T', ' ') : DASH },
+      { key: 'moodName', label: 'Mood', render: (e) => fmt.label(e.moodName) },
+      { key: 'excerpt', label: 'Words', cls: 'wrap', render: (e) => e.deleted ? chip('Deleted', 'warn') : e.excerpt || DASH },
+      { key: 'updatedAt', label: 'Last synced', render: (e) => fmt.dateTime(e.updatedAt) },
+      { key: 'read', label: '', render: (e) => btn('Read entry', { icon: 'book-open', size: 'sm', onClick: () => readEntry(e) }) },
+    ], [...items].sort((a, b) => (b.dateIso || '').localeCompare(a.dateIso || '')), {
+      empty: { icon: 'book-open', title: 'No journal entries backed up yet', text: 'Saved entries appear here after the user’s device syncs with Firebase.' },
+    }), cursor ? more : null);
+  };
+  const fetchPage = async (reset) => {
+    more.disabled = true;
+    try {
+      const data = await ctx.api.get(base, { cursor: reset ? null : cursor, limit: 20 });
+      if (!alive) return;
+      items = reset ? data.items : [...items, ...data.items];
+      cursor = data.nextCursor;
+      migrationWarning = data.migrationWarning;
+      paint();
+    } catch (error) { if (alive) replace(body, emptyState({ icon: 'triangle-alert', title: 'Journal backup unavailable', text: error.message }), btn('Retry', { onClick: () => fetchPage(true) })); }
+    finally { more.disabled = false; }
+  };
+  body.append(skeletonLines(5));
+  fetchPage(true);
+  return card({ title: 'Journal', meta: count, tools: btn('Refresh', { icon: 'refresh-cw', onClick: () => fetchPage(true) }), body });
 }
 
 function monetization(ctx, uid, d) {

@@ -430,15 +430,8 @@ dependencies {
   implementation("com.revenuecat.purchases:purchases:10.8.0")
   implementation("com.revenuecat.purchases:purchases-ui:10.8.0")
   
-  // WorkManager was declared for local push notifications but never used: the only
-  // worker was never enqueued, because the function that would have scheduled it had
-  // no callers. Daily notifications run on AlarmManager
-  // (notifications/DailyNotificationManager). Keeping the dependency cost every cold
-  // start a ContentProvider and a Room database initialisation for work that did not
-  // exist. If periodic work is genuinely needed later, re-add it and restore the
-  // `-keep class * extends androidx.work.ListenableWorker` rule in proguard-rules.pro —
-  // WorkManager persists worker class names as strings, so R8 renaming across releases
-  // silently breaks already-scheduled work.
+  // Durable journal uploads retry after network loss and process/device restarts.
+  implementation("androidx.work:work-runtime-ktx:2.10.1")
 
   coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 

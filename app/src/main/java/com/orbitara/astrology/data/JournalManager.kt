@@ -19,6 +19,14 @@ object JournalManager {
     private const val PREF_NAME = "journal_prefs"
     private const val KEY_ENTRIES = "journal_entries"
     private const val KEY_DELETED_IDS = "deleted_entry_ids"
+    private const val KEY_PENDING = "journal_pending_v1"
+    private const val KEY_ACKS = "journal_acknowledged_v1"
+    private const val KEY_MIGRATED = "journal_migrated_v1"
+    private const val KEY_CHECKPOINT = "journal_checkpoint_v1"
+
+    internal fun accountId(): String? = runCatching {
+        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid
+    }.getOrNull()
 
     @Serializable
     data class Draft(val content: String, val moodName: String, val prompt: String)
@@ -48,24 +56,45 @@ object JournalManager {
 
     @Volatile
     private var cachedPrefs: SharedPreferences? = null
+    private var cachedUid: String? = null
 
     private fun getPrefs(context: Context): SharedPreferences {
-        cachedPrefs?.let { return it }
+        val uid = accountId()
+        cachedPrefs?.takeIf { cachedUid == uid }?.let { return it }
         return synchronized(this) {
-            cachedPrefs ?: createPrefs(context).also { cachedPrefs = it }
+            cachedPrefs?.takeIf { cachedUid == uid } ?: createPrefs(context, uid).also {
+                cachedUid = uid
+                cachedPrefs = it
+            }
         }
     }
 
-    private fun createPrefs(context: Context): SharedPreferences {
+    private fun createPrefs(context: Context, uid: String?): SharedPreferences {
         // A keystore failure must never delete the journal or downgrade its privacy.
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
         val encrypted = EncryptedSharedPreferences.create(
-            context, PREF_NAME, masterKey,
+            context, JournalPayload.storeName(uid), masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
+        // Adopt the old encrypted journal once, then remove the unscoped copy. Each account
+        // retains its own encrypted outbox across sign-out, without exposing it to another login.
+        if (uid != null && context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).all.isNotEmpty()) {
+            val old = EncryptedSharedPreferences.create(context, PREF_NAME, masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val edit = encrypted.edit()
+            old.all.forEach { (key, value) ->
+                if (!encrypted.contains(key)) when (value) {
+                    is String -> edit.putString(key, value)
+                    is Set<*> -> edit.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            check(edit.commit()) { "Journal account migration could not be saved" }
+            context.deleteSharedPreferences(PREF_NAME)
+        }
         val legacy = context.getSharedPreferences("${PREF_NAME}_fallback", Context.MODE_PRIVATE)
         val legacyJson = legacy.getString(KEY_ENTRIES, null)
         if (legacyJson != null) {
@@ -84,25 +113,26 @@ object JournalManager {
     @Synchronized
     fun saveEntry(context: Context, entry: JournalEntry) {
         val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
-        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted)
-        CloudBackupManager.autoSync(context)
+        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, mutation = JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))))
+        JournalCloudSync.request(context)
     }
 
     /** The entry and removal of its draft commit together; a failed save keeps the draft. */
     @Synchronized
     fun saveWrittenEntry(context: Context, entry: JournalEntry, originalId: String?) {
         val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
-        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, draftKey(originalId))
+        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, draftKey(originalId), JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))))
         // A cloud scheduling failure must not turn a committed local entry into a failed save.
-        runCatching { CloudBackupManager.autoSync(context) }
+        runCatching { JournalCloudSync.request(context) }
     }
 
     @Synchronized
     fun deleteEntry(context: Context, entryId: String) {
-        val entries = getEntries(context).filter { it.id != entryId }
+        val before = getEntries(context)
+        val entries = before.filter { it.id != entryId }
         val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() + entryId
-        saveAll(context, entries, deleted, draftKey(entryId))
-        CloudBackupManager.autoSync(context)
+        saveAll(context, entries, deleted, draftKey(entryId), JournalMutation(entryId = entryId, payload = encodeEntries(before.filter { it.id == entryId }), deleted = true))
+        JournalCloudSync.request(context)
     }
 
     @Synchronized
@@ -128,24 +158,25 @@ object JournalManager {
             e.content, e.mood.name, e.astrologicalContext)
     })
 
-    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null, draftKeyToClear: String? = null) {
+    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null, draftKeyToClear: String? = null, mutation: JournalMutation? = null) {
         val jsonStr = encodeEntries(entries)
         val edit = getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr)
         if (deletedIds != null) edit.putStringSet(KEY_DELETED_IDS, deletedIds)
         if (draftKeyToClear != null) edit.remove(draftKeyToClear)
+        if (mutation != null) edit.putString(KEY_PENDING, Json.encodeToString(pending(context) + mutation))
         check(edit.commit()) { "Journal could not be saved" }
         _revision.value += 1
     }
 
     /**
-     * Wipes every journal entry on this device. Called from [UserManager.clear] on
-     * logout: journal entries live in their own prefs file, so clearing the profile
-     * file alone used to leave the previous account's private entries readable by
-     * whoever signed in next.
+     * Detach the current account. Account-scoped encrypted entries/outbox remain available
+     * only when that same account returns; a different account opens a different store.
+     * The legacy unscoped files must still be removed to prevent cross-account leakage.
      */
     @Synchronized
     fun clear(context: Context) {
         cachedPrefs = null
+        cachedUid = null
         context.deleteSharedPreferences(PREF_NAME)
         context.deleteSharedPreferences("${PREF_NAME}_fallback")
         _revision.value += 1
@@ -213,4 +244,62 @@ object JournalManager {
         check(getPrefs(context).edit().putString(KEY_ENTRIES, json).commit()) { "Journal restore could not be saved" }
         _revision.value += 1
     }
+    @Synchronized
+    internal fun pending(context: Context): List<JournalMutation> =
+        getPrefs(context).getString(KEY_PENDING, null)?.let { Json.decodeFromString<List<JournalMutation>>(it) }.orEmpty()
+
+    @Synchronized
+    internal fun prepareMigration(context: Context) {
+        val prefs = getPrefs(context)
+        if (prefs.getBoolean(KEY_MIGRATED, false)) return
+        val existing = pending(context)
+        val queued = existing.map { it.entryId }.toSet()
+        val migrations = getEntries(context).filterNot { it.id in queued }.map {
+            JournalMutation(entryId = it.id, payload = encodeEntries(listOf(it)), migration = true)
+        }
+        val deletions = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty().filterNot { it in queued }.map {
+            JournalMutation(entryId = it, payload = "[]", deleted = true, migration = true)
+        }
+        check(prefs.edit().putString(KEY_PENDING, Json.encodeToString(existing + migrations + deletions))
+            .putBoolean(KEY_MIGRATED, true).commit()) { "Journal sync queue could not be saved" }
+    }
+
+    @Synchronized
+    internal fun acknowledge(context: Context, mutation: JournalMutation, headRevision: String) {
+        val prefs = getPrefs(context)
+        val acks = prefs.getString(KEY_ACKS, null)?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()
+        check(prefs.edit().putString(KEY_PENDING, Json.encodeToString(pending(context).filterNot { it.revisionId == mutation.revisionId }))
+            .putString(KEY_ACKS, Json.encodeToString(acks + (mutation.entryId to headRevision))).commit()) {
+            "Journal cloud acknowledgement could not be saved"
+        }
+    }
+
+    @Synchronized
+    internal fun applyCloud(context: Context, id: String, revision: String, entry: JournalEntry?) {
+        if (pending(context).any { it.entryId == id }) return // A newer local save is still queued.
+        val prefs = getPrefs(context)
+        val current = getEntries(context)
+        val entries = if (entry == null) current.filterNot { it.id == id } else upsertJournalEntry(current, entry)
+        val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty().let { if (entry == null) it + id else it - id }
+        val acks = prefs.getString(KEY_ACKS, null)?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()
+        check(prefs.edit().putString(KEY_ENTRIES, encodeEntries(entries)).putStringSet(KEY_DELETED_IDS, deleted)
+            .putString(KEY_ACKS, Json.encodeToString(acks + (id to revision))).commit()) { "Recovered journal could not be saved" }
+        _revision.value += 1
+    }
+
+    internal fun checkpoint(context: Context): String? = getPrefs(context).getString(KEY_CHECKPOINT, null)
+    internal fun checkpoint(context: Context, value: String) {
+        check(getPrefs(context).edit().putString(KEY_CHECKPOINT, value).commit()) { "Journal checkpoint could not be saved" }
+    }
+
+    @Synchronized
+    internal fun eraseAccount(context: Context, uid: String) {
+        cachedPrefs = null
+        cachedUid = null
+        context.deleteSharedPreferences(JournalPayload.storeName(uid))
+        context.deleteSharedPreferences(PREF_NAME)
+        context.deleteSharedPreferences("${PREF_NAME}_fallback")
+        _revision.value += 1
+    }
+
 }

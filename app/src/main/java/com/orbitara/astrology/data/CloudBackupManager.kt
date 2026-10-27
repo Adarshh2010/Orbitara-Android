@@ -28,16 +28,6 @@ object CloudBackupManager {
     private const val MAX_RESTORABLE_STREAK = 3650
 
     /**
-     * Largest journal payload we will put in the backup document.
-     *
-     * A Firestore document is hard-capped at 1 MiB including field names and overhead.
-     * Exceeding it fails the *whole* `set()`, which would take profile and streak
-     * down with it — a heavy journal user would silently stop being backed up entirely.
-     * [JournalManager.exportJsonWithin] trims the oldest entries to stay under this.
-     */
-    private const val MAX_JOURNAL_BYTES = 700_000
-
-    /**
      * Records the account whose restore attempt failed, so uploads stay blocked.
      *
      * Deliberately a plain prefs file: the only thing stored is a Firebase uid, which is
@@ -155,14 +145,9 @@ object CloudBackupManager {
                 if (profile.lifeScore in 0..10) backupData["profile_lifeScore"] = profile.lifeScore
             }
 
-            // Journal entries are user-authored content — the one thing in this app a
-            // user cannot recreate after switching devices. Written as the already
-            // serialized string so the format stays owned by JournalManager, and
-            // size-bounded so an oversized journal can never fail the whole document.
-            val journalJson = JournalManager.exportJsonWithin(context, MAX_JOURNAL_BYTES)
-            if (journalJson != null) {
-                backupData["journal"] = journalJson
-            }
+            // Journals sync individually, with immutable versions and a persistent outbox.
+            // Do not overwrite the legacy journal field with a truncated snapshot.
+            JournalCloudSync.request(context)
 
             if (!sessionFence.isCurrent(ticket, auth.currentUser?.uid)) return@withLock false
             firestore.collection("users").document(user.uid)

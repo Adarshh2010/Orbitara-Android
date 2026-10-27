@@ -388,7 +388,8 @@ function createFirestoreFake(seed = {}) {
 
   return {
     /** Drop-in replacement for `require('firebase-admin/firestore')`. */
-    module: { getFirestore: () => db, FieldValue, Timestamp: FakeTimestamp },
+    module: { getFirestore: () => db, FieldValue, FieldPath: { documentId: () => '__name__' }, Timestamp: FakeTimestamp },
+    db,
     /** Reads a document's committed data, or `undefined`. */
     read: (path) => {
       const data = store.get(path);
