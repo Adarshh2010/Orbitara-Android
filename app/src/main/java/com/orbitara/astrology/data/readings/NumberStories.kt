@@ -8,15 +8,27 @@ object NumberStories {
     val supportedNumbers = setOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 22, 33)
 
     fun chapter(number: Int, kind: Kind): Chapter? = profiles[number]?.let { p ->
-        Chapter(p.title, when (kind) {
+        val detail = NumberInterpretations.readings.getValue(number)
+        val lens = when (kind) {
+            Kind.LIFE_PATH -> "Your Life Path is read through the choices and lessons that return throughout your life."
+            Kind.SOUL_URGE -> "Your Soul Urge is the heart's desire: what makes an experience feel satisfying from the inside."
+            Kind.DESTINY -> "Your Destiny, also called your Expression number, is read through the abilities you develop and the way you contribute."
+        }
+        val story = when (kind) {
             Kind.LIFE_PATH -> p.path
             Kind.SOUL_URGE -> p.soul
             Kind.DESTINY -> p.gift
-        }, when (kind) {
+        }
+        val everyday = when (kind) {
+            Kind.LIFE_PATH -> detail.life
+            Kind.SOUL_URGE -> detail.soul
+            Kind.DESTINY -> detail.expression
+        }
+        Chapter(p.title, "$lens ${detail.meaning}\n\n$story\n\n$everyday", when (kind) {
             Kind.LIFE_PATH -> p.turn
             Kind.SOUL_URGE -> depth.getValue(number).soul
             Kind.DESTINY -> depth.getValue(number).gift
-        }, when (kind) {
+        } + "\n\n" + detail.line, when (kind) {
             Kind.LIFE_PATH -> p.practice
             Kind.SOUL_URGE -> depth.getValue(number).soulPractice
             Kind.DESTINY -> depth.getValue(number).giftPractice
@@ -42,22 +54,22 @@ object NumberStories {
         return "$address at the three numbers side by side. $shared"
     }
 
-    /** One true thing about each number, from the history of numbers rather than from numerology. */
+    /** Short mathematical observations, without invented historical or rarity claims. */
     fun lore(number: Int): String? = LORE[number]
 
     private val LORE = mapOf(
-        1 to "The followers of Pythagoras did not count one as a number at all. They called it the monad: not a number but the source that every other number grows from.",
-        2 to "To the Pythagoreans, two was the dyad, the first number that makes a 'between' possible. With two there is suddenly a gap, a choice and a relationship.",
-        3 to "Aristotle pointed out that three is the first number with a beginning, a middle and an end. It is why stories, jokes and wishes so often come in threes.",
-        4 to "The Pythagoreans swore their oaths on the tetractys, a triangle of ten dots in rows of one, two, three and four. Four completed it, which is why it came to stand for foundations.",
-        5 to "In the old Pythagorean scheme, five joins two, the first even number, with three, the first odd one, so it was called the marriage number. Their secret sign of recognition was a five-pointed star.",
-        6 to "Six is the first perfect number: its divisors 1, 2 and 3 add up to exactly 6. Euclid wrote about perfect numbers more than two thousand years ago, and only a few dozen have ever been found.",
-        7 to "The Pythagoreans called seven the virgin number: among the first ten, it is neither made by multiplying smaller numbers nor makes any. The ancients counted seven moving lights in the sky, which is where the seven-day week comes from.",
-        8 to "Eight is the octave. Climb eight notes up a musical scale and you arrive back at the note you started on, one level higher. Numerologists read eight the same way: effort that comes back around, bigger.",
-        9 to "Multiply any whole number by nine, add up the digits of the answer, and keep going until one digit is left: it is always nine. 9 × 7 = 63, and 6 + 3 = 9.",
-        11 to "Eleven is the first master number, left as it is rather than reduced to two. It sits just past the ten numbers you count on your fingers, which is why it is read as insight from just outside the ordinary.",
-        22 to "Twenty-two is the master builder. The Hebrew alphabet, which early number mystics worked from, has exactly twenty-two letters, and a tarot deck has twenty-two cards in its Major Arcana.",
-        33 to "Thirty-three is the rarest of the master numbers. Fittingly, the human spine is built from thirty-three vertebrae, counting the ones that fuse: the number that keeps a person upright.",
+        1 to "Multiplying a number by one leaves it unchanged. One is the starting unit, the small whole from which a larger count begins.",
+        2 to "Two is the only even prime. It is also the first number that lets us speak of a pair: two separate things with a relationship between them.",
+        3 to "Three points that do not lie on one straight line make a triangle. With the third point, a line becomes a shape and begins to enclose a space.",
+        4 to "A square has four equal sides. Turn it a quarter of a full circle and its outline fits into the same place again.",
+        5 to "A regular pentagon has five sides and five corners. Join its alternating corners and a five-pointed star appears inside it.",
+        6 to "Six is the smallest perfect number. Its positive divisors smaller than itself are one, two and three, and together they add up to six.",
+        7 to "Seven is a prime number: its only positive divisors are one and seven. It has no smaller whole-number factors to break into.",
+        8 to "Eight is two cubed: two multiplied by two multiplied by two. It is the first cube larger than one, a small number with three dimensions tucked inside it.",
+        9 to "The digits of every positive multiple of nine add back to nine when reduced to a single digit. For example, nine times seven is sixty-three, and six plus three is nine.",
+        11 to "Eleven holds two readings together: eleven itself and two, the sum of its digits. That is why an Eleven chapter also returns to the themes of Two.",
+        22 to "Twenty-two carries Four within it: two plus two. The master-builder reading keeps that practical foundation alongside the larger vision of Twenty-two.",
+        33 to "Thirty-three carries Six within it: three plus three. The teaching theme of Thirty-three rests alongside Six's everyday concerns with care, responsibility and home.",
     )
 
     private data class Depth(val soul: String, val soulPractice: String, val gift: String, val giftPractice: String)

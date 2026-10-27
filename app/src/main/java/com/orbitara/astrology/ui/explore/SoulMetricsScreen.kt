@@ -221,11 +221,6 @@ fun SoulMetricsScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = "Your numbers follow the Pythagorean numerology tradition, using the name and birth date in your profile.",
-                style = TodayCaption,
-                color = c.inkMuted,
-            )
             // Generous clearance so all texts and action buttons scroll completely clear of the floating navigation dock
             Spacer(modifier = Modifier.height(140.dp))
         }
@@ -240,7 +235,6 @@ private fun NumberSection(result: NumberResult, isPro: Boolean) {
         else -> NumberStories.Kind.DESTINY
     }
     val chapter = remember(result.number, kind) { NumberStories.chapter(result.number, kind) }
-    var showWorking by androidx.compose.runtime.saveable.rememberSaveable(result.label, result.number) { mutableStateOf(false) }
     val c = rememberTodayColors()
     Column(
         modifier = Modifier
@@ -297,10 +291,6 @@ private fun NumberSection(result: NumberResult, isPro: Boolean) {
             Spacer(Modifier.height(10.dp))
             Text(chapter.practice, style = TodayBody, color = c.ink)
         }
-        androidx.compose.material3.TextButton(onClick = { showWorking = !showWorking }) {
-            Text(if (showWorking) "Hide the calculation" else "How your number is calculated", color = c.gold)
-        }
-        if (showWorking) Text(text = result.working, style = TodayCaption, color = c.inkMuted)
     }
 }
 

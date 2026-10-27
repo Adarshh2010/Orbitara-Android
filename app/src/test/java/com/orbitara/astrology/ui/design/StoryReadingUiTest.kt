@@ -108,8 +108,8 @@ class StoryReadingUiTest {
     @Test fun numerologyPreviewAndProChaptersRespondToEntitlement() {
         SubscriptionManager.isPremiumUser.value = false
         compose.setContent { Theme { SoulMetricsScreen(UserProfile(name = "Alex Morgan", birthDay = 17, birthMonth = 3, birthYear = "1994"), {}) } }
-        compose.onAllNodesWithText("How your number is calculated").onFirst().performScrollTo().performClick()
-        compose.onNodeWithText("day 8, month 3, year 5", substring = true).assertExists()
+        compose.onNodeWithText("How your number is calculated").assertDoesNotExist()
+        compose.onNodeWithText("Your Life Path is read through", substring = true).assertExists()
         capture("numerology_free_light")
         compose.onNodeWithText("The part that takes practice").assertDoesNotExist()
         compose.runOnIdle { SubscriptionManager.isPremiumUser.value = true }

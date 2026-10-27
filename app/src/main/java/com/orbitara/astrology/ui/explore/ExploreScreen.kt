@@ -272,7 +272,7 @@ fun ExploreScreen(
             // give me a reading, and help me slow down. Each group says in one line what it
             // is for, and every feature sits under its own engraved figure.
             val intimacyTool = ExploreFeature(
-                "Intimacy", "How you love", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
+                "Intimacy", "Closeness, desire and trust", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
                 onClick = {
                     haptic.play(HapticFeedbackType.Medium)
                     if (isPremium) {
@@ -288,9 +288,9 @@ fun ExploreScreen(
                 ExploreGroup(
                     title = "Your chart",
                     features = listOfNotNull(
-                        ExploreFeature("Birth chart", "Your chart", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                        ExploreFeature("Birth chart", "Planets, houses and you", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                         if (forecast2027On) ExploreFeature(
-                            "Year ahead", "2027 forecast", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
+                            "Year ahead", "Your themes for 2027", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
                         ) else null,
                     ),
@@ -298,17 +298,17 @@ fun ExploreScreen(
                 ExploreGroup(
                     title = "Love and connection",
                     features = listOfNotNull(
-                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Love and friends", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "What happens between you", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
                         intimacyTool,
                     ),
                 ),
                 ExploreGroup(
                     title = "Readings",
                     features = listOfNotNull(
-                        if (tarotOn) ExploreFeature("Tarot", "Draw a card", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
-                        if (palmistryOn) ExploreFeature("Palm reading", "Scan your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
+                        if (tarotOn) ExploreFeature("Tarot", "A fresh way to see it", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
+                        if (palmistryOn) ExploreFeature("Palm reading", "The story in your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
                         ExploreFeature(
-                            "Numerology", "Your story in numbers", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
+                            "Numerology", "What your numbers mean", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
                             onClick = {
                                 showSoulMetrics = true
                             },
@@ -320,7 +320,7 @@ fun ExploreScreen(
                     wellness = true,
                     features = listOfNotNull(
                         if (orbaOn) ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,
-                        if (soundOn) ExploreFeature("Sound", "Calm frequencies", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
+                        if (soundOn) ExploreFeature("Sound", "A little room to unwind", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
                         if (journalOn) ExploreFeature("Journal", "Write it down", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
                     ),
                 ),
