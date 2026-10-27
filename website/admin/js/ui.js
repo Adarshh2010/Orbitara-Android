@@ -567,22 +567,59 @@ export function confirmAction(opts) {
     const errEl = h('div', { class: 'notice bad', hidden: true, role: 'alert' });
     const confirmBtn = h('button', { class: ['btn', opts.danger ? 'danger solid' : 'primary'], type: 'button' }, opts.confirmLabel || 'Confirm');
     const fields = opts.fields || [];
-    const bodyParts = [
-      opts.message ? (typeof opts.message === 'string' ? h('p', null, opts.message) : opts.message) : null,
-      ...fields.map((f) => field(f.label, f.control, { help: f.help })),
-      reasonEl ? field(reasonCfg.label, reasonEl, { help: `At least ${reasonCfg.min} characters.` }) : null,
-      typedEl ? field(h('span', null, 'Type ', h('code', null, opts.typed), ' to confirm'), typedEl) : null,
-      errEl,
-    ];
+
+    let counterEl = null;
+    let quickRow = null;
+    if (reasonCfg) {
+      counterEl = h('span', { class: 'small muted', style: { marginLeft: '8px', fontWeight: '400' } }, `(0/${reasonCfg.min} chars)`);
+      if (Array.isArray(reasonCfg.quick) && reasonCfg.quick.length) {
+        quickRow = h('div', { class: 'quick-reasons' },
+          h('span', { class: 'small muted', style: { marginRight: '2px' } }, 'Quick reason:'),
+          ...reasonCfg.quick.map((q) => {
+            const chip = h('button', { type: 'button', class: 'quick-chip' }, q);
+            chip.addEventListener('click', () => {
+              if (reasonEl) {
+                reasonEl.value = q;
+                validate();
+                reasonEl.focus();
+              }
+            });
+            return chip;
+          }));
+      }
+    }
+
     const validate = () => {
       let ok = true;
-      if (reasonEl && reasonEl.value.trim().length < reasonCfg.min) ok = false;
+      if (reasonEl) {
+        const len = reasonEl.value.trim().length;
+        if (len < reasonCfg.min) {
+          ok = false;
+          if (counterEl) {
+            counterEl.textContent = `(${len}/${reasonCfg.min} chars required)`;
+            counterEl.style.color = 'var(--text-3)';
+          }
+        } else {
+          if (counterEl) {
+            counterEl.textContent = `(${len} chars ✓)`;
+            counterEl.style.color = 'var(--ok)';
+          }
+        }
+      }
       if (typedEl && typedEl.value.trim() !== opts.typed) ok = false;
       confirmBtn.disabled = !ok;
     };
     if (reasonEl) reasonEl.addEventListener('input', validate);
     if (typedEl) typedEl.addEventListener('input', validate);
     validate();
+
+    const bodyParts = [
+      opts.message ? (typeof opts.message === 'string' ? h('p', null, opts.message) : opts.message) : null,
+      ...fields.map((f) => field(f.label, f.control, { help: f.help })),
+      reasonEl ? field(h('span', null, reasonCfg.label, counterEl), h('div', null, reasonEl, quickRow), { help: `At least ${reasonCfg.min} characters required to enable ${opts.confirmLabel || 'confirmation'}.` }) : null,
+      typedEl ? field(h('span', null, 'Type ', h('code', null, opts.typed), ' to confirm'), typedEl) : null,
+      errEl,
+    ];
     let result = null;
     const m = openModal({
       title: opts.title,

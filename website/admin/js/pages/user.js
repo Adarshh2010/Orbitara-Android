@@ -107,13 +107,21 @@ function astrology(ctx, uid, d) {
       iconName: 'eye',
       tone: 'warn',
       message: h('div', { class: 'notice warn' }, icon('shield-alert'), h('div', null, 'This access is ', h('strong', null, 'logged'), ' with your account, the reason, your IP and device. Only reveal when you need it to help this user.')),
-      reason: { label: 'Reason', placeholder: 'e.g. User reported a wrong ascendant in ticket #123' },
+      reason: {
+        label: 'Reason',
+        placeholder: 'e.g. User reported a wrong ascendant in ticket #123',
+        quick: ['User support inquiry', 'Chart data verification', 'Ascendant check'],
+      },
       confirmLabel: 'Reveal',
       onConfirm: ({ reason }) => ctx.api.post(`/users/${enc(uid)}/reveal`, { reason }),
     });
     if (!res || res === true) return;
     replace(revealArea, h('div', { class: 'reveal-box', style: { borderStyle: 'solid' } },
-      kv([['Birth date', res.birthDate], ['Birth time', res.birthTime], ['Birth place', res.birthPlace]]),
+      kv([
+        ['Birth date', res.birthDate || 'Not specified'],
+        ['Birth time', res.birthTime || 'Not specified'],
+        ['Birth place', res.birthPlace || 'Not specified'],
+      ]),
       btn('Hide', { icon: 'eye-off', onClick: () => replace(revealArea, hiddenBox()) })));
     const t = setTimeout(() => { if (revealArea.isConnected) replace(revealArea, hiddenBox()); }, 120000);
     ctx.onCleanup(() => clearTimeout(t));

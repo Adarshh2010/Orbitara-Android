@@ -57,6 +57,28 @@ test('search finds users by uid, email (any case) and name prefix', async (t) =>
   assert.equal(all.body.items[0].status, 'active');
 });
 
+test('users listing sorts by newest, oldest, and last_active', async (t) => {
+  const api = await boot({
+    ...seed(),
+    ...account('user_early', { signupAt: new Date('2026-01-01T00:00:00Z'), lastActiveAt: new Date('2026-10-01T00:00:00Z') }),
+    ...account('user_recent', { signupAt: new Date('2026-10-26T00:00:00Z'), lastActiveAt: new Date('2026-08-02T00:00:00Z') }),
+    ...account('user_active_now', { signupAt: new Date('2026-05-01T00:00:00Z'), lastActiveAt: new Date('2026-10-27T00:00:00Z') }),
+  });
+  t.after(api.close);
+
+  const newest = await api.owner.get('/users?sort=newest');
+  const newestIds = newest.body.items.map((u) => u.uid);
+  assert.equal(newestIds[0], 'user_recent');
+
+  const oldest = await api.owner.get('/users?sort=oldest');
+  const oldestIds = oldest.body.items.map((u) => u.uid);
+  assert.equal(oldestIds[0], 'user_early');
+
+  const active = await api.owner.get('/users?sort=last_active');
+  const activeIds = active.body.items.map((u) => u.uid);
+  assert.equal(activeIds[0], 'user_active_now');
+});
+
 test('user detail never contains birth data; reveal requires a reason and is audited', async (t) => {
   const api = await boot(seed());
   t.after(api.close);

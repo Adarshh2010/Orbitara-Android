@@ -12,7 +12,7 @@ const accountService = require('../../services/accountService');
 const journalService = require('../../services/journalService');
 const { toPurchase } = require('../../services/paymentEventsService');
 const {
-  toIso, toMs, pageParams, scanPage, userSummary, statusOf, withoutBirthData, jsonSafe,
+  toIso, toMs, pageParams, encodeCursor, scanPage, userSummary, statusOf, withoutBirthData, jsonSafe,
   toJob, buildTimeline, loadUser, BIRTH_FIELDS,
 } = require('../userData');
 
@@ -45,6 +45,41 @@ function rowFilter(q) {
   };
 }
 
+function sortComparator(sort) {
+  if (sort === 'oldest') {
+    return (a, b) => {
+      const tA = toMs(a.signupAt) || 0;
+      const tB = toMs(b.signupAt) || 0;
+      if (tA && tB) return tA - tB;
+      if (tA && !tB) return -1;
+      if (!tA && tB) return 1;
+      return String(a.uid).localeCompare(String(b.uid));
+    };
+  }
+  if (sort === 'last_active') {
+    return (a, b) => {
+      const tA = toMs(a.lastActiveAt) || 0;
+      const tB = toMs(b.lastActiveAt) || 0;
+      if (tA && tB) return tB - tA;
+      if (tA && !tB) return -1;
+      if (!tA && tB) return 1;
+      const sA = toMs(a.signupAt) || 0;
+      const sB = toMs(b.signupAt) || 0;
+      if (sA !== sB) return sB - sA;
+      return String(a.uid).localeCompare(String(b.uid));
+    };
+  }
+  // Default: 'newest' (new to old)
+  return (a, b) => {
+    const tA = toMs(a.signupAt) || 0;
+    const tB = toMs(b.signupAt) || 0;
+    if (tA && tB) return tB - tA;
+    if (tA && !tB) return -1;
+    if (!tA && tB) return 1;
+    return String(a.uid).localeCompare(String(b.uid));
+  };
+}
+
 async function searchUsers(query) {
   const db = getFirestore();
   const users = db.collection('users');
@@ -52,6 +87,8 @@ async function searchUsers(query) {
   const q = cleanQ(query.q);
   const field = ['uid', 'email', 'name', 'any'].includes(query.field) ? query.field : 'any';
   const keep = rowFilter(query);
+  const sort = ['newest', 'oldest', 'last_active'].includes(query.sort) ? query.sort : 'newest';
+  const cmp = sortComparator(sort);
 
   if (q) {
     const found = new Map();
@@ -74,16 +111,27 @@ async function searchUsers(query) {
       }
     }
     const rows = [...found.entries()].filter(([, u]) => keep(u)).map(([id, u]) => userSummary(id, u));
+    rows.sort(cmp);
     return { items: rows.slice(offset, offset + limit), nextCursor: null, total: rows.length };
   }
 
-  // No text: one Firestore filter (single-field index), the rest applied while scanning.
+  // No text: scan matching candidate docs (up to 2000) and sort globally
   let base = users;
   if (query.status === 'blocked' || query.status === 'deleted') base = base.where('status', '==', query.status);
   else if (query.subscription === 'pro') base = base.where('isPremium', '==', true);
   else if (query.country) base = base.where('country', '==', String(query.country).toUpperCase());
-  const { docs, nextCursor } = await scanPage(base, { offset, limit, keep: (u) => keep(u) });
-  return { items: docs.map((d) => userSummary(d.id, d.data())), nextCursor };
+
+  const maxScan = 2000;
+  const snap = await base.limit(maxScan).get();
+  const rows = [];
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (keep(data)) rows.push(userSummary(doc.id, data));
+  }
+  rows.sort(cmp);
+  const items = rows.slice(offset, offset + limit);
+  const nextCursor = (offset + limit < rows.length) ? encodeCursor(offset + limit) : null;
+  return { items, nextCursor, total: rows.length };
 }
 
 async function userDetail(uid, user) {
@@ -320,14 +368,41 @@ function register(router, kit) {
     const uid = req.params.uid;
     const user = await loadUser(uid);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const backupSnap = await getFirestore().collection('users').doc(uid).collection('backups').doc('latest').get();
+    const db = getFirestore();
+    const backupSnap = await db.collection('users').doc(uid).collection('backups').doc('latest').get().catch(() => ({ exists: false }));
     const b = backupSnap.exists ? backupSnap.data() : {};
-    let birthDate = typeof user.birthDate === 'string' && user.birthDate ? user.birthDate : null;
-    if (!birthDate && b.profile_birthYear && b.profile_birthMonth && b.profile_birthDay) {
-      birthDate = `${b.profile_birthYear}-${String(b.profile_birthMonth).padStart(2, '0')}-${String(b.profile_birthDay).padStart(2, '0')}`;
+
+    let natalSnap = null;
+    if (!user.birthDate && !b.profile_birthYear && !b.birthDate && !user.birthPlace && !b.profile_birthPlace && !b.birthPlace) {
+      natalSnap = await db.collection('users').doc(uid).collection('userdata').doc('natalChart').get().catch(() => ({ exists: false }));
     }
-    const birthTime = typeof b.profile_birthTime === 'string' && b.profile_birthTime ? b.profile_birthTime : null;
-    const birthPlace = (typeof user.birthPlace === 'string' && user.birthPlace) || (typeof b.profile_birthPlace === 'string' && b.profile_birthPlace) || null;
+    const n = natalSnap && natalSnap.exists ? natalSnap.data() : {};
+
+    let birthDate = typeof user.birthDate === 'string' && user.birthDate ? user.birthDate : null;
+    if (!birthDate && typeof b.birthDate === 'string' && b.birthDate) birthDate = b.birthDate;
+    if (!birthDate && typeof b.profile_birthDate === 'string' && b.profile_birthDate) birthDate = b.profile_birthDate;
+    if (!birthDate && (b.profile_birthYear || b.birthYear || user.birthYear) && (b.profile_birthMonth || b.birthMonth || user.birthMonth) && (b.profile_birthDay || b.birthDay || user.birthDay)) {
+      const y = b.profile_birthYear || b.birthYear || user.birthYear;
+      const m = b.profile_birthMonth || b.birthMonth || user.birthMonth;
+      const d = b.profile_birthDay || b.birthDay || user.birthDay;
+      birthDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+    if (!birthDate && typeof n.birthDate === 'string' && n.birthDate) birthDate = n.birthDate;
+
+    let birthTime = (typeof user.birthTime === 'string' && user.birthTime)
+      || (typeof b.profile_birthTime === 'string' && b.profile_birthTime)
+      || (typeof b.birthTime === 'string' && b.birthTime)
+      || (typeof user.profile_birthTime === 'string' && user.profile_birthTime)
+      || (typeof n.birthTime === 'string' && n.birthTime)
+      || null;
+
+    let birthPlace = (typeof user.birthPlace === 'string' && user.birthPlace)
+      || (typeof b.profile_birthPlace === 'string' && b.profile_birthPlace)
+      || (typeof b.birthPlace === 'string' && b.birthPlace)
+      || (typeof user.profile_birthPlace === 'string' && user.profile_birthPlace)
+      || (typeof n.birthPlace === 'string' && n.birthPlace)
+      || null;
+
     // The audit entry is written before anything is returned; values are never logged.
     await auditOrFail(req, 'users.reveal_pii', {
       target: `user:${uid}`,

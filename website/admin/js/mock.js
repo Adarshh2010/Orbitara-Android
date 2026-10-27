@@ -352,6 +352,14 @@ on('GET', '/users', (q) => {
     if (q.signupTo && u.signupAt.slice(0, 10) > q.signupTo) return false;
     return true;
   });
+  const sort = q.sort || 'newest';
+  if (sort === 'oldest') {
+    list.sort((a, b) => (a.signupAt || '').localeCompare(b.signupAt || ''));
+  } else if (sort === 'last_active') {
+    list.sort((a, b) => (b.lastActiveAt || '').localeCompare(a.lastActiveAt || '') || (b.signupAt || '').localeCompare(a.signupAt || ''));
+  } else {
+    list.sort((a, b) => (b.signupAt || '').localeCompare(a.signupAt || ''));
+  }
   list = list.map(({ device, sign, ...rest }) => rest);
   return paginate(list, q);
 });
