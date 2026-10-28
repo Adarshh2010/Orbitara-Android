@@ -156,6 +156,10 @@ internal fun CompatibilityResultPane(
     val story = remember(userName, partnerName, userSign, partnerSign, reading) {
         com.orbitara.astrology.data.match.MatchStory.build(userName, partnerName, userSign, partnerSign, reading)
     }
+    var openFacet by androidx.compose.runtime.saveable.rememberSaveable(userName, partnerName, userSign, partnerSign) { mutableStateOf<String?>(null) }
+    reading.facets.firstOrNull { it.label == openFacet }?.let { facet ->
+        MatchFacetReader(facet = facet, story = story, onClose = { openFacet = null })
+    }
     if (showStory && story != null) MatchStoryReader(
         story = story, hasReport = reportsRemaining > 0,
         onClose = { showStory = false },
@@ -214,12 +218,6 @@ internal fun CompatibilityResultPane(
 
         Spacer(Modifier.height(24.dp))
         HeartScore(score = reading.overall, love = love, ink = c.ink, animate = !reduceMotion)
-        Text(
-            "An astrological comparison of your patterns, rather than the odds of a relationship lasting.",
-            style = com.orbitara.astrology.theme.ReadingTypography.Caption,
-            color = c.inkSecondary, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
 
         if (facets.isNotEmpty()) {
             Spacer(Modifier.height(36.dp))
@@ -228,7 +226,10 @@ internal fun CompatibilityResultPane(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             ) {
                 facets.forEach { facet ->
-                    SoftFacetBar(facet = facet, c = c, love = love, animate = !reduceMotion)
+                    // Each number opens its long read.
+                    Box(Modifier.fillMaxWidth().iosPressable(hapticType = HapticFeedbackType.Selection) { openFacet = facet.label }) {
+                        SoftFacetBar(facet = facet, c = c, love = love, animate = !reduceMotion)
+                    }
                 }
             }
         }

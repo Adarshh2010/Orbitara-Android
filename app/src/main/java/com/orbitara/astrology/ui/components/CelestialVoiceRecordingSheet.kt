@@ -246,9 +246,10 @@ fun CelestialVoiceRecordingSheet(
                         } else {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Ask anything, out loud.", style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink, textAlign = TextAlign.Center)
+                                // One question the reader could say, as iOS shows it: no label, in italic.
                                 example?.let {
-                                    Spacer(Modifier.height(6.dp))
-                                    Text("Like “$it”", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkMuted, textAlign = TextAlign.Center)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("“$it”", style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 25.sp), color = c.inkMuted, textAlign = TextAlign.Center)
                                 }
                             }
                         }

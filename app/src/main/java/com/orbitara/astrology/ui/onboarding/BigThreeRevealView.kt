@@ -106,9 +106,6 @@ fun BigThreeRevealView(
                         BigThreeChapter(chapter, index)
                     }
                     Spacer(Modifier.height(28.dp))
-                    Text("One placement is part of a whole chart. Keep what helps you reflect, and leave the rest.",
-                        fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 21.sp, color = c.textSecondary,
-                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp))
                     Spacer(Modifier.height(24.dp))
                 }
             }

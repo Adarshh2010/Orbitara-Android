@@ -288,12 +288,6 @@ fun NatalWheelScreen(
                         modifier = Modifier.pressable { showBigThree = true }
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Tap any planet or house to read what it means for you.",
-                    style = TodayCaption,
-                    color = c.inkSecondary
-                )
                 if (chartData != null && birthTimeUnknown) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

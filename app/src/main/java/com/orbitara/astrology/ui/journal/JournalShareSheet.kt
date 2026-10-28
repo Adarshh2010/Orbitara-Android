@@ -62,7 +62,6 @@ internal fun JournalShareSheet(entry: JournalEntry, onDismiss: () -> Unit) {
                 Switch(checked = showDate, onCheckedChange = { showDate = it }, colors = SwitchDefaults.colors(checkedTrackColor = c.gold))
             }
             TodayHairline()
-            Text("Only the words in this preview go on your card.", style = TodayCaption, color = c.inkSecondary, modifier = Modifier.padding(vertical = 10.dp))
         },
     )
 }

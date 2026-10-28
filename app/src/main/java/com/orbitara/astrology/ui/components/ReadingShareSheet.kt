@@ -69,8 +69,6 @@ fun ReadingShareSheet(draft: ReadingShareDraft, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             )
             TodayHairline()
-            Text("Take out anything private before you share.", style = TodayCaption, color = c.inkMuted,
-                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
         },
     )
 }

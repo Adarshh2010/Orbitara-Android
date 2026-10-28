@@ -213,12 +213,6 @@ internal fun SkyNowCard(
                     }
                 }
                 TodayHairline()
-                Text(
-                    text = "Worked out for right now · tap a planet to read what it means",
-                    style = TodayCaption.copy(fontSize = 11.sp),
-                    color = c.inkMuted,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
             }
         }
     }

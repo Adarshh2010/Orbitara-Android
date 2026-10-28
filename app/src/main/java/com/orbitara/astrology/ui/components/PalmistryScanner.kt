@@ -1226,13 +1226,6 @@ private fun PalmistryDisclosure(modifier: Modifier = Modifier) {
         TodayHairline()
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "A traditional reading for reflection, based on the visible features of your photograph. " +
-                "Palm lines do not establish personality, health or lifespan.",
-            style = TodayCaption,
-            color = c.inkMuted,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
             text = "Your photo is sent once for the reading and is not stored on our servers.",
             style = TodayCaption,
             color = c.inkMuted,

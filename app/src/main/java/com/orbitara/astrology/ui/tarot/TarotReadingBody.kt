@@ -188,14 +188,7 @@ fun TarotReadingSections(
             visible = visibleCount >= sections.size && sections.isNotEmpty(),
             enter = fadeIn(tween(500)),
         ) {
-            Text(
-                // A plain statement of method. The draw is random; the text for each card is
-                // written in advance from its traditional meaning, not generated for this user.
-                text = "Cards are drawn at random from a full 78-card deck. " +
-                    "Each reading is based on the card\u2019s traditional meaning.",
-                style = TodayCaption,
-                color = c.inkMuted,
-            )
+            Spacer(Modifier.height(1.dp))
         }
     }
 }

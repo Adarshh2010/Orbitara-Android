@@ -586,11 +586,7 @@ private fun MatcherInput(
 ) {
     Column {
         Text(
-            // Says what is compared, so nobody expects a full two-chart synastry: only the
-            // partner's name and date of birth are collected.
-            text = "Enter their name and date of birth. Orbitara compares your two sun signs: " +
-                "the angle between them, their elements and how each sign moves. " +
-                "Checking is free.",
+            text = "Add their birthday to see how the two of you fit.",
             style = TodayBody,
             color = rememberTodayColors().ink,
         )
