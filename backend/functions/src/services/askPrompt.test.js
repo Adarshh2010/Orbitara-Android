@@ -59,7 +59,8 @@ test('deep and standard readings keep their own short length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
   assert.match(deep, /Deep Reading is on: the fuller reading, 120 to 220 words/);
-  assert.match(deep, /no advice section unless they asked/);
+  assert.match(deep, /full consultation with a senior astrologer/);
+  assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
   assert.match(std, /a yes\/no or timing question 2 to 4 sentences, about 40 to 70 words; a why, how, what, which or who question 90 to 150 words/);
   assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 2 to 4 sentences, about 40 to 70 words\. A why, how, what, which or who question: 90 to 150 words\. A month-by-month or range question/);

@@ -743,7 +743,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   ].join(' ');
 
   const lengthRule = depth === 'deep'
-    ? 'Deep Reading is on: the fuller reading, 120 to 220 words in two or three short paragraphs (a range question: every period asked, one "• " bullet each, up to about 420 words). The verdict first, then the two or three chart facts and every timing window that apply, then what it means for them day to day. No headings and no advice section unless they asked; bullets only for three or more parallel parts.'
+    ? 'Deep Reading is on: the fuller reading, 120 to 220 words in two or three short paragraphs (a range question: every period asked, one "• " bullet each, up to about 420 words). The verdict first, then the two or three chart facts and every timing window that apply, then what it means for them day to day. No headings; bullets only for three or more parallel parts. Read it like a full consultation with a senior astrologer: the strongest two chart facts tied together, and the timing said with conviction. When the answer language is Hindi or Hinglish, close with one small, free upaya tied to the placement (a weekday habit, a short mantra, a donation, a colour to wear); never gemstones, paid pujas or anything costly. Then one last line on the next window to watch.'
     : 'Length fits the question: a yes/no or timing question 2 to 4 sentences, about 40 to 70 words; a why, how, what, which or who question 90 to 150 words; a month-by-month or range question every period asked, one "• " bullet each. Small talk: one or two sentences. Plain words, short sentences, the verdict first.';
 
   const safetyFloor = [
