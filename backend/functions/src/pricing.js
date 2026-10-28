@@ -160,6 +160,7 @@ const MAX_OUTPUT_TOKENS = {
   // thinks before it writes is never starved into an empty answer.
   free: 1100,
   standard: 1100,
+  // (A range answer, every month asked, can use up to the ceiling; see ASK_RANGE_EXTRA_TOKENS.)
   // Deep Reading: a longer reading (120 to 220 words), still never an essay.
   deep: 1500,
   horoscope: 1400,
@@ -281,8 +282,12 @@ const ASK_META_TOKENS = 320;
 const ASK_SCRIPT_FACTOR = { english: 1, latin: 1.3, nonLatin: 1.9 };
 
 /** Output cap for one Ask call: (answer + metadata) x script factor, never above the class ceiling. */
-function askMaxOutputTokens(responseClass = 'standard', script = 'english') {
-  const answer = ASK_ANSWER_TOKENS[responseClass] || ASK_ANSWER_TOKENS.standard;
+/** A range question (every month from January to October) needs room for one bullet a period. */
+const ASK_RANGE_EXTRA_TOKENS = 360;
+
+function askMaxOutputTokens(responseClass = 'standard', script = 'english', kind = null) {
+  const answer = (ASK_ANSWER_TOKENS[responseClass] || ASK_ANSWER_TOKENS.standard)
+    + (kind === 'range' ? ASK_RANGE_EXTRA_TOKENS : 0);
   const factor = ASK_SCRIPT_FACTOR[script] || ASK_SCRIPT_FACTOR.nonLatin;
   const ceiling = MAX_OUTPUT_TOKENS[responseClass] || MAX_OUTPUT_TOKENS.standard;
   return Math.min(ceiling, Math.ceil((answer + ASK_META_TOKENS) * factor));

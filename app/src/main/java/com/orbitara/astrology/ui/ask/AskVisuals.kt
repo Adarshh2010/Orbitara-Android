@@ -675,10 +675,10 @@ internal fun AskAnswerBeat(
                             color = a.ink,
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text(text = split.second, style = bodyStyle, color = a.ink)
+                        AnswerText(text = split.second, style = bodyStyle, ink = a.ink, mark = a.gold)
                     }
                 } else {
-                    Text(text = text, style = bodyStyle, color = a.ink)
+                    AnswerText(text = text, style = bodyStyle, ink = a.ink, mark = a.gold)
                 }
             }
         }
@@ -897,3 +897,55 @@ internal object AskSessionStats {
         else -> null
     }
 }
+
+/**
+ * An answer's body, easy on the eye: short paragraphs with air between them, and lines that
+ * start with "• " set as real bullets (a small gold dot, a hanging indent, and the lead before
+ * the colon in a heavier weight: "March to April: ..."). Anything else is plain text.
+ */
+@Composable
+internal fun AnswerText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    ink: androidx.compose.ui.graphics.Color,
+    mark: androidx.compose.ui.graphics.Color,
+) {
+    val blocks = remember(text) { answerBlocks(text) }
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        blocks.forEach { block ->
+            if (block.bullet) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text("\u2022", style = style, color = mark, modifier = Modifier.width(20.dp))
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            val colon = block.text.indexOf(':')
+                            if (colon in 1..40) {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                                append(block.text.substring(0, colon + 1))
+                                pop()
+                                append(block.text.substring(colon + 1))
+                            } else {
+                                append(block.text)
+                            }
+                        },
+                        style = style,
+                        color = ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Text(text = block.text, style = style, color = ink)
+            }
+        }
+    }
+}
+
+internal data class AnswerBlock(val text: String, val bullet: Boolean)
+
+/** Splits an answer into paragraphs and "• " / "- " bullet lines, dropping empty lines. */
+internal fun answerBlocks(text: String): List<AnswerBlock> =
+    text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+        val m = Regex("^(?:[\u2022\\-*]|\\d{1,2}[.)])\\s+").find(line)
+        if (m != null) AnswerBlock(line.substring(m.range.last + 1).trim(), bullet = true)
+        else AnswerBlock(line, bullet = false)
+    }

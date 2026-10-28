@@ -62,7 +62,7 @@ test('deep and standard readings keep their own short length rules', () => {
   assert.match(deep, /no advice section unless they asked/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
   assert.match(std, /a yes\/no or timing question 2 to 4 sentences, about 40 to 70 words; a why, how, what, which or who question 90 to 150 words/);
-  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 2 to 4 sentences, about 40 to 70 words\. A why, how, what, which or who question: 90 to 150 words\. Never longer, never an essay/);
+  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 2 to 4 sentences, about 40 to 70 words\. A why, how, what, which or who question: 90 to 150 words\. A month-by-month or range question/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 

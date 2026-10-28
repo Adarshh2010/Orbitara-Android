@@ -147,9 +147,21 @@ function wordCount(text) {
  * What kind of question this is, which sets the length: 'smalltalk', 'short' (yes/no or
  * timing), or 'open' (why, how, what, which, who, where, anything unclear).
  */
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const RANGE_QUESTION = new RegExp([
+  `\\b${MONTH}\\s*(?:to|till|until|through|se|-|–)\\s*${MONTH}\\b`,
+  '\\b20\\d\\d\\s*(?:to|till|until|through|se|-|–)\\s*20\\d\\d\\b',
+  '\\b(?:month[- ]by[- ]month|month[- ]?wise|every month|each month|monthly (?:prediction|forecast|reading)|year[- ]by[- ]year|year[- ]?wise)\\b',
+  '\\bnext (?:\\d{1,2}|six|twelve|few) (?:months|years)\\b',
+  '\\b(?:har|agle|aane wale)\\s+(?:\\d{1,2}\\s+)?(?:mahine|mahino|mahina|saal)\\b',
+  '(?:हर|अगले)\\s+(?:\\d{1,2}\\s+)?(?:महीने|साल)',
+].join('|'), 'iu');
+
 function questionKind(question) {
   const q = normalise(question).trim().toLowerCase().replace(/^[¿¡"'\s]+/u, '');
   if (!q || SMALL_TALK.test(q)) return 'smalltalk';
+  // A span to cover: "January to October", "month by month", "next 6 months", "2026 se 2028".
+  if (RANGE_QUESTION.test(q)) return 'range';
   // Timing in every offered language.
   if (/^(?:when|by when|how soon|how long until|what (?:month|year|season)|which (?:month|year|season)|cuándo|cuando|quand|wann|quando)\b/u.test(q)
     || /\b(?:kab|kab tak)\b/u.test(q) || /कब/u.test(q)) return 'short';
@@ -171,10 +183,14 @@ const LENGTH = {
   short: { target: [40, 70], trimAt: 85 },
   open: { target: [90, 150], trimAt: 175 },
   deep: { target: [120, 220], trimAt: 250 },
+  // Every period asked, one bullet each: never cut at June when they asked for October.
+  range: { target: [120, 340], trimAt: 420 },
+  rangeDeep: { target: [160, 420], trimAt: 500 },
 };
 
 function lengthFor(question, depth = 'standard') {
   const kind = questionKind(question);
+  if (kind === 'range') return { kind, ...(depth === 'deep' ? LENGTH.rangeDeep : LENGTH.range) };
   if (depth === 'deep' && kind !== 'smalltalk') return { kind: 'deep', ...LENGTH.deep };
   return { kind, ...LENGTH[kind] };
 }
@@ -193,12 +209,12 @@ function softWords(text) {
   return SOFT_WORD_PATTERNS.flatMap((re) => body.match(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)) || []);
 }
 
-/** Headings, bullets and numbered lists in the visible answer. */
+/** Headings, bold, and list markers other than "• " (which the app sets as bullets). */
 function formatProblems(text) {
   const lines = bodyOf(text).split(/\r?\n/);
   const problems = [];
   if (lines.some((l) => /^\s{0,3}#{1,6}\s/.test(l))) problems.push('heading');
-  if (lines.some((l) => /^\s*(?:[-*•]|\d{1,2}[.)])\s+\S/.test(l))) problems.push('list');
+  if (lines.some((l) => /^\s*(?:[-*]|\d{1,2}[.)])\s+\S/.test(l))) problems.push('list');
   if (/\*\*[^*]+\*\*/.test(bodyOf(text))) problems.push('bold');
   return problems;
 }
@@ -238,12 +254,12 @@ function retryNote(result) {
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
     'Write it again as a confident astrologer. The first words are the verdict ("Yes." "No." "Not yet." a month and year). Then one real chart fact or transit from the context with its date window, then what it means for them, in the second person and present tense.',
     'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
-    `At most ${result.limit} words. No headings, no lists, no advice section unless they asked.`,
+    `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
   ].join(' ');
 }
 
-/** Removes headings, bold, bullet markers and stock lines without touching the metadata. */
+/** Removes headings, bold and stock lines, sets every list marker as "• ", keeps the metadata. */
 function cleanFormat(text) {
   if (typeof text !== 'string') return text;
   const at = text.indexOf(META);
@@ -252,7 +268,7 @@ function cleanFormat(text) {
   const cleaned = body
     .split(/\r?\n/)
     .filter((l) => !/^\s{0,3}#{1,6}\s/.test(l))
-    .map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+(?=\S)/, ''))
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+(?=\S)/, '• '))
     .join('\n')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     // A "Your move: ..." sentence goes; the answer before it stands on its own.
