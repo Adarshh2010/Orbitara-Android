@@ -425,12 +425,15 @@ internal object FeaturePlates {
     val orba = R.drawable.engraving_dolphin to R.drawable.engraving_dolphin_ink
     val sound = R.drawable.engraving_lyra to R.drawable.engraving_lyra_ink
     val journal = R.drawable.engraving_pegasus to R.drawable.engraving_pegasus_ink
+    val library = R.drawable.engraving_argo to R.drawable.engraving_argo_ink
 }
 
 /** One Explore group: a name and its features. The name stands alone, no line under it. */
 internal data class ExploreGroup(
     val title: String,
     val features: List<ExploreFeature>,
+    /** One plain line under the heading: what this group is for. */
+    val subtitle: String = "",
     /** Wellness moves at a slower, breathing tempo than the astrology groups. */
     val wellness: Boolean = false,
 )
@@ -445,6 +448,15 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
+        if (group.subtitle.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = group.subtitle,
+                style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = c.inkSecondary,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
         Spacer(Modifier.height(16.dp))
         FeatureGrid(group.features, breathe = group.wellness)
     }
@@ -539,6 +551,20 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        // What it does, in plain words, so nobody has to tap to find out. Two lines reserved
+        // so every caption in a row lines up.
+        if (f.hint.isNotBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = f.hint,
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                color = c.inkSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (f.isPro) {
             Spacer(Modifier.height(3.dp))
             Text(

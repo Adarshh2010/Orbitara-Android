@@ -48,7 +48,7 @@ data class Readable(
 object Readables {
 
     private val all: Map<String, Readable> by lazy {
-        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all)
+        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all + ReadableSky.all)
             .map(ReadableEdition::expand).associateBy { it.id }
     }
 

@@ -135,6 +135,55 @@ val configReferenceSources = tasks.register("configReferenceSources") {
 }
 kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(configReferenceSources) }
 
+// Compile the actual Android text/excerpt functions, excluding only Canvas and Compose IO.
+val shareTextReferenceSources = tasks.register("shareTextReferenceSources") {
+    val kit = file("../app/src/main/java/com/orbitara/astrology/utils/ShareCardKit.kt")
+    val journal = file("../app/src/main/java/com/orbitara/astrology/ui/journal/JournalShareSheet.kt")
+    val destination = layout.buildDirectory.dir("generated/shareTextReference")
+    inputs.files(kit, journal); outputs.dir(destination)
+    doLast {
+        val source = kit.readText()
+        val text = source.substring(source.indexOf("    fun plain("), source.indexOf("    private val SIGN_GLYPHS"))
+        val entry = journal.readText().substringAfter("internal fun journalShareExcerpt").substringBefore("@Composable")
+        destination.get().asFile.apply { mkdirs() }.resolve("ShareTextReference.kt").writeText(
+            "package com.orbitara.astrology.reference\nobject AndroidCardText {\n$text\ninternal fun journalShareExcerpt" +
+                entry.replace("JOURNAL_SHARE_LIMIT", "280") + "\n}\n")
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(shareTextReferenceSources) }
+
+val dailyPracticeReferenceSources = tasks.register("dailyPracticeReferenceSources") {
+    val source = file("../app/src/main/java/com/orbitara/astrology/data/DailyPractice.kt")
+    val destination = layout.buildDirectory.dir("generated/dailyPracticeReference")
+    inputs.file(source); outputs.dir(destination)
+    doLast {
+        val text = source.readText()
+        val catalog = text.substring(text.indexOf("    val LINES ="), text.indexOf("    private const val PREFS"))
+        val walk = text.substring(text.indexOf("        val start = Math.floorMod"), text.indexOf("        prefs.edit().putString(dayKey"))
+        val function = "fun select(focus: String, age: Int?, inIndia: Boolean, who: String, date: java.time.LocalDate, recent: Set<String>): String {\n" +
+            "val pool = poolFor(focus, age, inIndia)\n$walk\nreturn line\n}\n"
+        val gcd = text.substring(text.indexOf("    private tailrec fun gcd"), text.indexOf("    fun isDone"))
+        destination.get().asFile.apply { mkdirs() }.resolve("DailyPracticeReference.kt").writeText(
+            "package com.orbitara.astrology.reference.practice\nobject AndroidPractice {\n$catalog\n$function\n$gcd\n}\n")
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(dailyPracticeReferenceSources) }
+
+val tarotDrawReferenceSources = tasks.register("tarotDrawReferenceSources") {
+    val source = file("../app/src/main/java/com/orbitara/astrology/data/TarotManager.kt")
+    val destination = layout.buildDirectory.dir("generated/tarotDrawReference")
+    inputs.file(source); outputs.dir(destination)
+    doLast {
+        val text = source.readText()
+        val function = text.substring(text.indexOf("    fun drawRandomCards("), text.lastIndexOf("}"))
+            .replace("count: Int)", "count: Int, random: Random)")
+            .replace("Random(System.currentTimeMillis())", "random")
+        destination.get().asFile.apply { mkdirs() }.resolve("TarotDrawReference.kt").writeText(
+            "package com.orbitara.astrology.reference.tarotsession\nimport com.orbitara.astrology.reference.*\nimport kotlin.random.Random\nobject AndroidTarotDraw {\n$function\n}\n")
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(tarotDrawReferenceSources) }
+
 val readingRecordReferenceSources = tasks.register("readingRecordReferenceSources") {
     val source = file("../app/src/main/java/com/orbitara/astrology/data/ReadingRecord.kt")
     val destination = layout.buildDirectory.dir("generated/readingRecordReference")

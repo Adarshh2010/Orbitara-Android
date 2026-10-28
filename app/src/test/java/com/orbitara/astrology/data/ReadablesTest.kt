@@ -16,8 +16,8 @@ class ReadablesTest {
     @Test
     fun everyPageIsCompleteLinkedAndInHouseStyle() {
         val ids = Readables.ids()
-        // 12 signs, 10 planets, 12 houses, 5 angles, retrogrades.
-        assertEquals(40, ids.size)
+        // 12 signs, 10 planets, 12 houses, 5 angles, retrogrades, and 11 pages about the sky.
+        assertEquals(51, ids.size)
         listOf("aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces")
             .forEach { assertNotNull(it, Readables.signId(it)) }
         listOf("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")

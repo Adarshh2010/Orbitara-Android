@@ -456,7 +456,8 @@ internal fun ResolveLedger(facts: ChartRevealFacts, ms: () -> Float, modifier: M
 }
 
 private fun copyFor(stage: RevealScene.Stage, f: ChartRevealFacts): List<Pair<String, Float>> = when (stage) {
-    RevealScene.Coordinates -> listOf("A moment has coordinates." to 600f)
+    // The brand line opens the film once, quietly, then the film proves it with real numbers.
+    RevealScene.Coordinates -> listOf("Where astrology meets mathematics." to 300f, "A moment has coordinates." to 1900f)
     RevealScene.Days -> listOf("First, your birth as a count of days." to 300f)
     RevealScene.Turn -> if (f.knownTime) listOf("Then, how far the sky had turned." to 300f)
         else listOf("Then, how far the sky had turned." to 300f, "Without a birth time, this angle stays open." to 1900f)

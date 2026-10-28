@@ -103,6 +103,20 @@ const SOFT_WORD_PATTERNS = [
 ];
 
 /** Stock lines and essay formatting the Ask voice never uses. */
+/**
+ * What a hurting reader hears as a brush-off: therapy boilerplate, toxic positivity, and advice
+ * nobody asked for. Any of these in a heart-mode answer earns the one rewrite.
+ */
+const HOLLOW_PATTERNS = [
+  /\bi (?:completely |totally )?understand (?:how|what) you(?:'re| are)? feel\w*/i,
+  /\bi'?m (?:so )?sorry (?:that )?you(?:'re| are)? feeling\b/i,
+  /\bit'?s (?:okay|ok|normal|natural) to feel\b/i,
+  /\byour feelings are valid\b/i,
+  /\bstay positive\b|\beverything happens for a reason\b|\bthe universe (?:has|is)\b/i,
+  /\bhold space\b|\bself[- ]care\b|\bhealing journey\b/i,
+  /\b(?:you should|you need to|have you tried|consider (?:talking|journaling|meditating))\b/i,
+];
+
 const STOCK_PATTERNS = [
   /\byour move\b/i,
   /\bin (?:summary|conclusion)\b/i,
@@ -157,11 +171,33 @@ const RANGE_QUESTION = new RegExp([
   '(?:हर|अगले)\\s+(?:\\d{1,2}\\s+)?(?:महीने|साल)',
 ].join('|'), 'iu');
 
+/**
+ * A message that shares a feeling rather than asking for a prediction: "why do I never feel
+ * heard", "no one understands me", "akela feel hota hai". These get heart mode: understood
+ * first, the chart's reason second, no fixes unless asked. In every offered language.
+ */
+const FEELING = new RegExp([
+  String.raw`\bwhy (?:do|don'?t|can'?t|am|is|does|did|do people|does everyone|does no ?one|does nobody) .*\b(?:feel\w*|felt|heard|understand\w*|alone|lonely|lost|empty|stuck|sad|hurt|tired|ignored|unseen|misunderstood|left out|enough|care|listen\w*|cry|attached|jealous|insecure)\b`,
+  String.raw`\b(?:not|never|don'?t|do not) (?:feel )?(?:heard|seen|understood|valued|wanted|loved|appreciated|good enough|enough)\b`,
+  String.raw`\b(?:no ?one|nobody) (?:understands|listens|cares|gets me|hears|notices|asks)\b`,
+  String.raw`\bi (?:feel|am|'?m|have been|keep feeling)(?: so| really| very| always| kind of| a bit)? (?:alone|lonely|lost|empty|stuck|sad|hurt|tired|exhausted|drained|numb|unseen|invisible|ignored|misunderstood|unwanted|unloved|low|broken|heartbroken|anxious|overwhelmed|like a burden|left out|not enough|disappointed|jealous|insecure)\b`,
+  String.raw`\bi miss (?:him|her|them|my|you|home)\b`,
+  String.raw`\boverthink\w*|\bheart ?broken\b`,
+  String.raw`\bkoi (?:samajhta|samjhta|samajhti|samjhti|sunta|sunti) nahi\b|\bakel(?:a|i|apan)\b|\buda(?:a)?s\b|\bdukhi\b|\bthak (?:gaya|gayi|chuka|chuki)\b|\bmann nahi\b|\bdil (?:dukh|toot)\w*|\bbura lag\w*`,
+  String.raw`\bme siento (?:sol[oa]|triste|perdid[oa]|vac[ií]o)|\bnadie me (?:entiende|escucha)|\bje me sens (?:seul|triste|perdu|vide)|\bpersonne ne me (?:comprend|écoute)|\bich fühle mich (?:allein|einsam|traurig|leer|verloren)|\bniemand (?:versteht|hört) mich|\bme sinto (?:sozinh[oa]|triste|perdid[oa]|vazi[oa])|\bninguém me (?:entende|escuta)`,
+  'अकेला|अकेली|उदास|कोई नहीं समझता|कोई नहीं सुनता|दुखी|थक गया|थक गई|मन नहीं',
+].join('|'), 'iu');
+
+function isFeeling(question) {
+  return FEELING.test(normalise(question).toLowerCase());
+}
+
 function questionKind(question) {
   const q = normalise(question).trim().toLowerCase().replace(/^[¿¡"'\s]+/u, '');
   if (!q || SMALL_TALK.test(q)) return 'smalltalk';
   // A span to cover: "January to October", "month by month", "next 6 months", "2026 se 2028".
   if (RANGE_QUESTION.test(q)) return 'range';
+  if (isFeeling(q)) return 'feeling';
   // Timing in every offered language.
   if (/^(?:when|by when|how soon|how long until|what (?:month|year|season)|which (?:month|year|season)|cuándo|cuando|quand|wann|quando)\b/u.test(q)
     || /\b(?:kab|kab tak)\b/u.test(q) || /कब/u.test(q)) return 'short';
@@ -182,6 +218,8 @@ const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
   short: { target: [40, 70], trimAt: 85 },
   open: { target: [90, 150], trimAt: 175 },
+  // Heart mode: long enough to feel understood, short enough not to lecture.
+  feeling: { target: [60, 130], trimAt: 155 },
   deep: { target: [120, 220], trimAt: 250 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
   range: { target: [120, 340], trimAt: 420 },
@@ -235,18 +273,32 @@ function review(text, { question = '', depth = 'standard' } = {}) {
   const format = formatProblems(text);
   const stock = matches(STOCK_PATTERNS, body);
   const overLength = len.kind !== 'smalltalk' && words > len.target[1];
-  const needsRetry = !safety && (refusals.length > 0 || hedgeStack);
+  // Heart mode: gentle words are allowed ("can", "may" belong to feelings); hollow lines are not.
+  // Advice counts as hollow only when they did not ask what to do.
+  const feeling = len.kind === 'feeling' || (depth === 'deep' && isFeeling(question));
+  const askedForAdvice = /\b(?:what (?:should|can|do) i do|how (?:do|can) i (?:stop|fix|handle|deal)|kya karu|kya karoon|what to do)\b/i.test(normalise(question));
+  const hollow = !feeling || safety ? [] : matches(HOLLOW_PATTERNS, body)
+    .filter((m) => !(askedForAdvice && /should|try|tried|consider/i.test(m)));
+  const needsRetry = !safety && (refusals.length > 0 || (!feeling && hedgeStack) || hollow.length > 0);
   // Lower is better: what decides between a first answer and its retry.
-  const score = refusals.length * 4 + Math.max(0, soft.length - 1) * 2 + format.length + stock.length
-    + (words > len.trimAt ? 1 : 0);
+  const score = refusals.length * 4 + (feeling ? 0 : Math.max(0, soft.length - 1) * 2) + hollow.length * 3
+    + format.length + stock.length + (words > len.trimAt ? 1 : 0);
   return {
-    kind: len.kind, words, limit: len.target[1], trimAt: len.trimAt,
-    refusals, softWords: soft, hedgeStack, overLength, format, stock, safety, needsRetry, score,
+    kind: len.kind, feeling, words, limit: len.target[1], trimAt: len.trimAt,
+    refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety, needsRetry, score,
   };
 }
 
 /** The firmer instruction for the one retry, naming what was wrong with the draft. */
 function retryNote(result) {
+  if (result.feeling) {
+    return [
+      `REWRITE NOTE: the previous draft sounded like a brush-off${result.hollow && result.hollow.length ? ` ("${result.hollow[0]}")` : ''}.`,
+      'They are sharing a feeling and want to be understood, not fixed. First sentence: name what they feel in their own words and side with them. Then the reason from their chart, from the context, in plain words; if a supplied transit is making it heavier, say so and when it eases.',
+      'No "I understand", "I\'m sorry you feel", "it\'s okay to feel", "your feelings are valid", no advice or "you should" unless they asked what to do, no therapy words, no toxic positivity. At most one soft question at the end.',
+      `Warm, plain, human. At most ${result.limit} words. No headings, no lists. Keep the safety, language and metadata rules.`,
+    ].join(' ');
+  }
   const problems = [];
   if (result.refusals.length) problems.push(`it refused or disclaimed ("${result.refusals[0]}")`);
   if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
@@ -328,6 +380,8 @@ module.exports = {
   trimToWords,
   wordCount,
   questionKind,
+  isFeeling,
+  HOLLOW_PATTERNS,
   lengthFor,
   softWords,
   countChartLimits,

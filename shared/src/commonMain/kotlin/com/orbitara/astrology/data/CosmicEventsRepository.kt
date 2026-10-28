@@ -42,13 +42,20 @@ object CosmicEventsRepository {
         val id: String,
         val title: String,
         val subtitle: String,
-        val date: LocalDate,
+        private val catalogueDate: LocalDate,
         /** Last day of a window (retrograde, meteor night); null for a single moment. */
-        val endDate: LocalDate? = null,
+        private val catalogueEndDate: LocalDate? = null,
         val type: EventType,
         val description: String,
         val impact: String,
+        /** Real UTC moments when known. Meteor peak nights deliberately have no exact time. */
+        val startEpochMs: Long? = null,
+        val endEpochMs: Long? = null,
     ) {
+        // Exact moments follow a changed phone time zone without requiring a process restart.
+        // A meteor peak night is a calendar date, so it retains its authored date instead.
+        val date: LocalDate get() = startEpochMs?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date } ?: catalogueDate
+        val endDate: LocalDate? get() = endEpochMs?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault()).date } ?: catalogueEndDate
         /** True while the event is happening (inside its window, or on its day). */
         val isActive: Boolean
             get() {
@@ -94,7 +101,7 @@ object CosmicEventsRepository {
         RETROGRADE("Retrograde"),
     }
 
-    private class Window(val start: LocalDate, val end: LocalDate?)
+    private class Window(val start: LocalDate, val end: LocalDate?, val startMs: Long? = null, val endMs: Long? = null)
 
     private fun localDate(epochSecond: Long): LocalDate =
         Instant.fromEpochSeconds(epochSecond).toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -102,7 +109,7 @@ object CosmicEventsRepository {
     private fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     /** A moment in UTC (and optionally the end of a window), as the reader's local dates. */
-    private fun at(start: Long, end: Long? = null) = Window(localDate(start), end?.let { localDate(it) })
+    private fun at(start: Long, end: Long? = null) = Window(localDate(start), end?.let { localDate(it) }, start * 1000, end?.times(1000))
 
     /** A night-sky event: the evening of [date] into the next morning. */
     private fun night(date: LocalDate) = Window(date, date.plus(1, DateTimeUnit.DAY))
@@ -110,7 +117,7 @@ object CosmicEventsRepository {
     private fun ev(
         id: String, title: String, subtitle: String, w: Window, type: EventType,
         description: String, impact: String,
-    ) = CelestialEvent(id, title, subtitle, w.start, w.end, type, description, impact)
+    ) = CelestialEvent(id, title, subtitle, w.start, w.end, type, description, impact, w.startMs, w.endMs)
 
     /** Every event, in date order. */
     val allEvents: List<CelestialEvent> = listOf(

@@ -35,6 +35,10 @@ class ChartStudioPolicyTest {
         java.io.File("build/natal-fixtures/record.json").writeText(ChartStudioPolicy.birthRecordJson("Priya Shah", 1988, 6, 18, "08:45", "Asia/Kolkata", "New Delhi", 28.6, 77.2)!!)
         val report = com.orbitara.astrology.data.reports.ReportFacts.natal("Priya Shah", "1988-06-18", "08:45", "Asia/Kolkata", 28.6, 77.2)!!
         java.io.File("build/natal-fixtures/studio-report.json").writeText(com.orbitara.astrology.data.reports.ReportContent.natalDocument(report, null, "1988-06-18 · New Delhi"))
+        java.io.File("build/natal-fixtures/reference-chart.json").writeText(ChartStudioPolicy.posterChartJson("Priya Shah", 1988, 6, 18, "unknown", null, null, null)!!)
+        java.io.File("build/natal-fixtures/reference-record.json").writeText(ChartStudioPolicy.birthRecordJson("Priya Shah", 1988, 6, 18, "unknown", null, "", null, null, strictPoster = true)!!)
+        val referenceReport = com.orbitara.astrology.data.reports.ReportFacts.natal("Priya Shah", "1988-06-18", "unknown", null, null, null)!!
+        java.io.File("build/natal-fixtures/reference-report.json").writeText(com.orbitara.astrology.data.reports.ReportContent.natalDocument(referenceReport, null, "1988-06-18"))
     }
     @Test fun proCannotSubstituteForNatalPurchase() {
         for (signedIn in listOf(false, true)) for (same in listOf(false, true)) for (natal in listOf(false, true)) for (pro in listOf(false, true)) {
@@ -52,5 +56,23 @@ class ChartStudioPolicyTest {
             ChartStudioPolicy.birthRecordJson("Priya", 1988, 6, 18, "2:30 PM", "Asia/Kolkata", "Delhi", 28.6, 77.2))
         val report = com.orbitara.astrology.data.reports.ReportFacts.natal("Priya", "1988-06-18", "2:30 PM", "Asia/Kolkata", 28.6, 77.2)!!
         assertTrue(report.birthTimeKnown)
+    }
+    @Test fun posterAndWrittenReadingUseTheSameReferenceWhenAnyBirthDetailIsMissing() {
+        data class Input(val time: String?, val zone: String?, val lat: Double?, val lon: Double?)
+        for (input in listOf(Input("08:45", "Asia/Kolkata", 28.6, 77.2), Input("unknown", "Asia/Kolkata", 28.6, 77.2),
+            Input("08:45", null, 28.6, 77.2), Input("08:45", "Asia/Kolkata", null, null), Input("08:45", "Asia/Kolkata", 91.0, 77.2))) {
+            val chart = NatalExplorer.chart("Priya", 1988, 6, 18, input.time, input.zone, input.lat, input.lon, referenceForReport = true)!!
+            val report = com.orbitara.astrology.data.reports.ReportFacts.natal("Priya", "1988-06-18", input.time, input.zone, input.lat, input.lon)!!
+            assertEquals(report.birthTimeKnown, chart.hasHouses)
+            assertEquals(report.rising, chart.rising)
+            assertEquals(report.placements.map { it.body }.toSet(), chart.planets.map { it.name }.toSet())
+            for (placement in report.placements) {
+                val planet = chart.planets.first { it.name == placement.body }
+                assertEquals(placement.sign, planet.sign)
+                assertEquals(placement.house, planet.house)
+                placement.degree?.let { assertEquals(it, planet.longitude % 30.0, 0.000001) }
+            }
+            if (!chart.hasHouses) assertTrue(chart.note!!.contains("Noon UTC reference"))
+        }
     }
 }

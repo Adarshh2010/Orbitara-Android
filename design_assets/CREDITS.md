@@ -43,7 +43,7 @@ with its source and licence, so the app is safe at Play review and for later aud
 - Source: European Southern Observatory (ESO), "Night sky over Paranal" (UHD BT Paranal 04).
 - Author: Babak Tafreshi / ESO.
 - Licence: Creative Commons Attribution 4.0 International (CC BY 4.0).
-- Credit line in App: "Night sky over Paranal: ESO/B. Tafreshi (CC BY 4.0)" (shown on Orba and Sound Sanctuary dark mode screens).
+- Credit line in App: "Night sky over Paranal: ESO/B. Tafreshi (CC BY 4.0)" (shown on Orba).
 - Processing: 10-second seamless loop, 720x1280 portrait crop, 1-second crossfade, muted H.264 profile high CRF 28.
 
 ## Paper Texture & Grain
@@ -61,3 +61,10 @@ with its source and licence, so the app is safe at Play review and for later aud
 ## Calculation globe
 - Natural Earth 1:110m land coastline, public domain. Outer rings with at least 12 vertices are retained; coordinates rounded to 0.001 degrees.
 - The globe uses orthographic projection, showing the visible hemisphere around the resolved birthplace. Geographic outlines are decorative; they do not supply birth coordinates or alter calculation results.
+
+## Sound Sanctuary cover
+- File: `res/drawable-nodpi/sanctuary_water.webp`
+- Source: NASA Earth Observatory, “Ocean Revealed” — https://science.nasa.gov/earth/earth-observatory/ocean-revealed-81814/
+- Original: https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/81000/81814/RedSea_am0_2013210_lrg.jpg
+- NASA Earth Observatory / MODIS ocean surface image; public domain US government imagery. Source acknowledged in the listening guide.
+- Processing: resized to 1100 pixels wide, WebP quality 86. No generated imagery or altered geographical content.

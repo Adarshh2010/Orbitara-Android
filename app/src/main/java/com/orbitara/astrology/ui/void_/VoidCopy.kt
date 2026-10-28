@@ -48,5 +48,9 @@ object VoidCopy {
     const val INPUT_QUESTION = "Set down one thought"
     const val INPUT_SUBTITLE = "Write what is on your mind. For the next minute, just breathe and watch it drift away."
     const val INPUT_PLACEHOLDER = "Write what is bothering you"
+
+    /** The box speaks to the reader by first name when we know it: "Write what is bothering you, Asha". */
+    fun inputPlaceholder(firstName: String?): String =
+        firstName?.trim()?.takeIf { it.isNotBlank() }?.let { "$INPUT_PLACEHOLDER, $it" } ?: INPUT_PLACEHOLDER
     const val INPUT_CONTINUE = "Begin"
 }

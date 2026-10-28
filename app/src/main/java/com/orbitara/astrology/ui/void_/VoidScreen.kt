@@ -87,6 +87,10 @@ fun VoidScreen(
 
     val vm: VoidViewModel = viewModel()
     val context = LocalContext.current
+    val firstName = remember {
+        runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context)?.name }.getOrNull()
+            ?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+    }
     val haptic = rememberHapticFeedback()
     val focusManager = LocalFocusManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -199,6 +203,7 @@ fun VoidScreen(
                     when (phase) {
                         VoidViewModel.Phase.INPUT -> VoidInputPhase(
                             vm = vm,
+                            firstName = firstName,
                             onContinue = {
                                 focusManager.clearFocus()
                                 haptic.play(HapticFeedbackType.Selection)
@@ -289,6 +294,7 @@ fun VoidScreen(
 @Composable
 private fun VoidInputPhase(
     vm: VoidViewModel,
+    firstName: String?,
     onContinue: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -441,7 +447,7 @@ private fun VoidInputPhase(
                     ) {
                         if (vm.thoughtText.isEmpty()) {
                             Text(
-                                text = VoidCopy.INPUT_PLACEHOLDER,
+                                text = VoidCopy.inputPlaceholder(firstName),
                                 style = TextStyle(
                                     fontFamily = OrbitaraSansFamily,
                                     fontSize = 16.sp,

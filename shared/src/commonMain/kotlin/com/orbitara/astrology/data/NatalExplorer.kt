@@ -4,6 +4,7 @@ import com.orbitara.astrology.data.readables.ReadableAngles
 import com.orbitara.astrology.data.readables.Readables
 import com.orbitara.astrology.data.readings.ChartStory
 import com.orbitara.astrology.data.match.MatchStory
+import com.orbitara.astrology.data.reports.ReportFacts
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -38,19 +39,21 @@ object NatalExplorer {
     fun chartJson(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, latitude: Double?, longitude: Double?): String? =
         chart(name, year, month, day, time24, zoneId, latitude, longitude)?.let { json.encodeToString(it) }
 
-    fun chart(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, latitude: Double?, longitude: Double?): NatalExplorerSnapshot? {
+    fun chart(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, latitude: Double?, longitude: Double?, referenceForReport: Boolean = false): NatalExplorerSnapshot? {
         val date = runCatching { LocalDate(year, month, day) }.getOrNull() ?: return null
         if (year !in 1..9999) return null
         val time = BirthClock.normalize(time24)?.let { LocalTime.parse(it) }
         val zone = zoneId?.let { runCatching { TimeZone.of(it) }.getOrNull() }
+        val reportBasis = if (referenceForReport) ReportFacts.chart(name, date.toString(), time24, zoneId, latitude, longitude) ?: return null else null
+        val reportReference = referenceForReport && reportBasis?.hasBirthTime != true
         val placeKnown = latitude != null && longitude != null && latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0
-        val housesKnown = placeKnown && time != null && zone != null
-        val castTime = if (zone != null) time ?: LocalTime(12, 0) else LocalTime(12, 0)
-        val castZone = zone ?: TimeZone.UTC
+        val housesKnown = placeKnown && time != null && zone != null && !reportReference
+        val castTime = if (zone != null && !reportReference) time ?: LocalTime(12, 0) else LocalTime(12, 0)
+        val castZone = if (reportReference) TimeZone.UTC else zone ?: TimeZone.UTC
         val offset = castZone.offsetAt(LocalDateTime(date, castTime).toInstant(castZone))
         val western = LocalNatalChart.cast(date, castTime.toString(), offset,
             if (placeKnown) latitude!! else 0.0, if (placeKnown) longitude!! else 0.0)?.westernView(date) ?: return null
-        val moonCertain = if (zone == null) false else if (time != null) true else {
+        val moonCertain = if (reportBasis != null) reportBasis.moonCertain else if (zone == null) false else if (time != null) true else {
             fun moonSignAt(t: LocalTime): Int? {
                 val instant = LocalDateTime(date, t).toInstant(zone)
                 val jd = PlanetaryTransitEngine.julianDay(instant.toEpochMilliseconds())
@@ -67,6 +70,7 @@ object NatalExplorer {
         val ascendant = if (housesKnown) western.planets.firstOrNull { it.name == "Ascendant" }?.longitude?.takeIf { it.isFinite() } else null
         val rising = western.ascendant.takeIf { housesKnown && ascendant != null && it.isNotBlank() }
         val basisNote = when {
+            reportReference -> "Noon UTC reference. Your birth time, birth-place time zone or coordinates are incomplete. Rising and houses aren't established."
             zone == null -> "Your birth-place time zone is missing. Positions are shown for 12:00 UTC. Add your birth details in Profile to calculate your rising sign and houses."
             time == null -> "Cast for 12:00 in your birth place's time zone. Add your birth time in Profile to calculate your rising sign and houses."
             !placeKnown -> "Add your birth place in Profile to calculate your rising sign and houses."
@@ -89,7 +93,7 @@ object NatalExplorer {
             val reading = SignReadings.of(point, sign) ?: return@mapNotNull null
             NatalIntroPage(point.label, point.meaning, sign!!, reading.line, reading.body, reading.inLife, Readables.signId(sign))
         }
-        return NatalExplorerSnapshot(sun, moon, rising, ascendant, time == null, houses.isNotEmpty(), note,
+        return NatalExplorerSnapshot(sun, moon, rising, ascendant, time == null || reportReference, houses.isNotEmpty(), note,
             planets, houses, angles, pages, story(name, sun, moon, rising))
     }
 

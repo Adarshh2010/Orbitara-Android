@@ -144,7 +144,7 @@ object LocalMoon {
 
         val altitude = altitudeDeg(moonEq, lat, longitude, jd)
         val localDate = instant.toLocalDateTime(zone).date
-        val (rise, set) = riseAndSet(localDate, zone, lat, longitude)
+        val (rise, set) = horizonCrossings(localDate, zone, lat, longitude)
 
         val rashiIndex = floor(siderealMoonLongitude(moonLon, jd) / 30.0).toInt().coerceIn(0, 11)
 
@@ -163,8 +163,8 @@ object LocalMoon {
             altitudeDeg = altitude,
             isUpNow = altitude > MOON_HORIZON_DEG,
             brightLimbTiltDeg = brightLimbTilt(sunEq, moonEq, lat, longitude, jd),
-            moonrise = rise,
-            moonset = set,
+            moonrise = rise?.toLocalDateTime(zone)?.time,
+            moonset = set?.toLocalDateTime(zone)?.time,
             moonRashi = RASHI_NAMES[rashiIndex],
             moonSignWestern = WESTERN_SIGNS[floor(moonLon / 30.0).toInt().coerceIn(0, 11)],
         )
@@ -285,15 +285,15 @@ object LocalMoon {
      * lunar day runs about 24h50m there are dates with no moonrise even in London. Those come
      * back as null instead of a fabricated time.
      */
-    private fun riseAndSet(
+    internal fun horizonCrossings(
         localDate: LocalDate,
         zone: TimeZone,
         latitudeDeg: Double,
         longitudeDeg: Double,
-    ): Pair<LocalTime?, LocalTime?> {
+    ): Pair<Instant?, Instant?> {
         val startOfDay = localDate.atStartOfDayIn(zone)
-        var rise: LocalTime? = null
-        var set: LocalTime? = null
+        var rise: Instant? = null
+        var set: Instant? = null
 
         fun altitudeAt(minutes: Long): Double {
             val moment = startOfDay + minutes.minutes
@@ -317,7 +317,7 @@ object LocalMoon {
                 // near enough straight, and the residual is seconds.
                 val crossing = previousMinute + (minute - previousMinute) *
                     (-previous / (current - previous))
-                val time = (startOfDay + crossing.roundToLong().minutes).toLocalDateTime(zone).time
+                val time = startOfDay + crossing.roundToLong().minutes
                 if (current > 0) {
                     if (rise == null) rise = time
                 } else {

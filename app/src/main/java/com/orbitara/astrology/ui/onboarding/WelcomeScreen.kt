@@ -11,8 +11,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -77,23 +75,22 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
-/**
- * One beat of the brand story: a single line, and a small true working under it — never a
- * second sentence explaining the first. The story opens on the promise, "Astrology that works",
- * and the next two beats are why it is true: mathematics meets astrology, and Vedic and Western
- * read side by side. The lockup above carries the proof quietly (MATHEMATICS + ASTROLOGY, NASA/JPL
- * orbital data), the way a good credit line sits under a title. "{JD}" is this minute's real
- * Julian Day.
- */
-private data class StoryBeat(val line: String, val working: String)
+/** One beat of the brand story: a line, and the plain fact under it. */
+private data class StoryBeat(val line: String, val fact: String)
 
 private val STORY = listOf(
-    // The promise. This minute's Julian Day: the sky every reading starts from.
-    StoryBeat("Astrology that works.", "JD {JD}"),
-    // The method. The Sun's mean longitude (Meeus): the first term of every chart Orbitara draws.
-    StoryBeat("Where mathematics meets astrology.", "L\u2609 = 280.46\u00B0 + 0.9856\u00B0 \u00D7 d"),
-    // The range. Lahiri ayanamsa for 2026: the measured gap between the two zodiacs.
-    StoryBeat("Vedic and Western, read side by side.", "TROPICAL  \u2194  SIDEREAL  \u00B7  24.2\u00B0"),
+    StoryBeat(
+        "This is the sky right now.",
+        "Every planet on this wheel is where it is tonight, worked out on your phone.",
+    ),
+    StoryBeat(
+        "Yours happened once.",
+        "The sky at the minute you were born never repeats. Orbitara draws it from your birth details.",
+    ),
+    StoryBeat(
+        "Then we read it for you.",
+        "Your chart, your day and your questions, answered in plain words.",
+    ),
 )
 
 /**
@@ -116,8 +113,6 @@ fun WelcomeScreen(
     val isDark = palette.isDark
     val c = rememberTodayColors()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
-    val scrollWelcome = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f ||
-        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
 
     // ── The live sky, computed once on open ──
     val jd = remember { PlanetaryTransitEngine.julianDay() }
@@ -196,7 +191,6 @@ fun WelcomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .then(if (scrollWelcome) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -228,24 +222,25 @@ fun WelcomeScreen(
                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MarginNote(label = "The sky at", value = dateLine, alignEnd = false, modifier = Modifier.weight(1f))
-                Spacer(modifier = Modifier.width(16.dp))
-                if (moonLine != null) MarginNote(label = "Moon", value = moonLine, alignEnd = true, modifier = Modifier.weight(1f))
+                MarginNote(label = "The sky at", value = dateLine, alignEnd = false)
+                Spacer(modifier = Modifier.weight(1f))
+                if (moonLine != null) MarginNote(label = "Moon", value = moonLine.uppercase(), alignEnd = true)
             }
 
             // ── The promise, in one line ──
             Spacer(modifier = Modifier.height(16.dp))
-            com.orbitara.astrology.ui.components.ObservatorySignature(
-                expanded = true,
-                calculation = remember { com.orbitara.astrology.data.ChartCalculation.local() }
-                    .copy(referenceFrame = "tropical"),
-                modifier = Modifier.graphicsLayer { alpha = enter.value },
+            Text(
+                text = "Astrology that shows its work.",
+                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
             )
 
             // ── The live wheel ──
             BoxWithConstraints(
                 modifier = Modifier
-                    .then(if (scrollWelcome) Modifier.height(200.dp) else Modifier.weight(1f))
+                    .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
@@ -307,8 +302,7 @@ fun WelcomeScreen(
                     label = "story",
                 ) { i ->
                     Column(
-                        // Room for a beat that wraps to three lines, so the story never jumps.
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
@@ -324,16 +318,11 @@ fun WelcomeScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = STORY[i].working.replace("{JD}", String.format(Locale.US, "%.4f", jd)),
-                            style = TextStyle(
-                                fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
-                                fontSize = 12.sp,
-                                letterSpacing = 1.2.sp,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = c.gold,
+                            text = STORY[i].fact,
+                            style = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+                            color = c.inkSecondary,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
                 }
@@ -342,12 +331,18 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // ── Begin ──
-            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
-                text = "Create my chart",
-                onClick = onNext,
+            SwipeToUnlockSlider(
+                text = "Slide to begin",
+                onUnlock = onNext,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "About a minute · your birth date, time and place",
+                style = TextStyle(fontSize = 12.sp, letterSpacing = 0.2.sp),
+                color = c.inkMuted,
+                textAlign = TextAlign.Center,
+            )
             TextButton(onClick = onLoginClick) {
                 Text(
                     text = "I already have an account",
@@ -360,9 +355,9 @@ fun WelcomeScreen(
 }
 
 @Composable
-private fun MarginNote(label: String, value: String, alignEnd: Boolean, modifier: Modifier = Modifier) {
+private fun MarginNote(label: String, value: String, alignEnd: Boolean) {
     val c = rememberTodayColors()
-    Column(modifier = modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
+    Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
         Text(
             text = label.uppercase(),
             style = TextStyle(fontSize = 9.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
@@ -370,8 +365,7 @@ private fun MarginNote(label: String, value: String, alignEnd: Boolean, modifier
         )
         Text(
             text = value,
-            textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
-            style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = .2.sp),
+            style = TextStyle(fontSize = 11.sp, letterSpacing = 0.8.sp),
             color = c.inkSecondary,
         )
     }

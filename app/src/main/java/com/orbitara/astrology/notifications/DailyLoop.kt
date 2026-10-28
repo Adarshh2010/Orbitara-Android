@@ -74,7 +74,7 @@ enum class LoopBeat(
  * | Just before they usually open the app | **Glance** — today's headline | Habit anchor. Same time, same place, every day: this is the cue half of cue → routine → reward. |
  * | Midday | **Card**, **Sky** or **Ask thread** | Variable reward. Which one arrives changes, and that unpredictability is what keeps a daily notification from going invisible. |
  * | Early evening | **Person**, **Ask thread**, tomorrow's **Sky** | Personal relevance: their person by name, their own unfinished question. |
- * | About 8pm, only if they haven't opened today | **Streak** | Loss aversion, and a true deadline, with time left to act on it. Skipped entirely on days they already came. |
+ * | 9pm, every night | **Journal** | One line before bed, a different prompt each night. On a night their streak is about to end, the same notification says one line keeps it, so there is never a second late ping. |
  * | Sunday evening | **Week ahead** | Planning ritual for the week. |
  *
  * A reader who has been away for days gets one honest **Win-back** a day instead of the
@@ -263,8 +263,9 @@ object DailyLoop {
         add(LoopBeat.ASK_HOOK, times.midday)                                     // 2. a question worth asking
         // 3. the streak at about 8pm when it is really at risk (re-checked when it fires), with
         //    the rest of the evening still to keep it; otherwise a journal prompt at night.
-        val streakNight = facts.streak >= 2
-        if (streakNight) add(LoopBeat.STREAK, times.streak) else add(LoopBeat.JOURNAL, times.night)
+        // The 9pm journal goes out every night, whatever the budget: it is the evening habit.
+        // An at-risk streak rides on it (see [fire]) instead of a separate 8pm warning.
+        if (available(LoopBeat.JOURNAL)) { chosen += LoopBeat.JOURNAL to times.night; used += LoopBeat.JOURNAL }
         // 4. evening: their person or a compatibility check, or the open question, or the week.
         val evening = when {
             LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD) -> LoopBeat.WEEK_AHEAD
@@ -272,8 +273,7 @@ object DailyLoop {
             facts.person != null && date.dayOfYear % 2 == 0 && available(LoopBeat.PERSON) -> LoopBeat.PERSON
             else -> LoopBeat.MATCH
         }
-        // On a streak night the 8pm slot is taken, so the evening beat moves to the night slot.
-        add(evening, if (streakNight) times.night else times.evening)
+        add(evening, times.evening)
         // 5. afternoon: a real sky event, else a tense sky, else whatever this reader opens most.
         add(
             when {
@@ -323,7 +323,8 @@ object DailyLoop {
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
         // 18:00 is the stored default, so it means "not chosen": learn, else 19:05.
         val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 0) else prefEvening)
-            .coerceIn(LocalTime.of(18, 45), LocalTime.of(20, 0))
+            // Ends by 19:20 so the 9pm journal stays more than 90 minutes after it.
+            .coerceIn(LocalTime.of(18, 45), LocalTime.of(19, 20))
         return SlotTimes(
             // Eight slots, each at least 105 minutes from the next, so the 90-minute spacing
             // rule never has to drop one: 7:00, 9:15, 11:05, 13:00, 15:00, 17:00, 19:00, 21:45.
@@ -334,8 +335,8 @@ object DailyLoop {
             midAfternoon = jitter(LocalTime.of(15, 0), 6),
             afternoon = jitter(LocalTime.of(17, 0), 6),
             evening = jitter(evening, 8),
-            // The journal prompt lands between 9:40 and 9:50 pm.
-            night = jitter(LocalTime.of(21, 45), 5),
+            // The journal prompt lands at 9pm, within its first five minutes.
+            night = LocalTime.of(21, 0).plusMinutes(rng.nextInt(5).toLong()),
             // A streak warning comes at about 8pm, while there is still an evening left to keep it.
             streak = jitter(LocalTime.of(20, 0), 5),
         )
@@ -348,6 +349,12 @@ object DailyLoop {
         val lines = LoopCopy.lines(beat, facts)
         val p = prefs(context)
         val last = p.getInt("variant_${beat.name}", -1)
+        // The nightly journal shuffles through its prompts, never the same one two nights running.
+        if (beat == LoopBeat.JOURNAL && lines.size > 1) {
+            val pick = (lines.indices - last).random()
+            p.edit().putInt("variant_${beat.name}", pick).apply()
+            return lines[pick]
+        }
         // Best line first, then rotate through the rest so the same words don't repeat.
         val index = if (last < 0) 0 else (last + 1) % lines.size
         p.edit().putInt("variant_${beat.name}", index).apply()
@@ -497,6 +504,14 @@ object DailyLoop {
             val line = LoopCopy.lines(LoopBeat.JOURNAL, gatherFacts(context)).shuffled().first()
             skip = null
             planned.copy(beat = LoopBeat.JOURNAL, title = line.title, body = line.body, link = "orbitara://journal")
+        } else if (planned.beat == LoopBeat.JOURNAL) {
+            // The streak rides on the journal: on a night it would end, one line keeps it.
+            val streak = StreakManager.peekStreak(context)
+            val atRisk = streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
+            if (atRisk) planned.copy(
+                title = "One line keeps your ${streak.currentStreak}-day streak",
+                body = "Write tonight's line before midnight. Ten seconds is enough.",
+            ) else planned
         } else planned
         if (skip != null) {
             NotificationAnalytics.logSkipped(TEMPLATE_PREFIX + item.beat.name.lowercase(), item.beat.category.name, skip)
@@ -525,10 +540,14 @@ object DailyLoop {
         if (NotificationPreferenceManager.isCurrentlyInQuietHours(context)) return "quiet hours"
         if (NotificationEligibilityEngine.isAppInForeground) return "app open"
         val lastSent = prefs(context).getLong(KEY_LAST_SENT, 0L)
-        if (System.currentTimeMillis() - lastSent < MIN_SPACING_MS) return "spacing"
+        // The journal keeps its 9pm place unless something went out in the last 45 minutes.
+        val spacing = if (item.beat == LoopBeat.JOURNAL) MIN_SPACING_MS / 2 else MIN_SPACING_MS
+        if (System.currentTimeMillis() - lastSent < spacing) return "spacing"
         return when (item.beat) {
             LoopBeat.GLANCE, LoopBeat.WIN_BACK -> if (NotificationSignals.openedToday(context)) "already opened today" else null
             LoopBeat.STREAK -> if (StreakManager.peekStreak(context).isAppOpenedToday || NotificationSignals.openedToday(context)) "streak safe" else null
+            // Writing a line is its own ritual, so a visit earlier in the evening does not cancel it.
+            LoopBeat.JOURNAL -> null
             else -> if (NotificationSignals.minutesSinceLastOpen(context) < 60) "opened recently" else null
         }
     }

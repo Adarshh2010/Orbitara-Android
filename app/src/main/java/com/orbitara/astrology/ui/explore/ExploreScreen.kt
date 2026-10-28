@@ -81,6 +81,7 @@ fun ExploreScreen(
     val compatibilityOn = appConfig.isEnabled("compatibility")
 
     var showSoulMetrics by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
@@ -100,6 +101,7 @@ fun ExploreScreen(
         }
     }
     linkedRead?.let { com.orbitara.astrology.ui.components.ReadableDialog(startId = it, onDismiss = { linkedRead = null }) }
+    if (showLibrary) LibraryDialog(onDismiss = { showLibrary = false })
 
     // A tool asked for from elsewhere (an Ask suggestion, a link): palm or numerology.
     val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
@@ -272,7 +274,7 @@ fun ExploreScreen(
             // give me a reading, and help me slow down. Each group says in one line what it
             // is for, and every feature sits under its own engraved figure.
             val intimacyTool = ExploreFeature(
-                "Intimacy", "Closeness, desire and trust", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
+                "Intimacy", "Love and desire", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
                 onClick = {
                     haptic.play(HapticFeedbackType.Medium)
                     if (isPremium) {
@@ -287,41 +289,46 @@ fun ExploreScreen(
             val groups = listOf(
                 ExploreGroup(
                     title = "Your chart",
+                    subtitle = "Your birth chart and the year ahead.",
                     features = listOfNotNull(
-                        ExploreFeature("Birth chart", "Planets, houses and you", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                        ExploreFeature("Birth chart", "Planets, houses, aspects", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                         if (forecast2027On) ExploreFeature(
-                            "Year ahead", "Your themes for 2027", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
+                            "Year ahead", "Your 2027, by month", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
                         ) else null,
                     ),
                 ),
                 ExploreGroup(
                     title = "Love and connection",
+                    subtitle = "You and the people in your life.",
                     features = listOfNotNull(
-                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "What happens between you", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Your chart and theirs", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
                         intimacyTool,
                     ),
                 ),
                 ExploreGroup(
                     title = "Readings",
+                    subtitle = "Tarot, palm and numbers.",
                     features = listOfNotNull(
-                        if (tarotOn) ExploreFeature("Tarot", "A fresh way to see it", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
-                        if (palmistryOn) ExploreFeature("Palm reading", "The story in your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
+                        if (tarotOn) ExploreFeature("Tarot", "One card or three", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
+                        if (palmistryOn) ExploreFeature("Palm reading", "From a photo of your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
                         ExploreFeature(
-                            "Numerology", "What your numbers mean", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
+                            "Numerology", "Life path and name numbers", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
                             onClick = {
                                 showSoulMetrics = true
                             },
                         ),
+                        ExploreFeature("Library", "Every reading, shelved", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
                     ),
                 ),
                 ExploreGroup(
                     title = "Orbitara Wellness",
+                    subtitle = "Breathe, listen, write.",
                     wellness = true,
                     features = listOfNotNull(
-                        if (orbaOn) ExploreFeature("Orba", "A 60-second reset", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,
-                        if (soundOn) ExploreFeature("Sound", "A little room to unwind", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
-                        if (journalOn) ExploreFeature("Journal", "Write it down", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
+                        if (orbaOn) ExploreFeature("Orba", "One-minute breathing", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,
+                        if (soundOn) ExploreFeature("Sound", "Tones for sleep and focus", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
+                        if (journalOn) ExploreFeature("Journal", "Daily notes, just for you", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
                     ),
                 ),
             )

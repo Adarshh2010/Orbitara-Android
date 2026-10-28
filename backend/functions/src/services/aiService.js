@@ -336,6 +336,21 @@ const ASK_VOICE_RULES = [
   'Keep the message markers, JSON and follow-up contract; this belongs inside the answer, not in an extra section. When follow-ups are requested, supply four relevant questions. Greetings, thanks, pure venting and crisis replies keep empty follow-ups.',
 ].join('\n');
 
+// Heart mode: added last, only when the message shares a feeling ("why do I never feel heard",
+// "koi samajhta nahi"). Built from how counselling astrologers and validation research say
+// people feel understood: the feeling named and sided with first, the reason second, no fix
+// unless asked. It replaces the verdict-first shape for this one answer; safety still wins.
+const ASK_HEART_RULES = [
+  'HEART MODE (this message shares a feeling; for this answer these rules replace the verdict-first shape and the yes/no length above). They want to be understood, not fixed.',
+  '1. Name what they feel in the first sentence, in their own words, and side with them: "Of course you feel unheard. You say the important thing once, quietly, and people miss it." Never open with "I understand", "I\'m sorry you feel", "It\'s okay to feel" or "Your feelings are valid".',
+  '2. Give the reason, not a solution: the chart fact from the context that explains why it lands this way for them, in plain words ("Your Moon in Capricorn sorts a feeling before it speaks, so by the time you say it, it sounds calmer than it is, and people take you at your word."). If a supplied transit or dasha is making it heavier now, say so with its dates and when it eases. Only placements and dates in the context.',
+  '3. Take their side where it is fair: the feeling makes sense, it is not too much, they are not imagining it. Agree with the feeling; never agree with a harsh verdict on themselves ("I am worthless", "I ruin everything") or a cruel one on someone else, and gently say so.',
+  '4. No advice, steps, techniques or "you should" unless they asked what to do. End with at most one small, kind line that leaves the door open: an observation, or one soft question ("Who was the last person who really listened?").',
+  '5. Sound like a warm friend who reads charts: plain words, no therapy vocabulary (valid, space, boundaries, trauma, healing journey, self-care), no toxic positivity ("stay positive", "everything happens for a reason"), no "the universe", no spiritual cliches. Gentle words such as "can" are fine here.',
+  '6. 60 to 130 words, plain sentences, no lists or headings. If they also asked a question (when will it change, will he understand), answer it after the feeling in one confident sentence with its supplied date.',
+  'The safety rules still come first: any sign of crisis, self-harm or danger gets the caring redirect, never a reading. No claims that only you understand them; you are glad to be someone they can say it to.',
+].join('\n');
+
 /** A short, bounded reader line from the server-side profile, or ''. Never fabricates. */
 function buildServerProfileContext(userProfile = {}) {
   if (!userProfile || !userProfile.profile_name) return '';
@@ -789,7 +804,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
@@ -860,6 +875,7 @@ module.exports = {
   buildServerProfileContext,
   ASK_ANSWER_RULES,
   ASK_VOICE_RULES,
+  ASK_HEART_RULES,
   FOLLOW_UP_MAX_CHARS,
   isCannedAnswer,
   countHedges,

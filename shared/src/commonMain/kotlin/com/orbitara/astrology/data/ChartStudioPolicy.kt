@@ -23,8 +23,10 @@ object ChartStudioPolicy {
     private val months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
     private val json = Json { encodeDefaults = true }
     fun catalogJson(): String = json.encodeToString(ChartStudioCatalog(sizes, stocks))
-    fun birthRecordJson(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, place: String, latitude: Double?, longitude: Double?): String? {
-        val snapshot = NatalExplorer.chart(name, year, month, day, time24, zoneId, latitude, longitude) ?: return null
+    fun posterChartJson(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, latitude: Double?, longitude: Double?): String? =
+        NatalExplorer.chart(name, year, month, day, time24, zoneId, latitude, longitude, referenceForReport = true)?.let { json.encodeToString(it) }
+    fun birthRecordJson(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, place: String, latitude: Double?, longitude: Double?, strictPoster: Boolean = false): String? {
+        val snapshot = NatalExplorer.chart(name, year, month, day, time24, zoneId, latitude, longitude, referenceForReport = strictPoster) ?: return null
         return json.encodeToString(record(name, year, month, day, time24, zoneId, place, latitude, longitude, snapshot))
     }
     fun record(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, place: String, latitude: Double?, longitude: Double?, snapshot: NatalExplorerSnapshot): ChartBirthRecord {

@@ -315,6 +315,11 @@ android {
             // ./gradlew :app:testDebugUnitTest --tests '*DesignRenders*' -Proborazzi.test.record=true
             isIncludeAndroidResources = true
             all { test ->
+                // Robolectric's Android 16 runtime requires Java 21. App bytecode stays on 17.
+                test.javaLauncher.set(project.extensions.getByType<org.gradle.jvm.toolchain.JavaToolchainService>().launcherFor {
+                    languageVersion.set(JavaLanguageVersion.of(21))
+                })
+                test.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
                 test.systemProperty("roborazzi.test.record", project.findProperty("roborazzi.test.record") ?: "false")
                 test.systemProperty("roborazzi.output.dir", project.rootDir.resolve("design_renders").absolutePath)
             }
@@ -347,7 +352,7 @@ dependencies {
   androidTestImplementation(composeBom)
 
   // Core Android dependencies
-  implementation("com.airbnb.android:lottie-compose:6.4.0")
+  // Lottie removed Oct 2026: no screen uses it (size cleanup).
   implementation("androidx.media3:media3-exoplayer:1.3.1")
   implementation("androidx.media3:media3-ui:1.3.1")
   implementation(libs.androidx.core.ktx)
@@ -359,7 +364,7 @@ dependencies {
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
-  implementation("com.google.mlkit:translate:17.0.3")
+  // ML Kit Translate removed Oct 2026: the reading-language switch was never shown (about 16 MB per device).
 
   // Compose
   implementation(libs.androidx.compose.ui)

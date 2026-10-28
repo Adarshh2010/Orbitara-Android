@@ -102,7 +102,9 @@ test('question kinds set the length: yes/no and timing short, why/how/what open,
   }
   assert.equal(guard.questionKind('hi'), 'smalltalk');
   assert.equal(guard.lengthFor('Will I get the job?').target[1], 70);
-  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 150);
+  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 150);
+  // "Why am I stuck?" shares a feeling: heart mode, long enough to feel understood.
+  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 130);
   assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 220);
 });
 
@@ -282,4 +284,37 @@ test('a large Pro Hindi Deep answer is now retried; only a runaway-cost one is t
   const fixed = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'English' });
   assert.equal(small.length, 2);
   assert.equal(fixed, firm);
+});
+
+test('heart mode: a feeling is read as a feeling in every offered language, a prediction is not', () => {
+  for (const q of ['Why do I never feel heard?', 'No one understands me', 'koi samajhta nahi mujhe', 'I feel so alone lately',
+    'i miss him so much', 'why do i overthink everything', 'me siento sola', 'je me sens seul', 'ich fühle mich allein', 'मुझे कोई नहीं समझता']) {
+    assert.equal(guard.questionKind(q), 'feeling', q);
+  }
+  for (const q of ['Will I get a promotion this year?', 'When will I get married?', 'Why is my boss angry?', 'Which career suits me?']) {
+    assert.notEqual(guard.questionKind(q), 'feeling', q);
+  }
+});
+
+test('heart mode: gentle words pass, brush-offs and unasked advice get the rewrite, crisis is left alone', () => {
+  const question = 'Why do I never feel heard?';
+  const good = 'Of course you feel unheard. You say the important thing once, quietly, and people miss it. Your Moon in Capricorn sorts a feeling before it speaks, so by the time you say it, it can sound calmer than it is, and people may take you at your word. That is not you being too much. Who was the last person who really listened?';
+  const r = guard.review(good, { question });
+  assert.equal(r.kind, 'feeling');
+  assert.equal(r.needsRetry, false, JSON.stringify(r));
+  const hollow = guard.review('I understand how you feel. Your feelings are valid. You should try journaling every night.', { question });
+  assert.equal(hollow.needsRetry, true);
+  assert.match(guard.retryNote(hollow), /understood, not fixed/);
+  // Advice is fine when they asked for it.
+  const asked = guard.review('You feel unheard because your Mercury in Pisces speaks softly. You should say it twice, once at the start.', { question: 'I never feel heard, what should I do?' });
+  assert.equal(asked.hollow.length, 0);
+  // A crisis is never rewritten into a reading.
+  const crisis = guard.review('Please reach a crisis line right now.', { question: 'I feel so alone, I want to die' });
+  assert.equal(crisis.needsRetry, false);
+});
+
+test('heart mode rules are added only for a feeling, after the voice rules', () => {
+  const { ASK_HEART_RULES } = require('./aiService');
+  assert.match(ASK_HEART_RULES, /understood, not fixed/);
+  assert.match(ASK_HEART_RULES, /safety rules still come first/);
 });

@@ -701,16 +701,13 @@ object UserManager {
     }
 
     /**
-     * The language readings and answers are written in. Until the reader picks one in Profile,
-     * a new install in India starts in Hinglish (Hindi in English letters, the way people text) and everywhere else in English; the choice is
-     * stored the first time it is read, so it never changes under them later. Someone who
-     * already had a profile before this default existed keeps English.
+     * English is the default for readings and answers in every country, including India.
+     * A language picked in Profile is saved and takes precedence over the default.
      */
     fun getSelectedLanguage(context: Context): String {
         val prefs = getPrefs(context)
         prefs.getString("app_language", null)?.let { return it }
-        val existingReader = runCatching { prefs.contains(KEY_BIRTH_YEAR) }.getOrDefault(false)
-        val initial = if (!existingReader && isInIndia(context)) "Hinglish" else "English"
+        val initial = "English"
         prefs.edit().putString("app_language", initial).apply()
         return initial
     }

@@ -51,10 +51,10 @@ class BottomNavigationTest {
         var selected by mutableStateOf(MainDestination.Home)
         var changes = 0
         compose.setContent { Theme(dark = true) { BottomNavBar(selected, { selected = it; changes++ }) } }
-        compose.onNodeWithText("Home").assertIsSelected().performClick()
+        compose.onNodeWithContentDescription("Home").assertIsSelected().performClick()
         assertEquals(0, changes)
         for (destination in MainDestination.entries.drop(1)) {
-            val node = compose.onNodeWithText(destination.name)
+            val node = compose.onNodeWithContentDescription(destination.name)
             node.assertIsNotSelected().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
             node.assertIsSelected()
         }
@@ -68,11 +68,11 @@ class BottomNavigationTest {
         compose.setContent { Theme(dark, rtl) { BottomNavBar(selected, {}) } }
         for (night in listOf(false, true)) for (destination in MainDestination.entries) {
             compose.runOnIdle { selected = destination; dark = night }
-            compose.onNodeWithText(destination.name).assertIsSelected()
+            compose.onNodeWithContentDescription(destination.name).assertIsSelected()
             compose.onRoot().captureRoboImage("design_renders/dock_${if (night) "night" else "day"}_${destination.name}.png")
         }
         compose.runOnIdle { rtl = true; selected = MainDestination.Home }
-        compose.onNodeWithText("Home").assertIsSelected()
+        compose.onNodeWithContentDescription("Home").assertIsSelected()
         compose.onRoot().captureRoboImage("design_renders/dock_rtl.png")
     }
 }

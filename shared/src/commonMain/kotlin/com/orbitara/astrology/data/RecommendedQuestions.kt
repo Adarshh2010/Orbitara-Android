@@ -26,14 +26,14 @@ object RecommendedQuestions {
     ) {
         LOVE("Love", "\u25C7", "Love"),
         WORK("Career", "\u25C8", "Career"),
-        MONEY("Money", "\u25CB", "Money"),
-        FUTURE("Future", "\u25B3", "Future"),
+        MONEY("Money", "\u25CB", "Career"),
+        FUTURE("Future", "\u25B3", "Growth"),
         // Exported to Swift as `you`: an entry named SELF becomes `self`, which collides with
         // NSObject.self and sends class set-up into endless recursion on iOS.
         @ObjCName("you")
         SELF("You", "\u2022", "Growth"),
         FAMILY("Family", "\u25CE", "Family"),
-        MIND("Mind", "\u27E1", "Health"),
+        MIND("Mind", "\u27E1", "Growth"),
         INTIMACY("Intimacy", "\u25C6", "Intimacy", isPremiumOnly = true),
     }
 
@@ -43,14 +43,15 @@ object RecommendedQuestions {
     )
 
     private fun bankTopic(category: InsightCategory): AskQuestionBank.Topic = when (category) {
+        // Home keeps its finer topics; Ask has four doors, so each one draws from the closest.
         InsightCategory.LOVE -> AskQuestionBank.Topic.LOVE
-        InsightCategory.WORK -> AskQuestionBank.Topic.CAREER
-        InsightCategory.MONEY -> AskQuestionBank.Topic.MONEY
-        InsightCategory.FUTURE -> AskQuestionBank.Topic.FUTURE
-        InsightCategory.SELF -> AskQuestionBank.Topic.GROWTH
-        InsightCategory.FAMILY -> AskQuestionBank.Topic.FAMILY
-        InsightCategory.MIND -> AskQuestionBank.Topic.HEALTH
-        InsightCategory.INTIMACY -> AskQuestionBank.Topic.INTIMACY
+        InsightCategory.WORK -> AskQuestionBank.Topic.WORK
+        InsightCategory.MONEY -> AskQuestionBank.Topic.WORK
+        InsightCategory.FUTURE -> AskQuestionBank.Topic.SELF
+        InsightCategory.SELF -> AskQuestionBank.Topic.SELF
+        InsightCategory.FAMILY -> AskQuestionBank.Topic.SOCIAL
+        InsightCategory.MIND -> AskQuestionBank.Topic.SELF
+        InsightCategory.INTIMACY -> AskQuestionBank.Topic.LOVE
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -177,7 +178,9 @@ object RecommendedQuestions {
             if (questions.isEmpty()) return@forEach
             val offset = if (agePool.isNotEmpty() && dayOfYear % 2 == 0) 0
             else (dayOfYear * 7 + category.ordinal * 13).mod(questions.size)
-            val question = questions[offset]
+            // Two Home topics can share an Ask door (Money and Work), so never show a question twice.
+            val question = (questions.drop(offset) + questions.take(offset))
+                .firstOrNull { q -> result.none { it.question == q } } ?: questions[offset]
             result.add(QuestionCard(category = category, question = question))
         }
         return result.take(count)
