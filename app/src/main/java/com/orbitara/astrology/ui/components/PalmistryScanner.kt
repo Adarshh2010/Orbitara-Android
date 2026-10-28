@@ -536,6 +536,12 @@ fun PalmistryScanner(
                         if (result == null || !result.isValidPalm) {
                             NoPalmDetected(onRetry = { reset() })
                         } else {
+                            val reviewContext = androidx.compose.ui.platform.LocalContext.current
+                            LaunchedEffect(result) {
+                                // Read their palm for a while: ask once the reading has landed.
+                                kotlinx.coroutines.delay(25_000)
+                                com.orbitara.astrology.utils.ReviewPrompter.requestReview(reviewContext, "palm_reading_read")
+                            }
                             PalmLineReport(
                                 result = result,
                                 photo = capturedBitmap,

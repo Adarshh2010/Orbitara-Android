@@ -47,7 +47,7 @@ object ReviewPrompter {
     private const val KEY_ASK_COUNT = "ask_count"
 
     /** A user who has just installed has nothing to review yet. */
-    private const val MIN_DAYS_INSTALLED = 3L
+    private const val MIN_DAYS_INSTALLED = 1L
 
     /** Two months. Long enough that a second ask reads as a fresh occasion, not a nag. */
     private const val MIN_DAYS_BETWEEN = 60L

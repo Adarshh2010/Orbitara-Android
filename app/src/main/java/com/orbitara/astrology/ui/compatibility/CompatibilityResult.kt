@@ -143,7 +143,11 @@ internal fun CompatibilityResultPane(
                 "See what draws us together and how we handle our differences."
         },
         renderKey = listOf(userName, partnerName, userSign, partnerSign, reading),
-        onDismiss = { showShareStudio = false }, allowNames = true,
+        onDismiss = {
+            showShareStudio = false
+            // Just shared their match: a happy moment, after the share, never during it.
+            com.orbitara.astrology.utils.ReviewPrompter.requestReview(context, "compatibility_shared")
+        }, allowNames = true,
         render = { names -> com.orbitara.astrology.utils.ShareCards.synastry(
             context, if (names) userName else "Me", userSign,
             if (names) partnerName else "You", partnerSign, reading.overall,

@@ -857,6 +857,8 @@ fun AskScreen(
                                                         }
                                                         haptic.play(HapticFeedbackType.Success)
                                                         AnalyticsManager.logFeatureUsed("ask_save_to_journal")
+                                                        // Kept an answer: the reader liked it. Play decides whether to show anything.
+                                                        com.orbitara.astrology.utils.ReviewPrompter.requestReview(context, "ask_answer_saved")
                                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                                         throw cancelled
                                                     } catch (_: Exception) {
