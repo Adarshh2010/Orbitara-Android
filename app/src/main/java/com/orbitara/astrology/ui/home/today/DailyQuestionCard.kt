@@ -200,11 +200,8 @@ fun DailyQuestionCard(
                 val selected = category == topic
                 Text(
                     text = category.displayName,
-                    style = OrbitaraRitual.copy(
-                        fontSize = 19.sp,
-                        fontStyle = if (selected) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic,
-                    ),
-                    color = if (selected) c.ink else c.inkMuted,
+                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 19.sp, lineHeight = 24.sp),
+                    color = if (selected) c.ink else c.inkSecondary,
                     modifier = Modifier
                         .heightIn(min = 44.dp)
                         .pressable(role = Role.Tab, onClick = { topic = category; topicSeed = Random.nextInt(0, 997) })

@@ -285,7 +285,7 @@ fun MoonCard(
                         "${sky.illuminatedPercent}% lit",
                         sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { "in $it" },
                     ).joinToString(", ") + (rise?.let { ". Rises at $it." } ?: "."),
-                    style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                    style = TodayReading.copy(fontSize = 16.sp, lineHeight = 23.sp),
                     color = c.inkSecondary,
                 )
             }
