@@ -154,7 +154,7 @@ internal fun LibraryPage(onClose: () -> Unit) {
                 if (shelf.isEmpty()) return@forEach
                 Spacer(Modifier.height(34.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(kind.label, style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
+                    Text(kind.label, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
                     Text("${shelf.size}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted)
                 }
                 Spacer(Modifier.height(10.dp))

@@ -192,7 +192,7 @@ private fun Placement(label: String, value: String, modifier: Modifier, muted: B
         Spacer(Modifier.height(6.dp))
         Text(
             text = value,
-            style = if (muted) TodayCaption.copy(fontSize = 13.sp) else OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 24.sp),
+            style = if (muted) TodayCaption.copy(fontSize = 13.sp) else com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 20.sp, lineHeight = 24.sp),
             color = if (muted) c.inkMuted else c.ink,
             maxLines = 1,
         )

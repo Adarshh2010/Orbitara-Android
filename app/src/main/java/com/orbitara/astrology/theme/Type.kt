@@ -441,12 +441,13 @@ val OrbitaraWordmark: TextStyle = TextStyle(
  * So the size is fixed rather than parameterised. A caller that wants this at 32sp wants a
  * headline, and should use [Typography.serifDisplayMedium].
  *
- * Light rather than Normal: at 20sp Cormorant's regular weight is heavier than the body copy
- * it sits beside, which inverts the hierarchy — the aside would out-shout the answer.
+ * Regular weight (Oct 29 2026, was Light): most screens set this between 14 and 19sp for
+ * accents, where a Light italic thins out on the parchment. It stays an accent by colour and
+ * size, never by being faint. Use it sparingly: one or two accents per screen.
  */
 val OrbitaraRitual: TextStyle = TextStyle(
     fontFamily = OrbitaraSerifFamily,
-    fontWeight = FontWeight.Light,
+    fontWeight = FontWeight.Normal,
     fontStyle = FontStyle.Italic,
     fontSize = 20.sp,
     lineHeight = 29.sp,
@@ -454,6 +455,13 @@ val OrbitaraRitual: TextStyle = TextStyle(
     platformStyle = CosmicPlatformStyle,
     lineHeightStyle = CosmicLineHeightStyle,
 )
+
+/**
+ * The same serif, upright: section titles, names and values (a sign, "Sun in Scorpio", an event
+ * title). App rule: anything read as a name or a heading is upright; italic ([OrbitaraRitual])
+ * is only for sentences and small accents.
+ */
+val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontStyle = FontStyle.Normal)
 
 /**
  * Technical / Monospace data display (degrees, dates, coordinates).

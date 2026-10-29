@@ -136,7 +136,7 @@ internal fun TonightCard(
                         ordered.take(2).forEach { p ->
                             Text(
                                 text = WesternSky.displayName(p.name) + " in " + WesternSky.sign(p),
-                                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                                style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 18.sp, lineHeight = 26.sp),
                                 color = c.ink,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -235,7 +235,7 @@ internal fun TonightCard(
                 )
                 Text(
                     text = nextEvent.title,
-                    style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 16.sp, lineHeight = 22.sp),
                     color = c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -444,7 +444,7 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
     Column {
         Text(
             text = group.title,
-            style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp),
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 26.sp, lineHeight = 32.sp),
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
@@ -546,7 +546,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
         Spacer(Modifier.height(12.dp))
         Text(
             text = f.title,
-            style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 20.sp),
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 15.sp, lineHeight = 20.sp),
             color = c.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -628,7 +628,7 @@ internal fun SignsRow(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(sign.name, style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
+                Text(sign.name, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
                 Spacer(Modifier.height(2.dp))
                 val moonHere = sign.name.equals(moonSign, ignoreCase = true)
                 val season = sign.name.equals(sunSign, ignoreCase = true)
@@ -671,7 +671,7 @@ internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Text(
         text = text,
-        style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
         color = c.ink,
         modifier = modifier.padding(horizontal = 20.dp),
     )

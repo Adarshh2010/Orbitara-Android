@@ -2070,7 +2070,7 @@ private fun ProfileSectionHeader(text: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Text(
         text = text.lowercase().replaceFirstChar { it.uppercase() },
-        style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
+        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
         color = c.ink,
         modifier = modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp),
     )
@@ -2319,7 +2319,7 @@ private fun SavedCompatibilityScreen(
                 }
                 Text(
                     text = "Compatibility readings",
-                    style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
                     color = c.ink,
                     modifier = Modifier
                         .weight(1f)
@@ -2559,7 +2559,7 @@ private fun ProfileBigThree(placements: List<Pair<String, String>>, modifier: Mo
             ) {
                 TodayEyebrow(label, color = c.inkMuted)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(sign, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1)
+                Text(sign, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1)
             }
         }
     }

@@ -329,7 +329,7 @@ internal fun ExploreToolPage(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink, modifier = Modifier.weight(1f))
+                Text(title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink, modifier = Modifier.weight(1f))
                 TodaySecondaryPill(text = "Done", onClick = onClose)
             }
             }

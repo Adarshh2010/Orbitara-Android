@@ -1161,7 +1161,7 @@ private fun MilestoneDialog(
     ) {
         Text(
             text = milestone.rewardLabel,
-            style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             color = com.orbitara.astrology.ui.home.today.rememberTodayColors().gold,
         )
     }
