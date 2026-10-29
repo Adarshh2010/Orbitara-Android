@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -178,99 +179,32 @@ fun DailyQuestionCard(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            TodayPrimaryPill(text = "Ask this", onClick = { sendNow(featured.question, featured.category) })
+            Text(
+                text = "Ask this  →",
+                style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .pressable(role = Role.Button, onClick = { sendNow(featured.question, featured.category) })
+                    .padding(vertical = 12.dp),
+            )
         }
 
-        // ── Topics ──
-        Spacer(Modifier.height(34.dp))
-        Row(
-            modifier = Modifier
-                .bleed(CardInset)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = CardInset),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            topics.forEach { category ->
-                val locked = category.isPremiumOnly && !isPremium
-                TopicChip(
-                    category = category,
-                    selected = category == topic,
-                    locked = locked,
-                    onClick = {
-                        if (locked) {
-                            SubscriptionManager.showPaywall(
-                                com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy Questions")
-                            )
-                        } else {
-                            topic = category
-                            topicSeed = Random.nextInt(0, 997)
-                        }
-                    },
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
+        // ── Three more, for this reader's goal; every topic lives in Ask ──
+        Spacer(Modifier.height(22.dp))
         TodayHairline()
-
-        AnimatedContent(
-            targetState = Triple(topic, topicQuestions, expanded),
-            transitionSpec = {
-                if (motion.reduceMotion || initialState.first == targetState.first && initialState.second == targetState.second) {
-                    fadeIn(tween(160)) togetherWith fadeOut(tween(90))
-                } else {
-                    (fadeIn(tween(260, delayMillis = 60)) + slideInVertically(tween(320)) { it / 14 }) togetherWith
-                        fadeOut(tween(120))
-                }
-            },
-            label = "topic_questions",
-        ) { (category, list, open) ->
-            Column {
-                val shown = if (open) list else list.take(5)
-                shown.forEachIndexed { i, question ->
-                    if (i > 0) TodayHairline()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pressable(role = Role.Button, onClick = { sendNow(question, category) })
-                            .semantics { contentDescription = "Ask: $question" }
-                            .padding(vertical = 16.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Text(
-                            text = question,
-                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 26.sp),
-                            color = c.ink,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-                if (list.size > 5) {
-                    TodayHairline()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pressable(role = Role.Button, onClick = { expanded = !open })
-                            .padding(top = 14.dp, bottom = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (open) "Show fewer" else "${list.size - 5} more about ${category.displayName.lowercase()}",
-                            style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                            color = c.inkSecondary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = OrbitaraIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = c.inkSecondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = if (open) 180f else 0f },
-                        )
-                    }
-                }
-            }
+        topicQuestions.filter { it != featured?.question }.take(3).forEachIndexed { i, question ->
+            if (i > 0) TodayHairline()
+            Text(
+                text = question,
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 26.sp),
+                color = c.ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressable(role = Role.Button, onClick = { sendNow(question, topic) })
+                    .semantics { contentDescription = "Ask: $question" }
+                    .padding(vertical = 16.dp),
+            )
         }
 
         // ── Anything else ──

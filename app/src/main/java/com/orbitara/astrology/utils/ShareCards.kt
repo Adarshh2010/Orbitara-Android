@@ -142,7 +142,10 @@ internal object ShareCards {
 
     // ── Today's card (for a story) ───────────────────────────────────────────
 
-    /** The day in one card: the sign's constellation, the headline, Lean into and Let go of. */
+    /**
+     * The day in one card, the same words the reader saw on Today: the headline, the opening
+     * paragraph (the feel of the day), then Lean into and Let go of.
+     */
     fun dayCard(
         context: Context,
         sign: String,
@@ -150,6 +153,7 @@ internal object ShareCards {
         headline: String,
         embrace: List<String>,
         release: List<String>,
+        opening: String = "",
     ): Bitmap {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
@@ -163,11 +167,15 @@ internal object ShareCards {
         ShareCardKit.eyebrow(canvas, f, "${sign.ifBlank { "Your sign" }} today", W / 2f, y, m.accent, Paint.Align.CENTER)
         y += 40f
         y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(headline), f.display, m.ink, CONTENT_W, 220f, 84f, 54f, 3, CENTER, 1.04f), MARGIN, y)
+        if (opening.isNotBlank()) {
+            y += 44f
+            y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(opening), f.display, m.muted, CONTENT_W, 330f, 44f, 34f, 6, CENTER, 1.18f), MARGIN, y)
+        }
 
         val leans = embrace.filter { it.isNotBlank() }.take(3)
         val lets = release.filter { it.isNotBlank() }.take(3)
         if (leans.isNotEmpty() || lets.isNotEmpty()) {
-            y = maxOf(y + 70f, 1180f)
+            y = maxOf(y + 70f, if (opening.isNotBlank()) 1300f else 1180f)
             ShareCardKit.hairline(canvas, m, y - 40f)
             val colW = (CONTENT_W - 60f) / 2f
             val item = ShareCardKit.textPaint(f.display, 38f, m.ink)

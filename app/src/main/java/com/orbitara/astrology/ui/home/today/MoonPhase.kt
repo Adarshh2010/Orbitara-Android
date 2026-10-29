@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -243,22 +245,6 @@ fun MoonCard(
             },
         ),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TodayEyebrow("Tonight's moon")
-            DataInfoButton(DataInfos.moonPhase)
-            Spacer(Modifier.weight(1f))
-            if (sky != null) {
-                Text("Last 7 nights", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-                Icon(
-                    imageVector = OrbitaraIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = c.inkMuted,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-
         if (sky == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -273,59 +259,47 @@ fun MoonCard(
             return@Column
         }
 
-        val waxing = if (sky.isWaxing) "growing" else "shrinking"
+        // One idea, said once: the Moon tonight, the way someone would tell you about it.
+        // The cycle, its meaning and the last seven nights are a tap away, not stacked here.
+        val rise = if (hasLocalHorizon) sky.moonrise?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else null
+        val phase = sky.phaseName.lowercase().replaceFirstChar { it.uppercase() }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = "Tonight's moon: ${sky.phaseName}, ${sky.illuminatedPercent} percent lit and $waxing" +
-                    if (sky.moonSignWestern.isNotBlank()) ", in ${sky.moonSignWestern}" else ""
+                contentDescription = "Tonight's moon: $phase, ${sky.illuminatedPercent} percent lit" +
+                    (if (sky.moonSignWestern.isNotBlank()) ", in ${sky.moonSignWestern}" else "") +
+                    (rise?.let { ", rises at $it" } ?: "")
             },
         ) {
             MoonWindow(sky)
-            Spacer(Modifier.width(20.dp))
+            Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = sky.phaseName,
-                    style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 35.sp),
+                    text = "Tonight, ${if (phase.first().lowercaseChar() in "aeiou") "an" else "a"} ${phase.lowercase()}.",
+                    style = OrbitaraHeroHeadline.copy(fontSize = 27.sp, lineHeight = 32.sp),
                     color = c.ink,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "${sky.illuminatedPercent}% lit · $waxing · day ${lunarDay(sky.ageDays)}",
-                    style = TodayCaption.copy(fontSize = 14.sp),
+                    text = listOfNotNull(
+                        "${sky.illuminatedPercent}% lit",
+                        sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { "in $it" },
+                    ).joinToString(", ") + (rise?.let { ". Rises at $it." } ?: "."),
+                    style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 23.sp),
                     color = c.inkSecondary,
                 )
-                if (sky.moonSignWestern.isNotBlank()) {
-                    Text(
-                        text = "Moon in ${sky.moonSignWestern}",
-                        style = TodayCaption.copy(fontSize = 14.sp),
-                        color = c.inkSecondary,
-                    )
-                }
             }
         }
-
-        Spacer(Modifier.height(22.dp))
-        LunarCycleTrack(ageDays = sky.ageDays)
-
-        Spacer(Modifier.height(20.dp))
-        MoonInRealLife(sky)
-
-        Spacer(Modifier.height(20.dp))
-        TodaySecondaryPill(
-            text = "How does this Moon affect me?",
-            onClick = { onAskImpact(moonImpactQuestion(sky)) },
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "What it means for you",
+            style = TodayCaption.copy(fontSize = 14.sp),
+            color = c.gold,
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .pressable(onClick = { onAskImpact(moonImpactQuestion(sky)) })
+                .padding(vertical = 12.dp),
         )
-
-        if (hasLocalHorizon && (sky.moonrise != null || sky.moonset != null)) {
-            Spacer(Modifier.height(18.dp))
-            TodayHairline()
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth()) {
-                RiseSetCell("Moonrise", sky.moonrise, Modifier.weight(1f))
-                RiseSetCell("Moonset", sky.moonset, Modifier.weight(1f))
-            }
-        }
     }
 }
 

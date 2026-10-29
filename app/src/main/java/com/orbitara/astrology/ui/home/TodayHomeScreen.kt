@@ -457,13 +457,14 @@ fun HomeScreen(
                 subtitle = "For your story",
                 cardType = "daily_card",
                 caption = "My day, by the stars. What does yours say? Read yours on Orbitara.",
-                renderKey = Triple(readSign.name, dayReading.headline, dateKey),
+                renderKey = Triple(readSign.name, dayReading.headline + dayReading.text, dateKey),
                 onDismiss = { showDayCard = false },
                 render = {
                     com.orbitara.astrology.utils.ShareCards.dayCard(
                         context, readSign.name, shortDate,
                         dayReading.headline.ifBlank { "${readSign.name} today" },
                         dayReading.embrace, dayReading.release,
+                        opening = com.orbitara.astrology.theme.readingParagraphs(dayReading.text).firstOrNull().orEmpty(),
                     )
                 },
             )

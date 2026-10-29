@@ -126,7 +126,12 @@ fun HoroscopeCard(
                 .heightIn(min = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TodayEyebrow("Today · $signName", Modifier.weight(1f))
+            Text(
+                "$signName, today",
+                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                color = c.inkSecondary,
+                modifier = Modifier.weight(1f),
+            )
             DataInfoButton(DataInfos.dailyHoroscope, Modifier.offset(x = 14.dp).requiredSize(48.dp))
         }
         Spacer(Modifier.height(16.dp))
@@ -145,13 +150,15 @@ fun HoroscopeCard(
             color = c.ink,
         )
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = reading.text,
-            style = TodayReading,
-            color = c.inkSecondary,
-            maxLines = if (expanded) Int.MAX_VALUE else 4,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Whole paragraphs, never a sentence cut off: the first is the morning read, the rest
+        // open with the full day.
+        val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
+        paragraphs.forEachIndexed { i, para ->
+            if (i == 0 || expanded) {
+                if (i > 0) Spacer(Modifier.height(14.dp))
+                Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
+            }
+        }
 
         if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
@@ -161,24 +168,11 @@ fun HoroscopeCard(
         // Lean into / Let go of: the two short lists people actually screenshot. Always
         // visible, set as two columns of plain type with a hairline between them.
         if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
-            Spacer(Modifier.height(28.dp))
-            TodayHairline()
-            Spacer(Modifier.height(22.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-            ) {
-                TendencyColumn("Lean into", reading.embrace, Modifier.weight(1f))
-                Box(
-                    Modifier
-                        .padding(horizontal = 20.dp)
-                        .width(0.8.dp)
-                        .fillMaxHeight()
-                        .background(c.hairline),
-                )
-                TendencyColumn("Let go of", reading.release, Modifier.weight(1f))
-            }
+            // Two lines of type, not two labelled columns: what to lean into, what to let go of.
+            Spacer(Modifier.height(26.dp))
+            TendencyLine("Lean into", reading.embrace)
+            Spacer(Modifier.height(10.dp))
+            TendencyLine("Let go of", reading.release)
         }
 
         if (!reading.isGeneralGuidance && reading.categoryScores.isNotEmpty()) {
@@ -620,4 +614,23 @@ private fun TodayAtAGlance(
             }
         }
     }
+}
+
+/** "Lean into  Listen to a friend · Offer help · Be patient", in serif, the label in gold italic. */
+@Composable
+private fun TendencyLine(label: String, items: List<String>) {
+    val c = rememberTodayColors()
+    val list = items.filter { it.isNotBlank() }.take(3)
+    if (list.isEmpty()) return
+    Text(
+        text = androidx.compose.ui.text.buildAnnotatedString {
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            append(label)
+            pop()
+            append("   ")
+            append(list.joinToString("  ·  ") { it.replace(" ", "\u00A0") })
+        },
+        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 17.sp, lineHeight = 25.sp),
+        color = c.ink,
+    )
 }
