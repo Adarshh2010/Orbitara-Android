@@ -190,8 +190,28 @@ fun DailyQuestionCard(
             )
         }
 
-        // ── Three more, for this reader's goal; every topic lives in Ask ──
-        Spacer(Modifier.height(22.dp))
+        // ── A quiet line of topics (plain serif words, not chips), then three questions ──
+        Spacer(Modifier.height(26.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            topics.filter { !it.isPremiumOnly || isPremium }.forEach { category ->
+                val selected = category == topic
+                Text(
+                    text = category.displayName,
+                    style = OrbitaraRitual.copy(
+                        fontSize = 19.sp,
+                        fontStyle = if (selected) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic,
+                    ),
+                    color = if (selected) c.ink else c.inkMuted,
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .pressable(role = Role.Tab, onClick = { topic = category; topicSeed = Random.nextInt(0, 997) })
+                        .padding(vertical = 10.dp),
+                )
+            }
+        }
         TodayHairline()
         topicQuestions.filter { it != featured?.question }.take(3).forEachIndexed { i, question ->
             if (i > 0) TodayHairline()
