@@ -236,11 +236,12 @@ fun AskScreen(
             } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
                 com.orbitara.astrology.data.FeaturedQuestions.discovery(bankTopic, yourPerson?.name, questionLanguage, questionDay, 5)
             } else {
-                // A category that is not a tab ("Astrology", "Vastu"): one strong question from
-                // each of the everyday topics, never the generic pool.
-                AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
-                    .shuffled().take(5)
-                    .mapNotNull { com.orbitara.astrology.data.FeaturedQuestions.discovery(it, yourPerson?.name, questionLanguage, questionDay, 1).firstOrNull() }
+                // A category that is not a tab ("Astrology", "Vastu"): the strongest questions from
+                // the everyday topics in turn, five in all, never the generic pool.
+                val lists = AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
+                    .shuffled()
+                    .map { com.orbitara.astrology.data.FeaturedQuestions.discovery(it, yourPerson?.name, questionLanguage, questionDay, 3) }
+                (0 until 3).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinct().take(5)
             }
         } else {
             val lastMsg = chatMessages.lastOrNull()
@@ -787,7 +788,7 @@ fun AskScreen(
                         } else {
                             AskEmptyHero(
                                 firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty(),
-                                openers = suggestedFollowUps.take(3),
+                                openers = suggestedFollowUps.take(5),
                                 onOpener = { submitQuestion(it) },
                                 onLibrary = {
                                     val topic = AskQuestionBank.topicForTab(selectedCategory) ?: AskQuestionBank.Topic.SELF
@@ -1477,26 +1478,39 @@ private fun AskEmptyHero(
         }
 
         Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            HeroLink(
+                text = "See all questions",
+                onClick = onLibrary,
+                trailing = OrbitaraIcons.ChevronDown,
+            )
             HeroLink(text = "Surprise me", onClick = onSurprise)
-            HeroLink(text = "Every question", onClick = onLibrary)
         }
     }
 }
 
 /** A plain gold link in the serif italic, in place of a pill. */
 @Composable
-private fun HeroLink(text: String, onClick: () -> Unit) {
+private fun HeroLink(text: String, onClick: () -> Unit, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     val a = rememberAskPalette()
-    Text(
-        text = text,
-        style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
-        color = a.gold,
+    Row(
         modifier = Modifier
             .heightIn(min = 44.dp)
             .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
             .padding(vertical = 10.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
+            color = a.gold,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(trailing, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
+        }
+    }
 }
 
 @Composable
