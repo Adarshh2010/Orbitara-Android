@@ -8,10 +8,8 @@ import kotlin.math.floor
  * Keeps daily headlines concrete.
  *
  * Mirror of backend/functions/src/services/headlineGuard.js — keep the word list and the
- * situations in step. A headline names a concrete life situation and a timing in about eight
- * words ("Say the hard thing before Thursday"), never mood poetry ("Serene Alignment & Luminous
- * Inner Peace"). Vague titles are replaced by a deterministic one built from the day's Moon:
- * its Western house from the reader's sign picks the situation, its sign exit picks the timing.
+ * situations in step. New headlines give a concrete instruction, without an invented deadline.
+ * Vague titles are replaced using the Moon house; published concrete titles remain unchanged.
  */
 object HeadlineGuard {
 
@@ -23,7 +21,7 @@ object HeadlineGuard {
         "harmonious", "harmonic", "radiant", "radiance", "ethereal", "celestial", "energy",
         "energies", "abundance", "journey", "equilibrium", "tranquil", "tranquility", "divine",
         "mystical", "mystic", "sacred", "soulful", "transcendent", "awakening", "vibration",
-        "vibrations", "manifest", "manifestation", "universe", "sovereign", "resonance", "elevated",
+        "vibrations", "universe", "sovereign", "resonance", "elevated",
         "elevation", "tapestry", "realm", "inner\\s+peace",
     )
     private val VAGUE_RE = Regex("\\b(?:${VAGUE_WORDS.joinToString("|")})\\b", RegexOption.IGNORE_CASE)
@@ -52,23 +50,18 @@ object HeadlineGuard {
     /** What to do, by the Moon's house from the sign. Each at most 5 words. */
     private val HOUSE_SITUATION = mapOf(
         1 to "Put your own plan first",
-        2 to "Check where your money goes",
+        2 to "Check one bill or payment",
         3 to "Send the message you delayed",
-        4 to "Make home feel easy again",
-        5 to "Make room for some fun",
-        6 to "Clear one small nagging task",
-        7 to "Speak plainly with someone close",
-        8 to "Say the true thing gently",
-        9 to "Learn one new thing",
-        10 to "Let your effort be seen",
+        4 to "Fix one thing at home",
+        5 to "Make a plan for fun",
+        6 to "Clear one nagging work task",
+        7 to "Speak plainly with your partner",
+        8 to "Settle a shared money question",
+        9 to "Ask a mentor one question",
+        10 to "Pitch your boss one idea",
         11 to "Call back a waiting friend",
-        12 to "Rest more than you think",
+        12 to "Go to bed early",
     )
-
-    private const val MOON_DEG_PER_DAY = 13.18
-
-    private fun weekdayAfter(date: LocalDate, days: Long): String =
-        date.plusDays(days).dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
 
     /** Deterministic concrete headline from the Moon at noon UTC on [date]. */
     fun concreteFallback(sign: String?, date: LocalDate = LocalDate.now()): String {
@@ -83,14 +76,7 @@ object HeadlineGuard {
         } else {
             (date.dayOfYear % 12) + 1
         }
-        if (house == 12) return "${HOUSE_SITUATION.getValue(12)} tonight"
-        val daysLeft = (30.0 - moonLon % 30.0) / MOON_DEG_PER_DAY
-        val timing = when {
-            daysLeft < 0.45 -> "before this evening"
-            daysLeft < 1.45 -> "before tomorrow night"
-            else -> "before ${weekdayAfter(date, floor(daysLeft + 0.5).toLong())}"
-        }
-        return "${HOUSE_SITUATION.getValue(house)} $timing"
+        return HOUSE_SITUATION.getValue(house)
     }
 
     /** [title] if concrete, otherwise [concreteFallback]. */

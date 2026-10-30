@@ -57,8 +57,8 @@ const LEASE_MS = 45_000;
 const WAIT_TIMEOUT_MS = 8_000;
 const WAIT_POLL_MS = 600;
 
-/** Days of history kept. Two is enough for every timezone plus a rollover straddle. */
-const RETAIN_DAYS = 3;
+/** Fourteen previous readings plus the current day for repetition context. */
+const RETAIN_DAYS = 15;
 
 /**
  * Reference frame for the shared transit snapshot.
@@ -550,11 +550,10 @@ const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9t
 
 /** Yesterday's headline and advice for this sign, so today's can deliberately differ. */
 /**
- * The last three days of this sign's reading, newest first, so today's can avoid repeating
- * them. Three reads per generation, twelve generations a day: 36 document reads, no model cost.
+ * The last fourteen days of this sign's reading, newest first, to vary headlines and advice.
  */
 async function previousReading(sign, dateId, deps) {
-  const days = [1, 2, 3].map((back) => {
+  const days = Array.from({ length: 14 }, (_, i) => i + 1).map((back) => {
     const d = new Date(`${dateId}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - back);
     return d.toISOString().slice(0, 10);
@@ -571,6 +570,7 @@ async function previousReading(sign, dateId, deps) {
     headline: latest.headline || '',
     todo: latest.todo || '',
     opening: String(latest.text || '').split('. ')[0],
+    recentHeadlines: distinct('headline'),
     recentTodos: distinct('todo'),
     recentMoods: distinct('mood'),
     recentColors: distinct('luckyColor'),
@@ -704,6 +704,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     ? [
         `Yesterday this sign read: headline "${previous.headline}", advice "${previous.todo}", opening "${previous.opening}".`,
         'Do not reuse that headline, that advice, or that opening. Today must read as a different day.',
+        (previous.recentHeadlines || []).length
+          ? `Headlines from the last fourteen days: ${previous.recentHeadlines.join('; ')}. Avoid their phrasing and sentence patterns.`
+          : '',
         (previous.recentTodos || []).length
           ? `Recent "todo" lines, do not repeat or rephrase any of them: ${previous.recentTodos.map((t) => `"${t}"`).join('; ')}.`
           : '',
@@ -728,33 +731,35 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
-    '- Write it like a real daily horoscope someone reads with their morning coffee: warm,',
-    '  clear, and about the day ahead. Open with how today is likely to feel.',
-    '- Be encouraging through a useful choice, not blanket reassurance. No ominous warnings,',
-    '  shame, fated failures or fear-based hooks. A challenge deserves a manageable next step.',
-    '- Give the reader a recognisable situation, not a self-help seminar. Avoid automatic',
-    '  healing language, generic compliments and claims to know unshared habits or private events.',
+    '- Write it like a friend who knows astrology and tells you the truth over coffee:',
+    '  plain, direct, a little blunt, warm underneath. Short sentences. No hedging.',
+    '- Open on something the reader is doing or feeling right now, said in the second person,',
+    '  so they think "that is me": "You keep checking your phone for their name." Pick a',
+    '  behaviour many people of this sign have, never a private event only one reader could know.',
+    '- Follow it with one beat of one to three words that lands hard: "Stop." "Say it." "Not yet."',
+    '- Then say why, in plain words, using the supplied placement, and end on the choice.',
+    '- Do not open with Today, a planet name, or a question. Never "you may", "you might",',
+    '  "perhaps" or "it is possible": say it plainly. Never promise money, love, a job or any outcome.',
+    '- Firm, never cruel. No ominous warnings, no shame, no fated failures, no fear-based hooks.',
+    '  A hard day gets a manageable next step.',
+    '- No self-help seminar: no healing language, no generic compliments, no caution notes,',
+    '  no "for reflection" or "not a prediction" lines.',
     '- Simple English for readers everywhere, including people who speak English as a second',
-    '  language. Short sentences, around 8 to 14 words. One idea per sentence.',
+    '  language. Most sentences 4 to 12 words. One idea per sentence.',
     '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
     '  flow", "on the same page". Say the plain thing instead.',
-    '- The "text" field must be strictly between 120 and 160 words in length.',
+    '- The "text" field must be 45 to 65 words in length. Keep one theme and one useful choice.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
     '- A 12-year-old and a 70-year-old must both understand it on the first read.',
     '- Western astrology only: no Vedic terms (no rashi, nakshatra, dasha, Sanskrit sign names).',
     '- These words are banned: journey, realm, tapestry, embark, delve, navigate, profound,',
     '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
-    '  trust the process, the universe is telling you, energy, vibes, manifest.',
+    '  trust the process, the universe is telling you, energy, vibes.',
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
     '- When you name a planet or a house, say what it means straight after, in plain words.',
-    '- Say something the reader can act on. Vague encouragement is worth nothing to them.',
-    '- Describe situations people actually have: a message they have been putting off, a bill,',
+    '- Describe situations people actually have: a message they keep rereading, a bill,',
     '  a tired evening, a colleague waiting for an answer, a friend who needs a call back.',
-    '- Speak in likelihoods, not certainties: "you may", "a good day to", "likely". Never promise',
-    '  money, love, a job or any outcome.',
-    '- Include one honest caution. A reading that is only good news is not believed.',
-    '- Mention a time of day at least once (morning, afternoon, evening) so the day has a shape.',
     '',
     'RULES:',
     `1. Every ${label} reads this, so write to the sign, not to one person. Never use a name,`,
@@ -775,9 +780,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'Reply with strictly this JSON object and nothing else:',
     '{',
     `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
-    '  "text": "120 to 160 words in two or three short paragraphs. Give each paragraph a different useful detail. First: how the day is likely to feel and why (the Moon). Choose a concrete everyday situation that fits the supplied Moon and house theme, then one recognisable interaction with another person. End with a manageable choice. Never invent an event or an exact time when something will happen.",',
-    '  "embrace": ["2 to 4 words, a concrete behaviour", "another", "another"],',
-    '  "release": ["2 to 4 words, a concrete habit to drop today", "another", "another"],',
+    '  "text": "45 to 65 words in one or two short paragraphs. Open on a behaviour the reader will recognise that fits the supplied Moon and house theme, then a one-to-three-word beat. Include the supplied placement naturally, then end with one manageable next step. Never invent an event or an exact time when something will happen.",',
+    '  "embrace": ["1 to 3 words, a concrete thing, place or small act that fits the reading and is a little unexpected, like Cold water, Handwritten lists, Long walks; the first is the main Try pick", "another", "another"],',
+    '  "release": ["1 to 3 words, a concrete low-stakes habit or thing to skip today, like Group chats, Second-guessing, Late coffee; never essential tasks, medical care, bills or deadlines", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
     '  "todo": "One small, specific thing to do today that takes 10 minutes or less. 12 words maximum. Start with a verb. Plain words, no astrology terms. Example: Text one friend you have not spoken to this month.",',
     `  "mood": "exactly one simple word, ideally one of: ${SIMPLE_MOODS.join(', ')}",`,

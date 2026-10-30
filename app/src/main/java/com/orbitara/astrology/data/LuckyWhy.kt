@@ -32,7 +32,36 @@ object LuckyWhy {
         return "Why $name today" to
             "${lord.day} belongs to ${lord.planet} in the old Indian and Roman week, and its colours are ${lord.colours}. " +
             "The exact shade moves with the house the Moon is passing through for your sign, so the same weekday brings a different " +
-            "colour as the Moon travels. Wear it, carry it, or simply notice it: a small way to keep the day's tone with you."
+            "colour as the Moon travels."
+    }
+
+    /**
+     * Two everyday things for each day ruler, from the old planetary correspondences (the Sun's
+     * gold, the Moon's silver and water, Mars's iron, Mercury's pen, Jupiter's books, Venus's
+     * scent, Saturn's old things). Alternate weeks swap them so the row does not repeat weekly.
+     */
+    private val CARRY = mapOf(
+        DayOfWeek.SUNDAY to listOf("Something gold", "An orange"),
+        DayOfWeek.MONDAY to listOf("Something silver", "A bottle of water"),
+        DayOfWeek.TUESDAY to listOf("Something iron", "A red pen"),
+        DayOfWeek.WEDNESDAY to listOf("A pen", "A small notebook"),
+        DayOfWeek.THURSDAY to listOf("A book", "Something yellow"),
+        DayOfWeek.FRIDAY to listOf("Your favourite scent", "A rose"),
+        DayOfWeek.SATURDAY to listOf("Something old", "A watch"),
+    )
+
+    fun carryFor(date: LocalDate): String {
+        val options = CARRY.getValue(date.dayOfWeek)
+        return options[(date.toEpochDay() / 7).toInt().mod(options.size)]
+    }
+
+    fun carry(date: LocalDate): Pair<String, String> {
+        val lord = lordOf(date)
+        val thing = carryFor(date)
+        return "Why ${thing.replaceFirstChar { it.lowercase() }} today" to
+            "${lord.day} belongs to ${lord.planet} in the old Indian and Roman week. Each planet was given its own " +
+            "metals, plants and objects, and ${thing.replaceFirstChar { it.lowercase() }} is one of ${lord.planet}'s. " +
+            "Keep it close today, in a pocket or on your desk."
     }
 
     fun number(value: Int, date: LocalDate): Pair<String, String> {

@@ -68,9 +68,8 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 /**
  * Today's reading for the user's sign — the hero of Home.
  *
- * Collapsed: headline, the first four lines, and the receipt (the placement the reading came
- * from). That is the whole daily ritual for someone with ten seconds. Tapping anywhere on the
- * card opens the rest in place — no sheet, no navigation — so the reading never leaves the
+ * Collapsed: headline, the complete short reading, and the receipt (the placement the reading came
+ * from). A separate details button opens the rest in place — no sheet, no navigation — so the reading never leaves the
  * surface it started on.
  *
  * [reading] null means still loading: skeleton lines hold the exact shape of the content so
@@ -84,35 +83,15 @@ fun HoroscopeCard(
     modifier: Modifier = Modifier,
     onShare: (() -> Unit)? = null,
     onShareStory: (() -> Unit)? = null,
+    date: java.time.LocalDate = java.time.LocalDate.now(),
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
     var expanded by rememberSaveable(dateLabel) { mutableStateOf(false) }
-    val chevron by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 300f),
-        label = "reading_chevron",
-    )
-
-    val interactive = reading != null
     // Open type on the canvas, not a card: the reading is the page.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (interactive) {
-                    Modifier
-                        .pressable(
-                            scaleTo = 0.985f,
-                            haptic = HapticFeedbackType.Light,
-                            role = Role.Button,
-                            onClick = { expanded = !expanded },
-                        )
-                        .semantics { stateDescription = if (expanded) "Full reading shown" else "Summary shown" }
-                } else {
-                    Modifier
-                },
-            )
             .animateContentSize(
                 animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = 220f),
             ),
@@ -143,6 +122,10 @@ fun HoroscopeCard(
             return@Column
         }
 
+        if (!reading.isGeneralGuidance && reading.focus.isNotBlank()) {
+            TodayEyebrow(reading.focus)
+            Spacer(Modifier.height(12.dp))
+        }
         val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
         Text(
             text = headline,
@@ -150,11 +133,11 @@ fun HoroscopeCard(
             color = c.ink,
         )
         Spacer(Modifier.height(20.dp))
-        // Whole paragraphs, never a sentence cut off: the first is the morning read, the rest
-        // open with the full day.
+        // Short readings are complete on arrival; older long readings expand by paragraph.
         val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
+        val shortReading = remember(reading.text) { com.orbitara.astrology.data.DailyReadingPresentation.isShort(reading.text) }
         paragraphs.forEachIndexed { i, para ->
-            if (i == 0 || expanded) {
+            if (i == 0 || expanded || shortReading) {
                 if (i > 0) Spacer(Modifier.height(14.dp))
                 Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
             }
@@ -165,24 +148,13 @@ fun HoroscopeCard(
             ReceiptLine(text = reading.why, signName = signName)
         }
 
-        // Lean into / Let go of: the two short lists people actually screenshot. Always
-        // visible, set as two columns of plain type with a hairline between them.
-        if (!reading.isGeneralGuidance && (reading.embrace.isNotEmpty() || reading.release.isNotEmpty())) {
-            // Two lines of type, not two labelled columns: what to lean into, what to let go of.
-            Spacer(Modifier.height(26.dp))
-            TendencyLine("Lean into", reading.embrace)
-            Spacer(Modifier.height(10.dp))
-            TendencyLine("Let go of", reading.release)
+        if (!reading.isGeneralGuidance) {
+            DailyPicks(reading, date)
         }
 
-        if (!reading.isGeneralGuidance && reading.categoryScores.isNotEmpty()) {
+        if (!reading.isGeneralGuidance && onShareStory != null) {
             Spacer(Modifier.height(22.dp))
-            TodayAtAGlance(
-                scores = reading.categoryScores,
-                signName = signName,
-                why = reading.why,
-                todo = reading.todo,
-            )
+            TodaySecondaryPill(text = "Share today's card", onClick = onShareStory)
         }
 
         AnimatedVisibility(
@@ -193,27 +165,58 @@ fun HoroscopeCard(
             ReadingDetails(
                 reading,
                 onShare = onShare?.takeIf { !reading.isGeneralGuidance },
-                onShareStory = onShareStory?.takeIf { !reading.isGeneralGuidance },
+                date = date,
             )
         }
 
         Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (expanded) "Show less" else "Read the full day",
-                style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                color = c.gold,
-            )
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = OrbitaraIcons.ChevronDown,
-                contentDescription = null,
-                tint = c.gold,
-                modifier = Modifier
-                    .size(18.dp)
-                    .graphicsLayer { rotationZ = chevron },
-            )
+        Text(
+            text = if (expanded) "Show less" else "More for today",
+            style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 48.dp)
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .pressable(role = Role.Button, onClick = { expanded = !expanded })
+                .padding(vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun DailyPicks(reading: CosmicOracleManager.DailyHoroscopeResult, date: java.time.LocalDate) {
+    val c = rememberTodayColors()
+    val picks = remember(reading.luckyColor, reading.embrace, reading.release, date) {
+        com.orbitara.astrology.data.DailyReadingPresentation.picks(reading.luckyColor, reading.embrace, reading.release, date)
+    }
+    // Wear and Carry both come from the day's ruling planet; tapping either says why.
+    var whyLabel by remember { mutableStateOf<String?>(null) }
+    whyLabel?.let { label ->
+        val (title, body) = if (label == "Carry") com.orbitara.astrology.data.LuckyWhy.carry(date)
+            else com.orbitara.astrology.data.LuckyWhy.colour(reading.luckyColor, date)
+        com.orbitara.astrology.ui.components.DataInfoSheet(
+            info = com.orbitara.astrology.ui.components.DataInfo(title, body),
+            onDismiss = { whyLabel = null },
+            eyebrow = "Weekday tradition",
+        )
+    }
+    if (picks.isNotEmpty()) {
+        Spacer(Modifier.height(22.dp))
+        TodayHairline()
+        picks.forEach { pick ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .then(if (pick.label == "Wear" || pick.label == "Carry") Modifier.pressable(role = Role.Button) { whyLabel = pick.label } else Modifier)
+                    .padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(pick.label, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp),
+                    color = c.gold, modifier = Modifier.weight(0.32f))
+                Text(pick.value.replaceFirstChar { it.uppercase() }, style = TodayBody,
+                    color = c.ink, modifier = Modifier.weight(0.68f))
+            }
         }
+        TodayHairline()
     }
 }
 
@@ -300,7 +303,7 @@ private fun DoTodayItem(text: String, key: String) {
 private fun ReadingDetails(
     reading: CosmicOracleManager.DailyHoroscopeResult,
     onShare: (() -> Unit)?,
-    onShareStory: (() -> Unit)? = null,
+    date: java.time.LocalDate,
 ) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth()) {
@@ -329,14 +332,6 @@ private fun ReadingDetails(
                     )
                 )
             }
-            if (reading.luckyColor.isNotBlank()) {
-                add(
-                    StatRowData(
-                        label = "Colour",
-                        value = reading.luckyColor,
-                    )
-                )
-            }
             if (reading.luckyNumber > 0) {
                 add(
                     StatRowData(
@@ -356,7 +351,7 @@ private fun ReadingDetails(
                 footer = {
                     Spacer(Modifier.height(8.dp))
                     com.orbitara.astrology.ui.components.ReadableLink(
-                        com.orbitara.astrology.data.LuckyWhy.lordOf(java.time.LocalDate.now()).readableId,
+                        com.orbitara.astrology.data.LuckyWhy.lordOf(date).readableId,
                     )
                 },
             )
@@ -365,53 +360,24 @@ private fun ReadingDetails(
             Spacer(Modifier.height(22.dp))
             TodayHairline()
             Spacer(Modifier.height(20.dp))
-            // Label and value, nothing else: a small tracked label over a serif value, two to
-            // a row, set like the facts block of a printed almanac.
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                statRows.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        pair.forEach { stat ->
-                            // Colour and number open why they are today's; the mood is just a word.
-                            val why = when (stat.label) {
-                                "Colour" -> com.orbitara.astrology.data.LuckyWhy.colour(stat.value, java.time.LocalDate.now())
-                                "Number" -> stat.value.toIntOrNull()?.let { com.orbitara.astrology.data.LuckyWhy.number(it, java.time.LocalDate.now()) }
-                                else -> null
-                            }
-                            Column(Modifier.weight(1f).then(if (why != null) Modifier.pressable(scaleTo = 0.98f) { luckyWhy = why } else Modifier)) {
-                                TodayEyebrow(stat.label, color = c.inkMuted)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = stat.value.replaceFirstChar { it.uppercase() },
-                                    style = TextStyle(
-                                        fontFamily = OrbitaraSerifFamily,
-                                        fontWeight = FontWeight.Normal,
-                                        fontSize = 26.sp,
-                                        lineHeight = 30.sp,
-                                    ),
-                                    color = c.ink,
-                                )
-                            }
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
+            statRows.forEach { stat ->
+                val why = if (stat.label == "Number") stat.value.toIntOrNull()?.let {
+                    com.orbitara.astrology.data.LuckyWhy.number(it, date)
+                } else null
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .then(if (why != null) Modifier.pressable(role = Role.Button) { luckyWhy = why } else Modifier)
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stat.label, style = TodayBody, color = c.inkSecondary)
+                    Text(stat.value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp), color = c.ink)
                 }
             }
         }
 
-        if (onShareStory != null) {
-            Spacer(Modifier.height(22.dp))
-            TodayPrimaryPill(text = "Share to your story", onClick = onShareStory, modifier = Modifier.fillMaxWidth())
-        }
         if (onShare != null) {
-            Spacer(Modifier.height(if (onShareStory != null) 10.dp else 22.dp))
+            Spacer(Modifier.height(22.dp))
             TodaySecondaryPill(text = "Share today's reading", onClick = onShare)
         }
     }

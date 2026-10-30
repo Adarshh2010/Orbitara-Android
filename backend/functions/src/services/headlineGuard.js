@@ -7,12 +7,12 @@
  * "Serene Alignment & Luminous Inner Peace": two abstract nouns stacked with "&", dressed in
  * words that would be just as true of any sign on any day. A reader cannot act on that.
  *
- * A headline must name a concrete life situation and a timing, in at most 8 words:
- * "Say the hard thing before Thursday", "A money conversation goes your way after 3 PM".
+ * New headlines give one concrete instruction in at most 8 words.
+ * Existing concrete titles remain readable without rewriting a published reading.
  *
  * `vagueHeadlineReasons` says why a headline fails; `concreteFallbackHeadline` builds a
  * deterministic replacement from the day's real transit data (the Moon's house from the sign,
- * and when the Moon leaves its current sign); `ensureConcreteHeadline` combines the two.
+ * without a predicted deadline); `ensureConcreteHeadline` combines the two.
  * The app mirrors the word list in data/HeadlineGuard.kt — keep them in step.
  */
 
@@ -25,7 +25,7 @@ const VAGUE_TITLE_WORDS = [
   'harmonious', 'harmonic', 'radiant', 'radiance', 'ethereal', 'celestial', 'energy',
   'energies', 'abundance', 'journey', 'equilibrium', 'tranquil', 'tranquility', 'divine',
   'mystical', 'mystic', 'sacred', 'soulful', 'transcendent', 'awakening', 'vibration',
-  'vibrations', 'manifest', 'manifestation', 'universe', 'sovereign', 'resonance', 'elevated',
+  'vibrations', 'universe', 'sovereign', 'resonance', 'elevated',
   'elevation', 'tapestry', 'realm', 'inner peace',
 ];
 
@@ -77,42 +77,17 @@ const HOUSE_SITUATION = {
   12: 'Go to bed early',
 };
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SIGNS = [
   'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
   'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces',
 ];
-/** Mean daily motion of the Moon, degrees. */
-const MOON_DEG_PER_DAY = 13.18;
-
 function seed(str) {
   let h = 0;
   for (let i = 0; i < str.length; i += 1) h = (h * 31 + str.charCodeAt(i)) >>> 0;
   return h;
 }
 
-function weekdayAfter(dateId, days) {
-  const ms = Date.parse(`${dateId}T12:00:00Z`) + days * 86400000;
-  return WEEKDAYS[new Date(ms).getUTCDay()];
-}
-
-/**
- * The timing phrase: when the Moon leaves the sign it is in now (it sets the day's theme, so
- * that is when the window closes). Snapshot assumed at noon UTC of the date.
- */
-function timingFromMoon(moon, dateId) {
-  const degInSign = ((Number(moon.longitude) % 30) + 30) % 30;
-  const daysLeft = (30 - degInSign) / MOON_DEG_PER_DAY;
-  if (daysLeft < 0.45) return 'before this evening';
-  if (daysLeft < 1.45) return 'before tomorrow night';
-  return `before ${weekdayAfter(dateId, Math.floor(daysLeft + 0.5))}`;
-}
-
-/**
- * A deterministic, concrete headline from the day's sky.
- * With the Moon: its house from the sign picks the situation, its sign exit picks the timing.
- * Without positions: a situation seeded by sign and date, timed two days out.
- */
+/** A short instruction from the Moon's house; never invent a deadline. */
 function concreteFallbackHeadline({ sign, dateId, planets } = {}) {
   const signIndex = SIGNS.indexOf(String(sign || '').toLowerCase());
   const moon = Array.isArray(planets)
@@ -121,12 +96,10 @@ function concreteFallbackHeadline({ sign, dateId, planets } = {}) {
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateId || '') ? dateId : '2000-01-01';
   if (moon && signIndex >= 0) {
     const house = ((((moon.signIndex - signIndex) % 12) + 12) % 12) + 1;
-    const timing = house === 12 ? 'tonight' : timingFromMoon(moon, safeDate);
-    return `${HOUSE_SITUATION[house]} ${timing}`;
+    return HOUSE_SITUATION[house];
   }
   const house = (seed(`${sign}|${safeDate}`) % 12) + 1;
-  const timing = house === 12 ? 'tonight' : `before ${weekdayAfter(safeDate, 2)}`;
-  return `${HOUSE_SITUATION[house]} ${timing}`;
+  return HOUSE_SITUATION[house];
 }
 
 /** The headline if it is concrete, otherwise the transit-built fallback. */
@@ -137,8 +110,9 @@ function ensureConcreteHeadline(title, ctx) {
 
 /** Prompt text shared by every generator that writes a headline. */
 const HEADLINE_RULE =
-  'At most 8 plain words naming one concrete life situation and when it happens, e.g. ' +
-  '"Say the hard thing before Thursday" or "A money talk goes your way after 3 PM". ' +
+  'At most 8 plain words giving one instruction the reader feels personally: how to act or ' +
+  'feel today, not a chore. Start with a verb, e.g. "Let them come to you this time" or ' +
+  '"Ask the question you keep putting off". No planet names, predicted outcomes or invented deadlines. ' +
   'No "&", no stacked abstract nouns, and never: serene, luminous, cosmic, alignment, harmony, ' +
   'radiant, ethereal, energy, abundance, journey, celestial, inner peace.';
 
