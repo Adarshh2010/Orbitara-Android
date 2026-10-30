@@ -793,8 +793,8 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `  Today open on ${variety.opening}, in the version that fits the house theme above.`,
     '  Pick a behaviour many people of this sign have, never a private event only one reader could know.',
     '  Do not use "reread" or "rereading".',
-    `- Follow it with one beat that lands hard. Today it is "${variety.beat}" or another of one to`,
-    '  three words in that spirit. Never "Enough." Other signs get other beats today.',
+    `- Follow it with this exact beat as its own sentence: "${variety.beat}" Other signs get`,
+    '  other beats today, so do not swap it. Never "Enough." or "Stop" unless it is the beat given.',
     '- Then say why, in plain words, using the supplied placement, and end on the choice.',
     '- Do not open with Today, a planet name, or a question. Never "you may", "you might",',
     '  "perhaps" or "it is possible": say it plainly. Never promise money, love, a job or any outcome.',
@@ -929,7 +929,10 @@ function parseGenerated(raw) {
 
   const luckyNumber = Number.parseInt(parsed.luckyNumber, 10);
   const clip = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-  const parseList = (arr) => Array.isArray(arr) ? arr.filter(x => typeof x === 'string').map(x => clip(x, 40)).slice(0, 4) : [];
+  const parseList = (arr) => Array.isArray(arr)
+    ? arr.filter(x => typeof x === 'string').map(x => clip(x, 40)).filter(Boolean)
+      .map(x => x.charAt(0).toUpperCase() + x.slice(1)).slice(0, 4)
+    : [];
 
   return {
     headline: clip(parsed.headline, 80),

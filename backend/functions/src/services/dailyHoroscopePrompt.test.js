@@ -146,5 +146,7 @@ test('the prompt carries the sign\'s opening, beat, pick area and recent picks',
   assert.ok(systemOverride.includes(`"${v.beat}"`));
   assert.ok(systemOverride.includes(v.pickArea));
   assert.match(systemOverride, /Never "Enough\."/);
+  assert.match(systemOverride, /this exact beat/);
+  assert.deepEqual(parseGenerated(JSON.stringify({ headline: 'Go', text: 'Short text here.', embrace: ['ink pen'] })).embrace, ['Ink pen']);
   assert.match(systemOverride, /do not reuse any: Blue pen, Late coffee/);
 });
