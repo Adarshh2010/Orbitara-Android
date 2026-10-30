@@ -14,6 +14,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -113,6 +115,8 @@ fun WelcomeScreen(
     val isDark = palette.isDark
     val c = rememberTodayColors()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
+    val scrollWelcome = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f ||
+        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
 
     // ── The live sky, computed once on open ──
     val jd = remember { PlanetaryTransitEngine.julianDay() }
@@ -191,6 +195,7 @@ fun WelcomeScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .then(if (scrollWelcome) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

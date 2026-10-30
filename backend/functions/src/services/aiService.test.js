@@ -4,6 +4,37 @@ const assert = require('node:assert');
 const aiService = require('./aiService');
 const pricing = require('../pricing');
 
+test('OpenRouter generation ID, returned model and reported charge reach the real usage collector', async (t) => {
+  const recorder = require('../telemetry/aiRecorder');
+  const records = [];
+  t.mock.method(recorder, 'recordAiCall', (record) => records.push(record));
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => { if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = oldKey; });
+  t.mock.method(global, 'fetch', async () => ({ ok: true, status: 200, json: async () => ({
+    id: 'gen-recorded123', model: 'openai/gpt-4o-mini', choices: [{ message: { content: 'Returned answer.' } }],
+    usage: { prompt_tokens: 1000, completion_tokens: 200, cost: .0041 },
+  }) }));
+  const { usage } = await aiService.withUsage(() => aiService.callOpenRouter(pricing.STANDARD_MODEL, 'Question', 'Private chart context'));
+  assert.strictEqual(usage.calls[0].generationId, 'gen-recorded123');
+  assert.strictEqual(usage.calls[0].modelId, 'openai/gpt-4o-mini');
+  assert.strictEqual(usage.calls[0].reportedCostUsd, .0041);
+  assert.strictEqual(records[0].generationId, 'gen-recorded123');
+  assert.strictEqual(records[0].reportedCostUsd, .0041);
+});
+
+test('generation records survive missing token usage without pretending the tokens were measured', async (t) => {
+  const { usage } = await aiService.withUsage(async () => {
+    aiService.noteUsage(undefined, undefined, pricing.STANDARD_MODEL, { generationId: 'gen-noTokens', reportedCostUsd: .001 });
+    return 'Answer';
+  });
+  assert.strictEqual(usage.measured, false);
+  const log = require('./askLogService').buildLog({ uid: 'reader', question: 'Question', usage });
+  assert.strictEqual(log.inputTokens, null);
+  assert.strictEqual(log.costUsd, .001);
+  assert.strictEqual(log.costSource, 'openrouter');
+});
+
 // ── Model ladder ───────────────────────────────────────────────────────────────
 //
 // The ladder exists so that a retired model id degrades into a working reading

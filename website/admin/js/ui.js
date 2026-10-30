@@ -165,6 +165,7 @@ export function formatBy(kind, v) {
   switch (kind) {
     case 'money': return fmt.usdShort(v);
     case 'usd': return fmt.usd(v);
+    case 'usdMicro': return isNum(v) ? Math.abs(v) < .01 ? `$${v.toFixed(6)}` : fmt.usd(v) : DASH;
     case 'pct': return fmt.pct(v);
     case 'ratio': return fmt.ratio(v);
     case 'ms': return fmt.ms(v);
@@ -197,7 +198,7 @@ const STATUS_TONES = {
   ok: 'ok', healthy: 'ok', active: 'ok', completed: 'ok', delivered: 'ok', generated: 'ok', published: 'ok', sent: 'ok', running: 'ok', pro: 'accent', passed: 'ok', configured: 'ok',
   warning: 'warn', pending: 'warn', queued: 'neutral', generating: 'info', scheduled: 'info', sending: 'info', trial: 'info', paused: 'warn', draft: 'neutral', billing_issue: 'warn', partial: 'warn',
   critical: 'bad', failed: 'bad', blocked: 'bad', refunded: 'warn', deleted: 'bad', problem: 'bad', missing: 'warn', expired: 'neutral', cancelled: 'neutral', archived: 'neutral', stopped: 'neutral', free: 'neutral',
-  unknown: 'neutral', info: 'info',
+  unknown: 'neutral', info: 'info', not_sent: 'warn',
 };
 export function statusChip(status, label) {
   const s = String(status || 'unknown');
@@ -229,7 +230,7 @@ export function kpiCard(opts) {
   const m = metric(opts.metric);
   const na = m.value == null;
   const tag = opts.href ? 'a' : 'div';
-  const hint = na ? notConnectedText(m) : '';
+  const hint = na ? notConnectedText(m) : m.hint || '';
   const valueText = formatBy(opts.kind, m.value);
   const card = h(tag, {
     class: ['card', 'kpi', opts.hl && 'hl', opts.compact && 'compact', opts.big && 'big'],
@@ -243,6 +244,7 @@ export function kpiCard(opts) {
       : (m.deltaPct != null || opts.sub)
         ? h('div', { class: 'kpi-foot' }, deltaEl(m.deltaPct, { invert: opts.invert }), opts.sub ? h('span', null, opts.sub) : m.deltaPct != null ? h('span', null, 'vs previous') : null)
         : null,
+    !na && m.hint ? h('div', { class: 'kpi-hint' }, m.hint) : null,
   );
   return card;
 }
@@ -375,21 +377,22 @@ export function errorState(err, retry) {
  * Loads data into a container with a skeleton, an error state with retry, and a render step.
  * Returns a function that reloads.
  */
+const loadTokens = new WeakMap();
 export function load(container, fetcher, render, { skeleton } = {}) {
-  let token = 0;
   const run = async () => {
-    const my = ++token;
+    const my = (loadTokens.get(container) || 0) + 1;
+    loadTokens.set(container, my);
     replace(container, skeleton ? skeleton() : skeletonLines(5));
     container.setAttribute('aria-busy', 'true');
     try {
       const data = await fetcher();
-      if (my !== token || !container.isConnected) return;
+      if (my !== loadTokens.get(container) || !container.isConnected) return;
       container.removeAttribute('aria-busy');
       clear(container);
       const out = render(data);
       if (out) append(container, [out]);
     } catch (err) {
-      if (my !== token) return;
+      if (my !== loadTokens.get(container) || !container.isConnected) return;
       container.removeAttribute('aria-busy');
       if (err && err.silent) return;
       console.warn(err);

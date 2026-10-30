@@ -27,7 +27,7 @@ const RT = [
 
 export function realtimeStrip(data) {
   return h('div', { class: 'rt-strip', role: 'group', 'aria-label': 'Realtime' }, RT.map((r) => {
-    const m = metric(data ? data[r.key] : null);
+    const m = { ...metric(data ? data[r.key] : null), ...(data?.statuses?.[r.key] || {}) };
     const na = m.value == null;
     const text = na ? DASH : r.kind === 'ms' ? fmt.ms(m.value) : fmt.num(m.value);
     const hint = na ? notConnectedText(m) : '';
@@ -94,10 +94,11 @@ function renderOverview(d, ctx) {
       const prev = i > 0 ? steps[i - 1].value : null;
       const conv = typeof s.value === 'number' && typeof prev === 'number' && prev > 0 ? (s.value / prev) * 100 : null;
       return h('div', { class: 'funnel-step' },
-        h('div', { class: 'f-label' }, s.step),
+      h('div', { class: 'f-label', title: s.hint || null }, s.step),
         h('div', { class: 'f-value' }, fmt.num(s.value)),
         h('div', { class: 'funnel-bar', role: 'img', 'aria-label': `${s.step}: ${fmt.num(s.value)}` }, h('i', { style: { width: `${typeof s.value === 'number' ? Math.max(1.5, (s.value / max) * 100) : 0}%` } })),
-        h('div', { class: 'f-conv' }, i === 0 ? 'Start of funnel' : conv == null ? 'Conversion —' : h('span', null, h('b', null, fmt.pct(conv)), ' from ', steps[i - 1].step)));
+        h('div', { class: 'tiny muted' }, s.hint || ''),
+        h('div', { class: 'f-conv' }, i === 0 ? 'First recorded step' : conv == null ? 'Step ratio —' : h('span', null, h('b', null, fmt.pct(conv)), ' relative to ', steps[i - 1].step)));
     }))
     : emptyState({ icon: 'funnel', title: 'No funnel data yet', text: 'Funnel steps appear once the app sends install and activation events.' });
 

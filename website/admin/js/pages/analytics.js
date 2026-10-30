@@ -5,6 +5,11 @@ import { dateInput, todayIso, pctBar } from '../common.js';
 const DIMENSIONS = [{ value: 'country', label: 'Country' }, { value: 'appVersion', label: 'App version' }, { value: 'source', label: 'Source' }, { value: 'platform', label: 'Platform' }];
 const METRICS = [{ value: 'installs', label: 'Installs' }, { value: 'activated', label: 'Activated' }, { value: 'paywall_viewed', label: 'Paywall viewed' }, { value: 'purchase', label: 'Purchases' }, { value: 'revenue', label: 'Revenue' }];
 
+function annotated(data, body) {
+  const notes = [...(data.notes || []), ...(data.hint ? [data.hint] : []), ...(data.sampled ? ['This result is a bounded sample, not a complete total.'] : [])];
+  return h('div', { class: 'stack' }, notes.length ? h('div', { class: 'notice', style: { margin: '12px 18px' } }, notes.join(' ')) : null, body);
+}
+
 export async function render(ctx) {
   const { el, api, query } = ctx;
   const country = select([{ value: '', label: 'All countries' }], query.country || '', { 'aria-label': 'Country' });
@@ -57,29 +62,29 @@ export async function render(ctx) {
     }, { skeleton: () => skeletonTable() });
     const f = filters();
     ctx.setQuery({ ...f, dimension: dim.value, metric: met.value });
-    load(funnelBox, () => api.get('/analytics/funnel', f), (d) => funnelView(d), { skeleton: () => skeletonTable(6, 4) });
-    load(retentionBox, () => api.get('/analytics/retention', f), (d) => retentionView(d), { skeleton: () => skeletonTable(8, 6) });
-    load(revenueBox, () => api.get('/analytics/revenue', f), (d) => h('div', { class: 'grid kpis' },
+    load(funnelBox, () => api.get('/analytics/funnel', f), (d) => annotated(d, funnelView(d)), { skeleton: () => skeletonTable(6, 4) });
+    load(retentionBox, () => api.get('/analytics/retention', f), (d) => annotated(d, retentionView(d)), { skeleton: () => skeletonTable(8, 6) });
+    load(revenueBox, () => api.get('/analytics/revenue', f), (d) => annotated(d, h('div', { class: 'grid kpis' },
       kpiCard({ label: 'Revenue per install', metric: d.revenuePerInstall, kind: 'usd' }),
       kpiCard({ label: 'Revenue per activated user', metric: d.revenuePerActivated, kind: 'usd' }),
       kpiCard({ label: 'Revenue per payer', metric: d.revenuePerPayer, kind: 'usd' }),
       kpiCard({ label: 'Subscription conversion', metric: d.subscriptionConversion, kind: 'ratio' }),
-      kpiCard({ label: 'Report purchase conversion', metric: d.reportPurchaseConversion, kind: 'ratio' })), { skeleton: () => skeletonKpis(5) });
+      kpiCard({ label: 'Report purchase conversion', metric: d.reportPurchaseConversion, kind: 'ratio' }))), { skeleton: () => skeletonKpis(5) });
     loadBreakdown(f);
   };
   [country, appVersion, source, platform, from, to].forEach((c) => c.addEventListener('change', apply));
   [dim, met].forEach((c) => c.addEventListener('change', () => { ctx.setQuery({ dimension: dim.value, metric: met.value }); loadBreakdown(filters()); }));
 
   el.append(
-    pageHead('Analytics', 'Filters apply to every panel on this page.'),
+    pageHead('Analytics', 'Date ranges use UTC. Funnel and revenue efficiency support one audience dimension at a time; each panel explains its filter coverage.'),
     h('div', { class: 'card', style: { marginBottom: '20px' } }, h('div', { class: 'filters', style: { borderBottom: 0 } }, country, appVersion, source, platform, h('span', { class: 'small muted' }, 'From'), from, h('span', { class: 'small muted' }, 'to'), to,
       btn('Reset', { kind: 'ghost', onClick: () => { country.value = ''; appVersion.value = ''; source.value = ''; platform.value = ''; from.value = todayIso(-29); to.value = todayIso(0); apply(); } }))),
     h('div', { class: 'stack lg' },
-      card({ title: 'Reading experience', meta: 'Selected dates, all countries', flush: true, body: readingsBox }),
-      card({ title: 'Funnel', meta: 'Unique users reaching each step', flush: true, body: funnelBox }),
+      card({ title: 'Reading experience', meta: 'Selected dates · all audiences', flush: true, body: readingsBox }),
+      card({ title: 'First-time feature use', meta: 'First completions in these dates; step ratios are not cohort conversion rates.', flush: true, body: funnelBox }),
       h('div', null, h('div', { class: 'section-title', style: { marginTop: 0 } }, 'Revenue efficiency'), revenueBox),
       card({ title: 'Retention cohorts', meta: 'Share of each signup day’s users who came back', flush: true, body: retentionBox }),
-      card({ title: 'Breakdown', tools: [dim, met], flush: true, body: breakdownBox })));
+      card({ title: 'Breakdown', meta: 'Selected dates · all audiences; audience filters above do not apply.', tools: [dim, met], flush: true, body: breakdownBox })));
   apply();
 }
 
@@ -93,14 +98,14 @@ function funnelView(d) {
     for (const s of st.steps || []) {
       const ofTop = typeof s.users === 'number' && first ? s.users / first : null;
       rows.push(h('tr', null,
-        h('td', null, s.label || fmt.label(s.key)),
+        h('td', null, s.label || fmt.label(s.key), s.hint ? h('div', { class: 'cell-sub' }, s.hint) : null),
         h('td', { class: 'num' }, fmt.num(s.users)),
         h('td', { class: 'num' }, s.conversionFromPrev == null ? DASH : fmt.ratio(s.conversionFromPrev)),
         h('td', { style: { width: '34%' } }, h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, pctBar(ofTop), h('span', { class: 'tiny muted tabular', style: { width: '48px' } }, fmt.ratio(ofTop))))));
     }
   }
   return h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
-    h('thead', null, h('tr', null, h('th', null, 'Step'), h('th', { class: 'num' }, 'Users'), h('th', { class: 'num' }, 'From previous'), h('th', null, 'Of first step'))),
+    h('thead', null, h('tr', null, h('th', null, 'Step'), h('th', { class: 'num' }, 'Users'), h('th', { class: 'num' }, 'Step ratio'), h('th', null, 'Relative to first step'))),
     h('tbody', null, rows)));
 }
 

@@ -114,10 +114,9 @@ internal object LoopCopy {
         val sign = f.sign
         return when (beat) {
             LoopBeat.GLANCE -> buildList {
-                val h = f.headline?.trim()?.trimEnd('.')?.takeIf { it.length in 8..90 }
+                val h = f.headline?.trim()?.takeIf { it.length in 1..90 }
                 if (h != null) {
-                    add(Line(if (sign != null) "$sign, today in one line" else "Today, in one line", "“$h”. The reason is in your chart."))
-                    add(Line("Your Today glance is ready", if (f.hasTodo) "“$h”, and the one thing to do about it." else "“$h”. Here's why it's yours."))
+                    add(Line(h, if (sign != null) "Your $sign reading is ready, with the placement behind it." else "Your reading is ready, with the placement behind it."))
                 }
                 val moonLine = f.moonSign?.let { MOON_LINES[it] }
                 if (f.moonSign != null && moonLine != null) {

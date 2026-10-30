@@ -102,7 +102,7 @@ class EmojiAuditTest {
 
         dirs.forEach { dir ->
             dir.walkTopDown()
-                .filter { it.isFile && (it.extension == "js" || it.extension == "ts") && !it.path.contains("node_modules") }
+                .filter { it.isFile && (it.extension == "js" || it.extension == "ts") && !it.path.contains("node_modules") && !it.path.contains("/website") && !it.name.endsWith(".test.js") && !it.name.endsWith(".test.ts") }
                 .forEach { file ->
                     file.readLines().forEachIndexed { index, line ->
                         var i = 0

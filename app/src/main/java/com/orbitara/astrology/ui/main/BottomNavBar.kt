@@ -113,7 +113,7 @@ fun BottomNavBar(
                     ),
                     shape = shape,
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

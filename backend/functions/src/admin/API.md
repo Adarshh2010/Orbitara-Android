@@ -52,6 +52,16 @@ Filters on every call: `country`, `appVersion`, `source`, `platform`, `from`, `t
    promptVersions: [{ feature, version, firstSeenAt }],   // deployments timeline
    recentFailures: [{ at, feature, model, error }] }`
 
+## Ask logs and cost reference (ai.logs.read) — routes/askLogs.js
+- This permission is assigned to Owner and Super Admin by default, not Analyst or Support. Questions and answers are private; list, detail and provider reads are audited. No chart context, system prompts, earlier conversation history, credentials or hidden reasoning are returned.
+- `GET /ai/logs?range=today|7d|30d&cursor=&limit=` → `{ items, nextCursor, retentionDays:30 }`. Newest first; stable `(atMs, documentId)` cursor. List includes question, model calls, measured tokens, cost/source, plan, language, outcome and latency; answer is fetched on opening the row.
+- `GET /ai/logs/:id` → one log plus the actual `answer` returned to the app. Records older than 30 days return 404 even before the TTL worker removes them.
+- `GET /ai/logs/:id/openrouter` → provider request metadata from `GET https://openrouter.ai/api/v1/generation?id=...`, for generation IDs already attached to that log. The backend key stays server-side. Provider failures/unindexed IDs are explicitly unavailable, never zero-cost successes.
+- `GET /ai/logs/summary?range=` → daily capture totals, with `reportedCostUsd`, `estimatedCostUsd`, `unknownCosts`, and `unknownTokenUsage` separated. Coverage begins on deployment; this is not reconstructed historical content.
+- `GET /ai/logs/pricing` → backend reference Pro/pack prices and model budget rates. These are not localized storefront quotes or provider invoices; model estimates include the configured 10% reserve.
+
+Successful replays do not produce a second log. Failed paid readings record the charge and whether the refund was actually confirmed. Logging failure never fails an answer. Account erasure removes all logs for that UID.
+
 ## System health (system.read) — routes/system.js
 - `GET /system` → `{ overall: Health, sections: { backend: { uptimePct, errorRatePct, latencyP50Ms, latencyP95Ms, health },
    database: { readLatencyMs, health }, ai: { errorRatePct, costTodayUsd, providers: [{ name, health }], health },
@@ -91,9 +101,10 @@ Purchase shape: `{ id, transactionId, uid, userEmail, productId, productLabel, a
 ## Reports (reports.read) — routes/reports.js
 Job shape: `{ id, uid, userEmail, type: "compatibility"|"natal"|"forecast2027"|"partner_change"|string, status: "queued"|"generating"|"generated"|"delivered"|"failed"|"cancelled", createdAt, updatedAt, paid: bool, generationMs, delivery: "pending"|"delivered"|"failed", model, promptVersion, engineVersion, costUsd, attempts, error? }`
 - `GET /reports?type=&status=&from=&to=&cursor=` → list
-- `GET /reports/:id` → job + `{ logs: [{ at, level, message }] , input: {summary only, no PII} }`
+- `GET /reports/:id` → job + `{ logs: [{ at, level, message }], input: {summary only, no PII}, capabilities: {serverRetry, sourceExpiresAt, sourceNote} }`
 - `GET /reports/health?range=` → `{ total, generatedPct, failedPct, stuckPct, avgGenerationMs, byType: [{ type, total, failed, stuck }], stuckThresholdMin }`
 - `POST /reports/:id/retry` | `/regenerate` | `/cancel` (reports.manage, reason) → `{ job }`
+  Retry/regenerate execute server work, return its real result, and never erase the previous report before success. Legacy/expired inputs return 409 instead of a fake queued result. Cancellation aborts supported in-flight provider work within a few seconds and guards cache publication against late/replaced attempts. Already incurred provider charges remain. Updated Android builds refresh saved prose on an online open; older installed builds and exported PDFs do not change automatically.
 - `GET /reports/:id/content` (reports.read) → `{ sections: [...] }` or `{ status: "not_stored" }`
 
 ## Support (support.read) — routes/support.js

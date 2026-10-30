@@ -77,6 +77,8 @@ async function eraseAccountData(uid, { deleteAuthUser = true } = {}) {
   if ((await subscription.get()).exists) await subscription.delete();
   const jobs = await db.collection('report_jobs').where('uid', '==', uid).get();
   await Promise.all(jobs.docs.map((doc) => doc.ref.delete()));
+  const sources = await db.collection('report_sources').where('uid', '==', uid).get();
+  await Promise.all(sources.docs.map((doc) => doc.ref.delete()));
   const grants = await db.collection('manual_grants').where('uid', '==', uid).get();
   await Promise.all(grants.docs.map((doc) => doc.ref.delete()));
   // Push records and the day's written notification lines (which carry the reader's name and
@@ -85,6 +87,8 @@ async function eraseAccountData(uid, { deleteAuthUser = true } = {}) {
   await Promise.all(deliveries.docs.map((doc) => doc.ref.delete()));
   const copies = await db.collection('notification_copy').where('uid', '==', uid).get();
   await Promise.all(copies.docs.map((doc) => doc.ref.delete()));
+  const askLogs = await db.collection('ask_logs').where('uid', '==', uid).get();
+  await Promise.all(askLogs.docs.map((doc) => doc.ref.delete()));
   // Lines written before they carried a uid field: the recent days, by id.
   for (let d = -8; d <= 2; d += 1) {
     const day = new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);

@@ -11,6 +11,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { toPurchase } = require('../services/paymentEventsService');
 
 const DAY_MS = 24 * 3600 * 1000;
+class AdminInputError extends Error {}
 const BIRTH_FIELDS = new Set([
   'birthDate', 'birthPlace', 'birthTime', 'birthDay', 'birthMonth', 'birthYear',
   'profile_birthDay', 'profile_birthMonth', 'profile_birthYear', 'profile_birthTime', 'profile_birthPlace',
@@ -59,11 +60,16 @@ function encodeCursor(offset) {
  */
 function rangeFromQuery(query, def = '30d', now = Date.now()) {
   const dateRe = /^\d{4}-\d{2}-\d{2}$/;
-  if (dateRe.test(query.from || '') || dateRe.test(query.to || '')) {
-    const fromMs = dateRe.test(query.from || '') ? Date.parse(`${query.from}T00:00:00Z`) : 0;
-    const toMs = dateRe.test(query.to || '') ? Date.parse(`${query.to}T00:00:00Z`) + DAY_MS - 1 : now;
+  const validDate = (v) => typeof v === 'string' && dateRe.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00Z`))
+    && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+  if (query.from || query.to) {
+    if ((query.from && !validDate(query.from)) || (query.to && !validDate(query.to))) throw new AdminInputError('Dates must be real calendar dates in YYYY-MM-DD format.');
+    const fromMs = query.from ? Date.parse(`${query.from}T00:00:00Z`) : 0;
+    const toMs = query.to ? Math.min(now, Date.parse(`${query.to}T00:00:00Z`) + DAY_MS - 1) : now;
+    if (fromMs > toMs) throw new AdminInputError('The start date must precede the end date and cannot be entirely in the future.');
     return { fromMs, toMs, label: 'custom' };
   }
+  if (query.range && !['today', '7d', '30d', '90d', 'lifetime'].includes(query.range)) throw new AdminInputError('Choose a supported date range.');
   const range = ['today', '7d', '30d', '90d', 'lifetime'].includes(query.range) ? query.range : def;
   const todayStart = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`);
   const fromMs = {
@@ -276,6 +282,7 @@ async function loadUser(uid) {
 }
 
 module.exports = {
+  AdminInputError,
   DAY_MS,
   BIRTH_FIELDS,
   toIso,

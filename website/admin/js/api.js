@@ -69,7 +69,12 @@ async function send(method, path, { query, body, forceRefresh = false } = {}) {
   let data = null;
   const text = await res.text();
   if (text) {
-    try { data = JSON.parse(text); } catch (_) { data = { error: res.ok ? null : `Unexpected response (${res.status})` }; }
+    try { data = JSON.parse(text); } catch (_) {
+      throw new ApiError('The API returned an invalid response. Check the backend deployment and try again.', { status: 502 });
+    }
+  }
+  if (res.ok && (!data || typeof data !== 'object' || Array.isArray(data))) {
+    throw new ApiError('The API returned no usable data. Try again or check the backend deployment.', { status: 502 });
   }
   return { status: res.status, data };
 }

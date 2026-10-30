@@ -1,4 +1,4 @@
-import { h, icon, fmt, card, pageHead, tabs, clear, load, table, btn, statusChip, chip, seg, field, input, textarea, select, switchEl, confirmAction, toast, toastError, openDrawer, kpiCard, skeletonTable, skeletonKpis, replace, debounce, withBusy, DASH } from '../ui.js';
+import { h, icon, fmt, card, pageHead, tabs, clear, load, table, pagedTable, btn, statusChip, chip, seg, field, input, textarea, select, switchEl, confirmAction, toast, toastError, openDrawer, kpiCard, skeletonTable, skeletonKpis, replace, debounce, withBusy, kv, DASH } from '../ui.js';
 import { chart } from '../charts.js';
 import { enc } from '../api.js';
 import { RANGE_OPTIONS } from '../common.js';
@@ -36,32 +36,55 @@ function scheduleText(s) {
   if (!s) return DASH;
   const tz = s.timezone === 'user' ? 'user’s time' : s.timezone || 'UTC';
   if (s.type === 'now') return 'Immediately';
-  if (s.type === 'once') return `${fmt.dateTime(s.at)} (${tz})`;
+  if (s.type === 'once') return `${fmt.dateTime(s.at)} (your local time)`;
   if (s.type === 'daily') return `Daily ${s.time || ''} (${tz})`;
   return fmt.label(s.type);
 }
 
 function campaigns(ctx) {
-  const box = h('div');
-  const reload = () => load(box, () => ctx.api.get('/notifications/campaigns'), (d) => table([
+  let reload;
+  const coverage = h('p', { class: 'small muted', style: { padding: '0 18px' } });
+  const paged = pagedTable([
     { key: 'name', label: 'Campaign', render: (c) => c.name || '(unnamed)', sub: (c) => c.title || null },
     { key: 'status', label: 'Status', render: (c) => statusChip(c.status) },
     { key: 'aud', label: 'Audience', render: (c) => presetLabel(c.audience && c.audience.preset) + (c.audience && c.audience.preset === 'inactive_days' && c.audience.inactiveDays ? ` (${c.audience.inactiveDays} d)` : '') },
     { key: 'sch', label: 'Schedule', render: (c) => scheduleText(c.schedule) },
     { key: 'targeted', label: 'Targeted', num: true, render: (c) => fmt.num(c.stats && c.stats.targeted) },
     { key: 'sent', label: 'Sent', num: true, render: (c) => fmt.num(c.stats && c.stats.sent) },
+    { key: 'skipped', label: 'Skipped / failed', num: true, render: (c) => fmt.num((c.stats?.noToken || 0) + (c.stats?.skippedQuietHours || 0) + (c.stats?.skippedFrequencyCap || 0) + (c.stats?.failed || 0)),
+      sub: (c) => `${fmt.num(c.stats?.noToken || 0)} no token · ${fmt.num(c.stats?.skippedQuietHours || 0)} quiet hours` },
     { key: 'opened', label: 'Opened', num: true, render: (c) => fmt.num(c.stats && c.stats.opened) },
     { key: 'act', label: '', render: (c) => h('div', { class: 'row', style: { gap: '4px', flexWrap: 'nowrap', justifyContent: 'flex-end' } },
       ctx.can('notifications.send') && (c.status === 'draft' || c.status === 'paused') ? btn('Send', { size: 'sm', icon: 'send', onClick: () => sendCampaign(ctx, c, reload) }) : null,
       ctx.can('notifications.send') && (c.status === 'scheduled' || c.status === 'sending') ? btn('Pause', { size: 'sm', icon: 'pause', onClick: () => simpleAction(ctx, c, 'pause', reload) }) : null,
       ctx.can('notifications.send') && ['draft', 'scheduled', 'paused'].includes(c.status) ? btn('', { size: 'sm', icon: 'circle-x', title: 'Cancel campaign', onClick: () => simpleAction(ctx, c, 'cancel', reload) }) : null) },
-  ], d.items || [], {
-    onRowClick: ctx.can('notifications.write') ? (c) => composer(ctx, c, reload) : null,
-    rowLabel: (c) => `Edit ${c.name}`,
+  ], (cursor) => ctx.api.get('/notifications/campaigns', { cursor, limit: 50 }), {
+    onRowClick: (c) => campaignDetails(ctx, c, reload),
+    rowLabel: (c) => `View delivery details for ${c.name}`,
+    onData: (d) => replace(coverage, d.truncated ? 'Partial list: the first 1,000 stored campaigns were scanned. More campaigns may exist.' : ''),
     empty: { icon: 'send', title: 'No campaigns yet', text: 'Create one to reach a segment of users with a push notification.' },
-  }), { skeleton: () => skeletonTable(6, 8) });
-  reload();
-  return card({ title: 'Campaigns', tools: ctx.can('notifications.write') ? btn('New campaign', { kind: 'primary', icon: 'plus', size: 'sm', onClick: () => composer(ctx, null, reload) }) : null, flush: true, body: box });
+  });
+  reload = () => paged.reload();
+  return card({ title: 'Campaigns', tools: [btn('Refresh', { icon: 'rotate-cw', size: 'sm', onClick: reload }), ctx.can('notifications.write') ? btn('New campaign', { kind: 'primary', icon: 'plus', size: 'sm', onClick: () => composer(ctx, null, reload) }) : null], flush: true, body: h('div', null, coverage, paged.el) });
+}
+
+function campaignDetails(ctx, c, reload) {
+  const s = c.stats || {};
+  const drawer = openDrawer({ title: `Delivery · ${c.name}`, body: h('div', { class: 'stack lg' },
+    statusChip(c.status), h('p', { class: 'small' }, c.deliveryNote || 'Sent means accepted by Firebase; delivery needs confirmation from the app.'),
+    kv([['Targeted accounts', fmt.num(s.targeted)], ['Accepted by Firebase', fmt.num(s.sent)], ['Confirmed delivered by app', fmt.num(s.delivered)],
+      ['Opened', fmt.num(s.opened)], ['No registered push token', fmt.num(s.noToken)], ['Skipped during quiet hours', fmt.num(s.skippedQuietHours)],
+      ['Skipped by frequency limit', fmt.num(s.skippedFrequencyCap)], ['Firebase send failures', fmt.num(s.failed)], ['Last run', fmt.dateTime(c.lastRunAt)]]),
+    h('div', { class: 'notice' }, h('p', null, 'Quiet hours are 10 pm–8 am in each reader’s timezone by default. Immediate campaigns skip those readers; they do not send later automatically. Schedule a new campaign during daytime to reach them. Readers without a token need to open a supported app install and register for notifications.')),
+    h('p', { class: 'small muted' }, 'Each targeted account is counted in one outcome: accepted, failed, no token, quiet hours, or frequency limit. Device delivery can be lower than Firebase acceptance.')) });
+  const actions = [];
+  if (ctx.can('notifications.write')) {
+    if (['draft', 'paused', 'scheduled'].includes(c.status)) actions.push(btn('Edit campaign', { icon: 'pencil', onClick: () => { drawer.close(); composer(ctx, c, reload); } }));
+    actions.push(btn('Create a new draft from this', { icon: 'copy', onClick: () => {
+      drawer.close(); composer(ctx, { ...c, id: null, name: `${c.name} (copy)`, status: 'draft' }, reload);
+    } }));
+  }
+  drawer.setFooter(...actions);
 }
 
 async function simpleAction(ctx, c, kind, reload) {
@@ -88,7 +111,11 @@ async function sendCampaign(ctx, c, reload) {
     reason: true, confirmLabel: c.schedule && c.schedule.type !== 'now' ? 'Schedule' : 'Send now',
     onConfirm: ({ reason }) => ctx.api.post(`/notifications/campaigns/${enc(c.id)}/send`, { reason }),
   });
-  if (res) { toast(res.targeted != null ? `Queued for ${fmt.num(res.targeted)} users` : 'Campaign queued'); reload(); }
+  if (res) {
+    if (res.status === 'not_sent' || res.status === 'failed') toast(`No notifications sent. ${fmt.num(res.stats?.noToken || 0)} without a token; ${fmt.num(res.stats?.skippedQuietHours || 0)} in quiet hours; ${fmt.num(res.stats?.failed || 0)} failed. Open delivery details.`, 'warn');
+    else toast(res.status === 'sent' ? `Firebase accepted ${fmt.num(res.stats?.sent || 0)} notifications.` : res.targeted != null ? `Scheduled or queued for ${fmt.num(res.targeted)} matching users` : 'Campaign queued');
+    reload();
+  }
 }
 
 function composer(ctx, existing, onSaved) {
@@ -96,7 +123,7 @@ function composer(ctx, existing, onSaved) {
   let templatesCache = [];
   const name = input({ value: c.name || '', placeholder: 'e.g. Win-back, 14 days inactive' });
   const tplSel = select([{ value: '', label: 'Custom message' }], c.templateId || '');
-  const title = input({ value: c.title || '', maxlength: '80', placeholder: 'Notification title' });
+  const title = input({ value: c.title || '', maxlength: '65', placeholder: 'Notification title' });
   const body = textarea({ rows: 3, maxlength: '240', placeholder: 'Message body' });
   body.value = c.body || '';
   const deep = input({ value: c.deepLink || '', placeholder: 'orbitara://today' });
@@ -119,6 +146,8 @@ function composer(ctx, existing, onSaved) {
   const daysField = field('Inactive for (days)', days);
   const atField = field('Send at (your local time)', at);
   const timeField = field('Time of day', time);
+  const tzField = field('Timezone', tzSel);
+  const onceNote = h('p', { class: 'small muted' }, `One send at the selected time in ${Intl.DateTimeFormat().resolvedOptions().timeZone || 'your browser timezone'}. All recipients share that instant; quiet hours are still checked in each recipient’s timezone.`);
 
   const audience = () => {
     const out = { preset: preset.value };
@@ -131,17 +160,19 @@ function composer(ctx, existing, onSaved) {
   const refreshCount = debounce(async () => {
     replace(countEl, '…');
     try {
-      const r = await ctx.api.post('/notifications/audience/preview', { audience: audience() });
+      const r = await ctx.api.post('/notifications/audience/preview', { audience: audience(), frequencyCapHours: Number(cap.value) || 24 });
       replace(countEl, fmt.num(r.count));
-      replace(sampleEl, r.sample && r.sample.length ? `e.g. ${r.sample.slice(0, 3).map((x) => x.country || '?').join(', ')} · last active ${fmt.rel(r.sample[0].lastActiveAt)}` : '');
+      replace(sampleEl, r.eligibleNow == null ? 'Eligibility is checked when sending.' : `${r.truncated ? 'Partial scan · ' : ''}${fmt.num(r.withPushToken)} with a push token · ${fmt.num(r.eligibleNow)} eligible now · ${fmt.num(r.withoutToken)} no token · ${fmt.num(r.quietHours)} quiet hours · ${fmt.num(r.frequencyCapped)} frequency limited. Scheduled eligibility is checked again at send time.`);
     } catch (err) { replace(countEl, DASH); replace(sampleEl, err.message); }
   }, 400);
   const syncVis = () => {
     daysField.hidden = preset.value !== 'inactive_days';
     atField.hidden = schedType !== 'once';
     timeField.hidden = schedType !== 'daily';
+    tzField.hidden = schedType !== 'daily';
+    onceNote.hidden = schedType !== 'once';
   };
-  [preset, days, country, verMin, limit].forEach((x) => x.addEventListener('input', () => { syncVis(); refreshCount(); }));
+  [preset, days, country, verMin, limit, cap].forEach((x) => x.addEventListener('input', () => { syncVis(); refreshCount(); }));
   preset.addEventListener('change', () => { syncVis(); refreshCount(); });
 
   tplSel.addEventListener('change', () => {
@@ -162,7 +193,7 @@ function composer(ctx, existing, onSaved) {
   const collect = () => {
     if (!name.value.trim()) throw new Error('Give the campaign a name.');
     if (!title.value.trim() || !body.value.trim()) throw new Error('Title and body are required.');
-    const sched = { type: schedType, timezone: tzSel.value };
+    const sched = { type: schedType, timezone: schedType === 'once' ? 'UTC' : tzSel.value };
     if (schedType === 'once') {
       if (!at.value) throw new Error('Pick when to send.');
       sched.at = new Date(at.value).toISOString();
@@ -193,7 +224,8 @@ function composer(ctx, existing, onSaved) {
     h('hr', { class: 'divider' }),
     h('div', { class: 'section-title', style: { margin: 0 } }, 'Schedule'),
     seg([{ value: 'now', label: 'Now' }, { value: 'once', label: 'Once' }, { value: 'daily', label: 'Daily' }], schedType, (v) => { schedType = v; syncVis(); }, 'Schedule type'),
-    h('div', { class: 'form-grid' }, atField, timeField, field('Timezone', tzSel), field('Frequency cap (hours)', cap, { help: 'Minimum hours between campaign pushes to one user.' })),
+    h('div', { class: 'form-grid' }, atField, timeField, tzField, field('Frequency cap (hours)', cap, { help: 'Minimum hours between campaign pushes to one user.' })),
+    onceNote,
     quiet);
   syncVis();
   refreshCount();
@@ -209,8 +241,8 @@ function composer(ctx, existing, onSaved) {
   const testBtn = ctx.can('notifications.send') ? btn('Test send to me', { icon: 'smartphone', onClick: async () => {
     if (!title.value.trim() || !body.value.trim()) { toast('Title and body are required.', 'bad'); return; }
     const ok = await confirmAction({ title: 'Send a test to yourself?', message: `Goes only to devices signed in as ${ctx.me.email}.`, iconName: 'smartphone', confirmLabel: 'Send test',
-      onConfirm: () => ctx.api.post('/notifications/test', { title: title.value.trim(), body: body.value.trim(), email: ctx.me.email }) });
-    if (ok) toast('Test notification sent');
+      onConfirm: () => ctx.api.post('/notifications/test', { title: title.value.trim(), body: body.value.trim(), deepLink: deep.value.trim(), email: ctx.me.email }) });
+    if (ok) toast(ok.sent > 0 ? `Firebase accepted ${fmt.num(ok.sent)} test notification(s).` : `No test notifications sent. ${(ok.errors || []).join(', ') || 'Check registered devices.'}`, ok.sent > 0 ? 'ok' : 'bad');
   } }) : null;
   const sendBtn = ctx.can('notifications.send') ? btn('Save & send…', { kind: 'primary', icon: 'send', onClick: async (e) => {
     let saved;

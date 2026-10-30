@@ -14,18 +14,24 @@ const answerGuard = require('./answerGuard');
  */
 const usageStore = new AsyncLocalStorage();
 
-function noteUsage(inputTokens, outputTokens, modelId) {
+function noteUsage(inputTokens, outputTokens, modelId, details = {}) {
   const acc = usageStore.getStore();
   if (!acc) return;
   const input = Number(inputTokens);
   const output = Number(outputTokens);
-  if (inputTokens == null || outputTokens == null || !Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0) return;
+  if (inputTokens == null || outputTokens == null || !Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0) {
+    if (details.generationId) {
+      acc.calls.push({ modelId: modelId || null, inputTokens: null, outputTokens: null, ...details });
+      acc.incomplete = true;
+    }
+    return;
+  }
   acc.inputTokens += input;
   acc.outputTokens += output;
   acc.measured = true;
   if (modelId) acc.modelId = modelId;
   // Per call, so each is priced at its own model's rate (a reading can use two models).
-  acc.calls.push({ modelId: modelId || null, inputTokens: input, outputTokens: output });
+  acc.calls.push({ modelId: modelId || null, inputTokens: input, outputTokens: output, ...details });
 }
 
 /**
@@ -35,8 +41,14 @@ function noteUsage(inputTokens, outputTokens, modelId) {
  */
 async function withUsage(fn) {
   const usage = { inputTokens: 0, outputTokens: 0, measured: false, modelId: null, calls: [] };
-  const result = await usageStore.run(usage, fn);
-  return { result, usage };
+  try {
+    const result = await usageStore.run(usage, fn);
+    if (usage.incomplete) usage.measured = false;
+    return { result, usage };
+  } catch (error) {
+    if (error && typeof error === 'object' && Object.isExtensible(error)) error.aiUsage = usage;
+    throw error;
+  }
 }
 
 /**
@@ -156,6 +168,8 @@ async function callOpenRouter(modelId, prompt, systemOverride, maxTokens = 1500,
 }
 
 async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, options, meta) {
+  const reportControl = require('./reportJobService');
+  await reportControl.checkControl();
   const opts = options && typeof options === 'object' ? options : {};
   const temperature = Number.isFinite(opts.temperature) ? opts.temperature : 0.7;
   const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : 45_000;
@@ -189,7 +203,7 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
         ...sampling,
         ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: reportControl.controlSignal() ? AbortSignal.any([reportControl.controlSignal(), AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
     });
     let response = await send(openRouterSampling(candidate, temperature));
     // A model that refuses its request settings is asked once more with its own defaults,
@@ -217,9 +231,17 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
 
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content;
-    noteUsage(data.usage?.prompt_tokens, data.usage?.completion_tokens, candidate);
+    const generationId = typeof data.id === 'string' && /^gen-[\w-]{1,124}$/.test(data.id) ? data.id : null;
+    const reportedCostUsd = typeof data.usage?.cost === 'number' && Number.isFinite(data.usage.cost) && data.usage.cost >= 0 ? data.usage.cost : null;
+    const actualModel = typeof data.model === 'string' ? data.model.slice(0, 100) : candidate;
+    meta.model = actualModel;
+    noteUsage(data.usage?.prompt_tokens, data.usage?.completion_tokens, actualModel, {
+      ...(generationId ? { generationId } : {}), ...(reportedCostUsd != null ? { reportedCostUsd } : {}),
+    });
     meta.inputTokens = data.usage?.prompt_tokens;
     meta.outputTokens = data.usage?.completion_tokens;
+    meta.generationId = generationId;
+    meta.reportedCostUsd = reportedCostUsd;
 
     if (typeof text !== 'string' || !text.trim()) {
       throw new Error('Empty AI response from OpenRouter');

@@ -197,6 +197,7 @@ service cloud.firestore {
     match /subscriptions/{id} { allow read, write: if false; }
     match /manual_grants/{id} { allow read, write: if false; }
     match /report_jobs/{id} { allow read, write: if false; }
+    match /report_sources/{id} { allow read, write: if false; }
     match /admin_users/{id} { allow read, write: if false; }
     match /admin_sessions/{id} { allow read, write: if false; }
     match /admin_audit/{id} { allow read, write: if false; }
@@ -204,6 +205,8 @@ service cloud.firestore {
     match /ops_minute/{id} { allow read, write: if false; }
     match /ops_errors/{id} { allow read, write: if false; }
     match /ai_calls/{id} { allow read, write: if false; }
+    match /ask_logs/{id} { allow read, write: if false; }
+    match /ask_log_daily/{id} { allow read, write: if false; }
     match /ai_daily/{id} { allow read, write: if false; }
     match /prompt_versions/{id} { allow read, write: if false; }
     match /analytics_daily/{id} { allow read, write: if false; }

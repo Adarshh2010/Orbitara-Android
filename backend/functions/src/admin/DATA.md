@@ -4,7 +4,16 @@ All collections below are server-only (Admin SDK). Firestore rules must deny cli
 (add explicit `match` blocks with `allow read, write: if false;`). Docs with `expireAt` (Timestamp)
 are cleaned by a Firestore TTL policy on that field (document in the deploy notes).
 
-Owner of each writer in parentheses. Readers may be anyone.
+These are backend readers; public Firestore access remains denied. Private Ask content requires `ai.logs.read` through the authenticated API.
+
+## Private Ask records
+- `ask_logs/{sha256(uid:requestId)}`: actual question, actual returned answer, request status, UID, language, plan, question charge/refund, latency, and bounded measured calls with OpenRouter generation IDs, token counts, cost and source. System/chart context, prior conversation, API keys and reasoning are excluded. Records have `expireAt` (+30d), are age-filtered by the API, and are erased with their account.
+- `ask_log_daily/{YYYY-MM-DD}`: anonymous capture counters, measured tokens, provider-reported spend, estimated spend, unknown-cost and unknown-token counts. Created atomically with the idempotent log. No questions, answers, UIDs or other reader identifiers.
+- Firestore indexes enable TTL on `ask_logs.expireAt` and disable indexing of question, answer and calls. No client access is allowed. `ASK_LOGS_DISABLED=true` stops new capture without affecting Ask responses.
+
+- `report_sources/{jobId}` retains validated paid-report inputs for actual support reruns, for 30 days after an owned report request/refresh. These can contain birth details; they are never returned in admin job summaries. Expiry is enforced on reads as well as Firestore TTL, facts are unindexed, clients are denied access, and account erasure removes them. Legacy jobs without source inputs return `409 report_source_unavailable`; no queue entry or cache deletion pretends to start work.
+- Report attempts use unique IDs, guarded transactions for publication, and provider cancellation checked every three seconds. Cancellation does not refund already billed provider work. Regeneration preserves the prior report until successful replacement. Android versions including the cached-refresh path request stored revisions on an online open (bounded refresh); older installed versions and already exported PDFs keep their previous content.
+- Input/output logging at OpenRouter is not enabled by this change. Provider inspection fetches only metadata for already-known generation IDs. Historical prompts cannot be recovered from usage totals.
 
 ## Telemetry (A1 — src/telemetry/)
 - `ops_minute/{YYYYMMDDHHmm}` (UTC minute): `{ minute: "YYYY-MM-DDTHH:mm", requests, errors5xx, errors4xx, latencySumMs, latencyCount,
@@ -37,7 +46,7 @@ Owner of each writer in parentheses. Readers may be anyone.
 ## Reports (A2)
 - `report_jobs/{jobId}`: `{ id, uid, type, status, createdAt, createdAtMs, updatedAtMs, startedAtMs, finishedAtMs, paid, generationMs, delivery, model, promptVersion, engineVersion,
   costUsd, attempts, error?, request (sanitized summary to allow retry, no birth PII beyond what the route already stored), logs: [{ atMs, level, message }] (≤50) }`
-  plus `reportId` (`full:|preview:|writing:` + report id), `stuck`, `retryRequested`, `queuedAtMs`, `deliveredAtMs`. Job id = sha256(type|uid|reportId) so repeat attempts share one job. Stuck sweep: `adminMaintenance` every 10 min.
+  plus unique `attemptId`, `reportId` (`full:|preview:|writing:` + report id), `stuck`, `queuedAtMs`, `deliveredAtMs`. Job id = sha256(type|uid|reportId) so repeat attempts share one job. `retryRequested` is a legacy field, not an active queue. Stuck sweep: `adminMaintenance` every 10 min.
 
 ## Security (A2)
 - `admin_users/{email}`: `{ email, role, permissions?, active, addedBy, addedAt, lastLoginAt }`

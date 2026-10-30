@@ -47,7 +47,7 @@
   </div>
 
   <h2>How Information is Used and Shared</h2>
-  <p>Birth details and questions may be sent over encrypted connections to Orbitara's backend solely to calculate charts and produce the requested reading.</p>
+  <p>Birth details and questions may be sent over encrypted connections to Orbitara's backend to calculate charts and produce the requested reading. Recent Ask questions and the answers returned by the service may also be retained for up to 30 days for service support, quality review, and troubleshooting, as described below.</p>
   <p>We work with trusted infrastructure providers:</p>
   <ul>
     <li><strong>Firebase (Google):</strong> Provides authentication, cloud database, crash reporting, and notifications.</li>
@@ -57,6 +57,8 @@
 
   <h2>Storage and Security</h2>
   <p>Local data is stored in private app storage and encrypted where supported by the device. Network traffic uses HTTPS/TLS encryption. Orbitara limits collection and strictly avoids logging reading text, personal questions, or birth details in release logs.</p>
+  <p>Separately from device and crash logs, Orbitara keeps private operational records of recent Ask questions, returned answers, model identifiers, token usage, costs, and request outcomes for up to 30 days. These records are available only to authorized administrators with permission to review Ask content, and access is recorded in an audit log. The operational record does not include chart context, system prompts, earlier conversation history, or hidden model reasoning. Deleting your account also deletes these Ask records. Aggregate usage and cost totals do not retain the question or answer text.</p>
+  <p>To repair purchased reports, the backend also retains the validated report inputs, including supplied birth details and calculated chart facts, for up to 30 days after the report is requested or refreshed. These inputs are stored separately from dashboard summaries, are used for authorized support retries, and are deleted with your account. Saved report text remains available while your account exists.</p>
   <p>Saved journal entries are backed up to your Firebase account when a connection is available. Saved versions are retained for recovery while your account exists. Unsynced entries and drafts remain on your device; uninstalling before an upload finishes can remove them. Signing back into the same account restores entries that reached the cloud.</p>
   <p>Authorized Orbitara administrators can view journal entries and saved versions in our account dashboard to operate and support the service. These views are recorded in an access log without recording the journal text. Journals are not shared with other users.</p>
 

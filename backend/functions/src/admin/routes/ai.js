@@ -18,10 +18,7 @@ function register(router, kit) {
     const range = R.rangeOr400(req, res, { defaultRange: '7d' });
     if (!range) return undefined;
     const db = getFirestore();
-    const daysPromise = R.readDaily('ai_daily', range.from, range.to, db).catch((err) => {
-      console.warn('readDaily ai_daily failed:', err.message);
-      return new Map();
-    });
+    const daysPromise = R.readDaily('ai_daily', range.from, range.to, db);
     const versionsPromise = db.collection('prompt_versions').orderBy('firstSeenAtMs', 'desc').limit(100).get().catch((err) => {
       console.warn('prompt_versions query failed:', err.message);
       return { docs: [] };

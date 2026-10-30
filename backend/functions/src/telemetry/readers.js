@@ -33,11 +33,13 @@ function parseRange(query = {}, { defaultRange = '7d', allowed = RANGES, now = D
   if (query.from || query.to) {
     from = String(query.from || '');
     to = String(query.to || today);
-    if (!DATE_RE.test(from) || !DATE_RE.test(to) || Number.isNaN(dayStartMs(from)) || Number.isNaN(dayStartMs(to))) {
+    const validDate = (date) => DATE_RE.test(date) && Number.isFinite(dayStartMs(date)) && dateId(dayStartMs(date)) === date;
+    if (!validDate(from) || !validDate(to)) {
       throw new RangeError400('from and to must be dates like 2026-09-30');
     }
     if (from > to) throw new RangeError400('from must not be after to');
     if (to > today) to = today;
+    if (from > to) throw new RangeError400('from must not be in the future');
     if ((dayStartMs(to) - dayStartMs(from)) / DAY_MS + 1 > MAX_CUSTOM_DAYS) {
       throw new RangeError400(`A custom range can cover at most ${MAX_CUSTOM_DAYS} days`);
     }

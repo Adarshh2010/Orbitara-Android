@@ -184,12 +184,12 @@ async function listReports(uid) {
  *
  * @returns {{ text: string, cached: boolean, model: string }}
  */
-async function generateReportText({ uid, reportId, mode, subject }) {
+async function generateReportText({ uid, reportId, mode, subject, force = false }) {
   const preview = mode === 'preview';
   const field = preview ? 'previewText' : 'bodyText';
 
   const existing = await loadReport(uid, reportId);
-  if (existing && typeof existing[field] === 'string' && existing[field].trim()) {
+  if (!force && existing && typeof existing[field] === 'string' && existing[field].trim()) {
     // Re-opening is free and returns the same words, forever. Regenerating here would
     // both charge us again and quietly rewrite a document the user already read.
     return { text: existing[field], cached: true, model: existing[`${field}Model`] || pricing.REPORT_MODEL };
@@ -211,10 +211,10 @@ async function generateReportText({ uid, reportId, mode, subject }) {
   const clean = String(text || '').trim();
   if (!clean) throw new Error('Report generation returned nothing');
 
-  await getFirestore()
+  const reportRef = getFirestore()
     .collection('users').doc(uid)
-    .collection(COLLECTION).doc(reportId)
-    .set({
+    .collection(COLLECTION).doc(reportId);
+  await require('./reportJobService').writeUnderControl(reportRef, {
       reportId,
       partnerName: subject.partnerName || '',
       partnerSign: subject.partnerSign || '',

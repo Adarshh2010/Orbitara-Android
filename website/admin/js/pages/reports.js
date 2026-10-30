@@ -8,12 +8,12 @@ export function reportsTabs(active) {
     h('a', { href: '#/reports/health', role: 'tab', 'aria-selected': String(active === 'health') }, icon('heart-pulse', 'sm'), 'Health'));
 }
 
-const DELIVERY_TONE = { delivered: 'ok', pending: 'warn', failed: 'bad' };
+const DELIVERY_TONE = { delivered: 'ok', pending: 'warn', failed: 'bad', cancelled: 'neutral' };
 
 export async function render(ctx) {
   const { el, api, query } = ctx;
   const type = select([{ value: '', label: 'All reports' }, { value: 'compatibility', label: 'Compatibility' }, { value: 'natal', label: 'Natal chart' }, { value: 'forecast2027', label: 'Forecast 2027' }, { value: 'partner_change', label: 'Partner change' }], query.type || '', { 'aria-label': 'Report type' });
-  const status = select([{ value: '', label: 'Any status' }, ...['queued', 'generating', 'generated', 'delivered', 'failed', 'cancelled'].map((s) => ({ value: s, label: fmt.label(s) }))], query.status || '', { 'aria-label': 'Status' });
+  const status = select([{ value: '', label: 'Any status' }, ...['queued', 'generating', 'generated', 'delivered', 'failed', 'cancelled', 'stuck'].map((s) => ({ value: s, label: fmt.label(s) }))], query.status || '', { 'aria-label': 'Status' });
   const from = dateInput(query.from, { 'aria-label': 'From date' });
   const to = dateInput(query.to, { 'aria-label': 'To date' });
   const read = () => ({ type: type.value, status: status.value, from: from.value, to: to.value });
@@ -51,8 +51,8 @@ function openJob(ctx, id, onChange) {
     d.setTitle(`${reportTypeLabel(j.type)} · ${j.userEmail || j.uid || ''}`);
     const acts = [];
     if (ctx.can('reports.manage')) {
-      if (j.status === 'failed' || j.status === 'cancelled') acts.push(btn('Retry', { icon: 'rotate-cw', kind: 'primary', onClick: () => act('retry') }));
-      if (j.status === 'generated' || j.status === 'delivered' || j.status === 'failed') acts.push(btn('Regenerate', { icon: 'refresh-cw', onClick: () => act('regenerate') }));
+      if (j.capabilities?.serverRetry && (j.status === 'failed' || j.status === 'cancelled')) acts.push(btn('Retry', { icon: 'rotate-cw', kind: 'primary', onClick: () => act('retry') }));
+      if (j.capabilities?.serverRetry && ['generated', 'delivered', 'failed'].includes(j.status)) acts.push(btn('Regenerate', { icon: 'refresh-cw', onClick: () => act('regenerate') }));
       if (j.status === 'queued' || j.status === 'generating') acts.push(btn('Cancel job', { icon: 'circle-x', kind: 'danger', onClick: () => act('cancel') }));
     }
     acts.push(btn('View content', { icon: 'file-text', onClick: () => viewContent(ctx, id) }));
@@ -60,6 +60,7 @@ function openJob(ctx, id, onChange) {
     const logs = Array.isArray(j.logs) ? j.logs : [];
     return h('div', { class: 'stack lg' },
       reportFlow(j.status),
+      j.capabilities?.sourceNote ? h('p', { class: 'notice' }, j.capabilities.sourceNote) : null,
       j.error ? h('div', { class: 'notice bad' }, icon('circle-alert'), h('div', null, h('strong', null, 'Error: '), j.error)) : null,
       kv([
         ['Job ID', idCell(j.id, { len: 18 })],
@@ -73,7 +74,8 @@ function openJob(ctx, id, onChange) {
         ['Model', j.model ? h('code', null, j.model) : null],
         ['Prompt version', j.promptVersion ? h('code', null, j.promptVersion) : null],
         ['Engine version', j.engineVersion ? h('code', null, j.engineVersion) : null],
-        ['Cost', fmt.usdMicro(j.costUsd)],
+        ['Recorded model cost estimate', fmt.usdMicro(j.costUsd)],
+        ['Retry inputs available until', fmt.dateTime(j.capabilities?.sourceExpiresAt)],
       ]),
       h('div', null, h('div', { class: 'field-label', style: { marginBottom: '6px' } }, 'Input summary'),
         j.input ? h('pre', { class: 'json' }, JSON.stringify(j.input, null, 2)) : h('p', { class: 'muted small' }, 'No input summary stored.')),
@@ -82,13 +84,13 @@ function openJob(ctx, id, onChange) {
   }, { skeleton: () => skeletonLines(10) });
 
   const act = async (kind) => {
-    const labels = { retry: ['Retry this report?', 'Queues the job again with the same input.'], regenerate: ['Regenerate this report?', 'Creates a fresh version. The user sees the new one when it is ready.'], cancel: ['Cancel this job?', 'Stops generation. The user will not receive this report.'] };
+    const labels = { retry: ['Retry this report?', 'Runs generation now with the original inputs, reusing completed parts. No additional purchase is taken.'], regenerate: ['Regenerate this report?', 'Writes a fresh version now. The previous saved report is kept if generation fails. Updated app versions refresh on the next online open; exported PDFs stay unchanged.'], cancel: ['Cancel this job?', 'Stops further generation and publication. An in-flight provider call can take a few seconds to stop and may already have incurred a charge. Any previously completed report stays available.'] };
     const res = await confirmAction({
       title: labels[kind][0], message: labels[kind][1], reason: true, danger: kind === 'cancel',
       iconName: kind === 'cancel' ? 'circle-x' : 'rotate-cw', confirmLabel: fmt.label(kind),
       onConfirm: ({ reason }) => ctx.api.post(`/reports/${enc(id)}/${kind}`, { reason }),
     });
-    if (res) { toast(`Report ${kind === 'cancel' ? 'cancelled' : kind === 'retry' ? 'queued for retry' : 'queued for regeneration'}`); reload(); onChange(); }
+    if (res) { toast(res.message || (kind === 'cancel' ? 'Report cancelled' : 'Report generated')); reload(); onChange(); }
   };
   reload();
 }

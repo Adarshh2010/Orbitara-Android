@@ -6,16 +6,16 @@
  *  - compatibility reports (/compatibility-report): the job keeps the names, signs and
  *    scores the prompt needs (no birth data), so retry and regenerate run here and the
  *    user finds the report when they next open it.
- *  - /report-writing reports (natal, 2027, written compatibility): the facts include birth
- *    data and are not stored, so they cannot be re-run here. Retry marks the job queued
- *    with `retryRequested`; the app regenerates when the user opens the report again
- *    (saved parts are reused, nothing is charged twice). Regenerate also removes the
- *    stored text so that next open writes it afresh.
+ *  - /report-writing: validated inputs are retained separately for 30 days. Retry
+ *    resumes saved parts; regeneration replaces prose only after success. Older jobs
+ *    without these inputs explicitly refuse reruns instead of inventing queued work.
  */
 
 const { getFirestore } = require('firebase-admin/firestore');
 const compatibilityReportService = require('../../services/compatibilityReportService');
 const reportJobService = require('../../services/reportJobService');
+const reportWritingService = require('../../services/reportWritingService');
+const reportSourceService = require('../../services/reportSourceService');
 const pricing = require('../../pricing');
 const { toIso, pageParams, rangeFromQuery, scanPage, emailsFor, toJob } = require('../userData');
 
@@ -80,18 +80,8 @@ async function rerunCompatibility(job, { force }) {
   const reportId = req.reportId;
   const mode = req.mode === 'full' ? 'full' : 'preview';
   if (!subject || !reportId) throw new Error('This job has no stored request to re-run');
-  if (force) {
-    const field = mode === 'full' ? 'bodyText' : 'previewText';
-    const ref = getFirestore().collection('users').doc(job.uid).collection(compatibilityReportService.COLLECTION).doc(reportId);
-    const snap = await ref.get();
-    if (snap.exists) {
-      const data = { ...snap.data() };
-      delete data[field];
-      delete data[`${field}Model`];
-      await ref.set(data);
-    }
-  }
   await reportJobService.runTracked({
+    requireTracking: true,
     type: job.type,
     uid: job.uid,
     reportId: job.reportId,
@@ -99,7 +89,7 @@ async function rerunCompatibility(job, { force }) {
     model: pricing.REPORT_MODEL,
     promptFeature: 'compatibility',
     request: req,
-  }, () => compatibilityReportService.generateReportText({ uid: job.uid, reportId, mode, subject }));
+  }, () => compatibilityReportService.generateReportText({ uid: job.uid, reportId, mode, subject, force }));
 }
 
 function register(router, kit) {
@@ -109,12 +99,13 @@ function register(router, kit) {
 
   router.get('/reports', read, safe(async (req, res) => {
     const q = req.query || {};
+    if (q.status && ![...STATUSES, 'stuck'].includes(q.status)) return res.status(400).json({ error: 'Unknown report status' });
     const { limit, offset } = pageParams(q);
     const hasRange = q.from || q.to || q.range;
     const { fromMs, toMs } = rangeFromQuery(q, 'lifetime');
     const keep = (d) => {
       if (q.type && d.type !== q.type) return false;
-      if (q.status === 'stuck') return d.stuck === true;
+      if (q.status === 'stuck') return d.stuck === true || (d.status === 'generating' && (d.startedAtMs || 0) <= Date.now() - reportJobService.STUCK_MINUTES * 60000);
       if (STATUSES.includes(q.status) && d.status !== q.status) return false;
       if (q.uid && d.uid !== q.uid) return false;
       return true;
@@ -130,8 +121,9 @@ function register(router, kit) {
   router.get('/reports/health', read, safe(async (req, res) => {
     const { fromMs, toMs, label } = rangeFromQuery(req.query || {}, '7d');
     const snap = await getFirestore().collection('report_jobs')
-      .where('createdAtMs', '>=', fromMs).where('createdAtMs', '<=', toMs).limit(10000).get();
-    const jobs = snap.docs.map((d) => d.data());
+      .where('createdAtMs', '>=', fromMs).where('createdAtMs', '<=', toMs).orderBy('createdAtMs', 'desc').limit(10001).get();
+    const truncated = snap.size > 10000;
+    const jobs = snap.docs.slice(0, 10000).map((d) => d.data());
     const total = jobs.length;
     const pct = (n) => (total ? Math.round((n / total) * 1000) / 10 : null);
     const ok = jobs.filter((j) => ['generated', 'delivered'].includes(j.status));
@@ -142,14 +134,17 @@ function register(router, kit) {
     const times = ok.map((j) => j.generationMs).filter((n) => Number.isFinite(n));
     const byType = {};
     for (const j of jobs) {
-      const t = byType[j.type] || (byType[j.type] = { type: j.type, total: 0, failed: 0, stuck: 0 });
+      const t = byType[j.type] || (byType[j.type] = { type: j.type, total: 0, generated: 0, failed: 0, stuck: 0 });
       t.total += 1;
+      if (['generated', 'delivered'].includes(j.status)) t.generated += 1;
       if (j.status === 'failed') t.failed += 1;
       if (isStuck(j)) t.stuck += 1;
     }
     res.json({
       range: label,
       total,
+      truncated,
+      ...(truncated ? { hint: 'Partial results: showing the latest 10,000 jobs in this range. Narrow the dates for complete totals.' } : {}),
       generatedPct: pct(ok.length),
       failedPct: pct(failed.length),
       stuckPct: pct(stuck.length),
@@ -165,10 +160,14 @@ function register(router, kit) {
     const job = await loadJob(req.params.id);
     if (!job) return res.status(404).json({ error: 'Report job not found' });
     const emails = await emailsFor([job.uid]);
+    const source = job.request?.route === '/report-writing' ? await reportSourceService.load({ ...job, id: req.params.id }) : null;
     return res.json({
       ...toJob(req.params.id, job, emails[job.uid] || null),
       logs: (Array.isArray(job.logs) ? job.logs : []).map((l) => ({ at: toIso(l.atMs), level: l.level, message: l.message })),
-      input: inputSummary(job.request),
+      input: { ...inputSummary(job.request), serverRetry: job.request?.route === '/compatibility-report' || Boolean(source) },
+      capabilities: { serverRetry: job.request?.route === '/compatibility-report' || Boolean(source),
+        sourceExpiresAt: source ? toIso(source.expireAt) : null,
+        sourceNote: job.request?.route === '/report-writing' && !source ? 'This older report has no retained retry inputs, or they have expired. No server regeneration can be started without its original facts.' : null },
     });
   }));
 
@@ -211,6 +210,8 @@ function register(router, kit) {
       return res.status(409).json({ error: 'This report was generated. Use regenerate to write it again.' });
     }
     const r = job.request || {};
+    const source = r.route === '/report-writing' ? await reportSourceService.load({ ...job, id }) : null;
+    if (r.route !== '/compatibility-report' && !source) return res.status(409).json({ error: 'The original facts for this report were not retained or have expired. No generation was started.', code: 'report_source_unavailable' });
     await auditOrFail(req, actionName, { target: `report:${id}`, reason: req.reason, meta: { uid: job.uid, type: job.type, before: job.status } });
 
     if (r.route === '/compatibility-report') {
@@ -218,38 +219,34 @@ function register(router, kit) {
         await rerunCompatibility(job, { force });
       } catch (error) {
         const after = await loadJob(id);
-        return res.status(502).json({ error: `Generation failed: ${error.message}`, job: toJob(id, after || job) });
+        return res.status(error.status === 409 ? 409 : 502).json({ error: `Generation failed: ${error.message}`, code: error.code, job: toJob(id, after || job) });
       }
       const after = await loadJob(id);
       return res.json({
         job: toJob(id, after),
         serverSide: true,
-        message: 'Generated on the server. The user sees it the next time they open the report.',
+        message: 'Generated on the server. Supported app versions refresh saved reports on the next online open; previously exported PDFs keep their original content.',
       });
     }
 
-    // /report-writing: cannot run here (the facts are not stored).
-    if (force && r.reportWritingId) {
-      await getFirestore().collection('users').doc(job.uid).collection('reportWriting').doc(r.reportWritingId)
-        .delete().catch(() => {});
+    try {
+      await reportJobService.runTracked({ requireTracking: true, type: job.type, uid: job.uid, reportId: job.reportId, paid: job.paid,
+        model: pricing.REPORT_MODEL, promptFeature: 'report-writing', request: r }, async () => {
+        const result = await reportWritingService.handleReportWriting({ uid: job.uid,
+          body: { kind: source.kind, version: source.version, facts: source.facts }, regenerate: force });
+        if (result.status !== 200) {
+          const error = new Error(result.body?.error || 'Report generation failed'); error.status = result.status; throw error;
+        }
+        return result.body;
+      });
+    } catch (error) {
+      return res.status(error.status === 409 ? 409 : 502).json({ error: error.message, code: error.code,
+        job: toJob(id, await loadJob(id)) });
     }
-    const now = Date.now();
-    await jobRef(id).set({
-      status: 'queued',
-      retryRequested: true,
-      stuck: false,
-      error: null,
-      delivery: 'pending',
-      updatedAtMs: now,
-      queuedAtMs: now,
-      logs: reportJobService.boundedLogs(job.logs, reportJobService.logEntry('info',
-        `${force ? 'regenerate' : 'retry'} requested by ${req.admin.email}; waiting for the app`)),
-    }, { merge: true });
     return res.json({
       job: toJob(id, await loadJob(id)),
-      serverSide: false,
-      message: 'This report is written from facts computed on the phone, which are not stored. It is queued: '
-        + 'the app writes it again the next time the user opens it, at no charge.',
+      serverSide: true,
+      message: 'Generated on the server without another purchase. Supported app versions refresh the saved reading on the next online open. Already exported PDFs do not change.',
     });
   };
 
@@ -261,12 +258,22 @@ function register(router, kit) {
       return res.status(409).json({ error: `This report is already ${job.status}` });
     }
     await auditOrFail(req, 'reports.cancel', { target: `report:${id}`, reason: req.reason, meta: { uid: job.uid, before: job.status } });
-    await jobRef(id).set({
+    const cancelled = await getFirestore().runTransaction(async (tx) => {
+      const current = await tx.get(jobRef(id));
+      if (!current.exists || ['generated', 'delivered', 'cancelled'].includes(current.data().status)
+        || current.data().attemptId !== job.attemptId) return false;
+      tx.set(jobRef(id), {
       status: 'cancelled',
+      stuck: false,
+      delivery: 'cancelled',
+      finishedAtMs: Date.now(),
       retryRequested: false,
       updatedAtMs: Date.now(),
-      logs: reportJobService.boundedLogs(job.logs, reportJobService.logEntry('warn', `cancelled by ${req.admin.email}`)),
-    }, { merge: true });
+      logs: reportJobService.boundedLogs(current.data().logs, reportJobService.logEntry('warn', `cancelled by ${req.admin.email}`)),
+      }, { merge: true });
+      return true;
+    });
+    if (!cancelled) return res.status(409).json({ error: 'This report has finished, was cancelled, or a newer attempt has started. Refresh its status.' });
     return res.json({ job: toJob(id, await loadJob(id)) });
   });
 }

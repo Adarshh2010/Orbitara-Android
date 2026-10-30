@@ -60,16 +60,18 @@ function register(router, kit) {
     const status = req.query.status;
     if (status && !ns.CAMPAIGN_STATUSES.includes(status)) return res.status(400).json({ error: 'Unknown status' });
     let q = campaigns();
-    if (status) q = q.where('status', '==', status);
+    if (status) q = ['not_sent', 'failed'].includes(status) ? q.where('status', 'in', [status, 'sent']) : q.where('status', '==', status);
     const snap = await q.limit(1000).get();
     const items = snap.docs.map((d) => ns.toCampaign(d.id, d.data()))
+      .filter((c) => !status || c.status === status)
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     const limit = pageLimit(req.query.limit);
     const offset = Math.max(0, Number((decodeCursor(req.query.cursor) || {}).o) || 0);
     res.json({
       items: items.slice(offset, offset + limit),
       nextCursor: offset + limit < items.length ? encodeCursor({ o: offset + limit }) : null,
-      total: items.length,
+      total: snap.size < 1000 ? items.length : null,
+      truncated: snap.size >= 1000,
     });
   }));
 
@@ -126,7 +128,9 @@ function register(router, kit) {
       return a;
     });
     if (!r.ok) return undefined;
-    return res.json(await ns.previewAudience(r.value));
+    const frequencyCapHours = Number(req.body?.frequencyCapHours ?? 24);
+    if (!Number.isFinite(frequencyCapHours) || frequencyCapHours < 1 || frequencyCapHours > 168) return res.status(400).json({ error: 'frequencyCapHours must be between 1 and 168' });
+    return res.json(await ns.previewAudience(r.value, { frequencyCapHours }));
   }));
 
   router.post('/notifications/campaigns/:id/send', requirePermission('notifications.send'), requireReason(), safe(async (req, res) => {

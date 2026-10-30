@@ -31,6 +31,17 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "report_sources",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "report_sources",
+      "fieldPath": "facts",
+      "indexes": []
+    },
+    {
       "collectionGroup": "rate_limits",
       "fieldPath": "expireAt",
       "ttl": true,
@@ -52,6 +63,27 @@
       "collectionGroup": "notification_copy",
       "fieldPath": "expireAt",
       "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ask_logs",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ask_logs",
+      "fieldPath": "question",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ask_logs",
+      "fieldPath": "answer",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ask_logs",
+      "fieldPath": "calls",
       "indexes": []
     }
   ]

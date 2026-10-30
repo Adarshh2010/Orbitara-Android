@@ -38,10 +38,11 @@ function health(state, detail) {
   return { state, detail };
 }
 
-/** The worse of several health objects ("unknown" only when all are unknown). */
+/** Unknown coverage cannot establish overall health. Known incidents still take priority. */
 function worst(list) {
   let out = health('unknown', 'No data');
   for (const h of list) if (h && RANK[h.state] > RANK[out.state]) out = h;
+  if (out.state === 'healthy' && list.some((h) => !h || h.state === 'unknown')) return health('unknown', 'Some services have no verified health data; review the individual sections.');
   return out;
 }
 
@@ -124,16 +125,20 @@ async function safeRead(fn, fallback) {
 async function gatherFacts(now = Date.now(), db = getFirestore()) {
   const DAY = 24 * 3600 * 1000;
   const stuckBefore = now - THRESHOLDS.reportStuck.stuckAfterMin * 60 * 1000;
+  const readFailures = new Set();
+  const read = (section, fn, fallback) => safeRead(async () => {
+    try { return await fn(); } catch (error) { readFailures.add(section); throw error; }
+  }, fallback);
   const [minutes, aiCalls, jobs24h, openJobs, payments24h, anyPayment, deliveries24h, anyDelivery, anyJob] = await Promise.all([
-    safeRead(() => readOpsMinutes(now - 15 * 60 * 1000, db), []),
-    safeRead(() => readSince('ai_calls', 'atMs', now - 3600 * 1000, { db }), []),
-    safeRead(() => readSince('report_jobs', 'createdAtMs', now - DAY, { db }), []),
-    safeRead(async () => (await db.collection('report_jobs').where('status', 'in', ['queued', 'generating']).limit(2000).get()).docs.map((d) => d.data()), []),
-    safeRead(() => readSince('payment_events', 'atMs', now - DAY, { db }), []),
-    safeRead(async () => !(await db.collection('payment_events').limit(1).get()).empty, false),
-    safeRead(() => readSince('notification_deliveries', 'sentAtMs', now - DAY, { db, limit: 20000 }), []),
-    safeRead(async () => !(await db.collection('notification_deliveries').limit(1).get()).empty, false),
-    safeRead(async () => !(await db.collection('report_jobs').limit(1).get()).empty, false),
+    read('api', () => readOpsMinutes(now - 15 * 60 * 1000, db), []),
+    read('ai', () => readSince('ai_calls', 'atMs', now - 3600 * 1000, { db }), []),
+    read('reports', () => readSince('report_jobs', 'createdAtMs', now - DAY, { db }), []),
+    read('reports', async () => (await db.collection('report_jobs').where('status', 'in', ['queued', 'generating']).limit(2000).get()).docs.map((d) => d.data()), []),
+    read('payments', () => readSince('payment_events', 'atMs', now - DAY, { db }), []),
+    read('payments', async () => !(await db.collection('payment_events').limit(1).get()).empty, false),
+    read('fcm', () => readSince('notification_deliveries', 'sentAtMs', now - DAY, { db, limit: 20000 }), []),
+    read('fcm', async () => !(await db.collection('notification_deliveries').limit(1).get()).empty, false),
+    read('reports', async () => !(await db.collection('report_jobs').limit(1).get()).empty, false),
   ]);
 
   const byProvider = {};
@@ -146,10 +151,11 @@ async function gatherFacts(now = Date.now(), db = getFirestore()) {
   const isFailedPayment = (e) => e.status === 'failed' || e.type === 'BILLING_ISSUE';
   return {
     now,
+    readFailures: [...readFailures],
     api: summarizeMinutes(minutes),
     ai: { calls: aiCalls, total: aiCalls.length, failures: aiCalls.filter((c) => c.ok !== true).length, byProvider },
     reports: {
-      connected: anyJob,
+      connected: anyJob && !readFailures.has('reports'),
       total24h: jobs24h.length,
       failed24h: jobs24h.filter((j) => j.status === 'failed').length,
       failedJobs: jobs24h.filter((j) => j.status === 'failed'),
@@ -158,13 +164,13 @@ async function gatherFacts(now = Date.now(), db = getFirestore()) {
       stuck: openJobs.filter((j) => num(j.updatedAtMs || j.createdAtMs) < stuckBefore).length,
     },
     payments: {
-      connected: anyPayment,
+      connected: anyPayment && !readFailures.has('payments'),
       paid24h: payments24h.filter((e) => ['completed', 'renewal'].includes(e.status)).length,
       failed24h: payments24h.filter(isFailedPayment).length,
       lastEventAtMs: payments24h.reduce((m, e) => Math.max(m, num(e.atMs)), 0) || null,
     },
     fcm: {
-      connected: anyDelivery,
+      connected: anyDelivery && !readFailures.has('fcm'),
       sent24h: deliveries24h.length,
       delivered24h: deliveries24h.filter((d) => d.delivered === true).length,
     },
@@ -172,13 +178,15 @@ async function gatherFacts(now = Date.now(), db = getFirestore()) {
 }
 
 function healthFromFacts(f) {
-  return {
+  const states = {
     api: apiHealth(f.api),
     ai: aiHealth(f.ai.calls),
     reports: reportsHealth(f.reports),
     payments: paymentsHealth(f.payments),
     fcm: fcmHealth(f.fcm),
   };
+  for (const section of f.readFailures || []) states[section] = health('unknown', 'Monitoring data could not be read. Health is unverified; retry or check database access.');
+  return states;
 }
 
 const SEVERITY = { warning: 'warning', critical: 'critical' };
@@ -186,7 +194,7 @@ const SEVERITY = { warning: 'warning', critical: 'critical' };
 /** Alerts for the overview: unhealthy tiles plus failures in the last 24 h. */
 function buildAlerts(f, h) {
   const alerts = [];
-  const links = { api: '#/system', ai: '#/ai', reports: '#/reports?status=failed', payments: '#/payments/failed', fcm: '#/notifications' };
+  const links = { api: '#/system', ai: '#/ai', reports: '#/reports?status=failed', payments: '#/payments?tab=failed', fcm: '#/notifications' };
   const titles = { api: 'API errors or latency', ai: 'AI provider failures', reports: 'Report generation', payments: 'Payment failures', fcm: 'Notification delivery' };
   for (const key of Object.keys(links)) {
     const s = h[key];

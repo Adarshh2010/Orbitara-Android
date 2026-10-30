@@ -142,10 +142,7 @@ internal object ShareCards {
 
     // ── Today's card (for a story) ───────────────────────────────────────────
 
-    /**
-     * The day in one card, the same words the reader saw on Today: the headline, the opening
-     * paragraph (the feel of the day), then Lean into and Let go of.
-     */
+    /** One headline, the same picks as Today, and the placement behind the reading. */
     fun dayCard(
         context: Context,
         sign: String,
@@ -153,46 +150,45 @@ internal object ShareCards {
         headline: String,
         embrace: List<String>,
         release: List<String>,
-        opening: String = "",
+        colour: String = "",
+        why: String = "",
+        focus: String = "",
     ): Bitmap {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
         val (bitmap, canvas) = ShareCardKit.newCard()
         ShareCardKit.paintStock(canvas, m, 23L, context,
-            com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign) ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
-            plateTop = 340f, plateWidth = W * 0.56f, foot = com.orbitara.astrology.ui.components.sky.SkyPlate.ORION)
+            com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign)
+                ?: com.orbitara.astrology.ui.components.sky.SkyPlate.CYGNUS,
+            plateTop = 370f, plateWidth = W * 0.28f)
         ShareCardKit.masthead(canvas, f, m, dateLabel.ifBlank { "Today" })
+        ShareCardKit.eyebrow(canvas, f, "${sign.ifBlank { "Your sign" }} today", W / 2f, 700f, m.accent, Paint.Align.CENTER)
+        ShareCardKit.draw(canvas,
+            ShareCardKit.fit(ShareCardKit.plain(headline), f.display, m.ink, CONTENT_W,
+                265f, 88f, 56f, 3, CENTER, 1.04f), MARGIN, 740f)
 
-        var y = 900f
-        ShareCardKit.eyebrow(canvas, f, "${sign.ifBlank { "Your sign" }} today", W / 2f, y, m.accent, Paint.Align.CENTER)
-        y += 40f
-        y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(headline), f.display, m.ink, CONTENT_W, 220f, 84f, 54f, 3, CENTER, 1.04f), MARGIN, y)
-        if (opening.isNotBlank()) {
-            y += 44f
-            y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(opening), f.display, m.muted, CONTENT_W, 330f, 44f, 34f, 6, CENTER, 1.18f), MARGIN, y)
+        val picks = com.orbitara.astrology.data.DailyReadingPresentation.picks(colour, embrace, release)
+        var y = 1040f
+        if (focus.isNotBlank()) {
+            ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(focus), f.sans, m.muted,
+                CONTENT_W, 40f, 26f, 24f, 1, CENTER), MARGIN, 990f)
         }
-
-        val leans = embrace.filter { it.isNotBlank() }.take(3)
-        val lets = release.filter { it.isNotBlank() }.take(3)
-        if (leans.isNotEmpty() || lets.isNotEmpty()) {
-            y = maxOf(y + 70f, if (opening.isNotBlank()) 1300f else 1180f)
-            ShareCardKit.hairline(canvas, m, y - 40f)
-            val colW = (CONTENT_W - 60f) / 2f
-            val item = ShareCardKit.textPaint(f.display, 38f, m.ink)
-            listOf("Lean into" to leans, "Let go of" to lets).forEachIndexed { i, (title, items) ->
-                val x = MARGIN + i * (colW + 60f)
-                ShareCardKit.eyebrow(canvas, f, title, x, y, m.muted)
-                var iy = y + 58f
-                items.forEach { line ->
-                    canvas.drawText(ShareCardKit.ellipsize(ShareCardKit.plain(line), item, colW), x, iy, item)
-                    iy += 56f
-                }
+        if (picks.isNotEmpty()) {
+            ShareCardKit.hairline(canvas, m, y)
+            picks.forEach { pick ->
+                ShareCardKit.eyebrow(canvas, f, pick.label, MARGIN, y + 51f, m.accent)
+                ShareCardKit.draw(canvas,
+                    ShareCardKit.fit(ShareCardKit.plain(pick.value), f.display, m.ink,
+                        CONTENT_W - 240, 82f, 38f, 30f, 2), MARGIN + 240f, y + 20f)
+                y += 100f
             }
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.faint; strokeWidth = 1.5f }
-            canvas.drawLine(W / 2f, y - 18f, W / 2f, y + 170f, p)
         }
-
-        ShareCardKit.footer(canvas, f, m, "Read your sky free")
+        if (why.isNotBlank()) {
+            ShareCardKit.draw(canvas,
+                ShareCardKit.fit(ShareCardKit.plain(why), f.sans, m.muted, CONTENT_W,
+                    90f, 28f, 24f, 3, CENTER, 1.12f), MARGIN, 1360f)
+        }
+        ShareCardKit.footer(canvas, f, m, "Your day, in a few words")
         return bitmap
     }
 

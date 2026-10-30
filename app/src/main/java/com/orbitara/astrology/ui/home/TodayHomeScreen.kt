@@ -361,6 +361,7 @@ fun HomeScreen(
                         HoroscopeCard(
                             signName = readSign.name,
                             dateLabel = shortDate,
+                            date = today,
                             reading = reading,
                             onShareStory = { showDayCard = true },
                             onShare = {
@@ -456,15 +457,17 @@ fun HomeScreen(
                 title = "Today's card",
                 subtitle = "For your story",
                 cardType = "daily_card",
-                caption = "My day, by the stars. What does yours say? Read yours on Orbitara.",
-                renderKey = Triple(readSign.name, dayReading.headline + dayReading.text, dateKey),
+                caption = "${dayReading.headline} — ${readSign.name}, $shortDate. Orbitara.",
+                renderKey = Triple(readSign.name, dayReading, dateKey),
                 onDismiss = { showDayCard = false },
                 render = {
                     com.orbitara.astrology.utils.ShareCards.dayCard(
                         context, readSign.name, shortDate,
                         dayReading.headline.ifBlank { "${readSign.name} today" },
                         dayReading.embrace, dayReading.release,
-                        opening = com.orbitara.astrology.theme.readingParagraphs(dayReading.text).firstOrNull().orEmpty(),
+                        colour = dayReading.luckyColor,
+                        why = dayReading.why,
+                        focus = dayReading.focus,
                     )
                 },
             )

@@ -71,16 +71,15 @@ class DesignRenders {
     }
 
     private val reading = CosmicOracleManager.DailyHoroscopeResult(
-        text = "You have drafted the same message three times. Send the first version; it was the honest one. " +
-            "The Moon is in Virgo, your 7th house, which puts partners and the people closest to you at the " +
-            "centre of the day. At work, a colleague wants a straight answer more than a perfect one.\n\n" +
-            "Someone you love notices the small things today: the reply that took hours, the plan you quietly " +
-            "changed. Tell them what is going on before they guess. Go easy after 8 PM, when tiredness makes a " +
-            "small comment sound bigger than it is. Kind and clear beats clever.",
+        text = "A reply can take longer when you want every word to land well. Keep it simple. " +
+            "The Moon in Virgo puts close relationships in focus for Pisces. " +
+            "This afternoon, try one clear question instead of a long explanation. " +
+            "Give the other person room to answer before deciding what they mean.",
         loveScore = 0.8f, mindScore = 0.7f, careerScore = 0.6f,
         why = "The Moon in Virgo lights up close relationships.",
         todo = "Call one friend you have not spoken to in a while.",
         mood = "Focused", luckyColor = "Blue", luckyNumber = 6,
+        focus = "Close relationships",
         headline = "Send the message you wrote first",
         embrace = listOf("Listen to a friend", "Offer help", "Be patient"),
         release = listOf("Impulsive spending", "Overthinking small issues", "Ignoring advice"),
@@ -103,7 +102,7 @@ class DesignRenders {
                 )
                 Spacer(Modifier.height(28.dp))
                 Column(Modifier.padding(horizontal = 24.dp)) {
-                    HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {})
+                    HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {})
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))

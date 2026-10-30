@@ -27,6 +27,7 @@ export const NAV = [
   { group: 'Insights', items: [
     { path: '/analytics', label: 'Analytics', icon: 'chart-column', perm: 'analytics.read' },
     { path: '/ai', label: 'AI monitoring', icon: 'cpu', perm: 'ai.read' },
+    { path: '/ask-logs', label: 'Ask logs & costs', icon: 'messages-square', perm: 'ai.logs.read' },
     { path: '/engine', label: 'Astrology engine', icon: 'orbit', perm: 'engine.read' },
   ] },
   { group: 'Platform', items: [
@@ -55,6 +56,7 @@ export const ROUTES = [
   { pattern: '/config', page: 'config', title: 'App configuration', nav: '/config', perm: 'config.read' },
   { pattern: '/analytics', page: 'analytics', title: 'Analytics', nav: '/analytics', perm: 'analytics.read' },
   { pattern: '/ai', page: 'ai', title: 'AI monitoring', nav: '/ai', perm: 'ai.read' },
+  { pattern: '/ask-logs', page: 'ask-logs', title: 'Ask logs & costs', nav: '/ask-logs', perm: 'ai.logs.read' },
   { pattern: '/engine', page: 'engine', title: 'Astrology engine', nav: '/engine', perm: 'engine.read' },
   { pattern: '/system', page: 'system', title: 'System health', nav: '/system', perm: 'system.read' },
   { pattern: '/security', page: 'security', title: 'Security', nav: '/security', perm: 'security.read' },

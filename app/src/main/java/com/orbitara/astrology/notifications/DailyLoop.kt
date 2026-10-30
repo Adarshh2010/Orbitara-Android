@@ -380,13 +380,14 @@ object DailyLoop {
 
     internal fun gatherFacts(context: Context, date: LocalDate = LocalDate.now()): LoopCopy.Facts {
         val profile = runCatching { UserManager.loadProfile(context) }.getOrNull()
-        val sign = profile?.zodiacSign?.name
+        val sign = profile?.let { DailyHoroscopeRepository.selectedReadingProfile(context, it).zodiacSign?.name }
         val firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 20 }
         runCatching { com.orbitara.astrology.data.partner.YourPerson.load(context) }
         val person = com.orbitara.astrology.data.partner.YourPerson.current.value?.name
             ?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
         val reading = sign?.let {
             runCatching { DailyHoroscopeRepository.cached(context, it, DailyHoroscopeRepository.dateKeyOf(date)) }.getOrNull()
+                ?.takeUnless { it.isGeneralGuidance }
         }
         val (moonNow, moonLater) = moonSigns(date)
         val big = profile?.let { runCatching { com.orbitara.astrology.data.WesternBigThree.of(context, it) }.getOrNull() }
@@ -521,9 +522,12 @@ object DailyLoop {
 
         // The morning glance was planned at midnight, before today's reading existed. If the
         // reading has arrived since, rewrite the preset line around its real headline.
-        val final = if (item.source == "preset" && item.beat == LoopBeat.GLANCE) {
-            val line = LoopCopy.lines(LoopBeat.GLANCE, gatherFacts(context)).first()
-            item.copy(title = line.title, body = line.body)
+        val final = if (item.beat == LoopBeat.GLANCE) {
+            val facts = gatherFacts(context)
+            if (!facts.headline.isNullOrBlank() || item.source == "preset") {
+                val line = LoopCopy.lines(LoopBeat.GLANCE, facts).first()
+                item.copy(title = line.title, body = line.body)
+            } else item
         } else item
 
         if (post(context, final)) {

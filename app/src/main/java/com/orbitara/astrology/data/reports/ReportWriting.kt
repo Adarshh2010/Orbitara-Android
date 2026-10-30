@@ -1,6 +1,8 @@
 package com.orbitara.astrology.data.reports
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +21,7 @@ object ReportWriting {
     enum class Kind(val wire: String) { YEAR_2027("year2027"), COMPATIBILITY("compatibility"), NATAL("natal") }
 
     sealed class Result {
-        data class Written(val prose: JSONObject, val cached: Boolean) : Result()
+        data class Written(val prose: JSONObject, val cached: Boolean, val revision: String? = null) : Result()
         /** Not paid for (or no allowance left). The server's word is final. */
         object NotEntitled : Result()
         /** Network or model trouble. Safe to retry; nothing was charged twice. */
@@ -43,12 +45,16 @@ object ReportWriting {
         if (f.exists()) JSONObject(f.readText()) else null
     }.getOrNull()
 
-    fun save(context: Context, kind: Kind, key: String, prose: JSONObject) {
+    private fun revisionFile(context: Context, kind: Kind, key: String) = File(file(context, kind, key).path + ".revision")
+
+    fun save(context: Context, kind: Kind, key: String, prose: JSONObject, revision: String? = null) {
         runCatching {
             val f = file(context, kind, key)
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(prose.toString())
             if (!tmp.renameTo(f)) { f.writeText(prose.toString()); tmp.delete() }
+            val revisionFile = revisionFile(context, kind, key)
+            if (revision != null) revisionFile.writeText(revision) else revisionFile.delete()
         }
     }
 
@@ -57,10 +63,33 @@ object ReportWriting {
      * the server (which checks the purchase, writes it once, and keeps it).
      */
     suspend fun fetch(context: Context, kind: Kind, facts: JSONObject): Result {
+        val online = runCatching {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val caps = manager?.getNetworkCapabilities(manager.activeNetwork)
+            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        }.getOrDefault(false)
+        return fetchWithStore(context, kind, facts, online,
+            cachedRequest = { revision -> com.orbitara.astrology.data.BackendApiClient.cachedReport(kind.wire, facts, revision) },
+            writeRequest = { com.orbitara.astrology.data.BackendApiClient.writeReport(kind.wire, facts) })
+    }
+
+    /** Cached refresh never invokes generation. Offline opens continue to use the local file. */
+    internal suspend fun fetchWithStore(
+        context: Context, kind: Kind, facts: JSONObject, online: Boolean,
+        cachedRequest: suspend (String?) -> Result.Written?, writeRequest: suspend () -> Result,
+    ): Result {
         val key = keyFor(kind, facts)
-        load(context, kind, key)?.let { return Result.Written(it, cached = true) }
-        val result = com.orbitara.astrology.data.BackendApiClient.writeReport(kind.wire, facts)
-        if (result is Result.Written) save(context, kind, key, result.prose)
+        load(context, kind, key)?.let { local ->
+            val revision = runCatching { revisionFile(context, kind, key).readText() }.getOrNull()
+            val refreshed = if (online) cachedRequest(revision) else null
+            if (refreshed != null) {
+                save(context, kind, key, refreshed.prose, refreshed.revision)
+                return refreshed
+            }
+            return Result.Written(local, cached = true, revision = revision)
+        }
+        val result = writeRequest()
+        if (result is Result.Written) save(context, kind, key, result.prose, result.revision)
         return result
     }
 

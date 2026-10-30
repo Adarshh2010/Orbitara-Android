@@ -10,18 +10,63 @@
  *
  * A job is keyed by (type, uid, report id) so a second attempt at the same report is the
  * same job with `attempts` incremented, which is what support wants to see. Every write
- * here is best-effort: a job that cannot be recorded never changes what the user gets.
+ * is guarded by a unique attempt ID so late responses cannot overwrite a newer run.
+ * Initial recording outages do not prevent a purchased report; once recorded,
+ * cancellation and replacement are enforced before provider calls and cache writes.
  *
  * `request` is a sanitized summary: enough to describe (and, for the compatibility
  * report, re-run) the job, and never more birth data than the route already stores.
  */
 
 const crypto = require('node:crypto');
+const { AsyncLocalStorage } = require('node:async_hooks');
 const { getFirestore } = require('firebase-admin/firestore');
 const pricing = require('../pricing');
 
 const STUCK_MINUTES = 10;
 const MAX_LOGS = 50;
+const controls = new AsyncLocalStorage();
+class ReportCancelledError extends Error { constructor() { super('Report generation was cancelled'); this.code = 'report_cancelled'; this.status = 409; } }
+class ReportBusyError extends Error { constructor() { super('This report is already generating'); this.code = 'report_generating'; this.status = 409; } }
+
+function assertCurrent(job, control) {
+  if (!job || !['generating', 'generated', 'delivered'].includes(job.status) || (control.attemptId && job.attemptId !== control.attemptId)) throw new ReportCancelledError();
+}
+async function checkControl() {
+  const control = controls.getStore();
+  if (!control) return;
+  if (control.controller.signal.aborted) throw control.controller.signal.reason;
+  const snap = await jobsRef().doc(control.id).get();
+  try { assertCurrent(snap.exists ? snap.data() : null, control); }
+  catch (error) { control.controller.abort(error); throw error; }
+}
+function controlSignal() { return controls.getStore()?.controller.signal || null; }
+async function runWithControl(handle, fn) {
+  if (!handle) return fn();
+  const control = { id: handle.id, attemptId: handle.attemptId, controller: new AbortController() };
+  return controls.run(control, async () => {
+    await checkControl();
+    let stopped = false;
+    let timer;
+    const poll = async () => {
+      try { await checkControl(); } catch (error) { control.controller.abort(error); }
+      if (!stopped && !control.controller.signal.aborted) { timer = setTimeout(poll, 3000); timer.unref?.(); }
+    };
+    timer = setTimeout(poll, 3000); timer.unref?.();
+    try { const result = await fn(); await checkControl(); return result; }
+    finally { stopped = true; clearTimeout(timer); }
+  });
+}
+/** Serialize report-cache writes with cancellation and attempt replacement. */
+async function writeUnderControl(ref, data, options) {
+  const control = controls.getStore();
+  if (!control) return options ? ref.set(data, options) : ref.set(data);
+  return getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(jobsRef().doc(control.id));
+    assertCurrent(snap.exists ? snap.data() : null, control);
+    if (options) tx.set(ref, data, options); else tx.set(ref, data);
+  });
+}
 
 /** Prompt versions, from A1's registry when it exists; otherwise this local fallback. */
 const FALLBACK_PROMPT_VERSIONS = {
@@ -88,11 +133,15 @@ async function startJob({ type, uid, reportId, paid, model, promptFeature, reque
   const id = jobIdFor(type, uid, reportId);
   const ref = jobsRef().doc(id);
   try {
-    const snap = await ref.get();
+    return await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
     const prev = snap.exists ? snap.data() : null;
     const now = Date.now();
+    if (prev?.status === 'generating' && !prev.stuck && now - (prev.startedAtMs || 0) < STUCK_MINUTES * 60000) throw new ReportBusyError();
+    const attemptId = crypto.randomUUID();
     const doc = {
       id,
+      attemptId,
       uid,
       type,
       reportId,
@@ -119,31 +168,36 @@ async function startJob({ type, uid, reportId, paid, model, promptFeature, reque
         logEntry('info', 'queued'),
         logEntry('info', `generating (attempt ${(prev && Number(prev.attempts) || 0) + 1})`)),
     };
-    await ref.set(doc);
-    return { id, previous: prev };
+    tx.set(ref, doc);
+    return { id, attemptId, previous: prev };
+    });
   } catch (error) {
+    if (error instanceof ReportBusyError) throw error;
     console.error('[report-jobs] start failed:', error.message);
     return null;
   }
 }
 
-async function patchJob(id, build) {
+async function patchJob(id, build, attemptId = controls.getStore()?.attemptId) {
   if (!id) return;
   const ref = jobsRef().doc(id);
   try {
-    const snap = await ref.get();
+    await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
     if (!snap.exists) return;
     const prev = snap.data();
+    if (prev.status === 'cancelled' || (attemptId && prev.attemptId !== attemptId)) return;
     const patch = build(prev);
     if (!patch) return;
     patch.updatedAtMs = Date.now();
-    await ref.set(patch, { merge: true });
+    tx.set(ref, patch, { merge: true });
+    });
   } catch (error) {
     console.error('[report-jobs] update failed:', error.message);
   }
 }
 
-async function markGenerated(id, { model, costUsd, cached = false } = {}) {
+async function markGenerated(id, { model, costUsd, cached = false, attemptId } = {}) {
   return patchJob(id, (prev) => {
     const now = Date.now();
     const patch = {
@@ -157,10 +211,10 @@ async function markGenerated(id, { model, costUsd, cached = false } = {}) {
     if (model) patch.model = model;
     if (Number.isFinite(costUsd)) patch.costUsd = Math.round(((Number(prev.costUsd) || 0) + costUsd) * 1e6) / 1e6;
     return patch;
-  });
+  }, attemptId);
 }
 
-async function markDelivered(id) {
+async function markDelivered(id, attemptId) {
   return patchJob(id, (prev) => {
     if (prev.status !== 'generated') return null;
     return {
@@ -169,17 +223,17 @@ async function markDelivered(id) {
       deliveredAtMs: Date.now(),
       logs: boundedLogs(prev.logs, logEntry('info', 'delivered to app')),
     };
-  });
+  }, attemptId);
 }
 
-async function markDeliveryFailed(id) {
+async function markDeliveryFailed(id, attemptId) {
   return patchJob(id, (prev) => ({
     delivery: 'failed',
     logs: boundedLogs(prev.logs, logEntry('warn', 'response did not reach the app')),
-  }));
+  }), attemptId);
 }
 
-async function markFailed(id, error, { costUsd } = {}) {
+async function markFailed(id, error, { costUsd, attemptId } = {}) {
   return patchJob(id, (prev) => {
     const now = Date.now();
     const message = String((error && error.message) || error || 'failed').slice(0, 300);
@@ -193,7 +247,7 @@ async function markFailed(id, error, { costUsd } = {}) {
     };
     if (Number.isFinite(costUsd)) patch.costUsd = Math.round(((Number(prev.costUsd) || 0) + costUsd) * 1e6) / 1e6;
     return patch;
-  });
+  }, attemptId);
 }
 
 /**
@@ -204,8 +258,11 @@ async function abandonJob(handle) {
   if (!handle) return;
   const ref = jobsRef().doc(handle.id);
   try {
-    if (handle.previous) await ref.set(handle.previous);
-    else await ref.delete();
+    await getFirestore().runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists || snap.data().status === 'cancelled' || (handle.attemptId && snap.data().attemptId !== handle.attemptId)) return;
+      if (handle.previous) tx.set(ref, handle.previous); else tx.delete(ref);
+    });
   } catch (error) {
     console.error('[report-jobs] abandon failed:', error.message);
   }
@@ -215,15 +272,15 @@ async function abandonJob(handle) {
  * Express helper: marks the job delivered once the response is fully sent, or delivery
  * failed when the connection closes first.
  */
-function trackDelivery(res, id) {
+function trackDelivery(res, id, attemptId) {
   if (!id) return;
   let done = false;
   res.on('finish', () => {
     done = true;
-    if (res.statusCode < 400) markDelivered(id);
+    if (res.statusCode < 400) markDelivered(id, attemptId);
   });
   res.on('close', () => {
-    if (!done) markDeliveryFailed(id);
+    if (!done) markDeliveryFailed(id, attemptId);
   });
 }
 
@@ -237,17 +294,24 @@ async function runTracked(jobArgs, fn) {
   // eslint-disable-next-line global-require
   const aiService = require('./aiService');
   const handle = await startJob(jobArgs);
+  if (!handle && jobArgs.requireTracking) {
+    const error = new Error('Report tracking is unavailable. No generation was started.');
+    error.code = 'report_tracking_unavailable'; error.status = 503; throw error;
+  }
   const jobId = handle ? handle.id : null;
   let out;
   try {
-    out = await aiService.withUsage(fn);
+    out = await runWithControl(handle, async () => {
+      const result = await aiService.withUsage(fn);
+      const model = result.result?.model || result.usage?.modelId || jobArgs.model;
+      await markGenerated(jobId, { model, costUsd: costOfUsage(result.usage), attemptId: handle?.attemptId });
+      return result;
+    });
   } catch (error) {
-    await markFailed(jobId, error);
+    await markFailed(jobId, error, { attemptId: handle?.attemptId, costUsd: costOfUsage(error.aiUsage) });
     throw error;
   }
-  const model = (out.result && out.result.model) || (out.usage && out.usage.modelId) || jobArgs.model;
-  await markGenerated(jobId, { model, costUsd: costOfUsage(out.usage) });
-  return { result: out.result, jobId };
+  return { result: out.result, jobId, attemptId: handle?.attemptId };
 }
 
 /** Jobs generating for longer than STUCK_MINUTES are marked stuck (status stays visible). */
@@ -256,9 +320,11 @@ async function sweepStuckJobs(now = Date.now()) {
   const snap = await jobsRef().where('status', '==', 'generating').where('startedAtMs', '<=', cutoff).limit(500).get();
   let marked = 0;
   for (const doc of snap.docs) {
-    const d = doc.data();
-    if (d.stuck === true) continue;
-    await doc.ref.set({
+    const changed = await getFirestore().runTransaction(async (tx) => {
+      const current = await tx.get(doc.ref);
+      const d = current.exists ? current.data() : null;
+      if (!d || d.stuck || d.status !== 'generating' || d.startedAtMs > cutoff) return false;
+      tx.set(doc.ref, {
       stuck: true,
       status: 'failed',
       delivery: 'failed',
@@ -266,13 +332,16 @@ async function sweepStuckJobs(now = Date.now()) {
       finishedAtMs: now,
       updatedAtMs: now,
       logs: boundedLogs(d.logs, logEntry('error', `marked stuck after ${STUCK_MINUTES} minutes`)),
-    }, { merge: true });
-    marked += 1;
+      }, { merge: true });
+      return true;
+    });
+    if (changed) marked += 1;
   }
   return { marked };
 }
 
 module.exports = {
+  ReportCancelledError, ReportBusyError, checkControl, controlSignal, runWithControl, writeUnderControl,
   STUCK_MINUTES,
   MAX_LOGS,
   FALLBACK_PROMPT_VERSIONS,

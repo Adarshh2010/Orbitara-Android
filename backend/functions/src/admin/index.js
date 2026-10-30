@@ -14,9 +14,10 @@ const { rateLimit } = require('express-rate-limit');
 const { authenticateAdmin, requirePermission, requireRecentLogin, requireReason } = require('./auth');
 const { audit, auditOrFail } = require('./audit');
 const rbac = require('./rbac');
+const { AdminInputError } = require('./userData');
 
 const ROUTE_MODULES = [
-  'overview', 'analytics', 'ai', 'system',
+  'overview', 'analytics', 'ai', 'askLogs', 'system',
   'users', 'payments', 'reports', 'support', 'security', 'data',
   'content', 'notifications', 'paywall', 'flags', 'config', 'engine',
 ];
@@ -25,6 +26,7 @@ const ROUTE_MODULES = [
 function safe(handler) {
   return (req, res, next) => {
     Promise.resolve(handler(req, res, next)).catch((error) => {
+      if (error instanceof AdminInputError && !res.headersSent) return res.status(400).json({ error: error.message });
       console.error(`Admin route error ${req.method} ${req.path}:`, error && error.message);
       if (!res.headersSent) res.status(500).json({ error: 'Something went wrong. It has been logged.' });
     });

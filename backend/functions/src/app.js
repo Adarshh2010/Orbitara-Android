@@ -25,6 +25,7 @@ const questionService = require('./services/questionService');
 const subscriptionService = require('./services/subscriptionService');
 const purchaseService = require('./services/purchaseService');
 const aiService = require('./services/aiService');
+const askLogService = require('./services/askLogService');
 const { normalizePalmReading } = require('./services/palmReading');
 const astrologyService = require('./services/astrologyService');
 const budgetService = require('./services/budgetService');
@@ -340,8 +341,8 @@ const REPORT_WRITING_TYPES = { year2027: 'forecast2027', compatibility: 'compati
 
 /**
  * Starts a report job for a /report-writing write that will generate, or returns null.
- * The facts carry birth data, so only a digest and the shape are kept; the job cannot be
- * re-run server-side and an admin retry asks the app to regenerate instead.
+ * The job summary contains no facts. Validated inputs are retained separately, with a
+ * short expiry, only after the service verifies ownership of the report.
  */
 async function startReportWritingJob(uid, body) {
   try {
@@ -373,6 +374,7 @@ async function startReportWritingJob(uid, body) {
       },
     });
   } catch (_) {
+    if (_?.code === 'report_generating') throw _;
     return null; // invalid facts: the handler answers 400 and nothing is recorded
   }
 }
@@ -677,7 +679,7 @@ function createApp() {
           // Recorded as a report job for the Control Center; never changes the response.
           const tracked = await reportJobService.runTracked(compatibilityJob(uid, reportId, 'full', subject), generateFull);
           result = tracked.result;
-          reportJobService.trackDelivery(res, tracked.jobId);
+          reportJobService.trackDelivery(res, tracked.jobId, tracked.attemptId);
         }
 
         if (!alreadyPaid) {
@@ -707,7 +709,7 @@ function createApp() {
         } else {
           const tracked = await reportJobService.runTracked(compatibilityJob(uid, reportId, 'preview', subject), generatePreview);
           result = tracked.result;
-          reportJobService.trackDelivery(res, tracked.jobId);
+          reportJobService.trackDelivery(res, tracked.jobId, tracked.attemptId);
         }
         return res.json({ reportId, mode: 'preview', text: result.text, cached: result.cached });
       } catch (error) {
@@ -716,6 +718,7 @@ function createApp() {
       }
     } catch (error) {
       console.error('Compatibility report generation failed:', error.message);
+      if (['report_cancelled', 'report_generating'].includes(error.code)) return res.status(409).json({ error: error.message, code: error.code });
       return res.status(503).json({ error: 'The report service is temporarily unavailable' });
     }
   });
@@ -782,27 +785,31 @@ function createApp() {
   app.post('/report-writing', ...userRoute, verifyReplayProtected, burstGuard.middleware('reportWriting'), async (req, res) => {
     // A report job is recorded for writes that will really generate (not cached, valid
     // facts); outcomes that turn out not to be a generation (402, 409) put it back.
-    const job = await startReportWritingJob(req.user.uid, req.body || {});
+    let job;
     try {
-      const { result, usage } = await aiService.withUsage(
+      job = await startReportWritingJob(req.user.uid, req.body || {});
+      const { result, usage } = await reportJobService.runWithControl(job, () => aiService.withUsage(
         () => reportWritingService.handleReportWriting({ uid: req.user.uid, body: req.body || {} }),
-      );
+      ));
       if (job) {
         if (result.status === 200 && result.body && result.body.cached === false) {
           await reportJobService.markGenerated(job.id, {
             model: (usage && usage.modelId) || pricing.STRUCTURED_MODEL,
             costUsd: reportJobService.costOfUsage(usage),
+            attemptId: job.attemptId,
           });
-          reportJobService.trackDelivery(res, job.id);
+          await reportJobService.runWithControl(job, async () => {});
+          reportJobService.trackDelivery(res, job.id, job.attemptId);
         } else if (result.status >= 500) {
-          await reportJobService.markFailed(job.id, (result.body && result.body.error) || `HTTP ${result.status}`);
+          await reportJobService.markFailed(job.id, (result.body && result.body.error) || `HTTP ${result.status}`, { attemptId: job.attemptId, costUsd: reportJobService.costOfUsage(usage) });
         } else {
           await reportJobService.abandonJob(job);
         }
       }
       return res.status(result.status).json(result.body);
     } catch (error) {
-      if (job) await reportJobService.markFailed(job.id, error);
+      if (job) await reportJobService.markFailed(job.id, error, { attemptId: job.attemptId, costUsd: reportJobService.costOfUsage(error.aiUsage) });
+      if (['report_cancelled', 'report_generating'].includes(error.code)) return res.status(409).json({ error: error.message, code: error.code });
       console.error('Report writing failed:', error.message);
       return res.status(503).json({ error: 'The report writing service is temporarily unavailable' });
     }
@@ -816,6 +823,7 @@ function createApp() {
    * the answer produced the first time; it never generates again.
    */
   app.post('/ask', ...userRoute, verifyReplayProtected, burstGuard.middleware('ask'), async (req, res) => {
+    const askStartedAtMs = Date.now();
     const uid = req.user.uid;
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId : '';
@@ -966,16 +974,25 @@ function createApp() {
       }
 
       account = await accountState(uid, tzOffset).catch(() => account);
+      if (!isFreeSystemCall) await askLogService.recordAsk({
+        uid, requestId, question: prompt, answer: responseText, usage, startedAtMs: askStartedAtMs,
+        isPremium: account.isPremium, charged, depth: deepAllowed ? 'deep' : 'standard', language: answerLanguage, category,
+      });
       return res.json({ responseText, modelTier: routing.tier, account });
     } catch (error) {
       console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
+      let refunded = false;
       if (charged) {
-        await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).catch(() => {});
+        refunded = await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).then(() => true).catch(() => false);
       } else if (systemQuotaTaken) {
         await releaseDailyQuota(uid, 'systemCount');
       } else if (account?.isPremium) {
         await releaseDailyQuota(uid, 'aiCount', proDay);
       }
+      if (!isFreeSystemCall) await askLogService.recordAsk({
+        uid, requestId, question: prompt, error: true, usage: error?.aiUsage, startedAtMs: askStartedAtMs,
+        isPremium: account?.isPremium, charged, refunded, language: answerLanguage, category,
+      });
       return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
     }
   });

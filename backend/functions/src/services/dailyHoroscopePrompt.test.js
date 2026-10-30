@@ -99,15 +99,18 @@ test('the prompt lists the last three days of advice so the todo never repeats',
   assert.match(systemOverride, /No idioms or slang/);
 });
 
-test('previousReading reads the last three days and skips missing ones', async () => {
+test('previousReading reads fourteen days and skips missing ones', async () => {
   const { previousReading } = require('../../dailyHoroscope');
   const store = {
     '2026-09-22_pisces': { status: 'ready', headline: 'H1', todo: 'Todo one', text: 'Open one. Rest.', mood: 'Calm', luckyColor: 'Blue' },
+    '2026-09-09_pisces': { status: 'ready', headline: 'Older headline' },
+    '2026-09-08_pisces': { status: 'ready', headline: 'Outside window' },
     '2026-09-20_pisces': { status: 'ready', headline: 'H3', todo: 'Todo three', text: 'Open three.', mood: 'Busy', luckyColor: 'Red' },
   };
   const deps = { db: { collection: () => ({ doc: (id) => ({ get: async () => ({ exists: !!store[id], data: () => store[id] }) }) }) } };
   const prev = await previousReading('pisces', '2026-09-23', deps);
   assert.equal(prev.headline, 'H1');
+  assert.deepEqual(prev.recentHeadlines, ['H1', 'H3', 'Older headline']);
   assert.deepEqual(prev.recentTodos, ['Todo one', 'Todo three']);
   assert.deepEqual(prev.recentMoods, ['Calm', 'Busy']);
   assert.deepEqual(prev.recentColors, ['Blue', 'Red']);

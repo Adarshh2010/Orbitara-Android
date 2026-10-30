@@ -104,18 +104,18 @@ test('the sweep marks jobs generating for over 10 minutes as stuck; cancel is au
   assert.equal(api.fake.read('report_jobs/aaaaaaaa1111').status, 'failed');
   assert.equal(api.fake.read('report_jobs/bbbbbbbb2222').stuck, undefined);
 
-  // /report-writing jobs cannot run server-side: retry queues them for the app.
+  // A legacy job without the original facts cannot pretend to queue a retry.
   const retry = await api.as(SUPPORT).post('/reports/aaaaaaaa1111/retry', REASON);
-  assert.equal(retry.body.serverSide, false);
-  assert.equal(retry.body.job.status, 'queued');
-  assert.equal(retry.body.job.retryRequested, true);
+  assert.equal(retry.status, 409);
+  assert.equal(retry.body.code, 'report_source_unavailable');
+  assert.equal(api.fake.read('report_jobs/aaaaaaaa1111').status, 'failed');
 
   const busy = await api.as(SUPPORT).post('/reports/bbbbbbbb2222/retry', REASON);
   assert.equal(busy.status, 409);
   const cancel = await api.as(SUPPORT).post('/reports/bbbbbbbb2222/cancel', REASON);
   assert.equal(cancel.status, 200);
   assert.equal(api.fake.read('report_jobs/bbbbbbbb2222').status, 'cancelled');
-  assert.deepEqual(api.auditActions().sort(), ['reports.cancel', 'reports.retry']);
+  assert.deepEqual(api.auditActions().sort(), ['reports.cancel']);
 });
 
 test('admins: only the owner manages them, owner role cannot be given, emails are normalised', async (t) => {

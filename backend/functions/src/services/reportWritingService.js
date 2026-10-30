@@ -1136,6 +1136,7 @@ async function runPart({ uid, kind, facts, part, deadline }) {
       if (!accepts(parsed)) throw new Error('The model returned none of the expected fields');
       return parsed;
     } catch (err) {
+      if (err.code === 'report_cancelled') throw err;
       lastError = err;
       console.warn(`[report-writing] ${kind}/${part.key} attempt ${attempt + 1} (${attempt === 0 ? MODEL : RETRY_MODEL}) failed: ${err.message}`);
     }
@@ -1155,6 +1156,7 @@ async function writeReport({ uid, kind, version, id, facts, savedParts = {} }) {
   const results = { ...savedParts };
   const pending = parts.filter((p) => !isPlainObject(results[p.key]));
   const settled = await Promise.allSettled(pending.map((part) => runPart({ uid, kind, facts, part, deadline })));
+  await require('./reportJobService').checkControl();
   let failed = 0;
   settled.forEach((s, i) => {
     if (s.status === 'fulfilled') results[pending[i].key] = s.value;
@@ -1189,7 +1191,7 @@ async function loadStored(uid, id) {
   if (typeof data.prose === 'string' && data.prose) {
     try {
       const prose = JSON.parse(data.prose);
-      if (isPlainObject(prose)) return { prose };
+      if (isPlainObject(prose)) return { prose, revision: data.revision || sha256(canonicalJson(prose)) };
     } catch (_) { /* regenerate */ }
   }
   if (typeof data.parts === 'string' && data.parts) {
@@ -1202,23 +1204,24 @@ async function loadStored(uid, id) {
 }
 
 async function saveProse(uid, id, { kind, version, facts, prose }) {
-  await reportRef(uid, id).set({
+  await require('./reportJobService').writeUnderControl(reportRef(uid, id), {
     kind,
     version,
     prose: JSON.stringify(prose),
+    revision: crypto.randomUUID(),
     createdAt: FieldValue.serverTimestamp(),
     factsDigest: factsDigest(facts),
   });
 }
 
 async function saveParts(uid, id, { kind, version, facts, parts }) {
-  await reportRef(uid, id).set({
+  await require('./reportJobService').writeUnderControl(reportRef(uid, id), {
     kind,
     version,
     parts: JSON.stringify(parts),
     updatedAt: FieldValue.serverTimestamp(),
     factsDigest: factsDigest(facts),
-  });
+  }, { merge: true });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1232,12 +1235,12 @@ async function saveParts(uid, id, { kind, version, facts, parts }) {
  * mode "write":  `{ id, kind, cached, prose, account }`, or 402 `{ error, account }` when not
  *                entitled, 400 on invalid facts, 503 when a part still fails after its retry.
  */
-async function handleReportWriting({ uid, body }) {
+async function handleReportWriting({ uid, body, regenerate = false }) {
   const b = isPlainObject(body) ? body : {};
   const kind = b.kind;
   if (!KINDS.includes(kind)) return { status: 400, body: { error: 'Unknown report kind' } };
   const mode = b.mode === undefined ? 'write' : b.mode;
-  if (mode !== 'write' && mode !== 'status') return { status: 400, body: { error: 'Unknown mode' } };
+  if (!['write', 'status', 'cached'].includes(mode)) return { status: 400, body: { error: 'Unknown mode' } };
   const version = b.version === undefined ? 1 : Number(b.version);
   if (!Number.isInteger(version) || version < 1 || version > 1000) {
     return { status: 400, body: { error: 'Invalid version' } };
@@ -1256,6 +1259,14 @@ async function handleReportWriting({ uid, body }) {
   const coupleId = kind === 'compatibility' ? coupleIdFor(facts) : null;
   const stored = await loadStored(uid, id);
 
+  const saveSource = () => require('./reportSourceService').save({ uid, kind, version, reportId: id, facts })
+    .catch((error) => console.warn('[report-source] save unavailable:', error.code || 'unknown'));
+  if (mode === 'cached') {
+    if (!stored.prose) return { status: 404, body: { error: 'No stored report', code: 'no_stored_report' } };
+    await saveSource();
+    if (b.knownRevision && b.knownRevision === stored.revision) return { status: 200, body: { id, kind, cached: true, unchanged: true, revision: stored.revision } };
+    return { status: 200, body: { id, kind, cached: true, prose: stored.prose, revision: stored.revision } };
+  }
   if (mode === 'status') {
     let unlocked;
     if (kind === 'year2027') {
@@ -1266,13 +1277,15 @@ async function handleReportWriting({ uid, body }) {
     } else {
       unlocked = (await userRef.collection(UNLOCKS).doc(coupleId).get()).exists;
     }
-    return { status: 200, body: { unlocked, cached: Boolean(stored.prose) } };
+    if (unlocked || stored.prose) await saveSource();
+    return { status: 200, body: { unlocked, cached: Boolean(stored.prose), revision: stored.revision || null } };
   }
 
   // Already written: free, and never regenerated.
-  if (stored.prose) {
+  if (stored.prose && !regenerate) {
+    await saveSource();
     const account = await questionService.getAccountState(uid);
-    return { status: 200, body: { id, kind, cached: true, prose: stored.prose, account } };
+    return { status: 200, body: { id, kind, cached: true, prose: stored.prose, revision: stored.revision, account } };
   }
 
   let account = null;
@@ -1316,14 +1329,17 @@ async function handleReportWriting({ uid, body }) {
   }
 
   let prose;
+  await saveSource();
   try {
-    prose = await writeReport({ uid, kind, version, id, facts, savedParts: stored.parts || {} });
+    prose = await writeReport({ uid, kind, version, id, facts, savedParts: regenerate ? {} : stored.parts || {} });
   } catch (err) {
+    if (err.code === 'report_cancelled') throw err;
     console.error(`[report-writing] ${kind} generation failed:`, err.message);
     return { status: 503, body: { error: 'The report writing service is temporarily unavailable', account } };
   }
   if (!account) account = await questionService.getAccountState(uid);
-  return { status: 200, body: { id, kind, cached: false, prose, account } };
+  const saved = await loadStored(uid, id);
+  return { status: 200, body: { id, kind, cached: false, prose, revision: saved.revision, account } };
 }
 
 module.exports = {

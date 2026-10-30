@@ -92,7 +92,8 @@ function buildRecord(input, ctx = {}, now = Date.now()) {
   const inputTokens = Number(input.inputTokens);
   const outputTokens = Number(input.outputTokens);
   const tokensMeasured = Number.isFinite(inputTokens) && Number.isFinite(outputTokens);
-  const costUsd = tokensMeasured
+  const reported = typeof input.reportedCostUsd === 'number' && Number.isFinite(input.reportedCostUsd) && input.reportedCostUsd >= 0;
+  const costUsd = reported ? input.reportedCostUsd : tokensMeasured
     ? pricing.estimateCallCost(costModelId(provider, model), inputTokens, outputTokens)
     : null;
   const user = ctx.req && ctx.req.user;
@@ -115,6 +116,8 @@ function buildRecord(input, ctx = {}, now = Date.now()) {
     outputTokens: tokensMeasured ? outputTokens : 0,
     tokensMeasured,
     costUsd,
+    costSource: reported ? 'openrouter' : tokensMeasured ? 'estimate' : 'unknown',
+    generationId: typeof input.generationId === 'string' ? input.generationId.slice(0, 128) : null,
     fallback: Boolean(input.fallback || ctx.fallback || (input.label && FALLBACK_LABELS.has(input.label))),
     promptVersion: promptVersions.versionFor(feature),
     uidHash: uidHash(uid),

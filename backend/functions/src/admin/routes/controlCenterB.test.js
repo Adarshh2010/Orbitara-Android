@@ -545,7 +545,7 @@ test('scheduled campaigns: once runs when due, daily user-time plans per offset,
     summary = await ns.dispatchDueCampaigns({ nowMs: Date.now() + 10 * 60e3 });
     assert.equal(summary.planned, 1);
     const after = app.fake.read(`notification_campaigns/${once.body.id}`);
-    assert.equal(after.status, 'sent');
+    assert.equal(after.status, ns.isQuietHoursFor({ tzOffsetMinutes: 330 }, Date.now()) ? 'not_sent' : 'sent');
     assert.equal(after.s_targeted, 1);
 
     // dueOffsets: 09:00 local for IST (+330) is 03:30 UTC.

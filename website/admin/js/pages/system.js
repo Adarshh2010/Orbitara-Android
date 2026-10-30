@@ -1,7 +1,7 @@
 import { h, fmt, card, pageHead, load, kv, btn, healthDot, healthLabel, skeletonLines, DASH } from '../ui.js';
 
 const SECTIONS = [
-  ['backend', 'Backend', 'server', (s) => [['Uptime', fmt.pct(s.uptimePct, 2)], ['Error rate', fmt.pct(s.errorRatePct, 2)], ['Latency p50', fmt.ms(s.latencyP50Ms)], ['Latency p95', fmt.ms(s.latencyP95Ms)]], '#/realtime'],
+  ['backend', 'Backend', 'server', (s) => [['Successful API requests · 24 h', fmt.pct(s.uptimePct, 2)], ['Error rate', fmt.pct(s.errorRatePct, 2)], ['Latency p50', fmt.ms(s.latencyP50Ms)], ['Latency p95', fmt.ms(s.latencyP95Ms)]], '#/realtime'],
   ['database', 'Database', 'database', (s) => [['Read latency', fmt.ms(s.readLatencyMs)]], null],
   ['ai', 'AI', 'cpu', (s) => [['Error rate', fmt.pct(s.errorRatePct, 2)], ['Cost today', fmt.usd(s.costTodayUsd)], ...((s.providers || []).map((p) => [p.name, h('span', { class: 'row', style: { gap: '6px' } }, healthDot(p.health && p.health.state), healthLabel(p.health && p.health.state))]))], '#/ai'],
   ['payments', 'Payments', 'credit-card', (s) => [['RevenueCat', stateText(s.revenuecat)], ['Stores', stateText(s.store)], ['Failed, 24 h', fmt.num(s.failedLast24h)]], '#/payments?tab=failed'],
@@ -34,6 +34,6 @@ export async function render(ctx) {
         });
       })));
   }, { skeleton: () => skeletonLines(12) });
-  el.append(pageHead('System health', 'Healthy, Warning or Critical for each part of the platform.', btn('Check again', { icon: 'rotate-cw', onClick: () => reload() })), box);
+  el.append(pageHead('System health', 'Observed health for each service. Unknown means there is not enough verified data. API success rate does not measure downtime.', btn('Check again', { icon: 'rotate-cw', onClick: () => reload() })), box);
   reload();
 }

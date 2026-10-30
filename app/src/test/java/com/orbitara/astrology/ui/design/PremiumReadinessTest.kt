@@ -64,6 +64,7 @@ class PremiumReadinessTest {
         for (size in listOf(1f, 1.5f, 2f)) for (night in listOf(false, true)) {
             compose.runOnIdle { scale = size; dark = night }
             for (item in MainDestination.entries) {
+                compose.runOnIdle { selected = item }
                 val node = compose.onNodeWithText(item.name, useUnmergedTree = true)
                 node.assertIsDisplayed()
                 val layouts = mutableListOf<TextLayoutResult>()
@@ -82,9 +83,9 @@ class PremiumReadinessTest {
     @Test fun firstBenefitAndAccessibleStartRemainReachableAtDoubleTextSize() {
         var started = false
         compose.setContent { Theme(scale = 2f) { WelcomeScreen(onNext = { started = true }, onLoginClick = {}) } }
-        compose.onNodeWithText("Astrology that works.")
+        compose.onNodeWithText("Astrology that shows its work.")
             .performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Create my chart").performScrollTo().performClick()
+        compose.onNodeWithText("Slide to begin").performScrollTo().performClick()
         assertTrue(started)
     }
 
@@ -103,7 +104,7 @@ class PremiumReadinessTest {
             .performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("Downloadable birth chart, compatibility and 2027 reports are separate.").assertCountEquals(1)
         compose.onNodeWithText("Restore purchases").assertDoesNotExist()
-        compose.onNodeWithText("  ·  Terms").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("  ·  Terms & Privacy").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, termsOpened)
     }
 

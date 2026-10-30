@@ -158,6 +158,14 @@ object DailyHoroscopeRepository {
         }
     }
 
+    /** The same Sun/Rising choice used by Today and its morning notification. */
+    internal fun selectedReadingProfile(context: Context, profile: UserProfile): UserProfile {
+        if (!context.getSharedPreferences("orbitara_today", Context.MODE_PRIVATE).getBoolean("read_rising", false)) return profile
+        val rising = runCatching { WesternBigThree.of(context, profile)?.rising }.getOrNull()
+        val sign = zodiacSigns.firstOrNull { it.name.equals(rising, ignoreCase = true) } ?: return profile
+        return profile.copy(zodiacSign = sign)
+    }
+
     /**
      * Keeps this reader's own sign ready for today and tomorrow.
      *
@@ -168,7 +176,8 @@ object DailyHoroscopeRepository {
      * reader per day, and none once both are cached.
      */
     suspend fun warmOwnReadingWindow(context: Context) = withContext(Dispatchers.IO) {
-        val profile = UserManager.loadProfile(context) ?: return@withContext
+        val saved = UserManager.loadProfile(context) ?: return@withContext
+        val profile = selectedReadingProfile(context, saved)
         if (profile.zodiacSign == null) return@withContext
         val today = LocalDate.now()
         runCatching { reading(context, profile, today) }

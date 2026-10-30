@@ -74,3 +74,4 @@ _to_delete/
 .vercel
 .env*
 design_renders/
+.tmpwork/

@@ -30,6 +30,7 @@ const PERMISSIONS = Object.freeze([
   'reports.read',
   'reports.manage',   // retry / regenerate / cancel
   'ai.read',
+  'ai.logs.read',     // private Ask questions and responses; not granted to analysts or support
   'engine.read',
   'engine.test',
   'content.read',

@@ -5,6 +5,8 @@ const { installFirestoreFake, freshRequire } = require('./testFirestore');
 const { STARTING_QUESTIONS, FORECAST_2027_PRODUCT } = require('../constants');
 const aiService = require('./aiService');
 
+// Report fixtures use invented facts; no production model requests are made.
+
 /**
  * /report-writing: facts validation, ids, prose safety, merging, and the money rules
  * (status never consumes; a couple is paid for once; the year needs its unlock).
@@ -332,9 +334,9 @@ test('status mode never generates and never consumes', async () => {
   await withModel(async (calls) => {
     const r = await service.handleReportWriting({ uid: UID, body: { kind: 'compatibility', version: 1, mode: 'status', facts: compatFacts() } });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { unlocked: false, cached: false });
+    assert.deepEqual(r.body, { unlocked: false, cached: false, revision: null });
     const y = await service.handleReportWriting({ uid: UID, body: { kind: 'year2027', version: 1, mode: 'status', facts: yearFacts() } });
-    assert.deepEqual(y.body, { unlocked: false, cached: false });
+    assert.deepEqual(y.body, { unlocked: false, cached: false, revision: null });
     assert.equal(calls.length, 0);
   });
   assert.equal(fake.read(USER).compatibilityUsed, 0);
@@ -366,7 +368,7 @@ test('compatibility consumes once per couple, and a second write for the same co
     assert.equal(fake.read(USER).compatibilityUsed, 1, 'the same couple is never consumed twice');
 
     const status = await service.handleReportWriting({ uid: UID, body: { ...body, mode: 'status' } });
-    assert.deepEqual(status.body, { unlocked: true, cached: true });
+    assert.deepEqual(status.body, { unlocked: true, cached: true, revision: first.body.revision });
   });
   assert.ok(fake.read(`${USER}/model_budget/${new Date().toISOString().slice(0, 7)}`).spentUsd > 0, 'spend is recorded');
 });
@@ -573,4 +575,76 @@ test('natal with the unlock writes (no couple slot), and without it is 402', asy
     assert.equal(again.body.cached, true);
     assert.equal(calls.length, 2);
   });
+});
+
+test('cached-only refresh returns revisions without generating, buying, or trusting a force flag', async () => {
+  const { service, fake } = harness(account({ compatibilityReportsRemaining: 1 }));
+  const body = { kind: 'compatibility', facts: compatFacts() };
+  await withModel(async (calls) => {
+    assert.equal((await service.handleReportWriting({ uid: UID, body: { ...body, mode: 'cached' } })).status, 404);
+    assert.equal(calls.length, 0);
+    assert.equal(fake.read(USER).compatibilityUsed, 0);
+    const first = await service.handleReportWriting({ uid: UID, body });
+    const cached = await service.handleReportWriting({ uid: UID, body: { ...body, mode: 'cached', knownRevision: first.body.revision } });
+    assert.equal(cached.body.unchanged, true);
+    assert.equal(cached.body.prose, undefined);
+    const legacy = await service.handleReportWriting({ uid: UID, body: { ...body, mode: 'cached' } });
+    assert.deepEqual(legacy.body.prose, first.body.prose);
+    const force = await service.handleReportWriting({ uid: UID, body: { ...body, regenerate: true, force: true } });
+    assert.equal(force.body.cached, true, 'client flags cannot trigger a paid rewrite');
+    assert.equal(calls.length, 2);
+    assert.equal(fake.read(USER).compatibilityUsed, 1);
+  });
+});
+
+test('real admin retry uses isolated original facts, preserves prior prose on failure, and replaces the revision on success', async (t) => {
+  const { boot, adminDoc } = require('../admin/routes/a2TestHarness');
+  const api = await boot({ ...account({ compatibilityReportsRemaining: 1 }), ...adminDoc('support@example.com', 'support') });
+  t.after(api.close);
+  const ai = require('./aiService');
+  let fail = true;
+  let calls = 0;
+  t.mock.method(ai, 'callOpenRouter', async (_model, _user, system) => {
+    calls++;
+    if (fail) throw new Error('Provider unavailable');
+    return { text: JSON.stringify(modelReply(system)) };
+  });
+  const body = { kind: 'compatibility', facts: compatFacts() };
+  const first = await api.call('POST', '/report-writing', { token: `uid:${UID}`, body });
+  assert.equal(first.status, 503);
+  const jobPath = api.fake.paths().find((p) => p.startsWith('report_jobs/'));
+  const id = jobPath.split('/')[1];
+  const sourcePath = `report_sources/${id}`;
+  assert.equal(api.fake.read(sourcePath).facts.partner.name, 'Maya');
+  const detail = await api.as('support@example.com').get(`/reports/${id}`);
+  assert.equal(detail.body.capabilities.serverRetry, true);
+  assert.ok(!detail.raw.includes('Maya') && !detail.raw.includes('1994-07-15'));
+  fail = false;
+  const retry = await api.as('support@example.com').post(`/reports/${id}/retry`, { reason: 'Repair failed reading' });
+  assert.equal(retry.status, 200, retry.raw);
+  assert.equal(retry.body.job.status, 'generated');
+  assert.equal(api.fake.read(USER).compatibilityUsed, 1);
+  const saved = await api.call('POST', '/report-writing', { token: `uid:${UID}`, body: { ...body, mode: 'cached' } });
+  assert.equal(saved.status, 200);
+  fail = true;
+  const broken = await api.owner.post(`/reports/${id}/regenerate`, { reason: 'Check recovery behaviour' });
+  assert.equal(broken.status, 502);
+  const kept = await api.call('POST', '/report-writing', { token: `uid:${UID}`, body: { ...body, mode: 'cached' } });
+  assert.deepEqual(kept.body.prose, saved.body.prose);
+  assert.equal(kept.body.revision, saved.body.revision);
+  fail = false;
+  const regen = await api.owner.post(`/reports/${id}/regenerate`, { reason: 'Replace saved reading' });
+  assert.equal(regen.status, 200, regen.raw);
+  const fresh = await api.call('POST', '/report-writing', { token: `uid:${UID}`, body: { ...body, mode: 'cached', knownRevision: saved.body.revision } });
+  assert.notEqual(fresh.body.revision, saved.body.revision);
+  assert.ok(fresh.body.prose);
+  assert.equal(api.fake.read(USER).compatibilityUsed, 1);
+  assert.ok(calls >= 10);
+  const db = require('firebase-admin/firestore').getFirestore();
+  await db.doc(sourcePath).set({ expireAt: new Date(Date.now() - 1000) }, { merge: true });
+  const expired = await api.owner.post(`/reports/${id}/regenerate`, { reason: 'Expired source check' });
+  assert.equal(expired.status, 409);
+  assert.equal(expired.body.code, 'report_source_unavailable');
+  await require('./accountService').eraseAccountData(UID);
+  assert.equal(api.fake.read(sourcePath), undefined);
 });

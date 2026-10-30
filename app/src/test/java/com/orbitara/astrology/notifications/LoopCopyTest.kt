@@ -12,6 +12,13 @@ import java.time.LocalDate
  */
 class LoopCopyTest {
 
+    @Test fun `morning title matches the published headline without extra claims`() {
+        val headline = "Ask the question you keep putting off"
+        val line = LoopCopy.lines(LoopBeat.GLANCE, facts().copy(headline = headline)).first()
+        assertEquals(headline, line.title)
+        assertFalse(line.body.contains("your chart"))
+    }
+
     private fun facts(
         question: NotificationSignals.AskedQuestion? = null,
         privateMode: Boolean = false,

@@ -1047,6 +1047,34 @@ object BackendApiClient {
             .build()
     }
 
+    private val reportCacheClient: OkHttpClient by lazy {
+        client.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
+    }
+
+    /** A short, read-only refresh. Never generates a report or spends an allowance. */
+    suspend fun cachedReport(kind: String, facts: JSONObject, revision: String?):
+        com.orbitara.astrology.data.reports.ReportWriting.Result.Written? =
+        kotlinx.coroutines.withTimeoutOrNull(3500L) {
+            withContext(Dispatchers.IO) {
+                if (!isBackendAvailable()) return@withContext null
+                try {
+                    val body = JSONObject().put("kind", kind).put("version", 1).put("mode", "cached")
+                        .put("facts", facts).put("knownRevision", revision)
+                    val request = Request.Builder().url("$BACKEND_URL/report-writing")
+                        .withStandardHeaders(limitedUse = true)
+                        .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+                    reportCacheClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use null
+                        val json = response.body?.let(::readBounded)?.let { JSONObject(it) } ?: return@use null
+                        val prose = json.optJSONObject("prose") ?: return@use null
+                        if (prose.length() == 0) return@use null
+                        com.orbitara.astrology.data.reports.ReportWriting.Result.Written(
+                            prose, cached = true, revision = json.optString("revision").takeIf { it.isNotBlank() })
+                    }
+                } catch (_: Exception) { null }
+            }
+        }
+
     private fun reportWritingBody(kind: String, facts: JSONObject, mode: String): okhttp3.RequestBody =
         JSONObject()
             .put("kind", kind)
@@ -1090,6 +1118,7 @@ object BackendApiClient {
                         else com.orbitara.astrology.data.reports.ReportWriting.Result.Written(
                             prose = prose,
                             cached = json.optBoolean("cached", false),
+                            revision = json.optString("revision").takeIf { it.isNotBlank() },
                         )
                     }
                 }

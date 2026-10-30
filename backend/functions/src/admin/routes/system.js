@@ -81,7 +81,7 @@ function register(router, kit) {
 
     const ai = {
       errorRatePct: facts.ai.total ? round((facts.ai.failures / facts.ai.total) * 100, 2) : null,
-      costTodayUsd: aiToday.exists ? round(num(aiToday.data().costUsd), 4) : 0,
+      costTodayUsd: aiToday.exists ? round(num(aiToday.data().costUsd), 4) : null,
       providers: [
         providerHealth('OpenRouter', facts.ai.byProvider.openrouter),
         providerHealth('Gemini', facts.ai.byProvider.gemini),

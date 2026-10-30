@@ -38,7 +38,7 @@ const DAILY_CATCH_UP_MS = 60 * 60 * 1000;
 const STAT_KEYS = ['targeted', 'sent', 'failed', 'delivered', 'opened', 'clicked', 'converted',
   'skippedQuietHours', 'skippedFrequencyCap', 'noToken'];
 const PRESETS = ['all', 'inactive_days', 'viewed_compat_no_purchase', 'profile_no_chart', 'free_users', 'pro_users', 'paywall_no_purchase'];
-const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'sent', 'paused', 'cancelled'];
+const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'sent', 'not_sent', 'failed', 'paused', 'cancelled'];
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
@@ -344,17 +344,26 @@ async function scanUsers({ where = null, startAfterId = null, maxScan = DEFAULT_
   return { scanned, complete, cursor };
 }
 
-async function previewAudience(audience, { maxScan = DEFAULT_MAX_SCAN, sampleSize = 10 } = {}) {
+async function previewAudience(audience, { maxScan = DEFAULT_MAX_SCAN, sampleSize = 10, frequencyCapHours = 24 } = {}) {
   const now = Date.now();
   let count = 0;
   let reachable = 0;
+  let eligibleNow = 0;
+  let withoutToken = 0;
+  let quietHours = 0;
+  let frequencyCapped = 0;
   const sample = [];
   const res = await scanUsers({ where: audienceWhere(audience), maxScan }, (docs) => {
     for (const d of docs) {
       const u = d.data();
       if (!isReachableAccount(u) || !matchesAudience(u, audience, now)) continue;
       count += 1;
-      if (u.fcmToken) reachable += 1;
+      if (audience.limit && count > audience.limit) continue;
+      if (typeof u.fcmToken === 'string' && u.fcmToken.trim()) reachable += 1;
+      else { withoutToken += 1; continue; }
+      if (Number(u.lastCampaignAtMs) > now - frequencyCapHours * 3600000) frequencyCapped += 1;
+      else if (isQuietHoursFor(u, now)) quietHours += 1;
+      else eligibleNow += 1;
       if (sample.length < sampleSize) {
         const last = toMillis(u.lastActiveAt);
         sample.push({ uid: d.id, country: u.country || null, lastActiveAt: last ? new Date(last).toISOString() : null });
@@ -363,7 +372,8 @@ async function previewAudience(audience, { maxScan = DEFAULT_MAX_SCAN, sampleSiz
     return true;
   });
   const limited = audience.limit ? Math.min(count, audience.limit) : count;
-  return { count: limited, matched: count, withPushToken: reachable, sample, scanned: res.scanned, truncated: !res.complete };
+  return { count: limited, matched: count, withPushToken: reachable, eligibleNow, withoutToken, quietHours, frequencyCapped,
+    frequencyCapHours, sample, scanned: res.scanned, truncated: !res.complete };
 }
 
 /** One equality filter Firestore can serve from its automatic index, when the preset has one. */
@@ -444,6 +454,8 @@ function statsOf(d) {
 }
 
 function toCampaign(id, d) {
+  const stats = statsOf(d);
+  const status = d.status === 'sent' && stats.sent === 0 ? stats.failed > 0 ? 'failed' : 'not_sent' : d.status;
   return {
     id,
     name: d.name,
@@ -455,8 +467,11 @@ function toCampaign(id, d) {
     schedule: d.schedule || { type: 'now', timezone: 'user' },
     frequencyCapHours: d.frequencyCapHours ?? 24,
     respectQuietHours: true,
-    status: d.status,
-    stats: statsOf(d),
+    status,
+    stats,
+    deliveryNote: stats.sent === 0 && ['not_sent', 'failed'].includes(status)
+      ? 'No push was accepted by Firebase. Review missing tokens, quiet hours, frequency limits and failures below.'
+      : 'Sent counts Firebase acceptance. Delivered and Opened require confirmation from the app.',
     pendingRuns: Array.isArray(d.queue) ? d.queue.length : 0,
     lastRunAt: d.lastRunAtMs ? new Date(d.lastRunAtMs).toISOString() : null,
     createdAt: d.createdAtMs ? new Date(d.createdAtMs).toISOString() : null,
@@ -672,7 +687,8 @@ async function drainCampaign(campaignId, deadlineMs) {
     const latest = (await ref.get()).data() || {};
     let status = latest.status;
     if (!queue.length && status === 'sending') {
-      status = (d.schedule && d.schedule.type === 'daily') ? 'scheduled' : 'sent';
+      const stats = statsOf(latest);
+      status = (d.schedule && d.schedule.type === 'daily') ? 'scheduled' : stats.sent > 0 ? 'sent' : stats.failed > 0 ? 'failed' : 'not_sent';
       await ref.set({ status, updatedAtMs: Date.now() }, { merge: true });
     }
     return { processed: true, status };
