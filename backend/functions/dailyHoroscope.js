@@ -575,6 +575,8 @@ async function previousReading(sign, dateId, deps) {
     recentMoods: distinct('mood'),
     recentColors: distinct('luckyColor'),
     recentTimes: distinct('bestTime'),
+    recentPicks: [...new Set(ready.flatMap((d) => [...(d.embrace || []), ...(d.release || [])])
+      .map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 40),
   };
 }
 
@@ -679,10 +681,61 @@ function seededExtras(sign, dateId) {
   };
 }
 
+/**
+ * What each sign opens on, which short beat follows, and where its picks come from, so the
+ * twelve readings of one day never share an opening or a beat. Each sign reads only its own
+ * history, so left alone the model gave eight of twelve signs "You keep rereading a message"
+ * and "Enough." on the same day. The day number steps through the lists with multipliers
+ * coprime to 12, so every sign gets a different entry each day and a new one tomorrow.
+ */
+const OPENING_MOVES = [
+  'something the reader does with their phone, said as "You keep ..." but not about rereading a message',
+  'a small money moment, such as a basket left full or a price checked twice, said plainly as a fact',
+  'one object in their room or bag that says how they feel, opening with that object',
+  'what their body is doing: shoulders, jaw, sleep or appetite, opening with the body part',
+  'a conversation they keep replaying, opening with the line someone said',
+  'a plan they keep changing, opening with "The plan" or the plan itself',
+  'one person they keep thinking about, opening with "Someone"',
+  'a task they keep stepping around, opening with the task',
+  'something they keep saying yes to when they mean no, opening with "Yes"',
+  'something they notice in other people that is really about themselves, opening with "They"',
+  'what they do late at night, opening with the hour or "At night"',
+  'what they do first thing in the morning, opening with "Before"',
+];
+
+const DAY_BEATS = [
+  'Say it.', 'Not yet.', 'Good.', 'Let it.', 'Go slower.', 'Ask.',
+  'Choose.', 'Finish it.', 'Leave it.', 'Look again.', 'Stay.', 'Stop.',
+];
+
+const PICK_AREAS = [
+  'the kitchen and food', 'clothes and what you wear', 'outdoors and walking', 'the desk and work tools',
+  'sound and music', 'drinks', 'paper and writing', 'light and colour', 'scent and touch',
+  'travel and getting around', 'hands and small making', 'sleep and evening',
+];
+
+/** Picks every model reached for on every sign; named so the model looks further. */
+const STOCK_PICKS = [
+  'Background noise', 'Group chats', 'Doomscrolling', 'Open tabs', 'Old receipts', 'Fresh sheets',
+  'Window light', 'Window seat', 'Clean desk', 'Cold water', 'Soft music', 'Mixed signals', 'People pleasing',
+];
+
+function dailyVariety(sign, dateId) {
+  const i = Math.max(0, ZODIAC_SIGNS.indexOf(sign));
+  const day = Math.floor(Date.parse(`${dateId}T00:00:00Z`) / 86400000) || 0;
+  const pick = (list, a, b) => list[(((i * a + day * b) % 12) + 12) % 12];
+  return {
+    opening: pick(OPENING_MOVES, 1, 5),
+    beat: pick(DAY_BEATS, 7, 1),
+    pickArea: pick(PICK_AREAS, 5, 7),
+  };
+}
+
 function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   const weekday = new Date(`${dateId}T00:00:00Z`).getUTCDay();
   const [ruler, focus] = WEEKDAY_FOCUS[weekday];
   const label = SIGN_LABEL[sign];
+  const variety = dailyVariety(sign, dateId);
 
   const transitBlock = planets
     ? `Planet positions for ${dateId}, Western tropical zodiac: ${transitLinesForSign(sign, planets)}.`
@@ -710,6 +763,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
         (previous.recentTodos || []).length
           ? `Recent "todo" lines, do not repeat or rephrase any of them: ${previous.recentTodos.map((t) => `"${t}"`).join('; ')}.`
           : '',
+        (previous.recentPicks || []).length
+          ? `Picks used in the last fourteen days, do not reuse any: ${previous.recentPicks.join(', ')}.`
+          : '',
         (previous.recentMoods || []).length || (previous.recentColors || []).length
           ? `Recent moods (${(previous.recentMoods || []).join(', ') || 'none'}), colours (${(previous.recentColors || []).join(', ') || 'none'}) and best times (${(previous.recentTimes || []).join(', ') || 'none'}): pick different ones today.`
           : '',
@@ -733,10 +789,12 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'HOW TO WRITE (this matters more than what you say):',
     '- Write it like a friend who knows astrology and tells you the truth over coffee:',
     '  plain, direct, a little blunt, warm underneath. Short sentences. No hedging.',
-    '- Open on something the reader is doing or feeling right now, said in the second person,',
-    '  so they think "that is me": "You keep checking your phone for their name." Pick a',
-    '  behaviour many people of this sign have, never a private event only one reader could know.',
-    '- Follow it with one beat of one to three words that lands hard: "Stop." "Say it." "Not yet."',
+    '- Open on something the reader is doing or feeling right now, so they think "that is me".',
+    `  Today open on ${variety.opening}, in the version that fits the house theme above.`,
+    '  Pick a behaviour many people of this sign have, never a private event only one reader could know.',
+    '  Do not use "reread" or "rereading".',
+    `- Follow it with one beat that lands hard. Today it is "${variety.beat}" or another of one to`,
+    '  three words in that spirit. Never "Enough." Other signs get other beats today.',
     '- Then say why, in plain words, using the supplied placement, and end on the choice.',
     '- Do not open with Today, a planet name, or a question. Never "you may", "you might",',
     '  "perhaps" or "it is possible": say it plainly. Never promise money, love, a job or any outcome.',
@@ -758,7 +816,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  trust the process, the universe is telling you, energy, vibes.',
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
     '- When you name a planet or a house, say what it means straight after, in plain words.',
-    '- Describe situations people actually have: a message they keep rereading, a bill,',
+    '- Describe situations people actually have: a message they have not answered, a bill,',
     '  a tired evening, a colleague waiting for an answer, a friend who needs a call back.',
     '',
     'RULES:',
@@ -777,6 +835,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     // client then had to guess the seams of; naming the parts moves that structure into the
     // contract, where it cannot be lost. `text` keeps its meaning so the home widget and the
     // share sheet, which both read it alone, still get a complete short reading.
+    `- Draw the "embrace" and "release" picks from ${variety.pickArea}. Never use these overused`,
+    `  picks: ${STOCK_PICKS.join(', ')}.`,
+    '',
     'Reply with strictly this JSON object and nothing else:',
     '{',
     `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
@@ -1256,6 +1317,7 @@ module.exports = {
   buildPrompt,
   parseGenerated,
   previousReading,
+  dailyVariety,
   simpleColour,
   simpleMood,
   dailyLuckyNumber,

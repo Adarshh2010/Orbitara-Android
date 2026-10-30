@@ -123,3 +123,28 @@ test('daily writing supports agency and varied everyday examples without invente
   assert.match(systemOverride, /fits the supplied Moon and house theme/);
   assert.match(systemOverride, /Never invent an event or an exact time/);
 });
+
+test('the twelve signs of one day get different openings, beats and pick areas', () => {
+  const { dailyVariety, ZODIAC_SIGNS } = require('../../dailyHoroscope');
+  for (const day of ['2026-10-30', '2026-10-31', '2027-02-28']) {
+    const v = ZODIAC_SIGNS.map((s) => dailyVariety(s, day));
+    for (const key of ['opening', 'beat', 'pickArea']) {
+      assert.equal(new Set(v.map((x) => x[key])).size, 12, `${day} ${key}`);
+    }
+  }
+  assert.notEqual(dailyVariety('aries', '2026-10-30').opening, dailyVariety('aries', '2026-10-31').opening);
+  assert.notEqual(dailyVariety('aries', '2026-10-30').beat, dailyVariety('aries', '2026-10-31').beat);
+});
+
+test('the prompt carries the sign\'s opening, beat, pick area and recent picks', () => {
+  const { dailyVariety } = require('../../dailyHoroscope');
+  const v = dailyVariety('pisces', '2026-09-23');
+  const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '', {
+    headline: 'H', todo: 'T', opening: 'O', recentPicks: ['Blue pen', 'Late coffee'],
+  });
+  assert.ok(systemOverride.includes(v.opening));
+  assert.ok(systemOverride.includes(`"${v.beat}"`));
+  assert.ok(systemOverride.includes(v.pickArea));
+  assert.match(systemOverride, /Never "Enough\."/);
+  assert.match(systemOverride, /do not reuse any: Blue pen, Late coffee/);
+});
