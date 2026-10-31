@@ -13,11 +13,12 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
 const rbac = require('../rbac');
 const { clearAdminCache } = require('../auth');
 const { toIso, pageParams, rangeFromQuery, scanPage } = require('../userData');
+const { allDocuments, requiredRead } = require('../dataReads');
+const { revokeSessions, revocationHint } = require('../sessionRevocation');
 
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
 const ROTATION_DAYS = 90;
@@ -85,7 +86,7 @@ function register(router, kit) {
   const db = () => getFirestore();
 
   router.get('/security/admins', read, safe(async (req, res) => {
-    const snap = await db().collection('admin_users').limit(500).get();
+    const snap = await requiredRead('Administrator list', () => allDocuments(db().collection('admin_users')));
     const owner = rbac.ownerEmail();
     const items = [{
       email: owner, role: 'owner', roleLabel: rbac.ROLES.owner.label, active: true,
@@ -103,6 +104,7 @@ function register(router, kit) {
         addedAt: toIso(a.addedAt),
         lastLoginAt: toIso(a.lastLoginAt),
         permissions: Array.isArray(a.permissions) && a.permissions.length ? a.permissions : null,
+        revocation: a.revocation || null,
       });
     }
     res.json({
@@ -151,18 +153,24 @@ function register(router, kit) {
 
   router.post('/security/admins/:email/deactivate', manage, requireReason(), safe(async (req, res) => {
     const email = String(req.params.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 320) return res.status(400).json({ error: 'A valid administrator email is required' });
     if (email === rbac.ownerEmail()) return res.status(400).json({ error: 'The owner cannot be deactivated' });
     const ref = db().collection('admin_users').doc(email);
     const snap = await ref.get();
     if (!snap.exists) return res.status(404).json({ error: 'Admin not found' });
-    await auditOrFail(req, 'security.admin_deactivate', { target: `admin:${email}`, reason: req.reason, meta: { role: snap.data().role } });
-    await ref.set({ active: false, deactivatedBy: req.admin.email, deactivatedAt: new Date() }, { merge: true });
+    await auditOrFail(req, 'security.admin_deactivate', { target: `admin:${email}`, reason: req.reason, meta: { role: snap.data().role, phase: 'requested' } });
+    await ref.update({ active: false, deactivatedBy: req.admin.email, deactivatedAt: new Date(), revocation: { status: 'pending', atMs: Date.now() } });
     clearAdminCache();
-    // Their open dashboard sessions end at the next request (tokens are checked for revocation).
-    const sessions = await db().collection('admin_sessions').where('email', '==', email).limit(50).get();
-    const uids = [...new Set(sessions.docs.map((d) => d.data().uid).filter(Boolean))];
-    for (const uid of uids) await getAuth().revokeRefreshTokens(uid).catch(() => {});
-    return res.json({ email, active: false, sessionsRevoked: uids.length });
+    const outcome = await revokeSessions({ email, by: req.admin.email });
+    let historyRecorded = true;
+    try { await ref.update({ revocation: { ...outcome, atMs: Date.now() } }); }
+    catch (_) { historyRecorded = false; }
+    let auditRecorded = true;
+    try { await auditOrFail(req, 'security.admin_deactivate.result', { target: `admin:${email}`, reason: req.reason, meta: { ...outcome, historyRecorded } }); }
+    catch (_) { auditRecorded = false; }
+    return res.json({ email, active: false, sessionsRevoked: outcome.authAccountsRevoked,
+      ...outcome, status: outcome.status === 'complete' && historyRecorded && auditRecorded ? 'complete' : 'partial',
+      historyRecorded, auditRecorded, hint: `${revocationHint(outcome)}${!historyRecorded || !auditRecorded ? ' The result could not be fully recorded. Retry sign-out.' : ''}` });
   }));
 
   router.get('/security/audit', requirePermission('audit.read'), safe(async (req, res) => {
@@ -201,7 +209,8 @@ function register(router, kit) {
   }));
 
   router.get('/security/sessions', read, safe(async (req, res) => {
-    const snap = await db().collection('admin_sessions').orderBy('lastSeenAtMs', 'desc').limit(200).get();
+    const snap = await requiredRead('Recorded admin sessions', () => allDocuments(db().collection('admin_sessions')));
+    snap.docs.sort((a, b) => (Number(b.data().lastSeenAtMs) || 0) - (Number(a.data().lastSeenAtMs) || 0) || a.id.localeCompare(b.id));
     const currentKey = sessionKey(req.admin.uid, req.ip || '', req.headers['user-agent'] || '');
     res.json({
       items: snap.docs.map((d) => {
@@ -223,12 +232,15 @@ function register(router, kit) {
   router.post('/security/sessions/:uid/revoke', manage, requireReason(), safe(async (req, res) => {
     const uid = String(req.params.uid || '');
     if (!uid || uid.length > 128 || uid.includes('/')) return res.status(400).json({ error: 'Invalid uid' });
-    await auditOrFail(req, 'security.session_revoke', { target: `admin_uid:${uid}`, reason: req.reason });
-    await getAuth().revokeRefreshTokens(uid);
-    const sessions = await db().collection('admin_sessions').where('uid', '==', uid).limit(100).get();
-    const now = Date.now();
-    await Promise.all(sessions.docs.map((d) => d.ref.set({ revokedAtMs: now, revokedBy: req.admin.email }, { merge: true })));
-    return res.json({ revoked: true, sessions: sessions.docs.length });
+    await auditOrFail(req, 'security.session_revoke', { target: `admin_uid:${uid}`, reason: req.reason, meta: { phase: 'requested' } });
+    const outcome = await revokeSessions({ uid, by: req.admin.email });
+    let auditRecorded = true;
+    try { await auditOrFail(req, 'security.session_revoke.result', { target: `admin_uid:${uid}`, reason: req.reason, meta: outcome }); }
+    catch (_) { auditRecorded = false; }
+    return res.json({ ...outcome, status: outcome.status === 'complete' && auditRecorded ? 'complete' : 'partial',
+      revoked: outcome.authAccountsRevoked > 0, accountMissing: outcome.authAccountsMissing > 0,
+      sessions: outcome.sessionRecordsFound, auditRecorded,
+      hint: `${revocationHint(outcome)}${!auditRecorded ? ' The result could not be fully audited. Retry to record the result.' : ''}` });
   }));
 
   router.post('/security/session-ping', safe(async (req, res) => {

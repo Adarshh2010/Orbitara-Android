@@ -429,3 +429,35 @@ admin's `/content/published` endpoint was found. These are concrete remaining in
 gaps, not proof that saving the backend config controls those app surfaces. The Android
 CLI skill and official Compose state documentation have been read; no emulator or device
 was launched during these checks.
+
+## Security action outcomes — 31 October
+
+- Administrator and session history reads follow every document page. Session history
+  includes older records without a last-seen field and is labelled Recorded sessions,
+  rather than asserting that each observation is a currently valid token.
+- Deactivation looks up the Firebase account by email, so it can revoke tokens even if
+  the browser never completed a session ping. Dashboard access is disabled before sign-out
+  attempts. Failed Auth calls are counted explicitly, and device records are marked only
+  after successful token revocation or confirmation that the Auth account no longer exists.
+- Responses distinguish account-wide revocation, session-history lookup/update, and
+  outcome-audit failures. Partial results remain partial, with retry actions available.
+  An interrupted deactivation retains a pending outcome rather than an earlier success.
+  Requested and completed/partial actions have separate append-only audit entries.
+- UI copy describes the real 30-second role-cache window and explains that Firebase
+  token revocation affects app and dashboard devices for the same account. It never
+  reports all sessions revoked after a failed Auth operation.
+- 13 focused security/report tests passed, including 625 administrators, 626 session
+  observations, sign-out without a prior ping, failed Auth followed by retry, an unavailable
+  history, failed markers, failed outcome auditing, and rejection of an old fixture token.
+  Evidence: `build/admin-dashboard-audit/security-accuracy-tests.log`.
+- Firebase semantics were checked against its primary [session-management](https://firebase.google.com/docs/auth/admin/manage-sessions)
+  and [user-management](https://firebase.google.com/docs/auth/admin/manage-users) documentation.
+  No production administrator was deactivated and no production token was revoked for QA.
+- After the user unlocked the Mac, owner reauthentication completed through the normal
+  Google popup and the live user-prefix search returned one matching row and "1 total".
+  No owner credentials or tokens were copied. Other live flows are not claimed verified.
+
+The user then requested stopping the checks and confirming the work from our side. Live
+checking stops here; the tested security change is being saved/published. The broader
+audit is paused with subscription/revenue edge cases and mobile remote-control integration
+still unfinished. No emulator was run. This is not a claim of full A–Z audit completion.

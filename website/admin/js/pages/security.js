@@ -32,10 +32,12 @@ function admins(ctx) {
     const list = table([
       { key: 'email', label: 'Admin', render: (a) => h('div', { class: 'row', style: { gap: '10px', flexWrap: 'nowrap' } }, h('span', { class: 'avatar' }, initials(null, a.email)), h('div', null, h('div', { class: 'cell-main' }, a.email), h('div', { class: 'cell-sub' }, a.addedBy ? `added by ${a.addedBy}` : ''))) },
       { key: 'role', label: 'Role', render: (a) => (a.role === 'owner' ? chip(a.roleLabel || 'Owner', 'accent') : chip(a.roleLabel || fmt.label(a.role))) },
-      { key: 'active', label: 'Status', render: (a) => statusChip(a.active ? 'active' : 'archived', a.active ? 'Active' : 'Deactivated') },
+      { key: 'active', label: 'Status', render: (a) => statusChip(a.active ? 'active' : 'archived', a.active ? 'Active' : 'Deactivated'),
+        sub: (a) => !a.active && a.revocation && a.revocation.status !== 'complete' ? 'Device sign-out still needs attention' : null },
       { key: 'addedAt', label: 'Added', render: (a) => fmt.date(a.addedAt) },
       { key: 'lastLoginAt', label: 'Last sign-in', render: (a) => fmt.rel(a.lastLoginAt) },
-      { key: 'act', label: '', render: (a) => (manage && a.role !== 'owner' && a.active ? btn('Deactivate', { size: 'sm', kind: 'danger', onClick: () => deactivate(ctx, a, reload) }) : '') },
+      { key: 'act', label: '', render: (a) => (manage && a.role !== 'owner'
+        ? btn(a.active ? 'Deactivate' : a.revocation?.status === 'complete' ? 'Sign out devices' : 'Retry sign-out', { size: 'sm', kind: 'danger', onClick: () => deactivate(ctx, a, reload) }) : '') },
     ], d.items || [], { empty: { icon: 'users-round', title: 'Only the owner so far' } });
 
     const matrix = h('div', { class: 'table-wrap tall' }, h('table', { class: 'tbl compact matrix' },
@@ -69,12 +71,12 @@ async function addAdmin(ctx, roles, reload) {
 
 async function deactivate(ctx, a, reload) {
   const ok = await confirmAction({
-    title: `Deactivate ${a.email}?`, danger: true, iconName: 'user-x', confirmLabel: 'Deactivate',
-    message: 'Their next request is refused. Existing sessions stop working within a minute.',
+    title: a.active ? `Deactivate ${a.email}?` : `Retry sign-out for ${a.email}?`, danger: true, iconName: 'user-x', confirmLabel: a.active ? 'Deactivate' : 'Retry sign-out',
+    message: 'Dashboard access is disabled within 30 seconds as cached roles expire. Firebase account-wide sign-out also affects the app on their other devices.',
     reason: true,
     onConfirm: ({ reason }) => ctx.api.post(`/security/admins/${enc(a.email)}/deactivate`, { reason }),
   });
-  if (ok) { toast('Admin deactivated'); reload(); }
+  if (ok) { toast(ok.status === 'complete' ? `Admin deactivated. ${ok.hint}` : `Admin access is disabled. ${ok.hint}`, ok.status === 'complete' ? 'ok' : 'bad', 9000); reload(); }
 }
 
 /* ---------------- audit ---------------- */
@@ -103,7 +105,11 @@ function targetText(t) {
 
 export function auditSentence(e) {
   const who = (e.actorEmail || 'someone').split('@')[0];
-  const verb = ACTION_TEXT[e.action] || `did ${e.action}`;
+  const requested = { 'security.admin_deactivate': 'requested deactivation of', 'security.session_revoke': 'requested account-wide sign-out of' };
+  const completed = { 'security.admin_deactivate.result': 'administrator deactivation', 'security.session_revoke.result': 'account-wide sign-out' };
+  const verb = e.meta?.phase === 'requested' && requested[e.action] ? requested[e.action]
+    : completed[e.action] ? `${e.meta?.status === 'complete' ? 'completed' : 'partially completed'} ${completed[e.action]} for`
+    : ACTION_TEXT[e.action] || `did ${e.action}`;
   const target = targetText(e.target);
   return `${who} ${verb}${target && !/configuration|purged|test notification/.test(verb) ? ` ${target}` : ''}`;
 }
@@ -146,19 +152,20 @@ function sessions(ctx) {
     { key: 'device', label: 'Device', render: (s) => shortUa(s.userAgent) || DASH, sub: (s) => s.ip },
     { key: 'startedAt', label: 'Started', render: (s) => fmt.dateTime(s.startedAt) },
     { key: 'lastSeenAt', label: 'Last seen', render: (s) => fmt.rel(s.lastSeenAt) },
-    { key: 'act', label: '', render: (s) => (manage && !s.current ? btn('Revoke', { size: 'sm', kind: 'danger', onClick: () => revoke(ctx, s, reload) }) : '') },
+    { key: 'revokedAt', label: 'Last sign-out recorded', render: (s) => fmt.dateTime(s.revokedAt) },
+    { key: 'act', label: '', render: (s) => (manage && !s.current && s.uid ? btn('Revoke', { size: 'sm', kind: 'danger', onClick: () => revoke(ctx, s, reload) }) : '') },
   ], d.items || [], { empty: { icon: 'monitor-smartphone', title: 'No sessions recorded' } }), { skeleton: () => skeletonTable(4, 5) });
   reload();
-  return card({ title: 'Active sessions', meta: 'Revoking signs that admin out everywhere', flush: true, body: box });
+  return card({ title: 'Recorded sessions', meta: 'Observed dashboard visits, not a live list of valid tokens. Revoking signs the Firebase account out across devices.', flush: true, body: box });
 }
 
 async function revoke(ctx, s, reload) {
   const ok = await confirmAction({
     title: `Revoke sessions for ${s.email}?`, danger: true, iconName: 'log-out', confirmLabel: 'Revoke',
-    message: 'Their refresh tokens are revoked; every device must sign in again.', reason: true,
+    message: 'This signs the Firebase account out across app and dashboard devices. Every device must sign in again.', reason: true,
     onConfirm: ({ reason }) => ctx.api.post(`/security/sessions/${enc(s.uid)}/revoke`, { reason }),
   });
-  if (ok) { toast('Sessions revoked'); reload(); }
+  if (ok) { toast(ok.hint || 'Sign-out result recorded', ok.status === 'complete' ? 'ok' : 'bad', 9000); reload(); }
 }
 
 /* ---------------- keys ---------------- */

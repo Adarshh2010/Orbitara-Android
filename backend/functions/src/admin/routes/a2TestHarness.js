@@ -80,6 +80,7 @@ async function boot(seed = {}, options = {}) {
         const t = String(token);
         if (t.startsWith('admin:')) {
           const email = t.slice(6);
+          if (options.enforceRevocations && auth.revoked.includes(`adm_${email.split('@')[0]}`)) throw new Error('Fixture token revoked');
           return {
             uid: `adm_${email.split('@')[0]}`,
             email,
@@ -92,9 +93,10 @@ async function boot(seed = {}, options = {}) {
         throw new Error('invalid token');
       },
       getUser: async (uid) => ({ uid }),
+      getUserByEmail: options.getUserByEmail || (async (email) => ({ uid: `adm_${email.split('@')[0]}`, email })),
       deleteUser: async (uid) => { auth.deleted.push(uid); },
       updateUser: async (uid, patch) => { auth.updated.push({ uid, ...patch }); return { uid }; },
-      revokeRefreshTokens: async (uid) => { auth.revoked.push(uid); },
+      revokeRefreshTokens: async (uid) => { if (options.revokeRefreshTokens) await options.revokeRefreshTokens(uid); auth.revoked.push(uid); },
     }),
   });
   stubModule('firebase-admin/app-check', {

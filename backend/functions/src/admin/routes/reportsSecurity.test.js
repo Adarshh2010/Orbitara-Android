@@ -141,7 +141,8 @@ test('admins: only the owner manages them, owner role cannot be given, emails ar
   assert.ok(list.body.roles.length >= 5);
 
   const audit = await api.owner.get('/security/audit?action=security.');
-  assert.deepEqual(audit.body.items.map((a) => a.action).sort(), ['security.admin_add', 'security.admin_deactivate']);
+  assert.deepEqual(audit.body.items.map((a) => a.action).sort(), ['security.admin_add', 'security.admin_deactivate', 'security.admin_deactivate.result']);
+  assert.equal(audit.body.items.find((a) => a.action.endsWith('.result')).meta.status, 'complete');
   assert.equal(audit.body.items[0].actorEmail, OWNER);
 });
 
