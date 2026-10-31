@@ -7,10 +7,10 @@
  * variant; assignment is deterministic: sha256(`${uid}:${expId}`) mod totalWeight picks the
  * variant, so a user sees the same variant on every device session and instance.
  *
- * Results come from analytics events the app already sends: `paywall_viewed` and `purchase`
- * carrying props.experimentId / props.variantId. The /events handler calls
- * recordExperimentEvent(); with a uid, views and purchases count unique users per variant
- * (a marker doc per user), which is what a conversion rate must be measured over.
+ * Results are app-reported behavior, not store receipts. Server validation checks the
+ * running experiment and deterministic assignment; a reported purchaser needs a recorded
+ * view. Client-supplied money is never treated as revenue. Version 2 counters remain
+ * separate from legacy counters whose assignment and view linkage were not checked.
  */
 
 const crypto = require('node:crypto');
@@ -202,6 +202,7 @@ async function loadPaywall({ fresh = false } = {}) {
     cache = { at: Date.now(), value };
     return value;
   } catch (error) {
+    if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current paywall settings could not be loaded. Please retry before editing.');
     console.error('Paywall config load failed:', error.message);
     return cache.value || mergePaywall(null);
   }
@@ -223,35 +224,35 @@ async function recordExperimentEvent(expId, variantId, kind, amountUsd = 0, opti
     if (!EXP_ID_RE.test(String(expId || '')) || !VARIANT_ID_RE.test(String(variantId || ''))) return false;
     const k = kind === 'paywall_viewed' ? 'view' : kind;
     if (k !== 'view' && k !== 'purchase') return false;
-    const field = k === 'view' ? 'views' : 'purchases';
-    const amount = Number(amountUsd);
+    const field = k === 'view' ? 'reportedViews' : 'reportedPurchasers';
+    const uid = options && typeof options.uid === 'string' && options.uid;
+    if (!uid || uid.length > 128 || uid.includes('/')) return false;
     const db = getFirestore();
     const statsRef = db.collection('paywall_experiment_stats').doc(expId);
-    const patch = {
-      [`v_${variantId}_${field}`]: FieldValue.increment(1),
-      updatedAtMs: Date.now(),
-    };
-    if (k === 'purchase' && Number.isFinite(amount) && amount > 0 && amount < 10000) {
-      patch[`v_${variantId}_revenueUsd`] = FieldValue.increment(Math.round(amount * 100) / 100);
-    }
-    const uid = options && typeof options.uid === 'string' && options.uid ? options.uid.slice(0, 128) : null;
-    if (!uid) {
-      await statsRef.set(patch, { merge: true });
-      return true;
-    }
     const markerRef = statsRef.collection('seen').doc(`${uid}__${field}`);
     return await db.runTransaction(async (t) => {
+      const config = await t.get(db.collection('remote_config').doc('paywall'));
+      const experiment = config.exists && config.data().experiments?.[expId];
+      if (!experiment || experiment.status !== 'running' || assignVariant(uid, experiment) !== variantId) return false;
+      // Overlapping legacy configs can contain several running experiments in a placement.
+      // Only the experiment actually resolved into app-config can accept a view.
+      const resolved = resolvePaywallFor(mergePaywall(config.data()), uid);
+      if (resolved.paywall[experiment.placement]?.experimentId !== expId) return false;
       const marker = await t.get(markerRef);
-      if (marker.exists) {
-        // Repeat purchases by the same user still add revenue, not a second converter.
-        if (k === 'purchase' && patch[`v_${variantId}_revenueUsd`]) {
-          t.set(statsRef, { [`v_${variantId}_revenueUsd`]: patch[`v_${variantId}_revenueUsd`], updatedAtMs: Date.now() }, { merge: true });
-          return true;
-        }
-        return false;
+      if (marker.exists) return false;
+      if (k === 'purchase') {
+        const view = await t.get(statsRef.collection('seen').doc(`${uid}__reportedViews`));
+        if (!view.exists || view.data().variantId !== variantId) return false;
       }
-      t.set(markerRef, { variantId, atMs: Date.now() });
-      t.set(statsRef, patch, { merge: true });
+      const stats = await t.get(statsRef);
+      const now = Date.now();
+      t.set(markerRef, { variantId, atMs: now });
+      t.set(statsRef, {
+        [`v_${variantId}_${field}`]: FieldValue.increment(1),
+        measurementVersion: 2,
+        measurementStartedAtMs: stats.data()?.measurementStartedAtMs || now,
+        updatedAtMs: now,
+      }, { merge: true });
       return true;
     });
   } catch (error) {
@@ -274,10 +275,12 @@ function normalCdf(z) {
  * 1 - two-sided p. Null when either arm has no views or the pooled rate is 0 or 1.
  */
 function twoProportionZTest(x1, n1, x2, n2) {
-  if (!(n1 > 0) || !(n2 > 0)) return null;
+  if (![x1, n1, x2, n2].every(Number.isInteger)
+    || !(n1 > 0) || !(n2 > 0) || x1 < 0 || x2 < 0 || x1 > n1 || x2 > n2) return null;
   const p1 = x1 / n1;
   const p2 = x2 / n2;
   const pooled = (x1 + x2) / (n1 + n2);
+  if ([n1 * pooled, n2 * pooled, n1 * (1 - pooled), n2 * (1 - pooled)].some((n) => n < 5)) return null;
   const se = Math.sqrt(pooled * (1 - pooled) * (1 / n1 + 1 / n2));
   if (!(se > 0)) return null;
   const z = (p2 - p1) / se;
@@ -286,43 +289,41 @@ function twoProportionZTest(x1, n1, x2, n2) {
 }
 
 /**
- * Experiment results from the stats doc. The first variant is the control; each other
- * variant is tested against it, and the best-converting variant is the winner only when
- * its confidence vs control is at least 95%.
+ * Exploratory comparisons of app-reported behavior. No billing revenue or guaranteed
+ * winner can be inferred from these counters. Old counters stay explicitly unvalidated.
  */
 function computeResults(experiment, stats) {
   const s = stats || {};
   const variants = (experiment.variants || []).map((variant) => {
-    const views = Number(s[`v_${variant.id}_views`]) || 0;
-    const purchases = Number(s[`v_${variant.id}_purchases`]) || 0;
-    const revenueUsd = Math.round((Number(s[`v_${variant.id}_revenueUsd`]) || 0) * 100) / 100;
-    return { id: variant.id, views, purchases, conversion: views > 0 ? purchases / views : null, revenueUsd };
+    const views = Number(s[`v_${variant.id}_reportedViews`]) || 0;
+    const purchases = Number(s[`v_${variant.id}_reportedPurchasers`]) || 0;
+    return { id: variant.id, views, purchases,
+      conversion: views > 0 && purchases <= views ? purchases / views : null, revenueUsd: null,
+      legacy: { views: Number(s[`v_${variant.id}_views`]) || 0,
+        appReportedPurchases: Number(s[`v_${variant.id}_purchases`]) || 0,
+        appReportedAmountUsd: s[`v_${variant.id}_revenueUsd`] ?? null } };
   });
-  const out = { variants, winner: null, confidence: null };
+  const out = { variants, winner: null, confidence: null, leadingVariant: null,
+    source: 'app_reported_behavior', measurementStartedAtMs: s.measurementStartedAtMs || null,
+    notes: ['Views and purchase completions are reported by the app. Purchasers are unique users with a recorded view and a server-checked assignment.',
+      'These events are not verified store charges. Experiment revenue is unavailable; use Payments or Revenue for recorded receipts.',
+      'Legacy counters were not checked against assignment or a prior view and are shown separately.',
+      'Comparisons are exploratory two-sided tests against the control, with a Bonferroni adjustment. Repeatedly checking results does not establish a guaranteed winner.'] };
   if (variants.length < 2 || variants.every((v) => v.views === 0)) {
     out.status = 'no_data';
-    out.hint = 'No paywall_viewed events with this experimentId yet.';
+    out.hint = 'No validated app-reported views yet.';
     return out;
   }
   const control = variants[0];
-  let best = null;
+  const threshold = 0.05 / (variants.length - 1);
   for (const v of variants.slice(1)) {
     const test = twoProportionZTest(control.purchases, control.views, v.purchases, v.views);
-    v.vsControl = test ? { z: round(test.z, 3), pValue: round(test.pValue, 4), confidence: round(test.confidence, 4) } : null;
+    v.vsControl = test ? { z: round(test.z, 3), pValue: round(test.pValue, 6),
+      adjustedPValue: round(Math.min(1, test.pValue * (variants.length - 1)), 6),
+      significant: test.pValue < threshold } : null;
   }
   const ranked = variants.filter((v) => v.conversion !== null).sort((a, b) => b.conversion - a.conversion);
-  best = ranked[0] || null;
-  if (best) {
-    if (best.id === control.id) {
-      // Control leads: confidence is that of the strongest challenger losing to it.
-      const challenger = ranked.find((v) => v.id !== control.id);
-      const test = challenger && twoProportionZTest(challenger.purchases, challenger.views, control.purchases, control.views);
-      out.confidence = test ? round(test.confidence, 4) : null;
-    } else {
-      out.confidence = best.vsControl ? best.vsControl.confidence : null;
-    }
-    if (out.confidence !== null && out.confidence >= 0.95) out.winner = best.id;
-  }
+  if (ranked.length > 1 && ranked[0].conversion > ranked[1].conversion) out.leadingVariant = ranked[0].id;
   out.status = 'ok';
   return out;
 }

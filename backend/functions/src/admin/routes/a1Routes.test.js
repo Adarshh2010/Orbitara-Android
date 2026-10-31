@@ -82,8 +82,8 @@ test('revenue: MRR, ARPPU, conversion and refunds from webhook data', async (t) 
   const app = await boot(t, {
     [`revenue_daily/${today}`]: { grossUsd: 79.99 + 6.99, refundsUsd: 6.99, purchases: 2, refunds: 1, failed: 1, cancellations: 0, byProduct: { orbitara_pro_annual: { usd: 79.99, n: 1 }, orbitara_pro_weekly: { usd: 6.99, n: 1 } } },
     [`analytics_daily/${today}`]: { dau: 4, newUsers: 4, funnel: { first_open: 4, birth_profile: 2, purchase: 2 } },
-    'payment_events/e1': { uid: 'a', productId: 'orbitara_pro_annual', status: 'completed', amountUsd: 79.99, atMs: now - 1000 },
-    'payment_events/e2': { uid: 'b', productId: 'orbitara_pro_weekly', status: 'completed', amountUsd: 6.99, atMs: now - 900 },
+    'payment_events/e1': { uid: 'a', type: 'INITIAL_PURCHASE', productId: 'orbitara_pro_annual', status: 'completed', amountUsd: 79.99, atMs: now - 1000, audience: { country: 'IN' } },
+    'payment_events/e2': { uid: 'b', type: 'INITIAL_PURCHASE', productId: 'orbitara_pro_weekly', status: 'completed', amountUsd: 6.99, atMs: now - 900, audience: { country: 'US' } },
     'subscriptions/a': { uid: 'a', productId: 'orbitara_pro_annual', period: 'yearly', status: 'active', startedAtMs: now - 1000, expiresAtMs: future },
     'subscriptions/b': { uid: 'b', productId: 'orbitara_pro_weekly', period: 'weekly', status: 'active', startedAtMs: now - 900, expiresAtMs: future },
     'users/a': { signupAt: new Date(now - 2000), lastActiveAt: new Date(now - 1000), country: 'IN' },
@@ -107,7 +107,7 @@ test('revenue: MRR, ARPPU, conversion and refunds from webhook data', async (t) 
   assert.match(o.funnel[0].hint, /first_open/);
 
   const b = (await app.call('GET', '/admin/analytics/breakdown?dimension=country&metric=revenue', { token: 'owner' })).body;
-  assert.deepEqual(b.rows, [{ key: 'IN', value: 79.99 }, { key: 'US', value: 6.99 }]);
+  assert.deepEqual(b.rows.map(({ key, value }) => ({ key, value })), [{ key: 'IN', value: 79.99 }, { key: 'US', value: 6.99 }]);
 });
 
 test('RevenueCat API metrics are preferred for MRR when configured', async (t) => {
@@ -156,10 +156,13 @@ test('analytics funnel, retention and AI totals from telemetry aggregates', asyn
   assert.equal(steps.paywall_viewed.conversionFromPrev, 1);
   assert.equal(steps.purchase.conversionFromPrev, 0.5);
 
-  const filtered = (await app.call('GET', '/admin/analytics/funnel?country=IN&platform=android', { token: 'owner' })).body;
+  const filtered = (await app.call('GET', '/admin/analytics/funnel?country=IN', { token: 'owner' })).body;
   const fs = Object.fromEntries(filtered.stages.flatMap((s) => s.steps).map((s) => [s.key, s]));
   assert.equal(fs.first_open.users, 7);
-  assert.equal(filtered.notes.length, 1);
+  assert.equal(filtered.notes.length, 0);
+  const joint = (await app.call('GET', '/admin/analytics/funnel?country=IN&platform=android', { token: 'owner' })).body;
+  assert.equal(joint.stages[0].steps.find((s) => s.key === 'first_open').users, null, 'separate historical marginals cannot establish an intersection');
+  assert.equal(joint.coverage.partial, true);
 
   const ret = (await app.call('GET', '/admin/analytics/retention?range=30d', { token: 'owner' })).body;
   assert.deepEqual(ret.cohorts[0], { cohortDate: cohortDay, size: 10, d1: 0.5, d3: 0.4, d7: 0.2, d30: null });

@@ -51,9 +51,9 @@ function view(d, range) {
       card({ title: 'Prompt versions', meta: 'When each prompt version was first used', flush: true, body: pv.length
         ? h('ul', { class: 'list' }, pv.map((p) => h('li', null, h('span', { class: 'sev info', style: { background: 'var(--accent)' } }), h('div', null, h('div', { class: 'li-title' }, h('code', null, `${p.feature}@${p.version}`)), h('div', { class: 'li-sub' }, `first seen ${fmt.dateTime(p.firstSeenAt)}`)))))
         : emptyState({ icon: 'git-commit-horizontal', title: 'No prompt versions recorded' }) }),
-      card({ title: 'Recent failures', flush: true, body: table([
+      card({ title: 'Latest 25 failures in this range', flush: true, body: table([
         { key: 'at', label: 'When', render: (f) => h('span', { class: 'nowrap' }, fmt.dateTime(f.at)) },
         { key: 'feature', label: 'Feature', render: (f) => fmt.label(f.feature), sub: (f) => f.model },
         { key: 'error', label: 'Error', cls: 'wrap' },
-      ], d.recentFailures || [], { empty: { icon: 'circle-check', title: 'No recent failures' }, compact: true }) })));
+      ], d.recentFailures || [], { empty: { icon: 'circle-check', title: 'No failures recorded in this range' }, compact: true }) })));
 }

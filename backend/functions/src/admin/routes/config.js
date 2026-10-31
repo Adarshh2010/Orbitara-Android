@@ -16,18 +16,22 @@ function register(router, kit) {
 
   router.put('/config', requirePermission('config.write'), requireReason(), safe(async (req, res) => {
     const current = await appConfigService.loadAppConfig({ fresh: true });
-    let next;
+    let stored;
+    let changed;
     try {
-      next = appConfigService.validateAppConfig(req.body, current);
+      const next = appConfigService.validateAppConfig(req.body, current);
+      if (!appConfigService.FIELDS.some((k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]))) return res.json(current);
+      stored = appConfigService.mergeAppConfig(await writeConfigDoc('app', (latest) => {
+        const base = appConfigService.mergeAppConfig(latest);
+        const patch = appConfigService.validateAppConfig(req.body, base);
+        changed = appConfigService.FIELDS.filter((k) => JSON.stringify(base[k]) !== JSON.stringify(patch[k]));
+        return patch;
+      }, { by: req.admin.email, reason: req.reason }));
     } catch (error) {
       if (handleValidation(res, error)) return undefined;
       throw error;
     }
-    const changed = appConfigService.FIELDS.filter((k) => JSON.stringify(current[k]) !== JSON.stringify(next[k]));
-    if (!changed.length) return res.json(current);
-    await writeConfigDoc('app', () => next, { by: req.admin.email, reason: req.reason });
     appConfigService.clearAppConfigCache();
-    const stored = await appConfigService.loadAppConfig({ fresh: true });
     await audit(req, 'config.update', {
       target: 'config:app',
       reason: req.reason,

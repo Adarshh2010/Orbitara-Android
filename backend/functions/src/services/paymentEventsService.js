@@ -127,6 +127,7 @@ function uidForEvent(event) {
 }
 
 function num(v) {
+  if (v == null || v === '' || typeof v === 'boolean') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -210,6 +211,18 @@ async function recordRevenueCatEvent(event) {
   const dayRef = db.collection('revenue_daily').doc(doc.dateId);
   const subStatus = doc.period ? subscriptionStatusForEvent(event) : null;
   const subRef = doc.uid && doc.period ? db.collection('subscriptions').doc(doc.uid) : null;
+  // Audience evidence is optional bookkeeping. Missing metadata must not prevent a real
+  // receipt from being recorded, and a later profile must not be substituted for it.
+  let audienceAccount = null;
+  if (typeof doc.uid === 'string' && doc.uid.length <= 128 && doc.uid && !doc.uid.includes('/')) {
+    try {
+      const account = await db.collection('users').doc(doc.uid).get();
+      if (account.exists) audienceAccount = account.data();
+    } catch (error) { console.warn('[payment-audience] capture unavailable', error.code || 'unknown'); }
+  }
+  doc.audience = require('../telemetry/audience').snapshot({}, audienceAccount || {});
+  doc.audienceBasis = audienceAccount ? 'account_at_webhook' : 'unavailable';
+  doc.audienceCapturedAtMs = Date.now();
 
   return db.runTransaction(async (t) => {
     const existing = await t.get(eventRef);

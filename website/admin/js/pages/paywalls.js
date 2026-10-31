@@ -140,11 +140,14 @@ function experiments(ctx, d, reload) {
     { key: 'name', label: 'Experiment', render: (e) => e.name },
     { key: 'placement', label: 'Placement', render: (e) => PLACEMENT_LABEL[e.placement] || fmt.label(e.placement) },
     { key: 'status', label: 'Status', render: (e) => statusChip(e.status) },
-    { key: 'variants', label: 'Variants', render: (e) => (e.variants || []).map((v) => `${v.id} ${v.weight}%`).join(' · ') },
+    { key: 'variants', label: 'Variants', render: (e) => {
+      const total = (e.variants || []).reduce((sum, v) => sum + Number(v.weight || 0), 0);
+      return (e.variants || []).map((v) => `${v.id} ${total ? fmt.ratio(v.weight / total) : DASH}`).join(' · ');
+    } },
     { key: 'started', label: 'Started', render: (e) => (e.startedAt ? fmt.date(e.startedAt) : DASH), sub: (e) => (e.stoppedAt ? `stopped ${fmt.date(e.stoppedAt)}` : null) },
     { key: 'act', label: '', render: (e) => h('div', { class: 'row', style: { gap: '4px', flexWrap: 'nowrap', justifyContent: 'flex-end' } },
       btn('Results', { size: 'sm', icon: 'chart-column', onClick: () => results(ctx, e) }),
-      canWrite && e.status !== 'running' ? btn('Start', { size: 'sm', icon: 'play', onClick: () => startStop(ctx, e, 'start', reload) }) : null,
+      canWrite && e.status === 'draft' ? btn('Start', { size: 'sm', icon: 'play', onClick: () => startStop(ctx, e, 'start', reload) }) : null,
       canWrite && e.status === 'running' ? btn('Stop', { size: 'sm', icon: 'square', onClick: () => startStop(ctx, e, 'stop', reload) }) : null) },
   ], exps, { empty: { icon: 'split', title: 'No experiments yet', text: 'Test copy or product order against the current paywall.' } });
   return card({ title: 'Experiments', tools: canWrite ? btn('New experiment', { kind: 'primary', size: 'sm', icon: 'plus', onClick: () => createExperiment(ctx, reload) }) : null, flush: true, body: tbl });
@@ -169,7 +172,7 @@ async function createExperiment(ctx, reload) {
   const drawV = () => {
     clear(vBox);
     variants.forEach((v, i) => {
-      const w = h('input', { class: 'input', type: 'number', min: '0', max: '100', value: v.weight, style: { width: '90px' }, 'aria-label': `Variant ${v.id} weight` });
+      const w = h('input', { class: 'input', type: 'number', min: '1', max: '100', value: v.weight, style: { width: '90px' }, 'aria-label': `Variant ${v.id} weight` });
       w.addEventListener('input', () => { v.weight = Number(w.value) || 0; sum(); });
       const o = textarea({ rows: 3, code: true, 'aria-label': `Variant ${v.id} overrides (JSON)` });
       o.value = v.overrides;
@@ -182,7 +185,11 @@ async function createExperiment(ctx, reload) {
   };
   const sum = () => { const s = variants.reduce((a, v) => a + v.weight, 0); replace(sumEl, `Weights total ${s}%`); sumEl.style.color = s === 100 ? 'var(--ok)' : 'var(--bad)'; };
   drawV();
-  const addV = btn('Add variant', { size: 'sm', kind: 'ghost', icon: 'plus', onClick: () => { variants.push({ id: String.fromCharCode(65 + variants.length), weight: 0, overrides: '{}' }); drawV(); } });
+  const addV = btn('Add variant', { size: 'sm', kind: 'ghost', icon: 'plus', onClick: () => {
+    if (variants.length >= 5) { toast('An experiment supports up to five variants.'); return; }
+    const id = ['A', 'B', 'C', 'D', 'E'].find((candidate) => !variants.some((v) => v.id === candidate));
+    variants.push({ id, weight: 1, overrides: '{}' }); drawV();
+  } });
   const res = await confirmAction({
     title: 'New experiment', iconName: 'split', wide: true, confirmLabel: 'Create (draft)',
     fields: [
@@ -193,6 +200,7 @@ async function createExperiment(ctx, reload) {
     reason: true,
     onConfirm: ({ reason, values }) => {
       if (!values.name.trim()) throw new Error('Name the experiment.');
+      if (variants.some((v) => !Number.isInteger(v.weight) || v.weight < 1)) throw new Error('Each variant needs a positive whole-number weight.');
       if (variants.reduce((a, v) => a + v.weight, 0) !== 100) throw new Error('Variant weights must add up to 100.');
       const vs = variants.map((v) => {
         let overrides;
@@ -212,15 +220,27 @@ function results(ctx, e) {
   load(body, () => ctx.api.get(`/paywall/experiments/${enc(e.id)}/results`), (r) => {
     const vs = r.variants || [];
     return h('div', { class: 'stack' },
-      r.winner
-        ? h('div', { class: 'notice' }, icon('trophy'), h('div', null, h('strong', null, `Variant ${r.winner} leads`), r.confidence != null ? ` · ${fmt.ratio(r.confidence)} confidence` : '', r.confidence != null && r.confidence < 0.95 ? ' — not yet conclusive (aim for 95%).' : ''))
-        : h('div', { class: 'notice' }, icon('hourglass'), h('div', null, 'No winner yet. Keep the experiment running until each variant has enough views.')),
+      h('div', { class: 'notice' }, icon('info'), h('div', null,
+        r.leadingVariant ? `Variant ${r.leadingVariant} has the highest recorded completion rate. This is an observation, not a confirmed winner.`
+          : r.hint || 'App-reported completion rates are shown below. There is no confirmed winner.')),
+      ...(r.notes || []).map((note) => h('p', { class: 'small muted' }, note)),
+      r.measurementStartedAtMs ? h('p', { class: 'small muted' }, `Assignment checks started ${fmt.date(r.measurementStartedAtMs)}. Earlier counters are separate.`) : null,
       table([
         { key: 'id', label: 'Variant', render: (v) => h('strong', null, v.id) },
-        { key: 'views', label: 'Views', num: true, render: (v) => fmt.num(v.views) },
-        { key: 'purchases', label: 'Purchases', num: true, render: (v) => fmt.num(v.purchases) },
-        { key: 'conversion', label: 'Conversion', num: true, render: (v) => fmt.ratio(v.conversion, 2) },
-        { key: 'revenueUsd', label: 'Revenue', num: true, render: (v) => fmt.usd(v.revenueUsd) },
-      ], vs, { empty: { title: 'No views recorded yet' } }));
+        { key: 'views', label: 'Unique reported viewers', num: true, render: (v) => fmt.num(v.views) },
+        { key: 'purchases', label: 'Reported purchasers', num: true, render: (v) => fmt.num(v.purchases) },
+        { key: 'conversion', label: 'Reported completion rate', num: true, render: (v) => fmt.ratio(v.conversion, 2) },
+        { key: 'comparison', label: 'Comparison with control', render: (v) => v.id === vs[0]?.id ? 'Control' : v.vsControl
+          ? `Adjusted p = ${v.vsControl.adjustedPValue.toFixed(6)}${v.vsControl.significant ? ' · difference detected' : ' · inconclusive'}`
+          : 'More observations needed' },
+        { key: 'revenueUsd', label: 'Verified revenue', num: true, render: () => 'Unavailable' },
+      ], vs, { empty: { title: 'No views recorded yet' } }),
+      vs.some((v) => v.legacy?.views || v.legacy?.appReportedPurchases || v.legacy?.appReportedAmountUsd != null)
+        ? card({ title: 'Earlier unvalidated app events', body: table([
+          { key: 'id', label: 'Variant' },
+          { key: 'views', label: 'Reported viewers', render: (v) => fmt.num(v.legacy.views), num: true },
+          { key: 'purchases', label: 'Reported purchasers', render: (v) => fmt.num(v.legacy.appReportedPurchases), num: true },
+          { key: 'amount', label: 'Unverified app amount (USD)', render: (v) => fmt.usd(v.legacy.appReportedAmountUsd), num: true },
+        ], vs) }) : null);
   }, { skeleton: () => skeletonTable(3, 5) });
 }

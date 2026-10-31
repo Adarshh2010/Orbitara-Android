@@ -30,6 +30,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "event_receipts", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     {
       "collectionGroup": "report_sources",
       "fieldPath": "expireAt",

@@ -93,7 +93,8 @@ function materialize(target, patch, now, deep = false) {
       continue;
     }
     if (isPlainMap(value)) {
-      const base = deep && isPlainMap(target[key]) ? { ...target[key] } : {};
+      // Firestore merge writes replace an explicit empty map; a nonempty map merges leaves.
+      const base = deep && Object.keys(value).length && isPlainMap(target[key]) ? { ...target[key] } : {};
       target[key] = materialize(base, value, now, deep);
       continue;
     }
@@ -145,6 +146,11 @@ function createFirestoreFake(seed = {}) {
       id: path.split('/').pop(),
       path,
       collection: (name) => collectionRef(`${path}/${name}`),
+      async listCollections() {
+        const prefix = `${path}/`;
+        const names = new Set([...store.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length).split('/')[0]));
+        return [...names].sort().map((name) => collectionRef(`${path}/${name}`));
+      },
       async get() {
         return snapshotOf(path);
       },
@@ -278,6 +284,13 @@ function createFirestoreFake(seed = {}) {
   function collectionRef(collectionPath) {
     return {
       ...queryRef(collectionPath),
+      id: collectionPath.split('/').at(-1),
+      path: collectionPath,
+      async listDocuments() {
+        const prefix = `${collectionPath}/`;
+        const ids = new Set([...store.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length).split('/')[0]));
+        return [...ids].sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b))).map((id) => docRef(`${collectionPath}/${id}`));
+      },
       // No id → an auto id, as Firestore does (telemetry writes ai_calls/ops_errors this way).
       doc: (id) => docRef(`${collectionPath}/${id === undefined ? autoId() : id}`),
       async add(data) {

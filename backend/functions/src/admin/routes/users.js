@@ -10,13 +10,13 @@
 const { getFirestore } = require('firebase-admin/firestore');
 const accountService = require('../../services/accountService');
 const journalService = require('../../services/journalService');
+const accountExport = require('../accountExport');
+const { allDocuments, requiredRead } = require('../dataReads');
 const { toPurchase } = require('../../services/paymentEventsService');
 const {
-  toIso, toMs, pageParams, encodeCursor, scanPage, userSummary, statusOf, withoutBirthData, jsonSafe,
+  toIso, toMs, pageParams, encodeCursor, userSummary, statusOf, rangeFromQuery, AdminInputError,
   toJob, buildTimeline, loadUser, BIRTH_FIELDS,
 } = require('../userData');
-
-const NAME_END = '';
 
 function cleanQ(v, max = 200) {
   return typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -27,19 +27,18 @@ function validUid(uid) {
 }
 
 /** In-memory filters that are not the primary Firestore filter. */
-function rowFilter(q) {
-  const fromMs = /^\d{4}-\d{2}-\d{2}$/.test(q.signupFrom || '') ? Date.parse(`${q.signupFrom}T00:00:00Z`) : null;
-  const toMsV = /^\d{4}-\d{2}-\d{2}$/.test(q.signupTo || '') ? Date.parse(`${q.signupTo}T23:59:59.999Z`) : null;
-  return (u) => {
-    const s = userSummary('', u);
+function rowFilter(q, trialUids) {
+  const dates = q.signupFrom || q.signupTo ? rangeFromQuery({ from: q.signupFrom, to: q.signupTo }, 'lifetime') : null;
+  return (u, uid) => {
+    const s = userSummary(uid, u);
+    if (u.isPremium === true && trialUids.has(uid)) s.subscription = 'trial';
     if (q.country && String(u.country || '').toUpperCase() !== String(q.country).toUpperCase()) return false;
     if (q.subscription && ['free', 'pro', 'expired', 'trial'].includes(q.subscription) && s.subscription !== q.subscription) return false;
     if (q.status && ['active', 'blocked', 'deleted'].includes(q.status) && s.status !== q.status) return false;
-    if (fromMs != null || toMsV != null) {
+    if (dates) {
       const signup = toMs(u.signupAt) || toMs(u.createdAt);
       if (!signup) return false;
-      if (fromMs != null && signup < fromMs) return false;
-      if (toMsV != null && signup > toMsV) return false;
+      if (signup < dates.fromMs || signup > dates.toMs) return false;
     }
     return true;
   };
@@ -85,48 +84,37 @@ async function searchUsers(query) {
   const users = db.collection('users');
   const { limit, offset } = pageParams(query);
   const q = cleanQ(query.q);
-  const field = ['uid', 'email', 'name', 'any'].includes(query.field) ? query.field : 'any';
-  const keep = rowFilter(query);
-  const sort = ['newest', 'oldest', 'last_active'].includes(query.sort) ? query.sort : 'newest';
-  const cmp = sortComparator(sort);
-
-  if (q) {
-    const found = new Map();
-    if ((field === 'uid' || field === 'any') && validUid(q)) {
-      const snap = await users.doc(q).get();
-      if (snap.exists) found.set(snap.id, snap.data());
-    }
-    if ((field === 'email' || field === 'any') && q.includes('@')) {
-      const variants = [...new Set([q, q.toLowerCase()])];
-      for (const v of variants) {
-        const snap = await users.where('email', '==', v).limit(20).get();
-        snap.docs.forEach((d) => found.set(d.id, d.data()));
-      }
-    }
-    if (field === 'name' || (field === 'any' && !q.includes('@'))) {
-      const variants = [...new Set([q, q.charAt(0).toUpperCase() + q.slice(1), q.toLowerCase()])];
-      for (const v of variants) {
-        const snap = await users.where('name', '>=', v).where('name', '<=', v + NAME_END).limit(50).get();
-        snap.docs.forEach((d) => found.set(d.id, d.data()));
-      }
-    }
-    const rows = [...found.entries()].filter(([, u]) => keep(u)).map(([id, u]) => userSummary(id, u));
-    rows.sort(cmp);
-    return { items: rows.slice(offset, offset + limit), nextCursor: null, total: rows.length };
+  for (const [key, allowed] of Object.entries({ field: ['uid', 'email', 'name', 'any'], sort: ['newest', 'oldest', 'last_active'], status: ['active', 'blocked', 'deleted'], subscription: ['free', 'pro', 'expired', 'trial'] })) {
+    if (query[key] && !allowed.includes(query[key])) throw new AdminInputError(`Unknown ${key} filter.`);
   }
-
-  // No text: scan matching candidate docs (up to 2000) and sort globally
+  if (query.country && (typeof query.country !== 'string' || !/^[a-z]{2}$/i.test(query.country))) throw new AdminInputError('Country must be a two-letter code.');
+  if (query.q != null && (typeof query.q !== 'string' || query.q.length > 200)) throw new AdminInputError('Search text must be at most 200 characters.');
+  if (query.signupFrom || query.signupTo) rangeFromQuery({ from: query.signupFrom, to: query.signupTo }, 'lifetime');
+  const field = query.field || 'any';
+  const sort = query.sort || 'newest';
+  const cmp = sortComparator(sort);
+  const trials = await requiredRead('Trial subscription evidence', () => allDocuments(db.collection('subscriptions').where('status', '==', 'trial')));
+  const trialUids = new Set(trials.docs.filter((doc) => Number(doc.data().expiresAtMs) > Date.now() && doc.data().environment !== 'SANDBOX').map((doc) => doc.data().uid || doc.id));
+  const keep = rowFilter(query, trialUids);
+  // Project only safe list fields, read every candidate page, then apply the stable global
+  // sort. This preserves old accounts with createdAt but no signupAt and case-insensitive
+  // historical names/emails without pretending a capped prefix query found every match.
   let base = users;
   if (query.status === 'blocked' || query.status === 'deleted') base = base.where('status', '==', query.status);
-  else if (query.subscription === 'pro') base = base.where('isPremium', '==', true);
-  else if (query.country) base = base.where('country', '==', String(query.country).toUpperCase());
-
-  const maxScan = 2000;
-  const snap = await base.limit(maxScan).get();
+  else if (['pro', 'trial'].includes(query.subscription)) base = base.where('isPremium', '==', true);
+  const snap = await requiredRead('User search', () => allDocuments(base.select('name', 'email', 'signupAt', 'createdAt', 'lastActiveAt', 'country', 'isPremium', 'premiumExpiresAtMs', 'premiumProductId', 'status', 'platform', 'appVersion')));
   const rows = [];
+  const text = q.toLocaleLowerCase('en-US');
   for (const doc of snap.docs) {
     const data = doc.data();
-    if (keep(data)) rows.push(userSummary(doc.id, data));
+    const matches = !q || (['uid', 'any'].includes(field) && doc.id === q)
+      || (['email', 'any'].includes(field) && String(data.email || '').toLocaleLowerCase('en-US') === text)
+      || (['name', 'any'].includes(field) && String(data.name || '').toLocaleLowerCase('en-US').startsWith(text));
+    if (matches && keep(data, doc.id)) {
+      const row = userSummary(doc.id, data);
+      if (data.isPremium === true && trialUids.has(doc.id)) row.subscription = 'trial';
+      rows.push(row);
+    }
   }
   rows.sort(cmp);
   const items = rows.slice(offset, offset + limit);
@@ -138,12 +126,12 @@ async function userDetail(uid, user) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
   const [backup, natal, payments, subscription, jobs, ledger] = await Promise.all([
-    userRef.collection('backups').doc('latest').get().catch(() => null),
-    userRef.collection('userdata').doc('natalChart').get().catch(() => null),
-    db.collection('payment_events').where('uid', '==', uid).limit(200).get().catch(() => ({ docs: [] })),
-    db.collection('subscriptions').doc(uid).get().catch(() => null),
-    db.collection('report_jobs').where('uid', '==', uid).limit(200).get().catch(() => ({ docs: [] })),
-    userRef.collection('ledger').orderBy('createdAt', 'desc').limit(30).get().catch(() => ({ docs: [] })),
+    requiredRead('Saved profile', () => userRef.collection('backups').doc('latest').get()),
+    requiredRead('Chart', () => userRef.collection('userdata').doc('natalChart').get()),
+    requiredRead('Payment history', () => allDocuments(db.collection('payment_events').where('uid', '==', uid))),
+    requiredRead('Subscription', () => db.collection('subscriptions').doc(uid).get()),
+    requiredRead('Report history', () => allDocuments(db.collection('report_jobs').where('uid', '==', uid))),
+    requiredRead('Recent wallet entries', () => userRef.collection('ledger').orderBy('createdAt', 'desc').limit(30).get()),
   ]);
 
   const b = backup && backup.exists ? backup.data() : {};
@@ -159,9 +147,14 @@ async function userDetail(uid, user) {
   const purchases = payments.docs
     .map((d) => toPurchase(d.id, d.data(), user.email || null))
     .sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
-  const paid = purchases.filter((p) => p.status === 'completed' && p.environment !== 'SANDBOX' && (p.amountUsd || 0) > 0
+  const paid = purchases.filter((p) => p.status === 'completed' && !p.isTrial && p.environment !== 'SANDBOX' && (p.amountUsd || 0) > 0
     && ['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE'].includes(p.eventType));
   const refunds = purchases.filter((p) => p.status === 'refunded');
+  const monetaryEvents = purchases.filter((p) => p.environment !== 'SANDBOX' && !p.isTrial
+    && (p.status === 'refunded' || (p.status === 'completed' && ['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE'].includes(p.eventType))));
+  const unknownUsd = monetaryEvents.filter((p) => typeof p.amountUsd !== 'number' || !Number.isFinite(p.amountUsd)).length;
+  const knownEventTypes = new Set(['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE', 'UNCANCELLATION', 'CANCELLATION', 'PRODUCT_CHANGE', 'TRANSFER', 'TEST', 'EXPIRATION', 'BILLING_ISSUE', 'SUBSCRIPTION_PAUSED']);
+  const unclassifiedPayments = purchases.filter((p) => !p.isTrial && p.environment !== 'SANDBOX' && p.status === 'completed' && !knownEventTypes.has(p.eventType)).length;
   const revenueUsd = Math.round((paid.reduce((s, p) => s + p.amountUsd, 0)
     - refunds.filter((p) => p.environment !== 'SANDBOX').reduce((s, p) => s + Math.abs(p.amountUsd || 0), 0)) * 100) / 100;
 
@@ -247,7 +240,13 @@ async function userDetail(uid, user) {
       },
       purchases,
       refunds,
-      revenueUsd,
+      revenueUsd: unknownUsd || unclassifiedPayments ? null : revenueUsd,
+      knownRevenueUsd: revenueUsd,
+      revenueHint: unknownUsd || unclassifiedPayments ? `${unknownUsd} payment/refund record(s) lack a USD amount; ${unclassifiedPayments} completed record(s) lack a known event type. The lifetime total is unknown; known amounts total $${revenueUsd.toFixed(2)}.` : 'Recorded production payments less refunds, before store fees. Not bank payouts.',
+      subscriptionHint: activeSubscription?.source === 'users_doc' ? 'This is the stored app account flag, not a fresh store verification. Use Verify entitlement to compare with RevenueCat.' : 'This subscription record comes from stored webhook data. Use Verify entitlement for a current RevenueCat check.',
+      paymentEventCount: purchases.length,
+      purchaseCount: unclassifiedPayments ? null : purchases.filter((p) => !p.isTrial && p.environment !== 'SANDBOX' && ['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE'].includes(p.eventType) && p.status === 'completed').length,
+      refundCount: refunds.filter((p) => p.environment !== 'SANDBOX').length,
       questionBalance: Number.isFinite(Number(user.questions)) ? Number(user.questions) : null,
       manualGrants: Array.isArray(user.manualGrants) ? user.manualGrants : [],
       ledger: ledger.docs.map((d) => {
@@ -267,53 +266,6 @@ async function userDetail(uid, user) {
   };
 }
 
-const EXPORT_SUBCOLLECTIONS = [
-  'ledger', 'backups', 'userdata', 'progress', 'compatibilityReports', 'compatibilityUnlocks',
-  'reportWriting', 'daily_limits', 'events', 'partner', 'budget',
-];
-
-async function exportUser(uid, user, { includeBirthData }) {
-  const db = getFirestore();
-  const userRef = db.collection('users').doc(uid);
-  const strip = (o) => (includeBirthData ? o : withoutBirthData(o));
-  const data = { exportedAt: new Date().toISOString(), uid, profile: jsonSafe(strip(user)), collections: {} };
-  for (const name of EXPORT_SUBCOLLECTIONS) {
-    try {
-      const snap = await userRef.collection(name).limit(500).get();
-      if (snap.docs.length) data.collections[name] = snap.docs.map((d) => ({ id: d.id, ...jsonSafe(strip(d.data())) }));
-    } catch (_) { /* skip */ }
-  }
-  // Journal text lives below version documents, not in the paginated manifest alone.
-  const entries = [];
-  let cursor;
-  do {
-    const page = await journalService.list(uid, { cursor, limit: 50 });
-    for (const item of page.items) {
-      let payload = ''; let chunk = 0;
-      do {
-        const part = await journalService.read(uid, item.key, { revisionId: item.revisionId, chunk });
-        payload += part.payload; chunk = part.nextChunk;
-      } while (chunk !== null);
-      entries.push({ ...item, entries: item.deleted ? [] : journalService.decodeLegacy(payload) });
-    }
-    cursor = page.nextCursor;
-  } while (cursor);
-  data.collections.journal = entries;
-  const pick = async (label, q) => {
-    try {
-      const snap = await q.get();
-      if (snap.docs.length) data.collections[label] = snap.docs.map((d) => ({ id: d.id, ...jsonSafe(d.data()) }));
-    } catch (_) { /* skip */ }
-  };
-  await pick('payment_events', db.collection('payment_events').where('uid', '==', uid).limit(500));
-  await pick('report_jobs', db.collection('report_jobs').where('uid', '==', uid).limit(500));
-  const sub = await db.collection('subscriptions').doc(uid).get().catch(() => null);
-  if (sub && sub.exists) data.collections.subscription = jsonSafe(sub.data());
-  const ref = await db.collection('referrals').doc(uid).get().catch(() => null);
-  if (ref && ref.exists) data.collections.referral = jsonSafe(ref.data());
-  if (!includeBirthData) data.note = 'Birth date, time and place were left out. Export again with includeBirthData (needs users.pii) to include them.';
-  return data;
-}
 
 function register(router, kit) {
   const { requirePermission, requireReason, requireRecentLogin, auditOrFail, safe } = kit;
@@ -369,12 +321,12 @@ function register(router, kit) {
     const user = await loadUser(uid);
     if (!user) return res.status(404).json({ error: 'User not found' });
     const db = getFirestore();
-    const backupSnap = await db.collection('users').doc(uid).collection('backups').doc('latest').get().catch(() => ({ exists: false }));
+    const backupSnap = await requiredRead('Birth profile', () => db.collection('users').doc(uid).collection('backups').doc('latest').get());
     const b = backupSnap.exists ? backupSnap.data() : {};
 
     let natalSnap = null;
     if (!user.birthDate && !b.profile_birthYear && !b.birthDate && !user.birthPlace && !b.profile_birthPlace && !b.birthPlace) {
-      natalSnap = await db.collection('users').doc(uid).collection('userdata').doc('natalChart').get().catch(() => ({ exists: false }));
+      natalSnap = await requiredRead('Chart birth details', () => db.collection('users').doc(uid).collection('userdata').doc('natalChart').get());
     }
     const n = natalSnap && natalSnap.exists ? natalSnap.data() : {};
 
@@ -465,8 +417,18 @@ function register(router, kit) {
     if (includeBirthData && !req.admin.permissions.includes('users.pii')) {
       return res.status(403).json({ error: 'Including birth data needs the users.pii permission', missing: ['users.pii'] });
     }
-    await auditOrFail(req, 'users.export', { target: `user:${uid}`, reason: req.reason, meta: { includeBirthData } });
-    return res.json({ data: await exportUser(uid, user, { includeBirthData }) });
+    const includeAskData = req.body?.includeAskData === true;
+    if (includeAskData && !req.admin.permissions.includes('ai.logs.read')) {
+      return res.status(403).json({ error: 'Including Ask content needs ai.logs.read', missing: ['ai.logs.read'] });
+    }
+    const includeAiTelemetry = req.admin.permissions.includes('ai.read');
+    await auditOrFail(req, req.body?.cursor ? 'users.export.page' : 'users.export', {
+      target: `user:${uid}`, reason: req.reason, meta: { includeBirthData, includeAskData, includeAiTelemetry, paged: req.body?.paged === true },
+    });
+    const options = { uid, includeBirthData, includeAskData, includeAiTelemetry, cursor: req.body?.cursor };
+    if (req.body?.paged === true) return res.json(await requiredRead('Account export', () => accountExport.exportPage(options)));
+    if (options.cursor) return res.status(400).json({ error: 'An export cursor requires paged mode.' });
+    return res.json({ data: await requiredRead('Account export', () => accountExport.fullExport(options)) });
   }, [requireRecentLogin(15)]);
 }
 

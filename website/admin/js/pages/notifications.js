@@ -312,24 +312,25 @@ function analytics(ctx) {
   const box = h('div');
   const reload = () => load(box, () => ctx.api.get('/notifications/analytics', { range }), (d) => {
     const t = d.totals || {};
-    const rate = (a, b) => (typeof a === 'number' && typeof b === 'number' && b > 0 ? `${((a / b) * 100).toFixed(1)}% of ${b === t.sent ? 'sent' : 'delivered'}` : null);
+    const rate = (a, b, base) => (typeof a === 'number' && typeof b === 'number' && b > 0 ? `${((a / b) * 100).toFixed(1)}% of ${base}` : null);
     const rowsCols = (labelKey) => [
       { key: 'n', label: labelKey === 'template' ? 'Template' : 'Campaign', render: (r) => r.name || r.key || r.title || r.templateId || r.campaignId || r.id || DASH },
       { key: 'sent', label: 'Sent', num: true, render: (r) => fmt.num(r.sent) },
       { key: 'delivered', label: 'Delivered', num: true, render: (r) => fmt.num(r.delivered) },
       { key: 'opened', label: 'Opened', num: true, render: (r) => fmt.num(r.opened) },
       { key: 'clicked', label: 'Clicked', num: true, render: (r) => fmt.num(r.clicked) },
-      { key: 'converted', label: 'Converted', num: true, render: (r) => fmt.num(r.converted) },
+      { key: 'converted', label: 'Reported purchasers', num: true, render: (r) => fmt.num(r.converted) },
       { key: 'or', label: 'Open rate', num: true, render: (r) => (r.delivered ? fmt.ratio(r.opened / r.delivered) : DASH) },
     ];
-    const steps = [['Sent', t.sent], ['Delivered', t.delivered], ['Opened', t.opened], ['Clicked', t.clicked], ['Converted', t.converted]];
+    const steps = [['Sent', t.sent], ['Delivered', t.delivered], ['Opened', t.opened], ['Clicked', t.clicked], ['Reported purchasers', t.converted]];
     return h('div', { class: 'stack lg' },
+      h('p', { class: 'small muted' }, 'Sent means Firebase accepted the notification. Delivered and opened require device reports. Reported purchasers completed an app-reported purchase within seven days of opening; this is not verified billing revenue.'),
       h('div', { class: 'grid kpis' },
         kpiCard({ label: 'Sent', metric: t.sent, hl: true }),
-        kpiCard({ label: 'Delivered', metric: t.delivered, sub: rate(t.delivered, t.sent) }),
-        kpiCard({ label: 'Opened', metric: t.opened, sub: rate(t.opened, t.delivered) }),
-        kpiCard({ label: 'Clicked', metric: t.clicked, sub: rate(t.clicked, t.delivered) }),
-        kpiCard({ label: 'Converted', metric: t.converted, sub: rate(t.converted, t.delivered) })),
+        kpiCard({ label: 'Delivered', metric: t.delivered, sub: rate(t.delivered, t.sent, 'sent') }),
+        kpiCard({ label: 'Opened', metric: t.opened, sub: rate(t.opened, t.delivered, 'delivered') }),
+        kpiCard({ label: 'Clicked', metric: t.clicked, sub: rate(t.clicked, t.delivered, 'delivered') }),
+        kpiCard({ label: 'Reported purchasers', metric: t.converted, sub: rate(t.converted, t.opened, 'opened') })),
       steps.some(([, v]) => typeof v === 'number')
         ? card({ title: 'Delivery funnel', body: chart({ type: 'bar', labels: steps.map((s) => s[0]), series: [{ label: 'Users', data: steps.map((s) => (typeof s[1] === 'number' ? s[1] : null)), color: 'c2' }], yFormat: (v) => fmt.compact(v), size: 'sm', ariaLabel: 'Notification funnel' }) })
         : null,

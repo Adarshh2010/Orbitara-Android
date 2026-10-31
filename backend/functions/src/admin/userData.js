@@ -9,12 +9,17 @@
 
 const { getFirestore } = require('firebase-admin/firestore');
 const { toPurchase } = require('../services/paymentEventsService');
+const { allDocuments, requiredRead } = require('./dataReads');
 
 const DAY_MS = 24 * 3600 * 1000;
-class AdminInputError extends Error {}
+class AdminInputError extends Error {
+  constructor(message) { super(message); this.code = 'admin_input'; }
+}
 const BIRTH_FIELDS = new Set([
   'birthDate', 'birthPlace', 'birthTime', 'birthDay', 'birthMonth', 'birthYear',
   'profile_birthDay', 'profile_birthMonth', 'profile_birthYear', 'profile_birthTime', 'profile_birthPlace',
+  'profile_birthDate', 'birthLocation', 'birthLatitude', 'birthLongitude', 'dateOfBirth',
+  'birthFingerprint', 'resolvedBirthTime', 'birthCoordinates', 'birthLat', 'birthLon',
 ]);
 
 /** ISO string for a Date, Firestore Timestamp, epoch ms or ISO string; else null. */
@@ -221,13 +226,13 @@ async function buildTimeline(uid, user, { max = 200 } = {}) {
   const add = (atMs, kind, title, detail = '') => {
     if (Number.isFinite(atMs) && atMs > 0) events.push({ atMs, kind, title, detail: String(detail || '').slice(0, 300) });
   };
-  const safely = async (fn) => { try { await fn(); } catch (error) { console.error('Timeline source failed:', error.message); } };
+  const safely = (fn) => requiredRead('Timeline evidence', fn);
 
   if (user) add(toMs(user.signupAt) || toMs(user.createdAt), 'signup', 'Account created');
 
   await Promise.all([
     safely(async () => {
-      const snap = await db.collection('users').doc(uid).collection('events').orderBy('atMs', 'desc').limit(100).get();
+      const snap = await db.collection('users').doc(uid).collection('events').orderBy('atMs', 'desc').limit(max).get();
       for (const doc of snap.docs) {
         const e = doc.data();
         const name = String(e.name || 'event');
@@ -237,7 +242,7 @@ async function buildTimeline(uid, user, { max = 200 } = {}) {
       }
     }),
     safely(async () => {
-      const snap = await db.collection('payment_events').where('uid', '==', uid).limit(200).get();
+      const snap = await allDocuments(db.collection('payment_events').where('uid', '==', uid));
       for (const doc of snap.docs) {
         const p = toPurchase(doc.id, doc.data());
         const money = p.amountUsd != null ? ` · $${p.amountUsd}` : '';
@@ -246,7 +251,7 @@ async function buildTimeline(uid, user, { max = 200 } = {}) {
       }
     }),
     safely(async () => {
-      const snap = await db.collection('report_jobs').where('uid', '==', uid).limit(100).get();
+      const snap = await allDocuments(db.collection('report_jobs').where('uid', '==', uid));
       for (const doc of snap.docs) {
         const j = doc.data();
         add(j.startedAtMs, 'report_started', `${j.type} report started`, `attempt ${j.attempts || 1}`);
@@ -256,14 +261,14 @@ async function buildTimeline(uid, user, { max = 200 } = {}) {
       }
     }),
     safely(async () => {
-      const snap = await db.collection('admin_audit').where('target', '==', `user:${uid}`).limit(100).get();
+      const snap = await allDocuments(db.collection('admin_audit').where('target', '==', `user:${uid}`));
       for (const doc of snap.docs) {
         const a = doc.data();
         add(a.atMs, 'admin_action', a.action, `by ${a.actorEmail}${a.reason ? ` · ${a.reason}` : ''}`);
       }
     }),
     safely(async () => {
-      const snap = await db.collection('users').doc(uid).collection('ledger').orderBy('createdAt', 'desc').limit(100).get();
+      const snap = await db.collection('users').doc(uid).collection('ledger').orderBy('createdAt', 'desc').limit(max).get();
       for (const doc of snap.docs) {
         const l = doc.data();
         if (l.type === 'spend' && /ASK|PALMISTRY/.test(String(l.reason))) add(toMs(l.createdAt), 'question', 'Question asked', String(l.reason).toLowerCase());

@@ -210,6 +210,9 @@ service cloud.firestore {
     match /ai_daily/{id} { allow read, write: if false; }
     match /prompt_versions/{id} { allow read, write: if false; }
     match /analytics_daily/{id} { allow read, write: if false; }
+    match /analytics_segments/{id} { allow read, write: if false; }
+    match /analytics_meta/{id} { allow read, write: if false; }
+    match /cohort_segments/{id} { allow read, write: if false; }
     match /cohorts/{id} { allow read, write: if false; }
     match /remote_config/{id=**} { allow read, write: if false; }
     match /content/{id=**} { allow read, write: if false; }

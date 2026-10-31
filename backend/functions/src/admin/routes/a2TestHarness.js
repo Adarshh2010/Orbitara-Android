@@ -70,6 +70,7 @@ async function boot(seed = {}, options = {}) {
   process.env.APPCHECK_REQUIRED = 'true';
   delete process.env.FUNCTIONS_EMULATOR;
   process.env.TELEMETRY_DISABLED = 'true';
+  process.env.BACKEND_API_KEY ||= 'fixture-only-backend-key-for-admin-tests';
   const fake = installFirestoreFake(seed);
   const auth = { deleted: [], updated: [], revoked: [] };
   const authAgeSec = options.authAgeSec || 0;

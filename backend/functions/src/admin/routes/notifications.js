@@ -5,9 +5,9 @@
 const { getFirestore } = require('firebase-admin/firestore');
 const ns = require('../../services/notificationService');
 const { newId, validator, handleValidation, rangeFrom, encodeCursor, decodeCursor, pageLimit, DEEP_LINK_RE } = require('../controlUtil');
+const { allDocuments, documentPages, requiredRead } = require('../dataReads');
 
 const SEND_NOW_BUDGET_MS = 45 * 1000;
-const ANALYTICS_SCAN_MAX = 50000;
 
 function register(router, kit) {
   const { requirePermission, requireReason, audit, safe } = kit;
@@ -26,7 +26,7 @@ function register(router, kit) {
   // ---------------- templates
   router.get('/notifications/templates', requirePermission('notifications.read'), safe(async (req, res) => {
     await ns.ensureDefaultTemplates();
-    const snap = await templates().limit(500).get();
+    const snap = await requiredRead('Notification templates', () => allDocuments(templates()));
     const items = snap.docs.map((d) => ns.toTemplate(d.id, d.data())).sort((a, b) => a.key.localeCompare(b.key));
     res.json({ items, nextCursor: null, total: items.length });
   }));
@@ -61,17 +61,17 @@ function register(router, kit) {
     if (status && !ns.CAMPAIGN_STATUSES.includes(status)) return res.status(400).json({ error: 'Unknown status' });
     let q = campaigns();
     if (status) q = ['not_sent', 'failed'].includes(status) ? q.where('status', 'in', [status, 'sent']) : q.where('status', '==', status);
-    const snap = await q.limit(1000).get();
+    const snap = await requiredRead('Notification campaigns', () => allDocuments(q));
     const items = snap.docs.map((d) => ns.toCampaign(d.id, d.data()))
       .filter((c) => !status || c.status === status)
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || a.id.localeCompare(b.id));
     const limit = pageLimit(req.query.limit);
     const offset = Math.max(0, Number((decodeCursor(req.query.cursor) || {}).o) || 0);
     res.json({
       items: items.slice(offset, offset + limit),
       nextCursor: offset + limit < items.length ? encodeCursor({ o: offset + limit }) : null,
-      total: snap.size < 1000 ? items.length : null,
-      truncated: snap.size >= 1000,
+      total: items.length,
+      truncated: false,
     });
   }));
 
@@ -209,21 +209,23 @@ function register(router, kit) {
   // ---------------- analytics
   router.get('/notifications/analytics', requirePermission('notifications.read'), safe(async (req, res) => {
     const { fromMs, toMs, label } = rangeFrom(req.query, '30d');
-    const snap = await getFirestore().collection('notification_deliveries')
-      .where('sentAtMs', '>=', fromMs).limit(ANALYTICS_SCAN_MAX).get();
+    const query = getFirestore().collection('notification_deliveries')
+      .where('sentAtMs', '>=', fromMs).where('sentAtMs', '<', toMs).orderBy('sentAtMs');
     const keys = ['sent', 'delivered', 'opened', 'clicked', 'converted'];
     const zero = () => Object.fromEntries(keys.map((k) => [k, 0]));
     const totals = zero();
     const byCampaign = new Map();
-    for (const doc of snap.docs) {
-      const d = doc.data();
-      if (d.sentAtMs >= toMs || d.status !== 'sent') continue;
-      const row = byCampaign.get(d.campaignId) || { campaignId: d.campaignId, templateId: d.templateId || null, ...zero() };
-      row.sent += 1;
-      totals.sent += 1;
-      for (const k of keys.slice(1)) if (d[k] === true) { row[k] += 1; totals[k] += 1; }
-      byCampaign.set(d.campaignId, row);
-    }
+    await requiredRead('Notification delivery analytics', async () => {
+      for await (const page of documentPages(query)) for (const doc of page) {
+        const d = doc.data();
+        if (d.status !== 'sent') continue;
+        const row = byCampaign.get(d.campaignId) || { campaignId: d.campaignId, templateId: d.templateId || null, ...zero() };
+        row.sent += 1;
+        totals.sent += 1;
+        for (const k of keys.slice(1)) if (d[k] === true) { row[k] += 1; totals[k] += 1; }
+        byCampaign.set(d.campaignId, row);
+      }
+    });
     const campaignRows = [...byCampaign.values()];
     // Names for the rows (one read per campaign shown).
     const byTemplate = new Map();
@@ -244,7 +246,7 @@ function register(router, kit) {
       byCampaign: campaignRows.sort((a, b) => b.sent - a.sent),
       status: totals.sent ? 'ok' : 'no_data',
       hint: totals.sent ? undefined : 'No campaign pushes were sent in this range. Delivered/opened need the app to report notification_received / notification_opened events.',
-      truncated: snap.size >= ANALYTICS_SCAN_MAX,
+      truncated: false,
     });
   }));
 }

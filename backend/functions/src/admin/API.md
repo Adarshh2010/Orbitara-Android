@@ -38,10 +38,12 @@ Health shape: `{ "state": "healthy"|"warning"|"critical"|"unknown", "detail": st
 
 ## Analytics (analytics.read) — routes/analytics.js
 Filters on every call: `country`, `appVersion`, `source`, `platform`, `from`, `to`.
-- `GET /analytics/funnel` → `{ stages: [{ group: "Acquisition"|"Activation"|"Engagement"|"Monetization", steps: [{ key, label, users, conversionFromPrev /*0..1|null*/ }] }] }`
+Audience filters are AND conditions, validated before use. A single first-time audience attribute retains its historical marginal counts; combinations use recorded tuples, never intersections inferred from separate totals. Responses include `filters`, `notes`, and (where relevant) `coverage: {enabledAt,partial}`. Older unrecorded combinations remain unavailable or explicitly partial. Reading, retention and breakdown panels now apply the selected audience instead of ignoring it. Activity uses recorded app attributes; retention freezes its cohort attributes; receipts use an immutable account snapshot captured when the webhook arrives. These sources are identified in panel notes.
+- `GET /analytics/funnel` → `{ stages: [{ group: "Acquisition"|"Activation"|"Engagement"|"Monetization", steps: [{ key, label, users, conversionFromPrev /*period activity ratio, can exceed 1; not a cohort conversion probability*/ }] }] }`
   Steps: install, first_open, signup | birth_profile, chart_viewed, first_insight | ask, tarot, compatibility, journal, daily_card | paywall_viewed, checkout_started, purchase
 - `GET /analytics/retention` → `{ cohorts: [{ cohortDate, size, d1, d3, d7, d30 /*0..1|null*/ }], average: { d1, d3, d7, d30 } }`
 - `GET /analytics/revenue` → `{ revenuePerInstall, revenuePerActivated, revenuePerPayer, subscriptionConversion, reportPurchaseConversion : Metric }`
+  Revenue and purchasers come from production receipts, not client purchase amounts or today's profile. Missing USD prices, charge types, selected audience attributes, or incomplete denominators yield unknown metrics rather than a substituted price or a partial amount presented as complete. `knownMatchingGrossUsd`, `unassignedPayments` and `unknownMoneyRecords` expose coverage. Subscription/report ratios compare recorded period purchasers with first-time activations; they are not signup-cohort conversions. New receipts keep `audience`, `audienceBasis`, and `audienceCapturedAtMs`; old receipts are not backfilled from current users.
 - `GET /analytics/breakdown?dimension=country|appVersion|source|platform&metric=installs|activated|paywall_viewed|purchase|revenue` → `{ rows: [{ key, value }] }`
 - `GET /analytics/dimensions` → `{ countries[], appVersions[], sources[], platforms[] }` (values seen)
 
@@ -71,6 +73,7 @@ Successful replays do not produce a second log. Failed paid readings record the 
 ## Users (users.read) — routes/users.js
 - `GET /users?q=&field=uid|email|name|any&signupFrom=&signupTo=&country=&subscription=free|pro|expired&status=active|blocked|deleted&cursor=&limit=`
   → items `{ uid, name, email, signupAt, lastActiveAt, country, platform, appVersion, subscription: "free"|"pro"|"trial"|"expired", status: "active"|"blocked"|"deleted" }`
+  `subscription=trial` is supported. It requires app Pro access and an unexpired trial subscription record. Search matches an exact UID/email or a name prefix (letter case ignored), follows all candidate pages without the old 2,000-account/50-name cutoffs, and returns a next cursor for matching search pages. Historical mixed-case emails/names and lowercase country codes are included. Signup dates and enum filters are validated; invalid filters return 400 instead of silently changing the selection. Global sorting uses signup/created dates with a stable UID tie-breaker.
 - `GET /users/:uid` →
 ```
 { account: { uid, name, email, signupAt, lastActiveAt, device, platform, appVersion, country, status, blockedReason? },
@@ -84,6 +87,7 @@ Successful replays do not produce a second log. Failed paid readings record the 
 - `POST /users/:uid/delete` (users.delete, reason, recent login, body `{ confirm: "<uid>" }`) → soft delete: `{ status:"deleted", hardDeleteAfter }`
 - `POST /users/:uid/restore` (users.delete, reason)
 - `POST /users/:uid/export` (users.export, reason, recent login) → `{ data: {...} }` JSON export (GDPR) — audited
+  The dashboard uses `{paged:true, cursor?, includeBirthData, includeAskData}` and follows signed `nextCursor` values until `complete:true`. Each page returns at most 50 raw records with `{path,data}`, plus scope, observation times and notes. Birth fields and retained report facts require explicit `includeBirthData:true` and `users.pii`; private Ask content requires explicit `includeAskData:true` and `ai.logs.read`. AI-call metadata requires `ai.read`. Nested collections, all journal versions/chunks, legacy wallet/entitlement documents and account-linked operational records are discovered, not silently capped at 500. A failed page returns 503; the UI downloads no file until every page completes. Cursors last at most 24 hours, are HMAC-signed using the existing backend secret with a separate purpose label, and are independently constrained to this account and current permissions. Secret rotation invalidates in-progress cursors. Exports are records observed over an interval, not a single atomic snapshot. Credentials and other accounts are excluded. Ordinary JSON mode remains available for existing callers, with the same scope manifest and no silent read omissions.
 - `GET /users/:uid/timeline` (support.read) → `{ events: [{ at, kind: "signup"|"birth_profile"|"chart"|"paywall"|"purchase"|"revenuecat"|"report_started"|"report_generated"|"report_delivered"|"report_failed"|"notification"|"question"|"admin_action"|"error", title, detail }] }`
 
 ## Payments (payments.read) — routes/payments.js
@@ -91,7 +95,7 @@ Purchase shape: `{ id, transactionId, uid, userEmail, productId, productLabel, a
 - `GET /payments/purchases?status=&productId=&from=&to=&cursor=` → list
 - `GET /payments/refunds` / `GET /payments/failed` → list (same shape)
 - `GET /payments/subscriptions` → `{ counts: { weekly, monthly, yearly, active, trial, cancelled, expired }, items: [{ uid, userEmail, productId, period, status, startedAt, expiresAt, willRenew }] }`
-- `GET /payments/products` → `{ items: [{ productId, label, type: "subscription"|"one_time"|"consumable", purchases, revenueUsd, refunds }] }`
+- `GET /payments/products?from=&to=` → `{ items: [{ productId, label, type, purchases, knownPurchases, revenueUsd, knownGrossUsd, refunds, refundsUsd, knownRefundsUsd, netUsd, unknownGrossPrices, unknownRefundPrices, unclassifiedEvents }], notes }`. Uses complete production receipt pages with exact timestamp bounds. Gross excludes trial/test events; refunds remain separate. Unknown USD prices or charge types leave affected totals unknown, without a catalog-price substitution. Net means gross less recorded refunds, before store fees/taxes.
 - `POST /payments/users/:uid/verify` (payments.manage) → `{ revenuecat: { entitlements: [...], activeSubscriptions: [...], nonSubscriptions: [...] }, app: { isPro, natalChartUnlocked, forecast2027Unlocked, ... }, consistent: bool, differences: [string] }`
 - `POST /payments/users/:uid/resync` (payments.manage, reason) → `{ before, after }`
 - `POST /payments/users/:uid/grant` (payments.grant, reason, recent login; body `{ grant: "pro"|"natal"|"forecast2027"|"compatibility", expiresAt?: ISO }`) → `{ granted }` (stored as `manualGrants` with admin identity + expiry; audited)
@@ -128,7 +132,7 @@ Job shape: `{ id, uid, userEmail, type: "compatibility"|"natal"|"forecast2027"|"
 ## Content (content.read) — routes/content.js
 Item: `{ id, type, title, body, data: {}, status: "draft"|"scheduled"|"published"|"archived", publishAt?, locale, tags[], updatedAt, updatedBy, version }`
 Types: daily_card, daily_horoscope, cosmic_climate, celestial_event, article, guidance, tarot_meaning, numerology, zodiac, home_section, explore_section, banner, paywall_copy
-- `GET /content?type=&status=&q=` → list; `GET /content/:id` → item + `versions: [{ version, at, by }]`
+- `GET /content?type=&status=&q=&cursor=&limit=` → complete filtered list with page controls; `GET /content/:id` → item + complete stored `versions: [{ version, at, by }]`. Equal timestamps use a stable ID tie-break. Published app content is filtered after complete document pagination, so matching locales beyond the former 300-item limit remain reachable.
 - `POST /content` (content.write) / `PUT /content/:id` (content.write) → item
 - `POST /content/:id/publish` | `/schedule` (body `{ publishAt }`) | `/archive` | `/unpublish` (content.publish) → item
 - `GET /content/:id/preview` → `{ rendered: { title, body, data } }`
@@ -143,13 +147,14 @@ Audience: `{ preset?: "all"|"inactive_days"|"viewed_compat_no_purchase"|"profile
 - `POST /notifications/campaigns/:id/send` (notifications.send, reason) → `{ status, targeted }`; `/pause`, `/cancel`
 - `POST /notifications/test` (notifications.send) body `{ title, body, email }` → sends to that admin's own device only
 - `GET /notifications/analytics?range=` → `{ totals: { sent, delivered, opened, clicked, converted }, byTemplate: [...], byCampaign: [...] }`
+  Templates, campaign lists and analytics follow all document pages; a failed analytics page returns an error rather than a partial total. Sent means Firebase acceptance; delivered/opened require device events. Converted is an app-reported purchaser within seven days of opening, not a verified store charge.
 
 ## Paywalls & experiments (paywall.read) — routes/paywall.js
 - `GET /paywall` → `{ placements: { pro|compatibility|natal|ask|forecast2027|tarot: { headline, subtitle, benefits: [string], cta, productOrder: [productId], priceDisplay: "total"|"per_week"|"per_month", trialMessaging, enabled } }, experiments: [Experiment], defaults }`
 - `PUT /paywall/placements/:placement` (paywall.write, reason) → placement
 - Experiment: `{ id, name, placement, status: "draft"|"running"|"stopped", variants: [{ id: "A"|"B"|..., weight, overrides: {placement fields} }], startedAt, stoppedAt }`
 - `POST /paywall/experiments` / `PUT /paywall/experiments/:id` / `POST /paywall/experiments/:id/start|stop` (paywall.write, reason)
-- `GET /paywall/experiments/:id/results` → `{ variants: [{ id, views, purchases, conversion, revenueUsd }], winner?: id, confidence?: number }`
+- `GET /paywall/experiments/:id/results` → `{ source: "app_reported_behavior", variants: [{ id, views, purchases, conversion, revenueUsd: null, legacy, vsControl? }], winner: null, confidence: null, leadingVariant, measurementStartedAtMs, notes }`. Views/purchasers are unique app-reported behavior with server-checked running assignment and a prior view for purchasers. Client amounts are never revenue. Legacy counters remain separate and unvalidated. Exploratory comparisons use sample checks and Bonferroni-adjusted p-values; a leading rate is not a guaranteed winner.
 
 ## Feature flags (flags.read) — routes/flags.js
 Flag: `{ key, label, enabled, rollout: 0..100, description, updatedAt, updatedBy }` — keys include palmistry, forecast2027, sound, orba, journal, tarot, compatibility, new_ai_model
@@ -157,6 +162,7 @@ Flag: `{ key, label, enabled, rollout: 0..100, description, updatedAt, updatedBy
 
 ## App configuration (config.read) — routes/config.js
 - `GET /config` → `{ minSupportedVersionCode, latestVersionCode, maintenance: { enabled, message }, announcement: { enabled, title, body, link, level }, supportEmail, privacyUrl, termsUrl, featureDefaults: {}, notificationDefaults: { morningTime, eveningEnabled, maxPerDay } }`
+  Admin config, flag and paywall reads require the current stored data. A read failure returns 503 even with a warm app cache; cached defaults are not an editable admin result. Config writes revalidate and merge against the transaction's latest state. App-facing reads retain their last-good/default availability behavior.
 - `PUT /config` (config.write, reason) → config
 
 ## Astrology engine (engine.read) — routes/engine.js

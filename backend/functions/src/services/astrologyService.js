@@ -1,5 +1,6 @@
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { envSecret } = require('../envSecret');
+const { ENGINE } = require('../engineVersion');
 
 const PROKERALA_BASE = 'https://api.prokerala.com/v2/astrology';
 let prokeralaToken = null;
@@ -100,7 +101,14 @@ function validateProkeralaProxyRequest(rawPath, params) {
     return { valid: false, error: 'Missing request parameters' };
   }
 
-  const sanitizedParams = {};
+  // Older Android builds omit this required provider parameter on the proxy path,
+  // even though their direct-provider path supplies Lahiri. Supply the same convention
+  // on the server so existing installations work without an APK update.
+  const ayanamsa = params.ayanamsa ?? ENGINE.providerAyanamsaId;
+  if (!['string', 'number'].includes(typeof ayanamsa) || !['1', '3', '5', '45'].includes(String(ayanamsa))) {
+    return { valid: false, error: 'Unsupported ayanamsa (use 1, 3, 5 or 45)' };
+  }
+  const sanitizedParams = { ayanamsa: String(ayanamsa) };
 
   if (normalizedPath === '/planet-position') {
     if (!isValidCoordinate(params.coordinates)) {
@@ -111,29 +119,22 @@ function validateProkeralaProxyRequest(rawPath, params) {
     }
     sanitizedParams.coordinates = params.coordinates;
     sanitizedParams.datetime = params.datetime;
-    if (params.ayanamsa) {
-      if (!/^\d+$/.test(String(params.ayanamsa))) {
-        return { valid: false, error: 'Invalid ayanamsa' };
-      }
-      sanitizedParams.ayanamsa = String(params.ayanamsa);
-    }
   } else if (normalizedPath === '/kundli-matching') {
-    if (!isValidCoordinate(params.girlCoordinates) || !isValidCoordinate(params.boyCoordinates)) {
+    const values = {};
+    for (const [client, provider] of [['girlCoordinates', 'girl_coordinates'], ['girlDob', 'girl_dob'],
+      ['boyCoordinates', 'boy_coordinates'], ['boyDob', 'boy_dob']]) {
+      if (params[client] != null && params[provider] != null && params[client] !== params[provider]) {
+        return { valid: false, error: `Conflicting ${provider} parameters` };
+      }
+      values[provider] = params[client] ?? params[provider];
+    }
+    if (!isValidCoordinate(values.girl_coordinates) || !isValidCoordinate(values.boy_coordinates)) {
       return { valid: false, error: 'Invalid girl or boy coordinates' };
     }
-    if (!isValidDateTime(params.girlDob) || !isValidDateTime(params.boyDob)) {
+    if (!isValidDateTime(values.girl_dob) || !isValidDateTime(values.boy_dob)) {
       return { valid: false, error: 'Invalid girl or boy datetime format' };
     }
-    sanitizedParams.girlCoordinates = params.girlCoordinates;
-    sanitizedParams.girlDob = params.girlDob;
-    sanitizedParams.boyCoordinates = params.boyCoordinates;
-    sanitizedParams.boyDob = params.boyDob;
-    if (params.ayanamsa) {
-      if (!/^\d+$/.test(String(params.ayanamsa))) {
-        return { valid: false, error: 'Invalid ayanamsa' };
-      }
-      sanitizedParams.ayanamsa = String(params.ayanamsa);
-    }
+    Object.assign(sanitizedParams, values);
   }
 
   return { valid: true, normalizedPath, sanitizedParams };

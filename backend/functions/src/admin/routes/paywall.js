@@ -135,7 +135,8 @@ function register(router, kit) {
     if (!existing) return res.status(404).json({ error: 'No experiment with that id' });
     const snap = await getFirestore().collection('paywall_experiment_stats').doc(existing.id).get();
     const results = paywallService.computeResults(existing, snap.exists ? snap.data() : null);
-    return res.json({ ...results, experimentId: existing.id, status: results.status, method: 'two-proportion z-test vs first variant (control); winner needs ≥95% confidence' });
+    return res.json({ ...results, experimentId: existing.id, status: results.status,
+      method: 'Exploratory two-proportion z-tests vs control; Bonferroni-adjusted p-values; expected cells must each be at least 5' });
   }));
 }
 

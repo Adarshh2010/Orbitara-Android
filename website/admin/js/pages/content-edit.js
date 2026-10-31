@@ -25,7 +25,7 @@ export async function render(ctx) {
 function editor(ctx, item, isNew, reload) {
   const canWrite = ctx.can('content.write');
   const canPublish = ctx.can('content.publish');
-  const ro = !canWrite;
+  const ro = !canWrite || (item.status === 'published' && !canPublish);
 
   const title = input({ value: item.title || '', placeholder: 'Title shown in the app', readOnly: ro, maxlength: '200' });
   const type = select(CONTENT_TYPES.map((t) => ({ value: t, label: fmt.label(t) })), item.type, { disabled: ro });
@@ -55,7 +55,7 @@ function editor(ctx, item, isNew, reload) {
     try { payload = collect(); } catch (e) { toast(e.message, 'bad'); return null; }
     try {
       const saved = await withBusy(button, () => (isNew ? ctx.api.post('/content', payload) : ctx.api.put(`/content/${enc(item.id)}`, payload)));
-      toast('Saved as draft');
+      toast(saved.status === 'published' ? 'Published content updated' : isNew ? 'Saved as draft' : 'Changes saved');
       if (isNew && saved && saved.id) ctx.navigate(`/content/${encodeURIComponent(saved.id)}`);
       else if (reload) reload();
       return saved;
@@ -76,7 +76,7 @@ function editor(ctx, item, isNew, reload) {
   const transition = async (kind) => {
     const dt = input({ type: 'datetime-local' });
     const cfg = {
-      publish: { title: 'Publish now?', message: 'It becomes visible in the app immediately for everyone on a supported version.', label: 'Publish', ic: 'send' },
+      publish: { title: 'Publish now?', message: 'It becomes available on the app’s next content refresh. Cached copies can take up to five minutes to refresh.', label: 'Publish', ic: 'send' },
       schedule: { title: 'Schedule publishing', message: 'Choose when this goes live. Times are in your local timezone and stored in UTC.', label: 'Schedule', ic: 'calendar-clock', fields: [{ name: 'publishAt', label: 'Publish at', control: dt }] },
       archive: { title: 'Archive this item?', message: 'It is removed from the app. You can publish it again later.', label: 'Archive', ic: 'archive', danger: true },
       unpublish: { title: 'Unpublish?', message: 'It goes back to draft and disappears from the app.', label: 'Unpublish', ic: 'eye-off' },
@@ -98,7 +98,7 @@ function editor(ctx, item, isNew, reload) {
     if (res) { toast(done[kind]); if (reload) reload(); }
   };
 
-  const saveBtn = canWrite ? btn(isNew ? 'Create draft' : 'Save draft', { icon: 'save', onClick: (e) => save(e.currentTarget) }) : null;
+  const saveBtn = !ro ? btn(isNew ? 'Create draft' : item.status === 'published' ? 'Update published content' : 'Save changes', { icon: 'save', onClick: (e) => save(e.currentTarget) }) : null;
   const actions = [
     btn('Preview', { icon: 'eye', onClick: preview }),
     saveBtn,
@@ -121,7 +121,8 @@ function editor(ctx, item, isNew, reload) {
         h('h1', null, isNew ? 'New content' : item.title || 'Untitled'),
         h('div', { class: 'row mt-1', style: { gap: '10px' } }, statusChip(status), item.status === 'scheduled' && item.publishAt ? h('span', { class: 'small muted' }, `Goes live ${fmt.dateTime(item.publishAt)}`) : null, !isNew && item.version != null ? h('span', { class: 'small muted' }, `v${item.version} · updated ${fmt.rel(item.updatedAt)}${item.updatedBy ? ` by ${item.updatedBy}` : ''}`) : null)),
       h('div', { class: 'tools' }, actions)),
-    ro ? h('div', { class: 'notice', style: { marginBottom: '14px' } }, icon('lock'), h('div', null, 'Read only: your role cannot edit content.')) : null,
+    ro ? h('div', { class: 'notice', style: { marginBottom: '14px' } }, icon('lock'), h('div', null,
+      canWrite ? 'Read only: editing published content requires publish permission.' : 'Read only: your role cannot edit content.')) : null,
     h('div', { class: 'grid split' },
       card({ title: 'Content', tools: flow, body: h('div', { class: 'form-grid' },
         field('Title', title, { span2: true }),

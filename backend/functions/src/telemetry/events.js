@@ -20,6 +20,7 @@
  */
 
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const crypto = require('node:crypto');
 const { dateId, dayStartMs, toMs, safeKey, encodeKey, scrubMessage, DAY_MS } = require('./util');
 
 const MAX_EVENTS = 50;
@@ -146,7 +147,7 @@ function parseBody(body, now = Date.now()) {
       continue;
     }
     seen.add(key);
-    events.push({ name, atMs, props });
+    events.push({ name, atMs, props, ...(id ? { receiptId: crypto.createHash('sha256').update(id).digest('hex') } : {}) });
   }
   events.sort((a, b) => a.atMs - b.atMs);
   return { events, context: cleanContext(body.context), dropped, duplicates };
@@ -242,8 +243,9 @@ function planWrites({ user, events, context, now, authCreatedMs }) {
 
   // Dimension values come from the current context, falling back to what is stored.
   const dims = {};
+  const recordedAudience = require('./audience').snapshot(context, user);
   for (const d of DIMENSIONS) {
-    const v = encodeKey(context[d] || user[d]);
+    const v = encodeKey(recordedAudience[d]);
     if (v) dims[d] = v;
   }
   for (const f of firsts) {
@@ -293,8 +295,11 @@ function planWrites({ user, events, context, now, authCreatedMs }) {
     expireAt: new Date(e.atMs + EVENT_TTL_MS),
   }));
 
+  const segments = require('./segmentPlan').plan({ user, events, context, firsts, signupMs, newCohort: userPatch.cohortCounted === true, now });
+  if (segments.cohortAudience) userPatch.cohortAudience = segments.cohortAudience;
   return {
     userPatch,
+    segments,
     daily: [...daily.docs.entries()].map(([id, p]) => [id, PatchSet.toIncrements(p)]),
     cohorts: [...cohorts.docs.entries()].map(([id, p]) => [id, PatchSet.toIncrements(p)]),
     timeline,
@@ -329,23 +334,32 @@ async function ingestEvents({ uid, body, getAuthUser, now = Date.now() }) {
 
   const result = await db.runTransaction(async (t) => {
     const doc = await t.get(userRef);
+    const metaRef = db.collection('analytics_meta').doc('segments');
+    const meta = await t.get(metaRef);
+    const receipts = await Promise.all(parsed.events.filter((e) => e.receiptId).map(async (e) => [e.receiptId, await t.get(userRef.collection('event_receipts').doc(e.receiptId))]));
+    const seen = new Set(receipts.filter(([, snap]) => snap.exists).map(([id]) => id));
+    const events = parsed.events.filter((e) => !e.receiptId || !seen.has(e.receiptId));
     const user = doc.exists ? doc.data() : {};
-    const plan = planWrites({ user, events: parsed.events, context: parsed.context, now, authCreatedMs });
+    const plan = planWrites({ user, events, context: parsed.context, now, authCreatedMs });
+    if (!meta.exists) t.set(metaRef, { enabledAtMs: now, version: 1 });
+    for (const e of events) if (e.receiptId) t.set(userRef.collection('event_receipts').doc(e.receiptId), { expireAt: new Date(now + EVENT_TTL_MS) });
     if (Object.keys(plan.userPatch).length) t.set(userRef, plan.userPatch, { merge: true });
     for (const [id, patch] of plan.daily) t.set(db.collection('analytics_daily').doc(id), patch, { merge: true });
     for (const [id, patch] of plan.cohorts) t.set(db.collection('cohorts').doc(id), patch, { merge: true });
+    for (const [id, patch] of plan.segments.daily) t.set(db.collection('analytics_segments').doc(id), patch, { merge: true });
+    for (const [id, patch] of plan.segments.cohorts) t.set(db.collection('cohort_segments').doc(id), patch, { merge: true });
     for (const entry of plan.timeline) t.set(userRef.collection('events').doc(), entry);
-    return plan;
+    return { ...plan, acceptedEvents: events, retried: parsed.events.length - events.length };
   });
   // Paywall experiment and push campaign analytics (src/admin/eventHooks.js; never throws).
   // eslint-disable-next-line global-require
-  await require('../admin/eventHooks').onAppEvents(uid, parsed.events);
+  await require('../admin/eventHooks').onAppEvents(uid, result.acceptedEvents);
   signupKnown.add(uid);
   if (signupKnown.size > 100_000) signupKnown.clear();
   return {
-    accepted: parsed.events.length,
+    accepted: result.acceptedEvents.length,
     dropped: parsed.dropped,
-    duplicates: parsed.duplicates,
+    duplicates: parsed.duplicates + result.retried,
     firsts: result.firsts.map((f) => f.step),
   };
 }

@@ -121,10 +121,11 @@ async function subscriptionsSince(sinceMs, db = getFirestore()) {
   return snap.docs.map((d) => d.data());
 }
 
-/** Payment events in [fromMs, toMs) (bounded). */
-async function paymentEvents(fromMs, toMs, db = getFirestore(), limit = 20000) {
-  const snap = await db.collection('payment_events').where('atMs', '>=', fromMs).limit(limit).get();
-  return snap.docs.map((d) => d.data()).filter((e) => num(e.atMs) < toMs && isProduction(e));
+/** Every recorded payment event in [fromMs, toMs), with stable cursor pagination. */
+async function paymentEvents(fromMs, toMs, db = getFirestore()) {
+  const { allDocuments } = require('../admin/dataReads');
+  const snap = await allDocuments(db.collection('payment_events').where('atMs', '>=', fromMs).where('atMs', '<', toMs).orderBy('atMs'));
+  return snap.docs.map((d) => d.data()).filter(isProduction);
 }
 
 /** Distinct uids that paid in a list of payment events. */

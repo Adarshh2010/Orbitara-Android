@@ -10,6 +10,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const R = require('../../telemetry/readers');
 const promptVersions = require('../../telemetry/promptVersions');
 const { num, round } = require('../../telemetry/util');
+const { allDocuments, requiredRead } = require('../dataReads');
 
 function register(router, kit) {
   const { requirePermission, safe } = kit;
@@ -19,25 +20,12 @@ function register(router, kit) {
     if (!range) return undefined;
     const db = getFirestore();
     const daysPromise = R.readDaily('ai_daily', range.from, range.to, db);
-    const versionsPromise = db.collection('prompt_versions').orderBy('firstSeenAtMs', 'desc').limit(100).get().catch((err) => {
-      console.warn('prompt_versions query failed:', err.message);
-      return { docs: [] };
-    });
-    const failuresPromise = db.collection('ai_calls').where('ok', '==', false).orderBy('atMs', 'desc').limit(25).get()
-      .catch(async (err) => {
-        console.warn('Composite index on ai_calls (ok, atMs) not ready or missing, using fallback:', err.message);
-        try {
-          const snap = await db.collection('ai_calls').orderBy('atMs', 'desc').limit(100).get();
-          return { docs: snap.docs.filter((d) => d.data().ok === false).slice(0, 25) };
-        } catch (e2) {
-          try {
-            const snap = await db.collection('ai_calls').where('ok', '==', false).limit(25).get();
-            return { docs: snap.docs.sort((a, b) => (b.data().atMs || 0) - (a.data().atMs || 0)) };
-          } catch (e3) {
-            return { docs: [] };
-          }
-        }
-      });
+    const versionsPromise = requiredRead('Prompt versions', () => allDocuments(db.collection('prompt_versions').orderBy('firstSeenAtMs', 'desc'), { idDirection: 'desc' }));
+    // This is explicitly a newest-25 list, within the selected range. A failed query
+    // must not become "No recent failures" or an arbitrary fallback sample.
+    const failuresPromise = requiredRead('Recent AI failures', () => db.collection('ai_calls')
+      .where('ok', '==', false).where('atMs', '>=', range.fromMs).where('atMs', '<', range.toMs)
+      .orderBy('atMs', 'desc').limit(25).get());
 
     const [days, versionsSnap, failuresSnap] = await Promise.all([
       daysPromise,

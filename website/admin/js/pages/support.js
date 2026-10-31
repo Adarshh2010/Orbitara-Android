@@ -26,7 +26,7 @@ export async function render(ctx) {
     card({ flush: true, body: h('div', null, h('div', { class: 'filters', role: 'search' }, h('div', { class: 'grow' }, q), btn('Find user', { kind: 'primary', icon: 'search', onClick: find })), results) }));
 
   if (!uid) {
-    results.append(emptyState({ icon: 'stethoscope', title: 'Search for a user to start', text: 'The diagnosis checks Pro activation, report delivery, notifications and sign-in, and shows the evidence for each answer.' }));
+    results.append(emptyState({ icon: 'stethoscope', title: 'Search for a user to start', text: 'The diagnosis checks Pro activation, report generation, paid report access, and campaign notification evidence.' }));
     if (window.matchMedia('(min-width: 900px)').matches) setTimeout(() => q.focus(), 50);
     return;
   }
@@ -37,10 +37,11 @@ export async function render(ctx) {
   load(diag, () => api.get(`/support/diagnose/${enc(uid)}`), (d) => {
     const checks = Array.isArray(d.checks) ? d.checks : [];
     const problems = checks.filter((c) => c.verdict === 'problem').length;
+    const unknown = checks.filter((c) => c.verdict === 'unknown').length;
     return h('div', { class: 'grid split' },
       card({
         title: 'Diagnosis',
-        meta: checks.length ? (problems ? `${problems} problem${problems > 1 ? 's' : ''} found` : 'No problems found') : null,
+        meta: checks.length ? `${problems} problem${problems === 1 ? '' : 's'} · ${unknown} check${unknown === 1 ? '' : 's'} inconclusive` : null,
         tools: ctx.can('users.read') ? btn('Open user', { size: 'sm', icon: 'user', href: `#/users/${enc(uid)}` }) : null,
         flush: true,
         body: checks.length ? h('ul', { class: 'checklist' }, checks.map((c) => {
@@ -52,7 +53,7 @@ export async function render(ctx) {
             (c.evidence || []).length ? h('ul', { class: 'evidence' }, c.evidence.map((x) => h('li', null, x))) : null);
         })) : emptyState({ icon: 'stethoscope', title: 'No checks returned' }),
       }),
-      card({ title: 'Timeline', meta: 'Newest first', body: timelineList(d.timeline || []) }));
+      card({ title: 'Timeline', meta: 'Up to 100 newest recorded events', body: timelineList(d.timeline || []) }));
   }, { skeleton: () => h('div', { class: 'grid split' }, skeletonLines(8), skeletonLines(8)) });
 }
 

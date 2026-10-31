@@ -11,6 +11,8 @@
  *   category). Data-only on purpose: a `notification` payload is drawn by the system while
  *   the app is in the background, which would bypass the app's own quiet hours, category
  *   switches and open tracking. Android options: high priority, 24 h TTL, collapse key.
+ *   Apple gets a platform-specific APNs alert with the same authored title/body; this does
+ *   not add a global notification payload or bypass the server's audience/frequency/quiet gate.
  * - At most once: a user's delivery doc and `lastCampaignAtMs` are written (claimed) before
  *   the FCM call, so a crash mid-run can drop a message but never send it twice.
  * - Frequency cap: users whose users/{uid}.lastCampaignAtMs is within the campaign's
@@ -406,6 +408,12 @@ function buildMessage(campaign) {
       priority: 'high',
       ttl: 24 * 3600 * 1000,
       collapseKey: `campaign_${campaign.id}`.slice(0, 60),
+    },
+    apns: {
+      headers: { 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600) },
+      payload: {
+        aps: { alert: { title: String(campaign.title || ''), body: String(campaign.body || '') }, sound: 'default' },
+      },
     },
   };
 }

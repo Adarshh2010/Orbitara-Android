@@ -57,7 +57,7 @@ function subscriptions(ctx) {
         { key: 'status', label: 'Status', render: (s) => statusChip(s.status) },
         { key: 'startedAt', label: 'Started', render: (s) => fmt.date(s.startedAt) },
         { key: 'expiresAt', label: 'Expires', render: (s) => fmt.date(s.expiresAt) },
-        { key: 'willRenew', label: 'Renews', render: (s) => (s.willRenew ? 'Yes' : 'No') },
+        { key: 'willRenew', label: 'Renews', render: (s) => (typeof s.willRenew === 'boolean' ? s.willRenew ? 'Yes' : 'No' : 'Unknown') },
       ], d.items || [], { empty: { icon: 'repeat', title: 'No subscriptions yet' } }) }));
   }, { skeleton: () => h('div', { class: 'stack lg' }, skeletonKpis(7), skeletonTable()) });
   return box;
@@ -65,13 +65,19 @@ function subscriptions(ctx) {
 
 function products(ctx) {
   const box = h('div');
-  load(box, () => ctx.api.get('/payments/products'), (d) => card({ flush: true, body: table([
+  load(box, () => ctx.api.get('/payments/products'), (d) => h('div', { class: 'stack' },
+    ...(d.notes || []).map((note) => h('p', { class: 'small muted' }, note)),
+    card({ flush: true, body: table([
     { key: 'label', label: 'Product', render: (p) => p.label || p.productId, sub: (p) => p.productId },
     { key: 'type', label: 'Type', render: (p) => fmt.label(p.type) },
     { key: 'purchases', label: 'Purchases', num: true, render: (p) => fmt.num(p.purchases) },
-    { key: 'revenueUsd', label: 'Revenue', num: true, render: (p) => fmt.usd(p.revenueUsd) },
+    { key: 'revenueUsd', label: 'Recorded gross (USD)', num: true, render: (p) => fmt.usd(p.revenueUsd),
+      sub: (p) => p.revenueUsd == null ? `${p.unknownGrossPrices || 0} missing price(s), ${p.unclassifiedEvents || 0} unclassified event(s). Known subtotal: ${fmt.usd(p.knownGrossUsd)}` : null },
     { key: 'refunds', label: 'Refunds', num: true, render: (p) => fmt.num(p.refunds) },
-  ], d.items || [], { empty: { icon: 'package', title: 'No products seen yet' } }) }), { skeleton: () => skeletonTable(6, 5) });
+    { key: 'refundsUsd', label: 'Recorded refunds (USD)', num: true, render: (p) => fmt.usd(p.refundsUsd),
+      sub: (p) => p.refundsUsd == null ? `${p.unknownRefundPrices} missing refund price(s). Known subtotal: ${fmt.usd(p.knownRefundsUsd)}` : null },
+    { key: 'netUsd', label: 'Gross less refunds (USD)', num: true, render: (p) => fmt.usd(p.netUsd) },
+  ], d.items || [], { empty: { icon: 'package', title: 'No products seen yet' } }) })), { skeleton: () => skeletonTable(6, 5) });
   return box;
 }
 

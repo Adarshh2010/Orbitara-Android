@@ -15,6 +15,7 @@ const flagService = require('../services/flagService');
 const appConfigService = require('../services/appConfigService');
 const paywallService = require('../services/paywallService');
 const contentService = require('../services/contentService');
+const { allDocuments } = require('./dataReads');
 
 async function optionalUid(req) {
   const header = req.headers.authorization || '';
@@ -105,7 +106,7 @@ function registerPublicControlRoutes(app, { limiter } = {}) {
       let items = await cached(`content:${type || '*'}`, async () => {
         let q = getFirestore().collection('content').where('status', '==', 'published');
         if (type) q = q.where('type', '==', type);
-        const snap = await q.limit(300).get();
+        const snap = await allDocuments(q);
         return snap.docs.map((d) => contentService.toPublicItem(d.id, d.data()));
       });
       if (locale) items = items.filter((i) => i.locale === locale || i.locale === locale.slice(0, 2));

@@ -281,15 +281,19 @@ test('paywall: placements, experiment lifecycle, app-config variant, results fro
     assert.deepEqual(anon.body.experimentAssignments, {});
     assert.equal(anon.body.paywall.pro.headline, 'See your whole year');
 
-    // Events: 100 views each, A converts 10, B converts 25 (unique users).
+    // Real assignment determines the two arms; arbitrary client variant IDs are rejected.
     const ps = require('../../services/paywallService');
-    for (let i = 0; i < 100; i += 1) {
-      await ps.recordExperimentEvent(id, 'A', 'paywall_viewed', 0, { uid: `a${i}` });
-      await ps.recordExperimentEvent(id, 'B', 'paywall_viewed', 0, { uid: `b${i}` });
+    const users = { A: [], B: [] };
+    for (let i = 0; users.A.length < 100 || users.B.length < 100; i += 1) {
+      const uid = `experiment_reader_${i}`;
+      const assigned = ps.assignVariant(uid, exp.body);
+      if (users[assigned].length >= 100) continue;
+      users[assigned].push(uid);
+      assert.equal(await ps.recordExperimentEvent(id, assigned, 'paywall_viewed', 0, { uid }), true);
     }
-    await ps.recordExperimentEvent(id, 'A', 'paywall_viewed', 0, { uid: 'a0' }); // repeat view: not counted
-    for (let i = 0; i < 10; i += 1) await ps.recordExperimentEvent(id, 'A', 'purchase', 4.99, { uid: `a${i}` });
-    for (let i = 0; i < 25; i += 1) await ps.recordExperimentEvent(id, 'B', 'purchase', 4.99, { uid: `b${i}` });
+    assert.equal(await ps.recordExperimentEvent(id, 'A', 'paywall_viewed', 0, { uid: users.A[0] }), false);
+    for (const uid of users.A.slice(0, 10)) await ps.recordExperimentEvent(id, 'A', 'purchase', 4.99, { uid });
+    for (const uid of users.B.slice(0, 25)) await ps.recordExperimentEvent(id, 'B', 'purchase', 4.99, { uid });
     assert.equal(await ps.recordExperimentEvent('bad id!', 'A', 'purchase'), false);
 
     const results = await owner.get(`/paywall/experiments/${id}/results`);
@@ -298,24 +302,29 @@ test('paywall: placements, experiment lifecycle, app-config variant, results fro
     assert.equal(a.views, 100);
     assert.equal(b.purchases, 25);
     assert.equal(b.conversion, 0.25);
-    assert.equal(b.revenueUsd, 124.75);
-    assert.equal(results.body.winner, 'B');
-    assert.ok(results.body.confidence > 0.99);
+    assert.equal(b.revenueUsd, null);
+    assert.equal(b.vsControl.significant, true);
+    assert.ok(b.vsControl.adjustedPValue < 0.01);
+    assert.equal(results.body.leadingVariant, 'B');
+    assert.equal(results.body.winner, null);
+    assert.equal(results.body.confidence, null);
   } finally {
     await app.close();
   }
 });
 
-test('POST /events feeds experiment counters (A1 handler hook)', async () => {
-  const app = await boot(account('u7'));
+test('POST /events feeds only an actual running experiment and assigned variant', async () => {
+  const experiment = { id: 'exp_abcdef', status: 'running', placement: 'pro', variants: [{ id: 'A', weight: 1 }, { id: 'B', weight: 1 }] };
+  const app = await boot({ ...account('u7'), 'remote_config/paywall': { experiments: { exp_abcdef: experiment } } });
   try {
+    const variantId = require('../../services/paywallService').assignVariant('u7', experiment);
     const r = await app.call('POST', '/events', {
       token: 'uid:u7',
-      body: { events: [{ name: 'paywall_viewed', at: Date.now(), props: { experimentId: 'exp_abcdef', variantId: 'B' } }], context: {} },
+      body: { events: [{ name: 'paywall_viewed', at: Date.now(), props: { experimentId: 'exp_abcdef', variantId } }], context: {} },
     });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const stats = app.fake.read('paywall_experiment_stats/exp_abcdef');
-    assert.equal(stats && stats.v_B_views, 1);
+    assert.equal(stats && stats[`v_${variantId}_reportedViews`], 1);
   } finally {
     await app.close();
   }
@@ -421,12 +430,29 @@ test('quiet hours use the user offset, falling back to the documented default', 
   assert.equal(ns.inWindow(8 * 60, 22 * 60, 8 * 60), false);
 });
 
+test('Apple alert payloads preserve every authored campaign and fit the APNs payload budget', async () => {
+  const app = await boot();
+  try {
+    const ns = require('../../services/notificationService');
+    const cases = ns.DEFAULT_TEMPLATES.map((t) => ({ ...t, id: `fixture_${t.key}`, templateKey: t.key }));
+    cases.push({ id: 'c'.repeat(80), title: '漢'.repeat(65), body: '字'.repeat(240), deepLink: `orbitara://ask?q=${'a'.repeat(280)}` });
+    for (const campaign of cases) {
+      const message = ns.buildMessage(campaign);
+      assert.equal(message.notification, undefined, 'Android keeps its client-side data pipeline');
+      assert.deepEqual(message.apns.payload.aps.alert, { title: message.data.title, body: message.data.body });
+      assert.ok(Buffer.byteLength(JSON.stringify({ ...message.data, ...message.apns.payload })) < 3500,
+        'Leave space inside the 4 KB APNs payload limit for FCM metadata');
+    }
+  } finally { await app.close(); }
+});
+
 test('FCM sends in chunks of 500 and reports per-token results', async () => {
   const app = await boot();
   try {
     const calls = stubMessaging({ fail: { t_7: 'messaging/registration-token-not-registered' } });
     const ns = require('../../services/notificationService');
     const tokens = Array.from({ length: 1201 }, (_, i) => `t_${i}`);
+    const earliestExpiry = Math.floor(Date.now() / 1000) + 24 * 3600;
     const results = await ns.sendToTokens(tokens, ns.buildMessage({ id: 'c1', title: 'Hi', body: 'There', templateKey: 'tarot' }));
     assert.deepEqual(calls.map((c) => c.tokens.length), [500, 500, 201]);
     assert.equal(results.length, 1201);
@@ -436,6 +462,13 @@ test('FCM sends in chunks of 500 and reports per-token results', async () => {
     assert.equal(calls[0].data.deep_link, 'orbitara://home');
     assert.equal(calls[0].notification, undefined); // data-only
     assert.equal(calls[0].android.priority, 'high');
+    assert.equal(calls[0].apns.headers['apns-push-type'], 'alert');
+    assert.equal(calls[0].apns.headers['apns-priority'], '10');
+    const expiry = Number(calls[0].apns.headers['apns-expiration']);
+    assert.ok(expiry >= earliestExpiry && expiry <= Math.floor(Date.now() / 1000) + 24 * 3600);
+    assert.deepEqual(calls[0].apns.payload.aps.alert, { title: 'Hi', body: 'There' });
+    assert.equal(calls[0].apns.payload.aps.sound, 'default');
+    assert.equal(calls[0].android.collapseKey, 'campaign_c1');
   } finally {
     await app.close();
   }

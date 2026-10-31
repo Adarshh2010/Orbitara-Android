@@ -170,6 +170,7 @@ async function loadAppConfig({ fresh = false } = {}) {
     cache = { at: Date.now(), value };
     return value;
   } catch (error) {
+    if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current app settings could not be loaded. Please retry before editing.');
     console.error('App config load failed:', error.message);
     if (cache.value) return cache.value;
     return mergeAppConfig(null);

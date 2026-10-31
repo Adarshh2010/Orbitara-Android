@@ -15,6 +15,7 @@ const { authenticateAdmin, requirePermission, requireRecentLogin, requireReason 
 const { audit, auditOrFail } = require('./audit');
 const rbac = require('./rbac');
 const { AdminInputError } = require('./userData');
+const { AdminDataError } = require('./dataReads');
 
 const ROUTE_MODULES = [
   'overview', 'analytics', 'ai', 'askLogs', 'system',
@@ -27,6 +28,7 @@ function safe(handler) {
   return (req, res, next) => {
     Promise.resolve(handler(req, res, next)).catch((error) => {
       if (error instanceof AdminInputError && !res.headersSent) return res.status(400).json({ error: error.message });
+      if (error instanceof AdminDataError && !res.headersSent) return res.status(503).json({ error: error.message });
       console.error(`Admin route error ${req.method} ${req.path}:`, error && error.message);
       if (!res.headersSent) res.status(500).json({ error: 'Something went wrong. It has been logged.' });
     });

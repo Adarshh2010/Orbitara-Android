@@ -13,14 +13,6 @@ const notificationService = require('../services/notificationService');
 
 const CONVERSION_WINDOW_MS = 7 * 24 * 3600 * 1000;
 
-function amountOf(props) {
-  for (const k of ['amountUsd', 'priceUsd', 'revenueUsd']) {
-    const n = Number(props && props[k]);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  return 0;
-}
-
 async function onAppEvents(uid, events) {
   if (!uid || !Array.isArray(events)) return;
   try {
@@ -30,7 +22,7 @@ async function onAppEvents(uid, events) {
       const name = e && e.name;
       if ((name === 'paywall_viewed' || name === 'purchase') && props.experimentId && props.variantId) {
         await paywallService.recordExperimentEvent(String(props.experimentId), String(props.variantId),
-          name, name === 'purchase' ? amountOf(props) : 0, { uid });
+          name, 0, { uid });
       }
       if ((name === 'notification_received' || name === 'notification_opened') && typeof props.campaignId === 'string') {
         const changed = await notificationService.recordNotificationEvent(uid, props.campaignId, name);

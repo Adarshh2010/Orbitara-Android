@@ -281,21 +281,23 @@ test('a slow model is joined by the cross-provider model and the first good answ
     }
   });
   const calls = [];
-  let primaryDelay = 400;
+  let holdPrimary = true;
+  let releasePrimary;
   t.mock.method(global, 'fetch', async (url, init) => {
     const { model } = JSON.parse(init.body);
     calls.push(model);
-    const wait = model === pricing.STANDARD_MODEL ? primaryDelay : 10;
-    await new Promise((r) => setTimeout(r, wait));
+    if (model === pricing.STANDARD_MODEL && holdPrimary) await new Promise((r) => { releasePrimary = r; });
     const content = model === pricing.STANDARD_MODEL ? 'It leans yes, from the model.' : 'It leans yes, from the backup.';
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
   const slow = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(slow, 'It leans yes, from the backup.');
   assert.deepEqual(calls, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL]);
+  releasePrimary();
+  await new Promise((r) => setImmediate(r));
 
   calls.length = 0;
-  primaryDelay = 5;
+  holdPrimary = false;
   const fast = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(fast, 'It leans yes, from the model.');
   await new Promise((r) => setTimeout(r, 120));

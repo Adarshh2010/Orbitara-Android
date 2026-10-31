@@ -144,7 +144,9 @@ async function read(uid, key, { revisionId, chunk = 0 } = {}) {
 
 async function versions(uid, key) {
   if (!validKey(key)) throw Object.assign(new Error('Invalid journal entry'), { status: 400 });
-  const page = await journal(uid).doc(key).collection('versions').orderBy('updatedAt', 'desc').limit(50).get();
+  const { allDocuments, requiredRead } = require('../admin/dataReads');
+  const page = await requiredRead('Journal version history', () => allDocuments(journal(uid).doc(key).collection('versions')
+    .select('updatedAt', 'deleted', 'origin').orderBy('updatedAt', 'desc'), { idDirection: 'desc' }));
   return { items: page.docs.map((d) => ({ revisionId: d.id, deleted: d.data().deleted === true,
     updatedAt: iso(d.data().updatedAt), source: d.data().origin || 'app' })) };
 }

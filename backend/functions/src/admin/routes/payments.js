@@ -14,6 +14,7 @@ const {
   PRODUCT_LABELS, PAID_TYPES, normalizeProductId, periodForProduct, productLabel, productType, toPurchase,
 } = require('../../services/paymentEventsService');
 const { toIso, pageParams, rangeFromQuery, scanPage, emailsFor, loadUser } = require('../userData');
+const { allDocuments, requiredRead } = require('../dataReads');
 
 const API_STATUSES = ['completed', 'refunded', 'failed', 'pending', 'cancelled'];
 
@@ -193,36 +194,47 @@ function register(router, kit) {
   router.get('/payments/products', read, safe(async (req, res) => {
     const db = getFirestore();
     const { fromMs, toMs } = rangeFromQuery(req.query || {}, 'lifetime');
-    const fromId = new Date(fromMs).toISOString().slice(0, 10);
-    const toId = new Date(toMs).toISOString().slice(0, 10);
-    const days = await db.collection('revenue_daily').where('dateId', '>=', fromId).where('dateId', '<=', toId).get();
+    const receipts = await requiredRead('Product payment totals', () => allDocuments(db.collection('payment_events')
+      .where('atMs', '>=', fromMs).where('atMs', '<=', toMs).orderBy('atMs')));
     const totals = {};
-    for (const id of Object.keys(PRODUCT_LABELS)) totals[id] = { purchases: 0, revenueUsd: 0, refunds: 0 };
-    for (const doc of days.docs) {
-      for (const [pid, v] of Object.entries(doc.data().byProduct || {})) {
-        totals[pid] = totals[pid] || { purchases: 0, revenueUsd: 0, refunds: 0 };
-        totals[pid].purchases += Number(v.n) || 0;
-        totals[pid].revenueUsd += Number(v.usd) || 0;
-      }
-    }
-    const refunds = await db.collection('payment_events').where('status', '==', 'refunded').limit(5000).get();
-    for (const doc of refunds.docs) {
+    const empty = () => ({ purchases: 0, knownGrossUsd: 0, unknownGrossPrices: 0, refunds: 0, knownRefundsUsd: 0, unknownRefundPrices: 0, unclassifiedEvents: 0 });
+    for (const id of Object.keys(PRODUCT_LABELS)) totals[id] = empty();
+    const finite = (n) => typeof n === 'number' && Number.isFinite(n);
+    const nonCharges = new Set(['UNCANCELLATION', 'CANCELLATION', 'PRODUCT_CHANGE', 'TRANSFER', 'TEST', 'EXPIRATION', 'BILLING_ISSUE', 'SUBSCRIPTION_PAUSED']);
+    for (const doc of receipts.docs) {
       const r = doc.data();
-      if (r.environment === 'SANDBOX' || r.atMs < fromMs || r.atMs > toMs) continue;
-      totals[r.productId] = totals[r.productId] || { purchases: 0, revenueUsd: 0, refunds: 0 };
-      totals[r.productId].refunds += 1;
+      if (String(r.environment || '').toUpperCase() === 'SANDBOX' || r.isSandbox || r.is_sandbox || r.isTrial || r.status === 'trial' || r.type === 'TEST') continue;
+      const key = r.productId || '(not recorded)';
+      const row = totals[key] ||= empty();
+      if (r.status === 'refunded') {
+        row.refunds++;
+        if (finite(r.amountUsd)) row.knownRefundsUsd += Math.abs(r.amountUsd); else row.unknownRefundPrices++;
+      } else if (PAID_TYPES.has(r.type)) {
+        row.purchases++;
+        if (finite(r.amountUsd) && r.amountUsd >= 0) row.knownGrossUsd += r.amountUsd; else row.unknownGrossPrices++;
+      } else if (['completed', 'renewal'].includes(r.status) && !nonCharges.has(r.type)) row.unclassifiedEvents++;
     }
+    const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
     res.json({
       items: Object.entries(totals).map(([productId, t]) => ({
         productId,
         label: productLabel(productId),
         type: productType(productId),
-        purchases: t.purchases,
-        revenueUsd: Math.round(t.revenueUsd * 100) / 100,
+        purchases: t.unclassifiedEvents ? null : t.purchases,
+        knownPurchases: t.purchases,
+        revenueUsd: t.unknownGrossPrices || t.unclassifiedEvents ? null : round(t.knownGrossUsd),
+        knownGrossUsd: round(t.knownGrossUsd),
+        refundsUsd: t.unknownRefundPrices ? null : round(t.knownRefundsUsd),
+        knownRefundsUsd: round(t.knownRefundsUsd),
+        netUsd: t.unknownGrossPrices || t.unknownRefundPrices || t.unclassifiedEvents ? null : round(t.knownGrossUsd - t.knownRefundsUsd),
+        unknownGrossPrices: t.unknownGrossPrices, unknownRefundPrices: t.unknownRefundPrices, unclassifiedEvents: t.unclassifiedEvents,
         refunds: t.refunds,
-      })).sort((a, b) => b.revenueUsd - a.revenueUsd),
+      })).sort((a, b) => b.knownGrossUsd - a.knownGrossUsd),
       source: 'webhook',
-      ...(days.docs.length ? {} : { status: 'no_data', hint: 'Revenue appears once the RevenueCat webhook delivers events.' }),
+      notes: ['Totals use all recorded production payment events in this range. Test events and trial starts are excluded.',
+        'Gross amounts and recorded refunds are before store fees and taxes. Net here means gross less recorded refunds, not a store payout.',
+        'Missing USD prices or charge types leave the affected amount unknown. Known subtotals are shown separately; no catalog price is substituted.'],
+      ...(receipts.docs.length ? {} : { status: 'no_data', hint: 'No payment events are recorded in this range yet.' }),
     });
   }));
 

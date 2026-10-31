@@ -5,8 +5,8 @@
  * Every line below was checked against the code, not written from intent:
  *  - Android app: data/CalculationProvenance.kt, LocalNatalChart.kt, PlanetaryTransitEngine.kt,
  *    AstrologyApiClient.kt, KundliData.kt, GeoLocationProvider.kt.
- *  - Backend: services/astrologyService.js (Prokerala proxy; validates `ayanamsa` but does not
- *    set it: the app sends `ayanamsa=1`, Prokerala's id for Lahiri).
+ *  - Backend: services/astrologyService.js supplies ayanamsa=1 (Lahiri) when an older app
+ *    omits it and maps compatibility field names into Prokerala's documented query schema.
  *
  * Bump CALCULATION_VERSION whenever any convention or formula below changes, so a chart or a
  * report can be traced to the method that produced it.

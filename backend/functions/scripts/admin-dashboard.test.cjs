@@ -23,9 +23,21 @@ test('Control Center browser audit', { timeout: 180000 }, async (t) => {
       calls: [{ model: 'openai/gpt-4o-mini', generationId: 'gen-qa123', costUsd: .0041, costSource: 'openrouter', inputTokens: 1000, outputTokens: 200 }] },
     [`ask_log_daily/${new Date(now).toISOString().slice(0, 10)}`]: { questions: 1, completed: 1, failed: 0, chargedQuestions: 1, reportedCostUsd: .0041, estimatedCostUsd: 0, unknownCosts: 0, inputTokens: 1000, outputTokens: 200 },
     'notification_campaigns/qa_campaign': { name: 'Zero-send campaign fixture', status: 'sent', s_targeted: 78, s_noToken: 54, s_skippedQuietHours: 24 },
+    'remote_config/paywall': { experiments: { exp_browser: { id: 'exp_browser', name: 'Recorded behavior fixture', status: 'stopped', placement: 'pro',
+      variants: [{ id: 'A', weight: 1 }, { id: 'B', weight: 1 }] } } },
+    'paywall_experiment_stats/exp_browser': { measurementStartedAtMs: now, v_A_reportedViews: 100, v_A_reportedPurchasers: 10,
+      v_B_reportedViews: 100, v_B_reportedPurchasers: 25, v_A_views: 200, v_A_purchases: 30, v_A_revenueUsd: 999 },
     [`report_jobs/${reportId}`]: { id: reportId, uid: 'qa_reader', type: 'compatibility', status: 'generated', createdAtMs: now, attempts: 1,
       request: { route: '/compatibility-report', reportId: 'qa_pair', mode: 'preview', subject: { userName: 'QA Reader', partnerName: 'Fixture Partner', userSign: 'Leo', partnerSign: 'Cancer', overall: 70 } } },
     'users/qa_reader/compatibilityReports/qa_pair': { previewText: 'Old report fixture' },
+    'analytics_meta/segments': { enabledAtMs: now - 40 * 86400000 },
+    [`analytics_segments/${new Date(now).toISOString().slice(0, 10)}_android`]: { dateMs: Date.parse(new Date(now).toISOString().slice(0, 10)), dimensions: { country: 'IN', platform: 'android', appVersion: '3.0', source: 'play_store' }, funnel: { first_open: 2, ask: 1 }, readings: { chart: { started: 2, helpful: 1 } } },
+    [`analytics_segments/${new Date(now).toISOString().slice(0, 10)}_ios`]: { dateMs: Date.parse(new Date(now).toISOString().slice(0, 10)), dimensions: { country: 'IN', platform: 'ios', appVersion: '3.0', source: 'play_store' }, funnel: { first_open: 5 }, readings: { chart: { started: 5 } } },
+    ...Object.fromEntries(Array.from({ length: 55 }, (_, i) => [`content/fixture_${String(i).padStart(3, '0')}`, {
+      title: `Library fixture ${String(i).padStart(3, '0')}`, type: 'article', status: 'draft', tags: [], updatedAtMs: now - i * 1000,
+    }])),
+    'payment_events/unknown_product_price': { uid: 'fixture_other', productId: 'fixture_unknown_product', atMs: now - 1000,
+      type: 'NON_RENEWING_PURCHASE', status: 'completed', amountUsd: null, environment: 'PRODUCTION' },
   });
   const host = express();
   host.use(express.json());
@@ -192,6 +204,13 @@ test('Control Center browser audit', { timeout: 180000 }, async (t) => {
     const path = harness.fake.paths().find((p) => p.startsWith('content/') && harness.fake.read(p).title === 'Browser content fixture');
     assert.ok(path);
     assert.equal(harness.fake.read(path).status, 'published');
+    await page.getByRole('button', { name: 'Update published content', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Save draft', exact: true }).count(), 0);
+    await page.getByLabel('Body', { exact: true }).fill('An updated published fixture article.');
+    await page.getByRole('button', { name: 'Update published content', exact: true }).click();
+    await page.getByText('Published content updated', { exact: true }).waitFor();
+    assert.equal(harness.fake.read(path).status, 'published');
+    assert.equal(harness.fake.read(path).body, 'An updated published fixture article.');
     await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unpublish', exact: true }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).waitFor();
@@ -220,6 +239,125 @@ test('Control Center browser audit', { timeout: 180000 }, async (t) => {
     await page.getByRole('button', { name: 'Unblock', exact: true }).last().click();
     await page.getByRole('button', { name: 'Block', exact: true }).waitFor();
     assert.equal(harness.fake.read('users/qa_reader').status, 'active');
+  });
+
+  await t.test('account export downloads every page including nested versions and explicitly selected private data', async () => {
+    for (let i = 0; i < 125; i++) await harness.fake.db.doc(`users/qa_reader/ledger/export_${i}`).set({ amount: 1, reason: 'FIXTURE' });
+    await harness.fake.db.doc('users/qa_reader/backups/latest').set({ profile_birthDate: '1990-08-01' });
+    await harness.fake.db.doc('users/qa_reader/journal/missing/versions/old/chunks/0').set({ text: 'A preserved journal version' });
+    await visit('/users/qa_reader');
+    await page.getByRole('button', { name: 'Export data', exact: true }).click();
+    assert.equal(await page.getByLabel('Include private Ask questions and answers', { exact: true }).isChecked(), true);
+    await page.getByLabel('Reason (recorded in the audit log)').fill('Isolated account access request');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const download = await downloadPromise;
+    const exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+    assert.equal(exported.complete, true);
+    assert.equal(exported.scope.includeBirthData, true);
+    assert.equal(exported.scope.includeAskData, true);
+    assert.equal(exported.records.filter((r) => r.path.startsWith('users/qa_reader/ledger/export_')).length, 125);
+    assert.ok(exported.records.some((r) => r.path.endsWith('/versions/old/chunks/0')));
+    assert.ok(exported.records.some((r) => r.data.question === 'When will my next job begin?'));
+    assert.ok(harness.auditActions().includes('users.export.page'));
+  });
+
+  await t.test('a failed export page never downloads an incomplete file', async () => {
+    await visit('/users/qa_reader');
+    let requests = 0; let downloads = 0;
+    const onDownload = () => { downloads++; };
+    page.on('download', onDownload);
+    const handler = async (route) => {
+      requests++;
+      if (requests === 2) await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Fixture page unavailable. Retry the export.' }) });
+      else await route.continue();
+    };
+    await page.route('**/api/admin/users/qa_reader/export', handler);
+    try {
+      await page.getByRole('button', { name: 'Export data', exact: true }).click();
+      await page.getByLabel('Reason (recorded in the audit log)').fill('Verify interrupted export handling');
+      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      await page.getByText('Fixture page unavailable. Retry the export.', { exact: true }).waitFor();
+      assert.equal(requests, 2);
+      assert.equal(downloads, 0);
+      await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+    } finally { await page.unroute('**/api/admin/users/qa_reader/export', handler); page.off('download', onDownload); }
+  });
+
+  await t.test('support labels inconclusive checks without a false clean bill of health', async () => {
+    await visit('/support/qa_reader');
+    const text = await page.locator('#main').innerText();
+    assert.match(text, /inconclusive/);
+    assert.ok(!text.includes('No problems found'));
+  });
+
+  await t.test('combined analytics filters survive delayed choices and apply to every panel', async () => {
+    const requests = [];
+    const capture = (request) => { if (request.url().includes('/api/admin/analytics/')) requests.push(new URL(request.url())); };
+    page.on('request', capture);
+    const delay = async (route) => { await new Promise((r) => setTimeout(r, 250)); await route.continue(); };
+    await page.route('**/api/admin/analytics/dimensions', delay);
+    try {
+      await visit('/analytics?country=IN&platform=android&appVersion=3.0');
+      assert.equal(await page.getByLabel('Country', { exact: true }).inputValue(), 'IN');
+      assert.equal(await page.getByRole('combobox', { name: 'Platform', exact: true }).inputValue(), 'android');
+      const card = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Reading experience', exact: true }) });
+      await card.getByRole('cell', { name: 'Chart', exact: true }).waitFor();
+      const chart = card.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Chart', exact: true }) });
+      assert.equal(await chart.getByRole('cell').nth(1).innerText(), '2');
+      for (const endpoint of ['readings', 'funnel', 'retention', 'revenue', 'breakdown']) {
+        assert.ok(requests.some((url) => url.pathname.endsWith(`/analytics/${endpoint}`) && url.searchParams.get('country') === 'IN' && url.searchParams.get('platform') === 'android' && url.searchParams.get('appVersion') === '3.0'), endpoint);
+      }
+    } finally { await page.unroute('**/api/admin/analytics/dimensions', delay); page.off('request', capture); }
+  });
+
+  await t.test('experiment results separate reported behavior from confirmed revenue and legacy amounts', async () => {
+    await visit('/paywalls?tab=experiments');
+    const row = page.getByRole('row').filter({ hasText: 'Recorded behavior fixture' });
+    assert.equal(await row.getByRole('button', { name: 'Start', exact: true }).count(), 0);
+    assert.match(await row.innerText(), /A 50% · B 50%/);
+    await row.getByRole('button', { name: 'Results', exact: true }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByText('Verified revenue', { exact: true }).waitFor();
+    assert.equal(await modal.getByRole('cell', { name: 'Unavailable', exact: true }).count(), 2);
+    assert.match(await modal.innerText(), /not verified store charges/);
+    assert.match(await modal.innerText(), /Earlier unvalidated app events/);
+    assert.match(await modal.innerText(), /Unverified app amount \(USD\)/);
+    assert.match(await modal.innerText(), /Adjusted p =/);
+    assert.ok(!(await modal.innerText()).includes('confidence'));
+    await modal.getByRole('button', { name: 'Close', exact: true }).click();
+  });
+
+  await t.test('content pagination reaches older records and search resets to the first matching page', async () => {
+    await visit('/content');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('cell', { name: 'Library fixture 054', exact: true }).waitFor();
+    await page.getByLabel('Search content', { exact: true }).fill('Library fixture 001');
+    await page.getByRole('cell', { name: 'Library fixture 001', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Previous', exact: true }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Next', exact: true }).isDisabled(), true);
+  });
+
+  await t.test('products display missing receipt prices as unknown with a known subtotal', async () => {
+    await visit('/payments?tab=products');
+    const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: /^fixture_unknown_product/ }) });
+    await row.waitFor();
+    assert.match(await row.innerText(), /1 missing price\(s\)/);
+    assert.match(await row.innerText(), /Known subtotal:/);
+    assert.match(await page.locator('#main').innerText(), /before store fees and taxes/);
+  });
+
+  await t.test('unavailable settings show a retryable error without an editable defaults form', async () => {
+    const handler = (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Current app settings could not be loaded. Please retry before editing.' }) });
+    await page.route('**/api/admin/config', handler);
+    try {
+      await page.goto(`${base}/admin/#/config`);
+      await page.getByText('Current app settings could not be loaded. Please retry before editing.', { exact: true }).waitFor();
+      assert.equal(await page.getByLabel('Support email', { exact: true }).count(), 0);
+      await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+    } finally { await page.unroute('**/api/admin/config', handler); }
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await page.getByLabel('Support email', { exact: true }).waitFor();
   });
 
   await t.test('the dashboard remains reachable on phone and tablet widths', async () => {

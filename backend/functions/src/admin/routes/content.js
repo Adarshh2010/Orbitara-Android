@@ -6,10 +6,7 @@
 const { getFirestore } = require('firebase-admin/firestore');
 const contentService = require('../../services/contentService');
 const { handleValidation, encodeCursor, decodeCursor, pageLimit } = require('../controlUtil');
-
-// Lists read at most this many items per filter and sort in memory (no composite indexes
-// to deploy). Content is editorial, so a few thousand items is far beyond realistic.
-const LIST_SCAN_MAX = 2000;
+const { allDocuments, requiredRead } = require('../dataReads');
 
 function register(router, kit) {
   const { requirePermission, audit, safe } = kit;
@@ -30,14 +27,14 @@ function register(router, kit) {
     let query = getFirestore().collection('content');
     if (type) query = query.where('type', '==', type);
     if (status) query = query.where('status', '==', status);
-    const snap = await query.limit(LIST_SCAN_MAX).get();
+    const snap = await requiredRead('Content list', () => allDocuments(query));
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
     let items = snap.docs.map((d) => contentService.toItem(d.id, d.data()));
     if (q) {
       items = items.filter((i) => i.title.toLowerCase().includes(q)
         || i.tags.some((t) => t.includes(q)) || i.id === q);
     }
-    items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id));
     const limit = pageLimit(req.query.limit);
     const offset = Math.max(0, Number((decodeCursor(req.query.cursor) || {}).o) || 0);
     const page = items.slice(offset, offset + limit);
@@ -45,7 +42,7 @@ function register(router, kit) {
       items: page,
       nextCursor: offset + limit < items.length ? encodeCursor({ o: offset + limit }) : null,
       total: items.length,
-      truncated: snap.size >= LIST_SCAN_MAX,
+      truncated: false,
     });
   }));
 
@@ -53,7 +50,8 @@ function register(router, kit) {
     const ref = getFirestore().collection('content').doc(String(req.params.id));
     const snap = await ref.get();
     if (!snap.exists) return res.status(404).json({ error: 'No content item with that id' });
-    const versions = await ref.collection('versions').orderBy('version', 'desc').limit(50).get();
+    const versions = await requiredRead('Content version history', () => allDocuments(ref.collection('versions')
+      .select('version', 'atMs', 'by', 'action').orderBy('version', 'desc'), { idDirection: 'desc' }));
     return res.json({
       ...contentService.toItem(snap.id, snap.data()),
       versions: versions.docs.map((d) => {

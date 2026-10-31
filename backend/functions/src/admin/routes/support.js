@@ -6,6 +6,7 @@
  */
 
 const { getFirestore } = require('firebase-admin/firestore');
+const { allDocuments, requiredRead } = require('../dataReads');
 const { toIso, buildTimeline, loadUser } = require('../userData');
 const { periodForProduct, productLabel } = require('../../services/paymentEventsService');
 
@@ -35,8 +36,9 @@ function checkPro(user, events, sub) {
       evidence,
     };
   }
-  const latest = subEvents[0];
-  if (subEvents.every((e) => e.environment === 'SANDBOX')) {
+  const production = subEvents.filter((e) => e.environment !== 'SANDBOX');
+  const latest = production[0];
+  if (!latest) {
     return { question, verdict: 'problem', explanation: 'Only sandbox (test) purchases were recorded; a sandbox purchase does not unlock Pro in production.', evidence };
   }
   if (latest.type === 'BILLING_ISSUE') {
@@ -48,7 +50,7 @@ function checkPro(user, events, sub) {
   if (latest.status === 'refunded') {
     return { question, verdict: 'ok', explanation: 'The purchase was refunded, so Pro is correctly off.', evidence };
   }
-  const stillValid = !latest.expirationAtMs || latest.expirationAtMs > Date.now();
+  const stillValid = Number(latest.expirationAtMs || sub?.expiresAtMs) > Date.now();
   if (stillValid && ['INITIAL_PURCHASE', 'RENEWAL', 'UNCANCELLATION', 'PRODUCT_CHANGE', 'CANCELLATION'].includes(latest.type)) {
     return {
       question,
@@ -68,23 +70,23 @@ function checkReportFailure(jobs) {
   if (!jobs.length) return { question, verdict: 'unknown', explanation: 'No report jobs are recorded for this account.', evidence };
   if (!failed.length) return { question, verdict: 'ok', explanation: 'No report has failed for this account.', evidence: [`${jobs.length} report job(s), none failed`] };
   const latest = failed[0];
-  const recovered = jobs.some((j) => j.type === latest.type && ['generated', 'delivered'].includes(j.status) && (j.updatedAtMs || 0) > (latest.updatedAtMs || 0));
+  const recovered = jobs.some((j) => latest.reportId && j.reportId === latest.reportId && ['generated', 'delivered'].includes(j.status) && (j.updatedAtMs || 0) > (latest.updatedAtMs || 0));
   if (recovered) {
     return { question, verdict: 'ok', explanation: `An earlier ${latest.type} report failed, but a later attempt succeeded.`, evidence };
   }
   let why = `The latest ${latest.type} report failed: ${latest.error || 'unknown error'}.`;
   if (latest.stuck) why = `The ${latest.type} report got stuck while generating (over 10 minutes) and was stopped.`;
-  else if (/timeout|abort/i.test(latest.error || '')) why += ' The AI provider timed out.';
-  else if (/parts failed|503|unavailable|OpenRouter|model/i.test(latest.error || '')) why += ' The AI provider returned an error.';
-  return { question, verdict: 'problem', explanation: `${why} Use Retry on the report (Reports); the user is not charged again.`, evidence };
+  else if (/timeout|abort/i.test(latest.error || '')) why += ' A timeout or abort was recorded; this alone does not identify its cause.';
+  return { question, verdict: 'problem', explanation: `${why} Open the job in Reports to see whether original inputs are available for retry. A retry does not require another purchase.`, evidence };
 }
 
 function checkPaidReportMissing(user, events, jobs) {
   const question = 'Payment succeeded but report missing?';
   const evidence = [];
   const problems = [];
-  const paidOk = (pid) => events.filter((e) => e.productId === pid && ['completed'].includes(e.status) && e.environment !== 'SANDBOX');
-  const done = (types) => jobs.some((j) => types.includes(j.type) && ['generated', 'delivered'].includes(j.status));
+  const paidOk = (pid) => events.filter((e) => e.productId === pid && e.status === 'completed' && !e.isTrial && e.environment !== 'SANDBOX');
+  const done = (types) => jobs.some((j) => types.includes(j.type) && ['generated', 'delivered'].includes(j.status)
+    && (j.type !== 'compatibility' || j.paid === true || j.request?.mode === 'full' || j.request?.route === '/report-writing'));
 
   const checks = [
     { pid: 'orbitara_compatibility_report', flag: Number(user.compatibilityReportsRemaining || 0) > 0, flagName: 'compatibility allowance', types: ['compatibility'] },
@@ -96,6 +98,10 @@ function checkPaidReportMissing(user, events, jobs) {
     const bought = paidOk(c.pid);
     if (!bought.length) continue;
     anyPurchase = true;
+    if (events.some((e) => e.productId === c.pid && e.status === 'refunded' && e.environment !== 'SANDBOX')) {
+      evidence.push(`${productLabel(c.pid)} has both purchase and refund records. Verify current access against RevenueCat before diagnosing a missing entitlement.`);
+      return { question, verdict: 'unknown', explanation: 'Purchase and refund records both exist. Their current entitlement cannot be inferred from purchases alone; run Verify.', evidence };
+    }
     evidence.push(`${productLabel(c.pid)}: ${bought.length} purchase(s), entitlement ${c.flag ? 'present' : 'missing'}, report ${done(c.types) ? 'generated' : 'not generated'}`);
     if (!c.flag) problems.push(`${productLabel(c.pid)} was paid for but the ${c.flagName} entitlement is missing — use Resync.`);
     else if (!done(c.types)) {
@@ -120,20 +126,25 @@ function checkNotifications(user, deliveries) {
   if (user.notifStats) evidence.push(`Received ${Number(user.notifStats.received) || 0}, opened ${Number(user.notifStats.opened) || 0}`);
   const lastActive = Date.parse(toIso(user.lastActiveAt) || '') || null;
   if (lastActive) evidence.push(`Last active ${fmt(lastActive)}`);
-  deliveries.slice(0, 5).forEach((d) => evidence.push(`${fmt(d.sentAtMs)} campaign ${d.campaignId}: ${d.delivered ? 'delivered' : 'not delivered'}${d.opened ? ', opened' : ''}`));
+  deliveries.slice(0, 5).forEach((d) => evidence.push(`${fmt(d.sentAtMs)} campaign ${d.campaignId}: ${d.delivered || d.opened ? 'device acknowledgement recorded' : d.status === 'sent' ? 'Firebase accepted; no device acknowledgement' : d.status === 'failed' ? `Firebase rejected (${d.error || 'no error code'})` : 'send outcome not confirmed'}${d.opened ? ', opened' : ''}`));
 
   if (!user.fcmToken) {
-    return { question, verdict: 'problem', explanation: 'This device has no push token registered. Notifications may be turned off for Orbitara, or the app has not been opened since install/update.', evidence };
+    return { question, verdict: 'problem', explanation: 'This account has no registered push token, so a new push cannot be sent to it. Open the app with this account, allow notifications, and check registration.', evidence };
   }
   if (tokenAt && Date.now() - tokenAt > 60 * DAY_MS) {
-    return { question, verdict: 'problem', explanation: 'The push token is over 60 days old and may no longer be valid. Ask the user to open the app once.', evidence };
+    evidence.push('Token registration is over 60 days old; its age alone does not prove it is invalid.');
   }
-  const undelivered = deliveries.filter((d) => d.delivered === false);
-  if (deliveries.length && undelivered.length === deliveries.length) {
-    return { question, verdict: 'problem', explanation: 'Recent notifications to this user were sent but none were delivered. Battery optimisation or disabled notifications on the phone are the usual cause.', evidence };
+  const latest = deliveries[0];
+  if (latest?.status === 'failed') {
+    return { question, verdict: 'problem', explanation: `Firebase rejected the latest recorded send (${latest.error || 'no error code stored'}). This is a sending failure; review the token and recorded error.`, evidence };
   }
-  if (deliveries.length) {
-    return { question, verdict: 'ok', explanation: 'Recent notifications were delivered to this device.', evidence };
+  if (latest?.delivered || latest?.opened) {
+    return { question, verdict: 'ok', explanation: 'A device acknowledgement or open was recorded for the latest stored campaign delivery on this account.', evidence };
+  }
+  if (latest) {
+    return { question, verdict: 'unknown', explanation: latest.status === 'sent'
+      ? 'Firebase accepted the latest send, but no device acknowledgement is recorded. This does not prove either delivery or a device failure.'
+      : 'The latest stored send has no confirmed outcome. Check its campaign details before sending another notification.', evidence };
   }
   return { question, verdict: 'unknown', explanation: 'A push token is registered, but no delivery records exist for this user. Check that the notification was sent to their audience.', evidence };
 }
@@ -146,12 +157,11 @@ function register(router, kit) {
     const user = await loadUser(uid);
     if (!user) return res.status(404).json({ error: 'User not found' });
     const db = getFirestore();
-    const safeGet = (p) => p.catch(() => ({ docs: [] }));
     const [events, sub, jobs, deliveries] = await Promise.all([
-      safeGet(db.collection('payment_events').where('uid', '==', uid).limit(200).get()),
-      db.collection('subscriptions').doc(uid).get().catch(() => null),
-      safeGet(db.collection('report_jobs').where('uid', '==', uid).limit(200).get()),
-      safeGet(db.collection('notification_deliveries').where('uid', '==', uid).limit(50).get()),
+      requiredRead('Payment evidence', () => allDocuments(db.collection('payment_events').where('uid', '==', uid))),
+      requiredRead('Subscription evidence', () => db.collection('subscriptions').doc(uid).get()),
+      requiredRead('Report evidence', () => allDocuments(db.collection('report_jobs').where('uid', '==', uid))),
+      requiredRead('Notification evidence', () => allDocuments(db.collection('notification_deliveries').where('uid', '==', uid))),
     ]);
     const ev = events.docs.map((d) => d.data());
     const jb = jobs.docs.map((d) => ({ id: d.id, ...d.data() }));

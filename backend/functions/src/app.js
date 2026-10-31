@@ -304,8 +304,8 @@ async function replayReading(res, uid, account, stored) {
 }
 
 /**
- * Tells the inviter their friend joined. A plain data push, which every app version shows
- * through its own notification pipeline (quiet hours and category settings apply there).
+ * Tells the inviter their friend joined. Android uses its data-message pipeline; Apple uses
+ * an APNs alert with the same words. Apple's notification permission/Focus settings apply.
  */
 async function notifyReferrer(db, referrerUid) {
   const snap = await db.collection('users').doc(referrerUid).get();
@@ -321,6 +321,18 @@ async function notifyReferrer(db, referrerUid) {
       deep_link: 'orbitara://ask',
     },
     android: { priority: 'high', ttl: 24 * 3600 * 1000, collapseKey: 'referral_joined' },
+    apns: {
+      headers: { 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 24 * 3600) },
+      payload: {
+        aps: {
+          alert: {
+            title: 'A friend joined with your invite',
+            body: `${REFERRAL_REWARD_QUESTIONS} free questions are in your account. Ask the one you have been saving.`,
+          },
+          sound: 'default',
+        },
+      },
+    },
   });
 }
 

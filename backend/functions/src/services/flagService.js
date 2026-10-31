@@ -69,6 +69,7 @@ async function loadFlags({ fresh = false } = {}) {
   try {
     stored = await readConfigDoc('flags');
   } catch (error) {
+    if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current feature flags could not be loaded. Please retry before editing.');
     console.error('Flag load failed, using defaults:', error.message);
     if (cache.flags) return cache.flags; // keep serving the last known good set
   }

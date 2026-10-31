@@ -54,7 +54,7 @@ function view(ctx, uid, d, reload) {
         h('div', { class: 'row', style: { gap: '8px', marginTop: '4px' } },
           a.email ? h('span', { class: 'small muted' }, a.email) : null,
           statusChip(a.status),
-          d.monetization && d.monetization.activeSubscription ? chip('Pro', 'accent', true) : null,
+          d.monetization?.entitlements?.isPro ? chip('Pro', 'accent', true) : null,
           h('span', { class: 'small muted' }, 'UID'), idCell(uid, { len: 14 })))),
     h('div', { class: 'tools' }, actions.filter(Boolean)));
 
@@ -249,11 +249,11 @@ function monetization(ctx, uid, d) {
   } });
   return h('div', { class: 'stack' },
     h('div', { class: 'grid cols-2' },
-      card({ title: 'Subscription', tools: ctx.can('payments.read') ? rcBtn : null, body: s
-        ? kv([['Product', s.productId], ['Period', fmt.label(s.period)], ['Expires', fmt.dateTime(s.expiresAt)], ['Renews', s.willRenew ? 'Yes' : 'No — cancelled']])
-        : h('p', { class: 'muted' }, 'No active subscription.') }),
-      card({ title: 'Totals', body: kv([['Lifetime revenue', fmt.usd(m.revenueUsd)], ['Purchases', fmt.num((m.purchases || []).length)], ['Refunds', fmt.num((m.refunds || []).length)], ['Question balance', fmt.num(m.questionBalance)]]) })),
-    card({ title: 'Purchases', flush: true, body: table(purchaseColumns({ withUser: false }), m.purchases || [], { empty: { icon: 'receipt', title: 'No purchases' } }) }),
+      card({ title: 'Subscription record', tools: ctx.can('payments.read') ? rcBtn : null, body: h('div', null, s
+        ? kv([['Product', s.productId], ['Period', fmt.label(s.period)], ['Status', fmt.label(s.status)], ['Expires', fmt.dateTime(s.expiresAt)], ['Renews', typeof s.willRenew === 'boolean' ? (s.willRenew ? 'Yes' : 'No — will not renew') : 'Unknown']])
+        : h('p', { class: 'muted' }, 'No active subscription recorded.'), m.subscriptionHint ? h('p', { class: 'small muted mt-1' }, m.subscriptionHint) : null) }),
+      card({ title: 'Totals', body: h('div', null, kv([['Recorded lifetime net revenue', fmt.usd(m.revenueUsd)], ['Production purchases', fmt.num(m.purchaseCount)], ['Production refunds', fmt.num(m.refundCount)], ['Question balance', fmt.num(m.questionBalance)]]), m.revenueHint ? h('p', { class: 'small muted mt-1' }, m.revenueHint) : null) })),
+    card({ title: 'Payment events', flush: true, body: table(purchaseColumns({ withUser: false }), m.purchases || [], { empty: { icon: 'receipt', title: 'No payment events' } }) }),
     (m.refunds || []).length ? card({ title: 'Refunds', flush: true, body: table(purchaseColumns({ withUser: false }), m.refunds) }) : null);
 }
 
@@ -290,7 +290,7 @@ function timeline(ctx, uid) {
   if (!ctx.can('support.read')) return emptyState({ icon: 'lock', title: 'Timeline needs support access', text: 'Your role does not include support.read.' });
   const box = h('div');
   load(box, () => ctx.api.get(`/users/${enc(uid)}/timeline`), (d) => timelineList(d.events || []));
-  return card({ title: 'Timeline', meta: 'Newest first', body: box });
+  return card({ title: 'Timeline', meta: 'Up to 200 newest recorded events', body: box });
 }
 
 /* ---------------- actions ---------------- */
@@ -325,13 +325,41 @@ async function restore(ctx, uid, reload) {
 }
 
 async function exportData(ctx, uid) {
+  const birth = h('input', { type: 'checkbox', checked: ctx.can('users.pii'), disabled: !ctx.can('users.pii') });
+  const ask = h('input', { type: 'checkbox', checked: ctx.can('ai.logs.read'), disabled: !ctx.can('ai.logs.read') });
+  const progress = h('p', { class: 'small muted', role: 'status' });
   const res = await confirmAction({
     title: 'Export this user’s data?',
-    message: 'Creates a JSON file with everything stored about this user (GDPR access request). The export is audited.',
+    message: h('div', null, h('p', null, 'Downloads account records, nested journal versions, purchases, reports, and operational records in pages. The manifest lists the selected scope. Records are read over the download interval; closing this dialog stops further pages. Each page is audited.'), progress),
+    fields: [
+      { name: 'birth', label: 'Include structured birth details and retained report inputs', control: birth, get: () => birth.checked },
+      { name: 'ask', label: 'Include private Ask questions and answers', control: ask, get: () => ask.checked },
+    ],
     iconName: 'download', confirmLabel: 'Export', reason: { placeholder: 'e.g. Data access request received by email on 3 Oct' },
-    onConfirm: ({ reason }) => ctx.api.post(`/users/${enc(uid)}/export`, { reason }),
+    onConfirm: async ({ reason, values }) => {
+      const data = { uid, format: 'orbitara-account-export-v2', records: [] };
+      const seen = new Set();
+      let cursor;
+      do {
+        if (!progress.isConnected) return null;
+        const page = await ctx.api.post(`/users/${enc(uid)}/export`, { reason, paged: true, includeBirthData: values.birth, includeAskData: values.ask, ...(cursor ? { cursor } : {}) });
+        if (!progress.isConnected) return null;
+        if (!Array.isArray(page.records) || page.uid !== uid || (!page.nextCursor && page.complete !== true)) throw new Error('The export is incomplete. No file was downloaded; please retry.');
+        data.records.push(...page.records);
+        if (page.auth) data.auth = page.auth;
+        data.scope = page.scope; data.notes = page.notes; data.startedAt = page.startedAt; data.finishedAt = page.observedAt;
+        replace(progress, `${fmt.num(data.records.length)} records read…`);
+        cursor = page.nextCursor;
+        if (cursor && seen.has(cursor)) throw new Error('Export pagination repeated. No incomplete file was downloaded.');
+        if (cursor) seen.add(cursor);
+      } while (cursor);
+      return { data: { ...data, complete: true } };
+    },
   });
-  if (res && res !== true) { downloadJson(`orbitara-user-${uid}.json`, res.data || res); toast('Export downloaded'); }
+  if (res && res !== true) {
+    try { downloadJson(`orbitara-user-${uid}.json`, res.data || res); toast('Export downloaded'); }
+    catch (error) { toastError(error); }
+  }
 }
 
 async function verify(ctx, uid, button) {

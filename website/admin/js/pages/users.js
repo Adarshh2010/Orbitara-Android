@@ -14,7 +14,7 @@ export async function render(ctx) {
   const from = dateInput(f.signupFrom, { 'aria-label': 'Signed up from' });
   const to = dateInput(f.signupTo, { 'aria-label': 'Signed up to' });
   const country = input({ value: f.country, placeholder: 'Country (e.g. IN)', 'aria-label': 'Country code', maxlength: '2', style: { width: '130px', textTransform: 'uppercase' } });
-  const sub = select([{ value: '', label: 'Any plan' }, { value: 'free', label: 'Free' }, { value: 'pro', label: 'Pro' }, { value: 'expired', label: 'Expired' }], f.subscription, { 'aria-label': 'Subscription' });
+  const sub = select([{ value: '', label: 'Any plan' }, { value: 'free', label: 'Free' }, { value: 'pro', label: 'Pro' }, { value: 'trial', label: 'Trial' }, { value: 'expired', label: 'Expired' }], f.subscription, { 'aria-label': 'Subscription' });
   const status = select([{ value: '', label: 'Any status' }, { value: 'active', label: 'Active' }, { value: 'blocked', label: 'Blocked' }, { value: 'deleted', label: 'Deleted' }], f.status, { 'aria-label': 'Status' });
   const sortSel = select([
     { value: 'newest', label: 'Sort: Newest first' },
@@ -96,7 +96,7 @@ export async function render(ctx) {
   } });
 
   el.append(
-    pageHead('Users', 'Search by user ID, email or name. Birth details are never shown here.'),
+    pageHead('Users', 'Exact user ID or email; name prefix, ignoring letter case. Trial labels require app Pro access and an unexpired trial record. Birth details are never shown here.'),
     card({
       flush: true,
       body: h('div', null,

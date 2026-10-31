@@ -793,7 +793,11 @@ test('the astrology proxy requires App Check, enforces the daily cap, and caches
   process.env.ASTROLOGY_CLIENT_SECRET = 'secret';
   const fetchStub = installFetch({
     'https://api.prokerala.com/token': async () => jsonResponse(200, { access_token: 'tok', expires_in: 3600 }),
-    'https://api.prokerala.com/v2/astrology/planet-position': async () => jsonResponse(200, { data: { planets: [] } }),
+    'https://api.prokerala.com/v2/astrology/planet-position': async (url) => {
+      // The provider requires ayanamsa. The real Android proxy payload omits it.
+      if (new URL(url).searchParams.get('ayanamsa') !== '1') return jsonResponse(400, { status: 'error' });
+      return jsonResponse(200, { data: { planets: [] } });
+    },
   });
   const api = await boot(account(UID));
   t.after(async () => {
@@ -966,12 +970,19 @@ test('an app-initiated free reading does not pay the inviter; the first real que
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 5, 'a free system reading pays nobody');
   assert.equal(sent.length, 0);
 
+  const earliestExpiry = Math.floor(Date.now() / 1000) + 24 * 3600;
   await api.call('POST', '/ask', { body: { prompt: 'hello', metered: true, requestId: REQUEST_1 } });
   assert.equal(api.fake.read(`users/${REFERRER}`).questions, 10);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].token, 'token-b');
   assert.equal(sent[0].data.title, 'A friend joined with your invite');
   assert.equal(sent[0].data.deep_link, 'orbitara://ask');
+  assert.equal(sent[0].notification, undefined);
+  assert.deepEqual(sent[0].apns.payload.aps.alert, { title: sent[0].data.title, body: sent[0].data.body });
+  assert.equal(sent[0].apns.payload.aps.sound, 'default');
+  assert.equal(sent[0].apns.headers['apns-push-type'], 'alert');
+  const expiry = Number(sent[0].apns.headers['apns-expiration']);
+  assert.ok(expiry >= earliestExpiry && expiry <= Math.floor(Date.now() / 1000) + 24 * 3600);
 });
 
 test('account deletion erases the profile, subcollections, referral, owned codes and notification records', async (t) => {
