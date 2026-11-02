@@ -1475,7 +1475,14 @@ function createApp() {
         console.error('RevenueCat event recording failed:', recordError.message);
       }
 
-      await getAuth().getUser(uid);
+      // A deleted account cannot be granted anything. Acknowledge the event (it is already
+      // recorded above) so RevenueCat stops retrying it, instead of a 500 retried for days.
+      try {
+        await getAuth().getUser(uid);
+      } catch (lookupError) {
+        if (lookupError?.code === 'auth/user-not-found') return res.status(200).json({ received: true, skipped: 'no such user' });
+        throw lookupError;
+      }
       // A refunded one-time purchase is revoked before reconciling, so the reconcile below
       // sees the refund and does not grant the purchase back.
       try {

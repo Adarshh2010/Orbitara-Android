@@ -84,7 +84,10 @@ async function boot(seed = {}, options = {}) {
         if (!String(token).startsWith('uid:')) throw new Error('invalid token');
         return { uid: String(token).slice(4) };
       },
-      getUser: async (uid) => ({ uid }),
+      getUser: async (uid) => {
+        if (String(uid).startsWith('gone_')) throw Object.assign(new Error('no user'), { code: 'auth/user-not-found' });
+        return { uid };
+      },
       deleteUser: async (uid) => { deletedUsers.push(uid); },
     }),
   });
@@ -842,6 +845,19 @@ test('the RevenueCat webhook rejects a wrong secret', async (t) => {
     body: { event: { app_user_id: UID } },
   });
   assert.equal(res.status, 401);
+});
+
+test('the RevenueCat webhook acknowledges an event for a deleted account instead of failing', async (t) => {
+  process.env.REVENUECAT_WEBHOOK_SECRET = 'a'.repeat(32);
+  const api = await boot(account(UID));
+  t.after(async () => { await api.close(); delete process.env.REVENUECAT_WEBHOOK_SECRET; });
+
+  const res = await api.call('POST', '/revenuecat-webhook', {
+    token: 'a'.repeat(32),
+    body: { event: { id: 'evt_gone', type: 'RENEWAL', app_user_id: 'gone_user' } },
+  });
+  assert.equal(res.status, 200, 'RevenueCat stops retrying');
+  assert.equal(res.body.skipped, 'no such user');
 });
 
 test('a referrer is paid when the referee first uses the product, not at sign-up', async (t) => {
