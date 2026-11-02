@@ -21,6 +21,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
   assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
   assert.match(system, /EVERY ANSWER WRITTEN FRESH\./);
+  assert.match(system, /ONE SMALL REMEDY.*lives in India or the answer language is Hindi or Hinglish.*Never gemstones, paid pujas/);
   assert.match(system, /second person and the present tense/);
   assert.match(system, /no "Your move", no summary line, no advice section/);
   // "Your chart can't tell me that" is what the reader was getting on love questions.
