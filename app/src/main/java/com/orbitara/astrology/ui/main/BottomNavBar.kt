@@ -147,7 +147,8 @@ fun BottomNavBar(
                 .padding(horizontal = 6.dp),
         ) {
             val slot = maxWidth / entries.size
-            val jewelWidth = minOf(56.dp, slot - 8.dp)
+            // Never negative, however narrow a window the app is squeezed into.
+            val jewelWidth = minOf(56.dp, slot - 8.dp).coerceAtLeast(0.dp)
             // The jewel glides beneath the icons; the icons themselves never move.
             Box(
                 Modifier

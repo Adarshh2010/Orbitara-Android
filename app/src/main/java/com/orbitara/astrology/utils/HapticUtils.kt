@@ -59,7 +59,9 @@ class CosmicHapticManager(private val context: Context) {
             when {
                 effect != null && Build.VERSION.SDK_INT >= 33 ->
                     v.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_TOUCH))
-                effect != null -> v.vibrate(effect)
+                // An effect only exists from Android 10, but say so: vibrate(VibrationEffect)
+                // is missing on Android 7, and lint cannot see that the effect is null there.
+                effect != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> v.vibrate(effect)
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> v.vibrate(legacy(v, type))
                 else -> {
                     @Suppress("DEPRECATION")
@@ -69,6 +71,8 @@ class CosmicHapticManager(private val context: Context) {
         }
     }
 
+    // The primitives are the Composition constants, carried through a Triple, which lint cannot follow.
+    @android.annotation.SuppressLint("WrongConstant")
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     private fun composed(v: Vibrator, type: HapticFeedbackType): VibrationEffect? {
         val click = VibrationEffect.Composition.PRIMITIVE_CLICK
