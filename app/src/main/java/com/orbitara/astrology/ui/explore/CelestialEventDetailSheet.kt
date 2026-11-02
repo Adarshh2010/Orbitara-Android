@@ -232,7 +232,7 @@ internal fun RetrogradeGuideSection(guide: com.orbitara.astrology.data.Retrograd
         lines.forEach { line ->
             Text(
                 text = line,
-                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                 color = c.ink,
                 modifier = Modifier.padding(vertical = 13.dp),
             )

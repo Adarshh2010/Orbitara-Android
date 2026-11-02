@@ -170,7 +170,7 @@ internal fun ProPaywallContent(
                                 append(lines[0])
                                 if (lines.size == 2) {
                                     append('\n')
-                                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append(lines[1]) }
+                                    withStyle(SpanStyle(fontStyle = FontStyle.Normal, color = colors.gold)) { append(lines[1]) }
                                 }
                             },
                             style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 45.sp, letterSpacing = (-0.7).sp),
@@ -187,7 +187,7 @@ internal fun ProPaywallContent(
                     Text(
                         buildAnnotatedString {
                             append("Less than your weekly takeout.\n")
-                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("Better for you, too.") }
+                            withStyle(SpanStyle(fontStyle = FontStyle.Normal, color = colors.gold)) { append("Better for you, too.") }
                         },
                         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
                         color = colors.ink,

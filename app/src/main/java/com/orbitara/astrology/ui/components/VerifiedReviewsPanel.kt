@@ -113,7 +113,7 @@ private fun ReviewCard(review: VerifiedReview) {
                 text = "\u201C${review.quote}\u201D",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelPrimary,
-                fontStyle = FontStyle.Italic,
+                fontStyle = FontStyle.Normal,
                 lineHeight = 19.sp,
             )
 

@@ -870,7 +870,7 @@ private fun SavedReportCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = scoreExplainer(report.overall, report.aspect),
-                style = TodayCaption.copy(fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, lineHeight = 15.sp),
+                style = TodayCaption.copy(fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal, lineHeight = 15.sp),
                 color = c.gold.copy(alpha = 0.9f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

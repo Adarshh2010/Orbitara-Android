@@ -117,7 +117,7 @@ internal fun OnboardingQuestion(
             )
             if (sub != null) {
                 Spacer(Modifier.height(14.dp))
-                Text(sub, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
+                Text(sub, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(40.dp))
             content()
@@ -193,7 +193,7 @@ internal fun BoxScope.ConfirmCard(
         ) {
             Text(title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 34.sp), color = c.ink)
             Spacer(Modifier.height(10.dp))
-            Text(body, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
+            Text(body, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary)
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TodaySecondaryPill("Edit", onClick = onEdit, modifier = Modifier.weight(1f))

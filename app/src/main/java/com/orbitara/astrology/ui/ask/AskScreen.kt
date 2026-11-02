@@ -679,13 +679,6 @@ fun AskScreen(
                 placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
                 intensity = 0.5f,
             )
-        } else {
-            // In a conversation the words come first: only a faint, breathing swan near the foot.
-            com.orbitara.astrology.ui.components.sky.LowerSky(
-                plate = askPlate,
-                placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
-                intensity = 0.28f,
-            )
         }
 
         Column(
@@ -1440,7 +1433,7 @@ private fun AskEmptyHero(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         t.line,
-                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Italic),
+                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Normal),
                         color = a.ink,
                     )
                     Row(Modifier.padding(top = 8.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1503,7 +1496,7 @@ private fun HeroLink(text: String, onClick: () -> Unit, trailing: androidx.compo
     ) {
         Text(
             text = text,
-            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
+            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Normal),
             color = a.gold,
         )
         if (trailing != null) {
@@ -1537,7 +1530,7 @@ private fun AskPersonPrompt(
 
         if (soloQuestions.isNotEmpty()) {
             Spacer(Modifier.height(30.dp))
-            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic), color = a.inkMuted)
+            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Normal), color = a.inkMuted)
             Spacer(Modifier.height(4.dp))
             soloQuestions.forEach { q ->
                 Text(

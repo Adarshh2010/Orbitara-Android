@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
@@ -226,7 +227,23 @@ fun MainScreen(
 
     val isDarkMain = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas)) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        // The dock slims to its icons while a reading scrolls down, and returns on the way up.
+        var dockCollapsed by remember { mutableStateOf(false) }
+        val dockScroll = remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: androidx.compose.ui.geometry.Offset,
+                    available: androidx.compose.ui.geometry.Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                ): androidx.compose.ui.geometry.Offset {
+                    if (consumed.y < -6f) dockCollapsed = true
+                    else if (consumed.y > 6f || available.y > 0f) dockCollapsed = false
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
+        LaunchedEffect(pagerState.currentPage) { dockCollapsed = false }
+        Box(modifier = Modifier.fillMaxSize().nestedScroll(dockScroll)) {
             // Ultra-responsive, buttery smooth 120fps HorizontalPager
             androidx.compose.foundation.pager.HorizontalPager(
                 state = pagerState,
@@ -294,12 +311,16 @@ fun MainScreen(
 
             // Bottom navigation overlaid on top of content (hidden when keyboard is open)
             if (!isKeyboardOpen) {
+                val current = destinations[pagerState.currentPage]
                 BottomNavBar(
-                    selectedDestination = destinations[pagerState.currentPage],
+                    selectedDestination = current,
                     onItemSelected = ::goToDestination,
-                    currentFractionProvider = {
-                        pagerState.currentPage + pagerState.currentPageOffsetFraction
+                    onItemReselected = {
+                        dockCollapsed = false
+                        TabReselect.request(it)
                     },
+                    // Ask keeps its composer and Profile its chart actions pinned to the dock.
+                    collapsed = dockCollapsed && current != MainDestination.Ask && current != MainDestination.Profile,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }

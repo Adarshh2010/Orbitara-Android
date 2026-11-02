@@ -305,6 +305,7 @@ fun ProfileScreen(
 
     var showPlacements by rememberSaveable { mutableStateOf(false) }
     val profileScrollState = rememberScrollState()
+    com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Profile) { profileScrollState.animateScrollTo(0) }
 
     val hasActiveProfileOverlay = showAdminPanel ||
         showStreakRoadmap ||
@@ -396,7 +397,8 @@ fun ProfileScreen(
     // through and the tap looked dead.
     Box(modifier = modifier.fillMaxSize()) {
     Box(modifier = Modifier.fillMaxSize().background(profileBackgroundBrush())) {
-        // The person's own constellation, held in place behind the whole page while it scrolls.
+        // The person's own constellation crowns the page and fades away as it scrolls, so the
+        // words below always sit on plain paper.
         val skyPlate = remember(sign) {
             com.orbitara.astrology.ui.components.sky.SkyPlate.entries
                 .firstOrNull { it.key.equals(sign?.name, ignoreCase = true) }
@@ -404,13 +406,10 @@ fun ProfileScreen(
         }
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = skyPlate,
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.Center,
-            intensity = 0.9f,
-        )
-        com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("profile_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS),
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
-            intensity = 0.4f,
+            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
+            intensity = 0.7f,
+            scrollPx = { profileScrollState.value },
+            fadeOutAfterDp = 420,
         )
         if (showAdminPanel) {
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())

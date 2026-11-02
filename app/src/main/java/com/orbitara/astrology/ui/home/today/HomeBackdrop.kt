@@ -41,9 +41,6 @@ fun HomeBackdrop(
     val signPlate = remember(signName) { SkyPlate.forSign(signName) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val plate = remember(signPlate) { com.orbitara.astrology.ui.components.sky.SkyRotation.today(context, signPlate) }
-    val footPlate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate(
-        "today_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS,
-    )
     val wash = remember(signPlate, c.isDark) { elementWash(signPlate, c.isDark) }
     val grainImage: ImageBitmap = ImageBitmap.imageResource(R.drawable.paper_grain)
     val grainBrush = remember(grainImage) {
@@ -81,18 +78,15 @@ fun HomeBackdrop(
                 ),
             )
         }
-        // The lower half: Orion, the hunter anyone can find, quietly at the foot, over the same
-        // element colour rising from the bottom edge.
-        com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = footPlate,
-            wash = wash.copy(alpha = wash.alpha * 0.8f),
-            dark = c.isDark,
-        )
+        // Nothing sits at the foot: the reading scrolls over plain paper.
         EngravedSky(
             plate = plate,
             modifier = Modifier.fillMaxSize(),
             placement = SkyPlacement.HeaderEnd,
+            // Quieter than a cover plate: the reading's first lines start inside its reach.
+            intensity = 0.65f,
             scrollPx = { scroll.value },
+            fadeOutAfterDp = 460,
             wash = null,
             grain = false,
             dark = c.isDark,

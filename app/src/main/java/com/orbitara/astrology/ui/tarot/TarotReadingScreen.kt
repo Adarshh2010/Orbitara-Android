@@ -182,8 +182,9 @@ fun TarotReadingScreen(
         EngravedSky(
             plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("tarot"),
             modifier = Modifier.fillMaxSize(),
-            placement = SkyPlacement.Low,
-            intensity = 0.5f,
+            // At the head of the page, above the cards: the reading below sits on plain paper.
+            placement = SkyPlacement.HeaderEnd,
+            intensity = 0.4f,
         )
 
         Column(

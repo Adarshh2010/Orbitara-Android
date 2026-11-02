@@ -418,7 +418,7 @@ internal fun AskCategoryRail(
             ) {
                 Text(
                     text = "with $personFirstName",
-                    style = AskSerif.copy(fontSize = 16.sp, fontStyle = FontStyle.Italic),
+                    style = AskSerif.copy(fontSize = 16.sp, fontStyle = FontStyle.Normal),
                     color = a.gold,
                 )
                 Spacer(Modifier.height(17.5.dp))
@@ -482,7 +482,7 @@ internal fun ThinkingRitual(
         ) { label ->
             Text(
                 text = "$label…",
-                style = AskSerif.copy(fontSize = 19.sp, lineHeight = 25.sp, fontStyle = FontStyle.Italic),
+                style = AskSerif.copy(fontSize = 19.sp, lineHeight = 25.sp, fontStyle = FontStyle.Normal),
                 color = a.inkSecondary,
             )
         }

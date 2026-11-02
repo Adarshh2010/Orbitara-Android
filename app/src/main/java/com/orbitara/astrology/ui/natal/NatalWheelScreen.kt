@@ -331,7 +331,7 @@ fun NatalWheelScreen(
                                 else ->
                                     "Add your birth date and place in Profile and your chart will draw here."
                             },
-                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                             color = c.inkSecondary,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )

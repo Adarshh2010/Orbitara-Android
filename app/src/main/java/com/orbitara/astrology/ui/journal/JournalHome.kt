@@ -62,6 +62,8 @@ internal fun JournalHomeContent(
     val c = rememberTodayColors()
     val p = OrbitaraTheme.colors
     var allEntries by rememberSaveable { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Journal) { listState.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize().background(p.canvas)) {
         EngravedSky(plate = rememberSkyPlate("journal_top"), placement = SkyPlacement.HeaderEnd, intensity = .16f)
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -78,7 +80,7 @@ internal fun JournalHomeContent(
                     Text("Your saved words are still there. Try again after unlocking your device.", style = TodayBody, color = c.inkSecondary)
                     TodayPrimaryPill("Try again", onClick = onRetry)
                 }
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight())) {
+                else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 110.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight())) {
                     item("daily_prompt") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp, bottom = 30.dp)) {
                             Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption, color = c.inkSecondary)

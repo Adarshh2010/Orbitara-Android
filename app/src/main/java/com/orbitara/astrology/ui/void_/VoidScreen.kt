@@ -485,7 +485,7 @@ private fun VoidInputPhase(
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Normal,
-                        fontStyle = FontStyle.Italic,
+                        fontStyle = FontStyle.Normal,
                         color = palette.textMuted,
                         textAlign = TextAlign.Center,
                     ),

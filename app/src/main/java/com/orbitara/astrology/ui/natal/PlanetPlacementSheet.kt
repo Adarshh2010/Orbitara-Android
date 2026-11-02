@@ -212,7 +212,7 @@ internal fun ReadingLine(label: String, text: String) {
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
         Text(text = label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.ink)
+        Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.ink)
     }
 }
 

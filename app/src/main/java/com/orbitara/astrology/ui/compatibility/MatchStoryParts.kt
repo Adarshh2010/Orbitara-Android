@@ -63,7 +63,7 @@ internal fun CouplePlates(story: MatchStory.Story) {
         PlateWithName(story.userSign, story.you, Modifier.weight(1f))
         Text(
             "&",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 34.sp),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Normal, fontSize = 34.sp),
             color = c.gold,
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 22.dp),
         )

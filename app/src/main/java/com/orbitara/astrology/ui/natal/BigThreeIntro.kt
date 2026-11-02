@@ -176,7 +176,7 @@ private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignR
         reading.inLife.forEach { moment ->
             Text(
                 moment,
-                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                 color = c.ink,
                 modifier = Modifier.padding(vertical = 13.dp),
             )

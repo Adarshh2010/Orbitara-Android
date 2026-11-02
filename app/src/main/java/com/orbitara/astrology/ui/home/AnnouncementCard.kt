@@ -86,7 +86,7 @@ fun ControlCenterAnnouncement(modifier: Modifier = Modifier) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = announcement.body,
-                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                             color = c.inkSecondary,
                         )
                     }

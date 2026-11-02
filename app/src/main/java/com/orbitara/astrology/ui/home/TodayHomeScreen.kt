@@ -274,6 +274,7 @@ fun HomeScreen(
     }
 
     val scroll = rememberScrollState()
+    com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Home) { scroll.animateScrollTo(0) }
     val density = LocalDensity.current
     val compactProgress by remember {
         derivedStateOf {
@@ -392,11 +393,6 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-
-                    com.orbitara.astrology.ui.components.PersonalMomentSection(
-                        profile = userProfile,
-                        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
-                    )
 
                     // Your person, on the main page rather than in a sub-screen.
                     val person by com.orbitara.astrology.data.partner.YourPerson.current

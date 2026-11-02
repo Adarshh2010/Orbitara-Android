@@ -195,14 +195,10 @@ fun ExploreScreen(
 
 
     val scrollState = rememberScrollState()
+    com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Explore) { scrollState.animateScrollTo(0) }
 
     val isDarkExplore = com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     Box(modifier = modifier.fillMaxSize().background(if (!isDarkExplore) OrbitaraTheme.colors.canvas else Color.Transparent)) {
-        com.orbitara.astrology.ui.components.sky.LowerSky(
-            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("explore_foot", com.orbitara.astrology.ui.components.sky.SkyRotation.COMPANIONS),
-            placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.FooterEnd,
-            intensity = 0.4f,
-        )
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("explore_top"),
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderStart,

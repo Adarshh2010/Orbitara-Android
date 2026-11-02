@@ -130,7 +130,7 @@ internal fun PlanetSheet(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = planetAstronomyFact(story.id, story.id in upNow),
-                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                             color = c.inkSecondary,
                         )
 
@@ -140,7 +140,7 @@ internal fun PlanetSheet(
                             Spacer(Modifier.height(14.dp))
                             Mark("Your house")
                             Spacer(Modifier.height(6.dp))
-                            Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.ink)
+                            Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.ink)
                         }
                     }
                 }

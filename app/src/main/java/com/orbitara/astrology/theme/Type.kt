@@ -124,6 +124,12 @@ val OrbitaraNoteFamily = FontFamily(
     newsreader(FontWeight.Medium, 16f),
 )
 
+/** Newsreader at a small display optical size: the reading's own voice ([OrbitaraRitual]). */
+val OrbitaraVoiceFamily = FontFamily(
+    newsreader(FontWeight.Normal, 20f),
+    newsreader(FontWeight.Medium, 20f),
+)
+
 val OrbitaraNoteTitleFamily = FontFamily(
     newsreader(FontWeight.Medium, 36f),
 )
@@ -422,46 +428,42 @@ val OrbitaraWordmark: TextStyle = TextStyle(
 )
 
 /**
- * The voice of the reading: Cormorant Garamond italic.
+ * The voice of the reading: Newsreader, upright, at a small display optical size.
  *
  * ## What this is for
  *
- * Exactly three things, and nothing else: the provocative questions in the Ask empty state,
- * the opening line of an astrologer's reply, and a single revealed insight (the onboarding
- * hook, the daily card). It is the app speaking *to* the reader about themselves.
+ * The lines the app says *to* the reader about themselves: the provocative questions in the Ask
+ * empty state, the opening line of a reply, a single revealed insight, a closing line on Today.
  *
- * ## Why italic, and why it has to be restricted
+ * ## Why Newsreader, and why not italic (Nov 2 2026, was Cormorant Garamond italic)
  *
- * A high-contrast serif italic is the closest thing type has to a lowered voice. It reads as
- * handwritten, addressed, and slightly private — which is the register the whole emotional
- * strategy in the Ask section depends on. That effect is entirely relative: it works because
- * everything around it is upright sans. Set two paragraphs in it and it stops being a voice
- * and becomes a font, and there is no way to get the effect back afterwards.
+ * Neither bundled serif has an italic, so the old italic was the phone slanting Cormorant's
+ * upright letters: a fake italic with uneven strokes. Cormorant is also a display face with a
+ * very small x-height (0.39 em), so at the 14 to 22sp these lines are set at it read about a
+ * tenth smaller than their size and its hairlines thin out on either ground. Newsreader was
+ * drawn for reading on screens (x-height 0.43 em, sturdier strokes) and its optical size axis
+ * lets one file serve both a 15sp line and a 22sp one. The voice is now carried by the serif,
+ * by colour and by size; Cormorant stays for display headings, where it is at its best.
  *
- * So the size is fixed rather than parameterised. A caller that wants this at 32sp wants a
+ * Use it sparingly: one or two accents per screen. A caller that wants this at 32sp wants a
  * headline, and should use [Typography.serifDisplayMedium].
- *
- * Regular weight (Oct 29 2026, was Light): most screens set this between 14 and 19sp for
- * accents, where a Light italic thins out on the parchment. It stays an accent by colour and
- * size, never by being faint. Use it sparingly: one or two accents per screen.
  */
 val OrbitaraRitual: TextStyle = TextStyle(
-    fontFamily = OrbitaraSerifFamily,
+    fontFamily = OrbitaraVoiceFamily,
     fontWeight = FontWeight.Normal,
-    fontStyle = FontStyle.Italic,
+    fontStyle = FontStyle.Normal,
     fontSize = 20.sp,
     lineHeight = 29.sp,
-    letterSpacing = 0.1.sp,
+    letterSpacing = 0.sp,
     platformStyle = CosmicPlatformStyle,
     lineHeightStyle = CosmicLineHeightStyle,
 )
 
 /**
- * The same serif, upright: section titles, names and values (a sign, "Sun in Scorpio", an event
- * title). App rule: anything read as a name or a heading is upright; italic ([OrbitaraRitual])
- * is only for sentences and small accents.
+ * Cormorant upright: section titles, names and values (a sign, "Sun in Scorpio", an event
+ * title), set from 20sp up, where the display face reads well.
  */
-val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontStyle = FontStyle.Normal)
+val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontFamily = OrbitaraSerifFamily, letterSpacing = 0.1.sp)
 
 /**
  * Technical / Monospace data display (degrees, dates, coordinates).

@@ -343,7 +343,7 @@ private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
         }
         Text(if (area.id == "life") "You’ve read about your heart and mind. Next comes the way you meet change, find your pace, and begin again."
             else "The raised areas beneath your fingers add another perspective on ambition, expression and what draws your effort. Continue with the mounts in your full reading.",
-            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkSecondary)
+            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary)
         Text("Open with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
     }
 }

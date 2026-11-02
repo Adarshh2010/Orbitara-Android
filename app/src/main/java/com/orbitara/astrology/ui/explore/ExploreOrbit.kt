@@ -182,7 +182,7 @@ internal fun TonightCard(
                         style = TodayCaption.copy(
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Normal,
                         ),
                         color = c.gold.copy(alpha = 0.9f),
                     )

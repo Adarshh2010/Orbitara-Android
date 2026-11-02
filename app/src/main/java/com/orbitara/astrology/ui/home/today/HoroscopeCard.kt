@@ -310,18 +310,15 @@ private fun ReadingDetails(
         Spacer(Modifier.height(22.dp))
         TodayHairline()
 
-        // The reading's own suggestion, then today's small practice for this reader. Each can be
-        // marked done, which writes it to the journal.
+        // One thing, and only one: the reading's own suggestion, or today's small practice when
+        // the reading has none. Marking it done writes it to the journal.
         val context = androidx.compose.ui.platform.LocalContext.current
         val practice = remember { com.orbitara.astrology.data.DailyPractice.forToday(context) }
         Spacer(Modifier.height(20.dp))
         TodayEyebrow("One thing to do")
-        if (reading.todo.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            DoTodayItem(text = reading.todo, key = "reading")
-        }
-        Spacer(Modifier.height(12.dp))
-        DoTodayItem(text = practice, key = "practice")
+        Spacer(Modifier.height(8.dp))
+        if (reading.todo.isNotBlank()) DoTodayItem(text = reading.todo, key = "reading")
+        else DoTodayItem(text = practice, key = "practice")
 
         val statRows = buildList {
             if (reading.mood.isNotBlank()) {
@@ -392,7 +389,7 @@ private fun TendencyColumn(title: String, items: List<String>, modifier: Modifie
         items.take(3).forEach { item ->
             Text(
                 text = item.replaceFirstChar { it.uppercase() },
-                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp),
                 color = c.ink,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
@@ -551,7 +548,7 @@ private fun TodayAtAGlance(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = driver.explanation,
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    style = TodayBody,
                     color = c.ink,
                 )
 
@@ -567,7 +564,7 @@ private fun TodayAtAGlance(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = driver.action,
-                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    style = TodayBody,
                     color = c.ink,
                 )
 
@@ -590,7 +587,7 @@ private fun TendencyLine(label: String, items: List<String>) {
     if (list.isEmpty()) return
     Text(
         text = androidx.compose.ui.text.buildAnnotatedString {
-            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal))
             append(label)
             pop()
             append("   ")

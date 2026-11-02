@@ -541,7 +541,7 @@ internal fun AskQuestionLibrary(
                             item(key = "intro_${topic.name}") {
                                 Text(
                                     text = lookOf(topic).tagline + ".",
-                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
+                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Normal),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                                 )
