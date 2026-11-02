@@ -355,6 +355,7 @@ fun HomeScreen(
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
                             signName = readSign.name,
+                            basis = effectiveBasis,
                             dateLabel = shortDate,
                             date = today,
                             reading = reading,

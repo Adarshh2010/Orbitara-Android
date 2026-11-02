@@ -84,6 +84,8 @@ fun HoroscopeCard(
     onShare: (() -> Unit)? = null,
     onShareStory: (() -> Unit)? = null,
     date: java.time.LocalDate = java.time.LocalDate.now(),
+    /** Which of their signs today is read by; the info button explains that sign. */
+    basis: com.orbitara.astrology.data.DailyReadingBasis = com.orbitara.astrology.data.DailyReadingBasis.SUN,
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -111,7 +113,7 @@ fun HoroscopeCard(
                 color = c.inkSecondary,
                 modifier = Modifier.weight(1f),
             )
-            DataInfoButton(DataInfos.dailyHoroscope, Modifier.offset(x = 14.dp).requiredSize(48.dp))
+            BasisInfoButton(basis, signName, Modifier.offset(x = 14.dp).requiredSize(48.dp))
         }
         Spacer(Modifier.height(16.dp))
 
@@ -596,4 +598,83 @@ private fun TendencyLine(label: String, items: List<String>) {
         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 17.sp, lineHeight = 25.sp),
         color = c.ink,
     )
+}
+
+
+/**
+ * What the sign behind today's reading is, the way a friend who knows astrology would explain
+ * it: what it is, what it shows, how often it moves, and why read the day by it. Then how the
+ * reading itself is made, and the full guide in the Library. Sky facts only: the Sun spends
+ * about a month in a sign, the Moon two to two and a half days, the rising sign about two hours.
+ */
+internal fun basisNote(basis: com.orbitara.astrology.data.DailyReadingBasis, sign: String): Pair<String, List<Pair<String, String>>> =
+    when (basis) {
+        com.orbitara.astrology.data.DailyReadingBasis.SUN -> "Your Sun sign, $sign" to listOf(
+            "What it is" to "The sign the Sun was moving through on the day you were born. It is the sign most people know, because the Sun spends about a month in each one: the dates printed beside every horoscope.",
+            "What it shows" to "Your direction. What you are building, what makes you feel most like yourself, where you want to be seen. Think of it as the character you grow into over a lifetime.",
+            "How often it changes" to "About once a month, through all twelve signs in a year. Everyone born in the same few weeks shares it, which is why your Moon and Rising are what make a reading yours.",
+            "Reading today by it" to "Best for the big picture: work, choices and how you want to show up today.",
+        )
+        com.orbitara.astrology.data.DailyReadingBasis.MOON -> "Your Moon sign, $sign" to listOf(
+            "What it is" to "The sign the Moon was in when you were born. The Moon is the fastest mover in the sky, so it tells apart people born only days apart.",
+            "What it shows" to "Your inner weather. What you need to feel safe, how you react before you think, what home means to you. The you that only close people see.",
+            "How often it changes" to "Every two to two and a half days. On some birthdays it changed sign during the day, which is why your birth time matters for it.",
+            "Reading today by it" to "Best for moods, love and family: how today will feel, more than what it holds.",
+        )
+        com.orbitara.astrology.data.DailyReadingBasis.RISING -> "Your Rising sign, $sign" to listOf(
+            "What it is" to "The sign coming up over the eastern horizon at the minute and place you were born, also called the Ascendant. It also sets where the twelve houses of your chart begin.",
+            "What it shows" to "How you meet the world: first impressions, your manner and style, how a new room reads you. The front door to the rest of your chart.",
+            "How often it changes" to "Roughly every two hours, so it needs an accurate birth time. Two people born on the same day in the same city can rise in different signs.",
+            "Reading today by it" to "Many astrologers read the day by the rising sign, because it lines today's sky up with your houses: the parts of life it actually touches.",
+        )
+    }
+
+@Composable
+private fun BasisInfoButton(
+    basis: com.orbitara.astrology.data.DailyReadingBasis,
+    sign: String,
+    modifier: Modifier = Modifier,
+) {
+    var showSheet by rememberSaveable { mutableStateOf(false) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+    val c = rememberTodayColors()
+    androidx.compose.material3.IconButton(onClick = { showSheet = true }, modifier = modifier.size(48.dp)) {
+        androidx.compose.material3.Icon(
+            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Info,
+            contentDescription = "About your ${basis.label} sign",
+            tint = c.inkSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+    if (showSheet) {
+        val (title, parts) = basisNote(basis, sign)
+        com.orbitara.astrology.ui.components.DataInfoSheet(
+            info = com.orbitara.astrology.ui.components.DataInfo(title = title, body = ""),
+            eyebrow = "Reading by your ${basis.label}",
+            onDismiss = { showSheet = false },
+        ) {
+            parts.forEach { (label, body) ->
+                Spacer(Modifier.height(14.dp))
+                Text(label, style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
+                Spacer(Modifier.height(4.dp))
+                Text(body, style = com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 16.sp, lineHeight = 25.sp), color = c.inkSecondary)
+            }
+            Spacer(Modifier.height(22.dp))
+            TodayHairline()
+            Spacer(Modifier.height(16.dp))
+            Text("How today's reading is made", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(DataInfos.dailyHoroscope.body, style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 21.sp), color = c.inkMuted)
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "Sun, Moon and Rising, the full guide",
+                style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
+                modifier = Modifier.heightIn(min = 44.dp).pressable(onClick = { showGuide = true }).padding(vertical = 12.dp),
+            )
+        }
+    }
+    if (showGuide) {
+        com.orbitara.astrology.ui.components.ReadableDialog(startId = "guide_sun_moon_rising", onDismiss = { showGuide = false })
+    }
 }

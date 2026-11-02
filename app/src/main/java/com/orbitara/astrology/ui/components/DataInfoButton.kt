@@ -112,7 +112,7 @@ internal fun DataInfoSheet(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Text(
+            if (info.body.isNotBlank()) Text(
                 text = info.body,
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily,
