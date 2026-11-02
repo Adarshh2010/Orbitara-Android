@@ -126,6 +126,14 @@ Then port, matching Android exactly:
 6. Sound Sanctuary: ⓘ per tone opening that tone's guide; tick on the playing one; PRO beside the
    name; Solfeggio facts as in Android `SoundSanctuaryScreen.kt`.
 7. Today on iPad: centred reading width (Android uses 640 dp + gutters).
+8. Ask: Android's answer style is the reference (compared on 2 Nov, Android kept as is). On iOS
+   (`Orbitara/Ask/AskView.swift`, `messageView`): drop the rounded cards and the "You" /
+   "Orbitara" eyebrows; the user's question is a right-aligned line, the answer is open serif text
+   on the page like Android's `AskAnswerBeat`. Render bullets like Android's `AnswerText` /
+   `answerBlocks` (`ui/ask/AskVisuals.kt`): "• " lines get a gold dot, a hanging indent and a
+   semibold lead before the colon; `-`, `*` and `1.` markers become "• ". Keep iOS's
+   "What this reading draws on" disclosure. Actions under each answer as on Android: listen, copy,
+   save to Journal, share.
 
 Build once in the Simulator (8 GB Mac: close other apps), screenshot each changed screen in light
 and dark, commit, push.
