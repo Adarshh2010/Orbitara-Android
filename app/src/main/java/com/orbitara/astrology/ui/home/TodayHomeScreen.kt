@@ -1,6 +1,7 @@
 package com.orbitara.astrology.ui.home
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -300,10 +301,12 @@ fun HomeScreen(
                     .fillMaxSize()
                     .verticalScroll(scroll)
                     .statusBarsPadding(),
+                // On tablets and unfolded phones the page keeps a reading width, centred.
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(20.dp))
                 StaggeredReveal(index = 0) {
-                  Box(Modifier.fillMaxWidth()) {
+                  Box(Modifier.widthIn(max = TodayPageMaxWidth).fillMaxWidth()) {
                     TodayLargeHeader(
                         dateLine = dateLine,
                         greeting = greeting,
@@ -334,7 +337,7 @@ fun HomeScreen(
                 // One continuous page, not a stack of boxes: each section is open type on the
                 // canvas, separated by a hairline and generous space.
                 Column(
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    modifier = Modifier.widthIn(max = TodayPageMaxWidth).fillMaxWidth().padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.Top,
                 ) {
                     // Control Center announcement; renders nothing when there is none.
@@ -547,3 +550,6 @@ private fun HomeStreakMark(
         )
     }
 }
+
+/** The reading width plus Today's gutters, so lines stay readable on tablets. */
+private val TodayPageMaxWidth = com.orbitara.astrology.theme.ReadingLayout.MaxWidth + 48.dp
