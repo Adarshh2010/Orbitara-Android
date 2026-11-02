@@ -153,6 +153,7 @@ internal object ShareCards {
         colour: String = "",
         why: String = "",
         focus: String = "",
+        date: java.time.LocalDate? = null,
     ): Bitmap {
         val f = ShareCardKit.fonts(context)
         val m = ShareCardKit.Night
@@ -165,9 +166,9 @@ internal object ShareCards {
         ShareCardKit.eyebrow(canvas, f, "${sign.ifBlank { "Your sign" }} today", W / 2f, 700f, m.accent, Paint.Align.CENTER)
         ShareCardKit.draw(canvas,
             ShareCardKit.fit(ShareCardKit.plain(headline), f.display, m.ink, CONTENT_W,
-                265f, 88f, 56f, 3, CENTER, 1.04f), MARGIN, 740f)
+                230f, 82f, 54f, 3, CENTER, 1.04f), MARGIN, 740f)
 
-        val picks = com.orbitara.astrology.data.DailyReadingPresentation.picks(colour, embrace, release)
+        val picks = com.orbitara.astrology.data.DailyReadingPresentation.picks(colour, embrace, release, date)
         var y = 1040f
         if (focus.isNotBlank()) {
             ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(focus), f.sans, m.muted,
@@ -176,11 +177,11 @@ internal object ShareCards {
         if (picks.isNotEmpty()) {
             ShareCardKit.hairline(canvas, m, y)
             picks.forEach { pick ->
-                ShareCardKit.eyebrow(canvas, f, pick.label, MARGIN, y + 51f, m.accent)
+                ShareCardKit.eyebrow(canvas, f, pick.label, MARGIN, y + 45f, m.accent)
                 ShareCardKit.draw(canvas,
                     ShareCardKit.fit(ShareCardKit.plain(pick.value), f.display, m.ink,
-                        CONTENT_W - 240, 82f, 38f, 30f, 2), MARGIN + 240f, y + 20f)
-                y += 100f
+                        CONTENT_W - 240, 65f, 36f, 28f, 2), MARGIN + 240f, y + 12f)
+                y += 75f
             }
         }
         if (why.isNotBlank()) {

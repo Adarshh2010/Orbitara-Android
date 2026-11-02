@@ -1,0 +1,3100 @@
+{
+    "edition": "2026.11",
+    "reads": 225,
+    "words": 47018,
+    "paths": 9,
+    "kinds": {
+        "SIGN": 12,
+        "PLANET": 10,
+        "HOUSE": 12,
+        "ANGLE": 5,
+        "MOTION": 18,
+        "PLACEMENT": 96,
+        "GUIDE": 24,
+        "PRACTICE": 24,
+        "REFERENCE": 24
+    },
+    "items": [
+        {
+            "id": "sign_aries",
+            "title": "Aries, the Ram",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 524,
+            "related": [
+                "planet_mars",
+                "sign_libra",
+                "house_1",
+                "sign_leo"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_taurus",
+            "title": "Taurus, the Bull",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 493,
+            "related": [
+                "planet_venus",
+                "sign_scorpio",
+                "house_2",
+                "sign_virgo"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_gemini",
+            "title": "Gemini, the Twins",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 470,
+            "related": [
+                "planet_mercury",
+                "sign_sagittarius",
+                "house_3",
+                "sign_aquarius"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_cancer",
+            "title": "Cancer, the Crab",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 481,
+            "related": [
+                "planet_moon",
+                "sign_capricorn",
+                "house_4",
+                "sign_pisces"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_leo",
+            "title": "Leo, the Lion",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 480,
+            "related": [
+                "planet_sun",
+                "sign_aquarius",
+                "house_5",
+                "sign_aries"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_virgo",
+            "title": "Virgo, the Maiden",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 493,
+            "related": [
+                "planet_mercury",
+                "sign_pisces",
+                "house_6",
+                "sign_taurus"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_libra",
+            "title": "Libra, the Scales",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 485,
+            "related": [
+                "planet_venus",
+                "sign_aries",
+                "house_7",
+                "sign_gemini"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_scorpio",
+            "title": "Scorpio, the Scorpion",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 479,
+            "related": [
+                "planet_pluto",
+                "planet_mars",
+                "sign_taurus",
+                "house_8"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_sagittarius",
+            "title": "Sagittarius, the Archer",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 464,
+            "related": [
+                "planet_jupiter",
+                "sign_gemini",
+                "house_9",
+                "sign_aries"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_capricorn",
+            "title": "Capricorn, the Sea-Goat",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 474,
+            "related": [
+                "planet_saturn",
+                "sign_cancer",
+                "house_10",
+                "sign_taurus"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_aquarius",
+            "title": "Aquarius, the Water-Bearer",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 453,
+            "related": [
+                "planet_uranus",
+                "planet_saturn",
+                "sign_leo",
+                "house_11"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "sign_pisces",
+            "title": "Pisces, the Fishes",
+            "kind": "SIGN",
+            "minutes": 3,
+            "words": 480,
+            "related": [
+                "planet_neptune",
+                "planet_jupiter",
+                "sign_virgo",
+                "house_12"
+            ],
+            "sources": [
+                "https://iauarchive.eso.org/public/themes/constellations/",
+                "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/"
+            ]
+        },
+        {
+            "id": "planet_sun",
+            "title": "The Sun",
+            "kind": "PLANET",
+            "minutes": 3,
+            "words": 397,
+            "related": [
+                "sign_leo",
+                "planet_moon",
+                "house_5",
+                "house_1"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_moon",
+            "title": "The Moon",
+            "kind": "PLANET",
+            "minutes": 3,
+            "words": 387,
+            "related": [
+                "sign_cancer",
+                "planet_sun",
+                "house_4",
+                "sign_taurus"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_mercury",
+            "title": "Mercury",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 359,
+            "related": [
+                "sign_gemini",
+                "sign_virgo",
+                "motion_retrograde",
+                "house_3"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_venus",
+            "title": "Venus",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 364,
+            "related": [
+                "sign_taurus",
+                "sign_libra",
+                "planet_mars",
+                "house_7"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_mars",
+            "title": "Mars",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 366,
+            "related": [
+                "sign_aries",
+                "sign_scorpio",
+                "planet_venus",
+                "angle_square"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_jupiter",
+            "title": "Jupiter",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 342,
+            "related": [
+                "sign_sagittarius",
+                "sign_pisces",
+                "house_9",
+                "planet_saturn"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_saturn",
+            "title": "Saturn",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 360,
+            "related": [
+                "sign_capricorn",
+                "sign_aquarius",
+                "house_10",
+                "planet_jupiter"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_uranus",
+            "title": "Uranus",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 327,
+            "related": [
+                "sign_aquarius",
+                "house_11",
+                "planet_saturn",
+                "planet_neptune"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_neptune",
+            "title": "Neptune",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 312,
+            "related": [
+                "sign_pisces",
+                "house_12",
+                "planet_uranus",
+                "planet_pluto"
+            ],
+            "sources": []
+        },
+        {
+            "id": "planet_pluto",
+            "title": "Pluto",
+            "kind": "PLANET",
+            "minutes": 2,
+            "words": 322,
+            "related": [
+                "sign_scorpio",
+                "house_8",
+                "planet_mars",
+                "planet_neptune"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_1",
+            "title": "The 1st house, the self",
+            "kind": "HOUSE",
+            "minutes": 3,
+            "words": 400,
+            "related": [
+                "sign_aries",
+                "planet_mars",
+                "house_7",
+                "house_2"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_2",
+            "title": "The 2nd house, money and worth",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 330,
+            "related": [
+                "sign_taurus",
+                "planet_venus",
+                "house_8",
+                "house_3"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_3",
+            "title": "The 3rd house, words and siblings",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 319,
+            "related": [
+                "sign_gemini",
+                "planet_mercury",
+                "house_9",
+                "house_4"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_4",
+            "title": "The 4th house, home and roots",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 322,
+            "related": [
+                "sign_cancer",
+                "planet_moon",
+                "house_10",
+                "house_5"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_5",
+            "title": "The 5th house, love and joy",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 302,
+            "related": [
+                "sign_leo",
+                "planet_sun",
+                "house_11",
+                "house_6"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_6",
+            "title": "The 6th house, work and health",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 297,
+            "related": [
+                "sign_virgo",
+                "planet_mercury",
+                "house_12",
+                "house_7"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_7",
+            "title": "The 7th house, partners",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 307,
+            "related": [
+                "sign_libra",
+                "planet_venus",
+                "house_1",
+                "house_8"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_8",
+            "title": "The 8th house, intimacy and change",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 300,
+            "related": [
+                "sign_scorpio",
+                "planet_pluto",
+                "house_2",
+                "house_9"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_9",
+            "title": "The 9th house, meaning and travel",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 296,
+            "related": [
+                "sign_sagittarius",
+                "planet_jupiter",
+                "house_3",
+                "house_10"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_10",
+            "title": "The 10th house, career and name",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 303,
+            "related": [
+                "sign_capricorn",
+                "planet_saturn",
+                "house_4",
+                "house_11"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_11",
+            "title": "The 11th house, friends and hopes",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 278,
+            "related": [
+                "sign_aquarius",
+                "planet_uranus",
+                "house_5",
+                "house_12"
+            ],
+            "sources": []
+        },
+        {
+            "id": "house_12",
+            "title": "The 12th house, the hidden life",
+            "kind": "HOUSE",
+            "minutes": 2,
+            "words": 322,
+            "related": [
+                "sign_pisces",
+                "planet_neptune",
+                "house_6",
+                "house_1"
+            ],
+            "sources": []
+        },
+        {
+            "id": "angle_conjunction",
+            "title": "The conjunction",
+            "kind": "ANGLE",
+            "minutes": 2,
+            "words": 248,
+            "related": [
+                "angle_opposition",
+                "angle_trine",
+                "planet_sun",
+                "planet_venus"
+            ],
+            "sources": []
+        },
+        {
+            "id": "angle_sextile",
+            "title": "The sextile",
+            "kind": "ANGLE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "angle_trine",
+                "angle_square",
+                "sign_gemini",
+                "planet_mercury"
+            ],
+            "sources": []
+        },
+        {
+            "id": "angle_square",
+            "title": "The square",
+            "kind": "ANGLE",
+            "minutes": 2,
+            "words": 212,
+            "related": [
+                "angle_opposition",
+                "angle_conjunction",
+                "planet_mars",
+                "planet_saturn"
+            ],
+            "sources": []
+        },
+        {
+            "id": "angle_trine",
+            "title": "The trine",
+            "kind": "ANGLE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "angle_sextile",
+                "angle_conjunction",
+                "planet_jupiter",
+                "house_9"
+            ],
+            "sources": []
+        },
+        {
+            "id": "angle_opposition",
+            "title": "The opposition",
+            "kind": "ANGLE",
+            "minutes": 2,
+            "words": 185,
+            "related": [
+                "angle_square",
+                "angle_conjunction",
+                "house_7",
+                "planet_moon"
+            ],
+            "sources": []
+        },
+        {
+            "id": "motion_retrograde",
+            "title": "Retrogrades",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 264,
+            "related": [
+                "planet_mercury",
+                "planet_venus",
+                "planet_mars",
+                "planet_saturn"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_new_moon",
+            "title": "The New Moon",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 432,
+            "related": [
+                "sky_full_moon",
+                "planet_moon",
+                "planet_sun",
+                "sky_eclipses"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_full_moon",
+            "title": "The Full Moon",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 404,
+            "related": [
+                "sky_new_moon",
+                "planet_moon",
+                "angle_opposition",
+                "sky_eclipses"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_eclipses",
+            "title": "Eclipses",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 404,
+            "related": [
+                "sky_nodes",
+                "sky_new_moon",
+                "sky_full_moon",
+                "planet_moon"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_mercury_retrograde",
+            "title": "Mercury retrograde",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 377,
+            "related": [
+                "motion_retrograde",
+                "planet_mercury",
+                "house_3",
+                "angle_conjunction"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_saturn_return",
+            "title": "The Saturn return",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 405,
+            "related": [
+                "planet_saturn",
+                "sky_jupiter_return",
+                "house_10",
+                "motion_retrograde"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_jupiter_return",
+            "title": "The Jupiter return",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 338,
+            "related": [
+                "planet_jupiter",
+                "sky_saturn_return",
+                "house_9",
+                "angle_trine"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_nodes",
+            "title": "The nodes of the Moon",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 390,
+            "related": [
+                "sky_eclipses",
+                "planet_moon",
+                "sky_new_moon",
+                "sky_full_moon"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_equinoxes",
+            "title": "Equinoxes and solstices",
+            "kind": "MOTION",
+            "minutes": 3,
+            "words": 389,
+            "related": [
+                "sign_aries",
+                "sign_libra",
+                "sign_cancer",
+                "sign_capricorn"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_void_moon",
+            "title": "The void-of-course Moon",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 368,
+            "related": [
+                "planet_moon",
+                "sky_new_moon",
+                "sky_full_moon",
+                "house_4"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_venus_cycle",
+            "title": "Venus, morning and evening star",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 378,
+            "related": [
+                "planet_venus",
+                "motion_retrograde",
+                "sign_taurus",
+                "sign_libra"
+            ],
+            "sources": []
+        },
+        {
+            "id": "sky_nakshatras",
+            "title": "The nakshatras",
+            "kind": "MOTION",
+            "minutes": 2,
+            "words": 345,
+            "related": [
+                "planet_moon",
+                "sky_nodes",
+                "sign_cancer",
+                "sky_new_moon"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_aries",
+            "title": "Sun in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 170,
+            "related": [
+                "planet_sun",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_taurus",
+            "title": "Sun in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "planet_sun",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_gemini",
+            "title": "Sun in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "planet_sun",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_cancer",
+            "title": "Sun in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 169,
+            "related": [
+                "planet_sun",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_leo",
+            "title": "Sun in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 166,
+            "related": [
+                "planet_sun",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_virgo",
+            "title": "Sun in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "planet_sun",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_libra",
+            "title": "Sun in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 156,
+            "related": [
+                "planet_sun",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_scorpio",
+            "title": "Sun in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 164,
+            "related": [
+                "planet_sun",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_sagittarius",
+            "title": "Sun in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 160,
+            "related": [
+                "planet_sun",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_capricorn",
+            "title": "Sun in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "planet_sun",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_aquarius",
+            "title": "Sun in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 155,
+            "related": [
+                "planet_sun",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_sun_pisces",
+            "title": "Sun in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 157,
+            "related": [
+                "planet_sun",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_aries",
+            "title": "Moon in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "planet_moon",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_taurus",
+            "title": "Moon in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 168,
+            "related": [
+                "planet_moon",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_gemini",
+            "title": "Moon in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "planet_moon",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_cancer",
+            "title": "Moon in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "planet_moon",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_leo",
+            "title": "Moon in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 173,
+            "related": [
+                "planet_moon",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_virgo",
+            "title": "Moon in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 170,
+            "related": [
+                "planet_moon",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_libra",
+            "title": "Moon in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 170,
+            "related": [
+                "planet_moon",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_scorpio",
+            "title": "Moon in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 174,
+            "related": [
+                "planet_moon",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_sagittarius",
+            "title": "Moon in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 168,
+            "related": [
+                "planet_moon",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_capricorn",
+            "title": "Moon in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 164,
+            "related": [
+                "planet_moon",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_aquarius",
+            "title": "Moon in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 183,
+            "related": [
+                "planet_moon",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_moon_pisces",
+            "title": "Moon in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "planet_moon",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_aries",
+            "title": "Mercury in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 119,
+            "related": [
+                "planet_mercury",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_taurus",
+            "title": "Mercury in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 132,
+            "related": [
+                "planet_mercury",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_gemini",
+            "title": "Mercury in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 129,
+            "related": [
+                "planet_mercury",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_cancer",
+            "title": "Mercury in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 133,
+            "related": [
+                "planet_mercury",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_leo",
+            "title": "Mercury in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 136,
+            "related": [
+                "planet_mercury",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_virgo",
+            "title": "Mercury in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 129,
+            "related": [
+                "planet_mercury",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_libra",
+            "title": "Mercury in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 120,
+            "related": [
+                "planet_mercury",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_scorpio",
+            "title": "Mercury in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 133,
+            "related": [
+                "planet_mercury",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_sagittarius",
+            "title": "Mercury in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 122,
+            "related": [
+                "planet_mercury",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_capricorn",
+            "title": "Mercury in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 121,
+            "related": [
+                "planet_mercury",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_aquarius",
+            "title": "Mercury in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 123,
+            "related": [
+                "planet_mercury",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mercury_pisces",
+            "title": "Mercury in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 126,
+            "related": [
+                "planet_mercury",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_aries",
+            "title": "Venus in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "planet_venus",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_taurus",
+            "title": "Venus in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 166,
+            "related": [
+                "planet_venus",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_gemini",
+            "title": "Venus in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 169,
+            "related": [
+                "planet_venus",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_cancer",
+            "title": "Venus in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 153,
+            "related": [
+                "planet_venus",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_leo",
+            "title": "Venus in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 164,
+            "related": [
+                "planet_venus",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_virgo",
+            "title": "Venus in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 158,
+            "related": [
+                "planet_venus",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_libra",
+            "title": "Venus in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 160,
+            "related": [
+                "planet_venus",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_scorpio",
+            "title": "Venus in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 164,
+            "related": [
+                "planet_venus",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_sagittarius",
+            "title": "Venus in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 157,
+            "related": [
+                "planet_venus",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_capricorn",
+            "title": "Venus in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 161,
+            "related": [
+                "planet_venus",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_aquarius",
+            "title": "Venus in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "planet_venus",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_venus_pisces",
+            "title": "Venus in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 152,
+            "related": [
+                "planet_venus",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_aries",
+            "title": "Mars in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 157,
+            "related": [
+                "planet_mars",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_taurus",
+            "title": "Mars in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 157,
+            "related": [
+                "planet_mars",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_gemini",
+            "title": "Mars in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 159,
+            "related": [
+                "planet_mars",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_cancer",
+            "title": "Mars in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 150,
+            "related": [
+                "planet_mars",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_leo",
+            "title": "Mars in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 144,
+            "related": [
+                "planet_mars",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_virgo",
+            "title": "Mars in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 150,
+            "related": [
+                "planet_mars",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_libra",
+            "title": "Mars in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 145,
+            "related": [
+                "planet_mars",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_scorpio",
+            "title": "Mars in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 149,
+            "related": [
+                "planet_mars",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_sagittarius",
+            "title": "Mars in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 160,
+            "related": [
+                "planet_mars",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_capricorn",
+            "title": "Mars in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 137,
+            "related": [
+                "planet_mars",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_aquarius",
+            "title": "Mars in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 146,
+            "related": [
+                "planet_mars",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_mars_pisces",
+            "title": "Mars in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 153,
+            "related": [
+                "planet_mars",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_aries",
+            "title": "Jupiter in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 136,
+            "related": [
+                "planet_jupiter",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_taurus",
+            "title": "Jupiter in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 137,
+            "related": [
+                "planet_jupiter",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_gemini",
+            "title": "Jupiter in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 132,
+            "related": [
+                "planet_jupiter",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_cancer",
+            "title": "Jupiter in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 130,
+            "related": [
+                "planet_jupiter",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_leo",
+            "title": "Jupiter in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 135,
+            "related": [
+                "planet_jupiter",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_virgo",
+            "title": "Jupiter in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 133,
+            "related": [
+                "planet_jupiter",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_libra",
+            "title": "Jupiter in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 131,
+            "related": [
+                "planet_jupiter",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_scorpio",
+            "title": "Jupiter in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 127,
+            "related": [
+                "planet_jupiter",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_sagittarius",
+            "title": "Jupiter in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 136,
+            "related": [
+                "planet_jupiter",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_capricorn",
+            "title": "Jupiter in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 133,
+            "related": [
+                "planet_jupiter",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_aquarius",
+            "title": "Jupiter in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 129,
+            "related": [
+                "planet_jupiter",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_jupiter_pisces",
+            "title": "Jupiter in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 127,
+            "related": [
+                "planet_jupiter",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_aries",
+            "title": "Saturn in Aries",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 128,
+            "related": [
+                "planet_saturn",
+                "sign_aries",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_taurus",
+            "title": "Saturn in Taurus",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 135,
+            "related": [
+                "planet_saturn",
+                "sign_taurus",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_gemini",
+            "title": "Saturn in Gemini",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 128,
+            "related": [
+                "planet_saturn",
+                "sign_gemini",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_cancer",
+            "title": "Saturn in Cancer",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 136,
+            "related": [
+                "planet_saturn",
+                "sign_cancer",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_leo",
+            "title": "Saturn in Leo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 133,
+            "related": [
+                "planet_saturn",
+                "sign_leo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_virgo",
+            "title": "Saturn in Virgo",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 139,
+            "related": [
+                "planet_saturn",
+                "sign_virgo",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_libra",
+            "title": "Saturn in Libra",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 125,
+            "related": [
+                "planet_saturn",
+                "sign_libra",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_scorpio",
+            "title": "Saturn in Scorpio",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 127,
+            "related": [
+                "planet_saturn",
+                "sign_scorpio",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_sagittarius",
+            "title": "Saturn in Sagittarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 130,
+            "related": [
+                "planet_saturn",
+                "sign_sagittarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_capricorn",
+            "title": "Saturn in Capricorn",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 140,
+            "related": [
+                "planet_saturn",
+                "sign_capricorn",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_aquarius",
+            "title": "Saturn in Aquarius",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 127,
+            "related": [
+                "planet_saturn",
+                "sign_aquarius",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_saturn_pisces",
+            "title": "Saturn in Pisces",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 131,
+            "related": [
+                "planet_saturn",
+                "sign_pisces",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_aries",
+            "title": "Aries Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "sign_aries",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_taurus",
+            "title": "Taurus Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 179,
+            "related": [
+                "sign_taurus",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_gemini",
+            "title": "Gemini Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 175,
+            "related": [
+                "sign_gemini",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_cancer",
+            "title": "Cancer Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 179,
+            "related": [
+                "sign_cancer",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_leo",
+            "title": "Leo Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 174,
+            "related": [
+                "sign_leo",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_virgo",
+            "title": "Virgo Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "sign_virgo",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_libra",
+            "title": "Libra Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "sign_libra",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_scorpio",
+            "title": "Scorpio Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 169,
+            "related": [
+                "sign_scorpio",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_sagittarius",
+            "title": "Sagittarius Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "sign_sagittarius",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_capricorn",
+            "title": "Capricorn Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "sign_capricorn",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_aquarius",
+            "title": "Aquarius Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 177,
+            "related": [
+                "sign_aquarius",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "placement_rising_pisces",
+            "title": "Pisces Rising",
+            "kind": "PLACEMENT",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "sign_pisces",
+                "house_1",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_reading_placements",
+            "title": "Read a placement in three steps",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "planet_sun",
+                "sign_aries",
+                "house_1"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_birth_time",
+            "title": "What an unknown birth time changes",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 175,
+            "related": [
+                "house_1",
+                "planet_moon",
+                "guide_reading_placements"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_sun_moon_rising",
+            "title": "Your Sun, Moon and Rising are different questions",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 183,
+            "related": [
+                "planet_sun",
+                "planet_moon",
+                "house_1"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_signs_constellations",
+            "title": "A sign is not a constellation",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 164,
+            "related": [
+                "sign_aries",
+                "sky_equinoxes",
+                "guide_zodiacs"
+            ],
+            "sources": [
+                "https://www.iau.org/IAU/Astronomy-FAQs/Constellations.aspx"
+            ]
+        },
+        {
+            "id": "guide_zodiacs",
+            "title": "Tropical and sidereal, without the argument",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "guide_signs_constellations",
+                "sky_nakshatras",
+                "guide_showing_work"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Tropical_Zodiac"
+            ]
+        },
+        {
+            "id": "guide_houses",
+            "title": "Houses are settings, not extra signs",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "house_1",
+                "house_7",
+                "house_10"
+            ],
+            "sources": [
+                "https://www.astro.com/faq/fq_fh_owhouse_e.htm"
+            ]
+        },
+        {
+            "id": "guide_aspects",
+            "title": "Read the relationship between two planets",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "angle_conjunction",
+                "angle_square",
+                "angle_trine"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_orbs",
+            "title": "What an orb tells you",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "guide_aspects",
+                "angle_sextile",
+                "angle_opposition"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_transit_natal",
+            "title": "Your birth chart and today's sky",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "planet_saturn",
+                "sky_saturn_return",
+                "guide_slow_transits"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_slow_transits",
+            "title": "Some themes need a season",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "planet_saturn",
+                "planet_jupiter",
+                "guide_transit_natal"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_retrograde_without_fear",
+            "title": "Retrograde without the panic",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "motion_retrograde",
+                "sky_mercury_retrograde",
+                "practice_message"
+            ],
+            "sources": [
+                "https://starchild.gsfc.nasa.gov/docs/StarChild/questions/question46.html"
+            ]
+        },
+        {
+            "id": "guide_moon_journal",
+            "title": "Keep a Moon journal that can surprise you",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "sky_new_moon",
+                "sky_full_moon",
+                "practice_evening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_synastry",
+            "title": "Compatibility is a conversation starter",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 173,
+            "related": [
+                "planet_venus",
+                "planet_mars",
+                "guide_relationship_needs"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_relationship_needs",
+            "title": "Ask for the kind of care you mean",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 179,
+            "related": [
+                "planet_moon",
+                "planet_venus",
+                "practice_request"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_work_chart",
+            "title": "Read work themes without choosing your job for you",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "house_6",
+                "house_10",
+                "practice_workload"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_money_chart",
+            "title": "Money symbolism and real numbers",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 177,
+            "related": [
+                "house_2",
+                "house_8",
+                "practice_money"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_saturn_return",
+            "title": "A Saturn return is not a deadline to succeed",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 175,
+            "related": [
+                "sky_saturn_return",
+                "planet_saturn",
+                "practice_commitments"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_elements",
+            "title": "The elements as four working styles",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "sign_aries",
+                "sign_taurus",
+                "sign_gemini",
+                "sign_cancer"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_modalities",
+            "title": "Starting, staying and adapting",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "sign_capricorn",
+                "sign_leo",
+                "sign_pisces"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_showing_work",
+            "title": "What a reading should show you",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "guide_reading_placements",
+                "guide_birth_time",
+                "guide_transit_natal"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_chart_ruler",
+            "title": "Your chart ruler is a starting thread",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 177,
+            "related": [
+                "house_1",
+                "planet_mercury",
+                "guide_birth_time"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_empty_houses",
+            "title": "An empty house is still part of your life",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "guide_houses",
+                "house_7",
+                "house_10"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_chart_contradictions",
+            "title": "When two descriptions disagree",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "guide_sun_moon_rising",
+                "guide_elements",
+                "practice_two_truths"
+            ],
+            "sources": []
+        },
+        {
+            "id": "guide_reading_rhythm",
+            "title": "Build a reading habit that leaves room for living",
+            "kind": "GUIDE",
+            "minutes": 1,
+            "words": 183,
+            "related": [
+                "guide_moon_journal",
+                "practice_evening",
+                "practice_weekly_review"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_request",
+            "title": "Turn a wish into a request",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 194,
+            "related": [
+                "planet_venus",
+                "guide_relationship_needs",
+                "practice_listening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_listening",
+            "title": "Listen without preparing your reply",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 188,
+            "related": [
+                "planet_mercury",
+                "practice_request",
+                "practice_repair"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_repair",
+            "title": "A small repair after a disagreement",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 189,
+            "related": [
+                "practice_listening",
+                "planet_mars",
+                "guide_relationship_needs"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_boundary",
+            "title": "A boundary you can actually keep",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 184,
+            "related": [
+                "planet_saturn",
+                "practice_request",
+                "practice_workload"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_waiting",
+            "title": "While you are waiting for a reply",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "planet_moon",
+                "practice_two_truths",
+                "practice_evening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_friendship",
+            "title": "Reach out without making a grand return",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 190,
+            "related": [
+                "house_11",
+                "practice_listening",
+                "practice_request"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_money",
+            "title": "A money check without the self-criticism",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 186,
+            "related": [
+                "guide_money_chart",
+                "house_2",
+                "practice_values"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_workload",
+            "title": "Make the invisible workload visible",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 179,
+            "related": [
+                "house_6",
+                "practice_boundary",
+                "practice_commitments"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_starting",
+            "title": "Begin before the task feels ready",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 184,
+            "related": [
+                "planet_mars",
+                "guide_modalities",
+                "practice_creative"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_creative",
+            "title": "Make something before you evaluate it",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "house_5",
+                "practice_starting",
+                "practice_comparison"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_decision",
+            "title": "Separate the decision from the deadline",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "guide_transit_natal",
+                "practice_values",
+                "practice_two_truths"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_values",
+            "title": "A value you can see on the calendar",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "planet_venus",
+                "practice_decision",
+                "practice_weekly_review"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_evening",
+            "title": "Close the day without grading it",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "planet_moon",
+                "guide_moon_journal",
+                "practice_rest"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_rest",
+            "title": "Rest before everything is finished",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 189,
+            "related": [
+                "planet_saturn",
+                "practice_workload",
+                "practice_evening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_comparison",
+            "title": "Borrow the clue, leave the comparison",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 186,
+            "related": [
+                "planet_sun",
+                "practice_creative",
+                "practice_values"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_two_truths",
+            "title": "Let two things be true",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "guide_chart_contradictions",
+                "practice_waiting",
+                "practice_decision"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_commitments",
+            "title": "Keep, renegotiate or release",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 173,
+            "related": [
+                "guide_saturn_return",
+                "practice_boundary",
+                "practice_workload"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_message",
+            "title": "Edit the message before sending it",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 186,
+            "related": [
+                "planet_mercury",
+                "guide_retrograde_without_fear",
+                "practice_request"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_home",
+            "title": "Make one corner easier to live in",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 182,
+            "related": [
+                "house_4",
+                "practice_rest",
+                "practice_evening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_joy",
+            "title": "Choose something with no useful outcome",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "house_5",
+                "practice_creative",
+                "practice_rest"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_weekly_review",
+            "title": "Read the week you actually had",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "guide_reading_rhythm",
+                "practice_values",
+                "practice_evening"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_asking_help",
+            "title": "Ask for help with a defined piece",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 192,
+            "related": [
+                "practice_workload",
+                "practice_request",
+                "planet_saturn"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_uncertainty",
+            "title": "A next step without a guarantee",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "practice_decision",
+                "practice_two_truths",
+                "guide_showing_work"
+            ],
+            "sources": []
+        },
+        {
+            "id": "practice_gratitude",
+            "title": "Appreciation with a name and a detail",
+            "kind": "PRACTICE",
+            "minutes": 1,
+            "words": 184,
+            "related": [
+                "practice_friendship",
+                "practice_listening",
+                "house_11"
+            ],
+            "sources": []
+        },
+        {
+            "id": "moon_waxing_crescent",
+            "title": "The waxing crescent",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 159,
+            "related": [
+                "moon_first_quarter",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "moon_first_quarter",
+            "title": "The first-quarter Moon",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 155,
+            "related": [
+                "moon_waxing_gibbous",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "moon_waxing_gibbous",
+            "title": "The waxing gibbous Moon",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 160,
+            "related": [
+                "sky_full_moon",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "moon_waning_gibbous",
+            "title": "The waning gibbous Moon",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 154,
+            "related": [
+                "moon_last_quarter",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "moon_last_quarter",
+            "title": "The last-quarter Moon",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 158,
+            "related": [
+                "moon_waning_crescent",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "moon_waning_crescent",
+            "title": "The waning crescent",
+            "kind": "MOTION",
+            "minutes": 1,
+            "words": 161,
+            "related": [
+                "sky_new_moon",
+                "planet_moon",
+                "guide_moon_journal"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/moon-phases/"
+            ]
+        },
+        {
+            "id": "reference_domicile",
+            "title": "Domicile: a planet's home sign",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "reference_exaltation",
+                "reference_reception",
+                "guide_chart_ruler"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Domicile"
+            ]
+        },
+        {
+            "id": "reference_exaltation",
+            "title": "Exaltation is different from rulership",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "reference_domicile",
+                "reference_debility",
+                "planet_saturn"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Exaltation"
+            ]
+        },
+        {
+            "id": "reference_debility",
+            "title": "Detriment and fall, without a verdict",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "reference_domicile",
+                "reference_exaltation",
+                "guide_chart_contradictions"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Detriment"
+            ]
+        },
+        {
+            "id": "reference_sect",
+            "title": "Day charts and night charts",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 185,
+            "related": [
+                "reference_angularity",
+                "planet_sun",
+                "planet_moon"
+            ],
+            "sources": [
+                "https://theastrologypodcast.com/transcripts/ep-37-robert-hand-on-sect-day-vs-night-charts/"
+            ]
+        },
+        {
+            "id": "reference_reception",
+            "title": "Reception: who is hosting whom?",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 179,
+            "related": [
+                "reference_domicile",
+                "guide_aspects",
+                "reference_applying"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Reception"
+            ]
+        },
+        {
+            "id": "reference_applying",
+            "title": "Applying or separating?",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 171,
+            "related": [
+                "guide_aspects",
+                "guide_orbs",
+                "reference_progressions"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Applying_Aspect"
+            ]
+        },
+        {
+            "id": "reference_profections",
+            "title": "Annual profections: one house per year",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "guide_houses",
+                "reference_domicile",
+                "reference_solar_return"
+            ],
+            "sources": [
+                "https://theastrologypodcast.com/transcripts/ep-153-annual-profections-an-ancient-time-lord-technique/"
+            ]
+        },
+        {
+            "id": "reference_solar_return",
+            "title": "The birthday chart is a moment",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 178,
+            "related": [
+                "planet_sun",
+                "reference_profections",
+                "guide_transit_natal"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Solar_Return_Chart"
+            ]
+        },
+        {
+            "id": "reference_progressions",
+            "title": "Secondary progressions: a day for a year",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "guide_transit_natal",
+                "reference_applying",
+                "reference_solar_return"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Secondary_Directions"
+            ]
+        },
+        {
+            "id": "reference_angularity",
+            "title": "Angular houses and the actual angles",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 173,
+            "related": [
+                "house_1",
+                "house_10",
+                "guide_houses"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Angular_House"
+            ]
+        },
+        {
+            "id": "reference_fortune",
+            "title": "The Part of Fortune is a calculated point",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 167,
+            "related": [
+                "reference_sect",
+                "reference_angularity",
+                "guide_showing_work"
+            ],
+            "sources": [
+                "https://www.astro.com/astrowiki/en/Arabian_Parts"
+            ]
+        },
+        {
+            "id": "reference_old_texts",
+            "title": "Read an old astrology book with its context",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 177,
+            "related": [
+                "reference_domicile",
+                "reference_sect",
+                "guide_showing_work"
+            ],
+            "sources": [
+                "https://www.gutenberg.org/files/70850/70850-h/70850-h.htm"
+            ]
+        },
+        {
+            "id": "reference_mercury_day",
+            "title": "Mercury has more than one kind of day",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 172,
+            "related": [
+                "planet_mercury",
+                "reference_venus_phases",
+                "motion_retrograde"
+            ],
+            "sources": [
+                "https://science.nasa.gov/mercury/facts/"
+            ]
+        },
+        {
+            "id": "reference_venus_phases",
+            "title": "Venus changes shape in the telescope",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 166,
+            "related": [
+                "planet_venus",
+                "sky_venus_cycle",
+                "reference_mercury_day"
+            ],
+            "sources": [
+                "https://science.nasa.gov/venus/venus-facts/"
+            ]
+        },
+        {
+            "id": "reference_mars_colour",
+            "title": "Why Mars looks red",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 168,
+            "related": [
+                "planet_mars",
+                "reference_jupiter_clouds",
+                "guide_showing_work"
+            ],
+            "sources": [
+                "https://science.nasa.gov/mars/facts/"
+            ]
+        },
+        {
+            "id": "reference_jupiter_clouds",
+            "title": "Jupiter's visible surface is weather",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 171,
+            "related": [
+                "planet_jupiter",
+                "reference_saturn_rings",
+                "reference_mars_colour"
+            ],
+            "sources": [
+                "https://science.nasa.gov/jupiter/jupiter-facts/"
+            ]
+        },
+        {
+            "id": "reference_saturn_rings",
+            "title": "Saturn's rings are a moving system",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 168,
+            "related": [
+                "planet_saturn",
+                "reference_jupiter_clouds",
+                "sky_saturn_return"
+            ],
+            "sources": [
+                "https://science.nasa.gov/saturn/facts/"
+            ]
+        },
+        {
+            "id": "reference_uranus_tilt",
+            "title": "Uranus has an extraordinary tilt",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "planet_uranus",
+                "sky_equinoxes",
+                "reference_neptune_discovery"
+            ],
+            "sources": [
+                "https://science.nasa.gov/uranus/facts/"
+            ]
+        },
+        {
+            "id": "reference_neptune_discovery",
+            "title": "Neptune was found by testing a prediction",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "planet_neptune",
+                "reference_uranus_tilt",
+                "guide_showing_work"
+            ],
+            "sources": [
+                "https://science.nasa.gov/neptune/neptune-facts/"
+            ]
+        },
+        {
+            "id": "reference_pluto_category",
+            "title": "Pluto changed category, not identity",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 168,
+            "related": [
+                "planet_pluto",
+                "reference_neptune_discovery",
+                "guide_signs_constellations"
+            ],
+            "sources": [
+                "https://science.nasa.gov/dwarf-planets/pluto/facts/"
+            ]
+        },
+        {
+            "id": "reference_moon_rotation",
+            "title": "The Moon really does rotate",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 175,
+            "related": [
+                "planet_moon",
+                "reference_moon_distance",
+                "reference_tides"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/tidal-locking/"
+            ]
+        },
+        {
+            "id": "reference_tides",
+            "title": "Spring tides are about alignment",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 176,
+            "related": [
+                "planet_moon",
+                "sky_new_moon",
+                "sky_full_moon"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/tides/"
+            ]
+        },
+        {
+            "id": "reference_eclipse_geometry",
+            "title": "Why there is not an eclipse every month",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 173,
+            "related": [
+                "sky_eclipses",
+                "sky_nodes",
+                "reference_moon_rotation"
+            ],
+            "sources": [
+                "https://science.nasa.gov/eclipses/geometry/"
+            ]
+        },
+        {
+            "id": "reference_moon_distance",
+            "title": "What makes a supermoon look different",
+            "kind": "REFERENCE",
+            "minutes": 1,
+            "words": 181,
+            "related": [
+                "sky_full_moon",
+                "reference_moon_rotation",
+                "reference_tides"
+            ],
+            "sources": [
+                "https://science.nasa.gov/moon/supermoons/"
+            ]
+        }
+    ]
+}

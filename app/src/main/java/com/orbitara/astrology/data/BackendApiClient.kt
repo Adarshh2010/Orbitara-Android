@@ -1263,6 +1263,24 @@ object BackendApiClient {
         }
     }
 
+    /** Public article feed. Reading the library never creates an account or spends credits. */
+    suspend fun fetchPublishedLibrary(): String? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val builder = Request.Builder().url("$BACKEND_URL/content/published?type=article&locale=en")
+            AppCheckProvider.token()?.let { builder.addHeader("X-Firebase-AppCheck", it) }
+            ClientIdProvider.current()?.let { builder.addHeader("x-client-id", it) }
+            client.newCall(builder.get().build()).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body?.let(::readBounded)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * POST /events — one batch of ops telemetry (see OpsTelemetry). [jsonBody] is the full
      * `{ events, context }` document. Returns the HTTP status, or -1 when the backend is not

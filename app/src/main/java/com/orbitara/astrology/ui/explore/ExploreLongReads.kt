@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,47 +29,40 @@ import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
-import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** One of today's long reads, with the reason it was picked. */
 internal data class TodaysRead(val why: String, val id: String)
 
-/**
- * Three long reads that change every day: the planet that rules the weekday (as in the old
- * Indian and Roman week, Thursday is Jupiter's), the reader's own sign, and a house that turns
- * with the date. In India the weekday carries its Sanskrit name too.
- */
-internal fun todaysReads(date: LocalDate, sign: String?, inIndia: Boolean): List<TodaysRead> {
-    val (planet, day, vaar) = when (date.dayOfWeek) {
-        DayOfWeek.SUNDAY -> Triple("sun", "Sunday", "Ravivar")
-        DayOfWeek.MONDAY -> Triple("moon", "Monday", "Somvar")
-        DayOfWeek.TUESDAY -> Triple("mars", "Tuesday", "Mangalvar")
-        DayOfWeek.WEDNESDAY -> Triple("mercury", "Wednesday", "Budhvar")
-        DayOfWeek.THURSDAY -> Triple("jupiter", "Thursday", "Guruvar")
-        DayOfWeek.FRIDAY -> Triple("venus", "Friday", "Shukravar")
-        DayOfWeek.SATURDAY -> Triple("saturn", "Saturday", "Shanivar")
-    }
-    val planetPage = Readables.get("planet_$planet")
-    val house = date.dayOfYear % 12 + 1
-    return listOfNotNull(
-        planetPage?.let { TodaysRead(if (inIndia) "$day, $vaar: ${it.shortName}'s day" else "$day is ${it.shortName}'s day", it.id) },
-        Readables.signId(sign)?.let { TodaysRead("Your sign", it) },
-        Readables.houseId(house)?.let { TodaysRead("House of the day", it) },
-    )
-}
+/** Three rotating reads with no invented personal placements. */
+internal fun todaysReads(date: LocalDate, sign: String?): List<TodaysRead> =
+    com.orbitara.astrology.data.readables.LibraryCatalog.daily(
+        date.toEpochDay(), placements = sign?.let { mapOf("Sun" to it) }.orEmpty(),
+    ).map { TodaysRead(it.reason, it.id) }
 
 @Composable
-internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier) {
+internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier, userProfile: com.orbitara.astrology.data.UserProfile? = null) {
     val context = LocalContext.current
     val c = rememberTodayColors()
-    val reads = remember(sign) {
-        val india = runCatching { com.orbitara.astrology.data.UserManager.isInIndia(context) }.getOrDefault(false)
-        todaysReads(LocalDate.now(), sign, india)
+    val today = com.orbitara.astrology.ui.components.rememberLibraryDay()
+    val edition by com.orbitara.astrology.data.PublishedLibrary.revision.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(today) { com.orbitara.astrology.data.PublishedLibrary.refreshAsync() }
+    val (_, progress) = com.orbitara.astrology.ui.components.rememberLibraryProgress()
+    val placements = remember(userProfile, progress) {
+        userProfile?.let { com.orbitara.astrology.data.LibraryPersonalization.placements(context, it) }
+            ?: sign?.let { mapOf("Sun" to it) }.orEmpty()
+    }
+    val moment = userProfile?.let { com.orbitara.astrology.ui.components.rememberMomentContext(it) }
+    val reads = remember(today, userProfile, placements, progress, edition, moment) {
+        val choices = if (moment == null) com.orbitara.astrology.data.readables.LibraryCatalog.daily(
+            today.toEpochDay(), userProfile?.coreFocus.orEmpty(), placements,
+            progress.recent(today.toEpochDay()), progress.completed,
+        ) else com.orbitara.astrology.data.readables.LibraryCatalog.contextual(moment, placements, progress.recent(today.toEpochDay()), progress.completed)
+        choices.map { TodaysRead(it.reason, it.id) }
     }
     var open by remember { mutableStateOf<String?>(null) }
     Column(modifier) {
-        ExploreLabel("Long reads")
+        ExploreLabel("A little more to discover")
         Spacer(Modifier.height(14.dp))
         Column(Modifier.padding(horizontal = 20.dp)) {
             TodayHairline()
@@ -88,7 +82,7 @@ internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier) {
                 TodayHairline()
             }
             Text(
-                "Every long read",
+                "Explore the library",
                 style = TodayCaption.copy(fontSize = 14.sp),
                 color = c.gold,
                 modifier = Modifier.heightIn(min = 48.dp).pressable { open = READABLE_INDEX }.padding(vertical = 14.dp),

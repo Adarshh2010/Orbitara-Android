@@ -68,8 +68,8 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  *
  * - The featured question changes daily and on shuffle.
  * - Topics (Love, Career, Money, Future, You, Family, Mind, Intimacy) each carry real-life
- *   questions from the shared Ask bank, plus lines written separately for men and women
- *   (RecommendedQuestions.questionsForCategory). Five show; the rest are one tap away.
+ *   short personal questions, plus lines written separately for men and women
+ *   (RecommendedQuestions.questionsForCategory). Five show beneath the chosen topic.
  * - The order shuffles on every visit and again on the refresh button, so the list never
  *   reads as the same menu twice.
  * - Every question is sent straight to the astrologer, no retyping. Intimacy is Pro.
@@ -98,7 +98,6 @@ fun DailyQuestionCard(
     var topicSeed by remember { mutableIntStateOf(Random.nextInt(0, 997)) }
     var spins by remember { mutableIntStateOf(0) }
     var topic by rememberSaveable { mutableStateOf(RecommendedQuestions.categoryForGoal(goal)) }
-    var expanded by remember(topic, topicSeed) { mutableStateOf(false) }
 
     val featured = questions.getOrNull(if (questions.isEmpty()) 0 else shuffle % questions.size)
     val topics = remember { InsightCategory.entries.toList() }
@@ -190,7 +189,7 @@ fun DailyQuestionCard(
             )
         }
 
-        // ── A quiet line of topics (plain serif words, not chips), then three questions ──
+        // ── A quiet line of topics (plain serif words, not chips), then five questions ──
         Spacer(Modifier.height(26.dp))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -210,7 +209,7 @@ fun DailyQuestionCard(
             }
         }
         TodayHairline()
-        topicQuestions.filter { it != featured?.question }.take(3).forEachIndexed { i, question ->
+        topicQuestions.filter { it != featured?.question }.take(5).forEachIndexed { i, question ->
             if (i > 0) TodayHairline()
             Text(
                 text = question,

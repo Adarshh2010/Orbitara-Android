@@ -109,7 +109,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
                     ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
                 }
                 if (id == READABLE_INDEX) {
-                    ReadableIndex(onOpen)
+                    com.orbitara.astrology.ui.explore.LibraryPage(onClose = onClose, embedded = true)
                 } else {
                     Readables.get(id)?.let { readable ->
                         ReadableArticle(readable, lead.takeIf { pages.size == 1 }, onOpen, onAsk)
@@ -124,6 +124,9 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
 private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
     val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 28.sp)
+    val (library, progress) = rememberLibraryProgress()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    androidx.compose.runtime.LaunchedEffect(library, readable.id) { library.open(readable.id) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         val plate = readable.plate?.let { key -> SkyPlate.entries.firstOrNull { it.key == key } }
         if (plate != null) {
@@ -139,6 +142,10 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
         Text(readable.title, style = MaterialTheme.typography.serifDisplayMedium, color = c.ink)
         Spacer(Modifier.height(6.dp))
         Text("${readable.minutes} min read", style = TodayCaption, color = c.inkMuted)
+
+        androidx.compose.material3.TextButton(onClick = { library.toggleSaved(readable.id) }) {
+            Text(if (readable.id in progress.saved) "Saved for later" else "Save for later", color = c.gold)
+        }
 
         if (lead != null) {
             Spacer(Modifier.height(22.dp))
@@ -168,12 +175,30 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
             }
         }
 
-        if (readable.kind == Readable.Kind.PLANET || readable.kind == Readable.Kind.HOUSE) {
+        readable.reflectionPrompt.takeIf { it.isNotBlank() }?.let { prompt ->
             Spacer(Modifier.height(30.dp))
-            readable.reflectionPrompt.takeIf { it.isNotBlank() }?.let { prompt ->
-                Text(prompt, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 30.sp), color = c.ink)
-                Spacer(Modifier.height(18.dp))
+            TodayEyebrow("A question to keep")
+            Spacer(Modifier.height(10.dp))
+            Text(prompt, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 30.sp), color = c.ink)
+        }
+        if (readable.sources.isNotEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            TodayEyebrow("Sources and scope")
+            readable.sources.forEach { source ->
+                androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(source.url) } }) {
+                    Text(source.title, color = c.gold)
+                }
+                Text(source.scope, style = TodayCaption, color = c.inkSecondary)
             }
+        }
+        Spacer(Modifier.height(24.dp))
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+            text = if (readable.id in progress.completed) "Read · mark unread" else "Mark as read",
+            onClick = { library.toggleCompleted(readable.id) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (readable.kind == Readable.Kind.PLANET || readable.kind == Readable.Kind.HOUSE) {
+            Spacer(Modifier.height(18.dp))
             com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
                 text = "See how this affects you",
                 onClick = { onAsk("How does ${readable.shortName} in my birth chart affect my everyday life? Give me a fuller reading and something useful to reflect on.") },
@@ -215,30 +240,6 @@ private fun ReadableRow(readable: Readable, onOpen: (String) -> Unit) {
         Text("${readable.minutes} min", style = TodayCaption, color = c.inkMuted)
     }
     TodayHairline()
-}
-
-@Composable
-private fun ReadableIndex(onOpen: (String) -> Unit) {
-    val c = rememberTodayColors()
-    val groups = remember {
-        Readables.ids().mapNotNull { Readables.get(it) }.groupBy { it.kind }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Spacer(Modifier.height(18.dp))
-        Text("Long reads", style = MaterialTheme.typography.serifDisplayMedium, color = c.ink)
-        Spacer(Modifier.height(6.dp))
-        Text("The stories behind the sky", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.inkSecondary)
-        Readable.Kind.entries.forEach { kind ->
-            val items = groups[kind].orEmpty()
-            if (items.isEmpty()) return@forEach
-            Spacer(Modifier.height(30.dp))
-            TodayEyebrow(kind.label)
-            Spacer(Modifier.height(10.dp))
-            TodayHairline()
-            items.forEach { ReadableRow(it, onOpen) }
-        }
-        Spacer(Modifier.height(40.dp))
-    }
 }
 
 /** A quiet gold line that opens a long read: "The story of Venus · 3 min". */

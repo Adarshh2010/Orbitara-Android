@@ -16,7 +16,7 @@ class EngagementPolicyTest {
     private val fixtureJson = Json { encodeDefaults = true }
     @Test fun reviewLimitsMatchAndroidAndOnlyUseEngagementFacts() {
         val source = File("../app/src/main/java/com/orbitara/astrology/utils/ReviewPrompter.kt").readText()
-        for ((constant, expected) in listOf("MIN_DAYS_INSTALLED" to 3, "MIN_DAYS_BETWEEN" to 60, "MAX_ASKS" to 3)) {
+        for ((constant, expected) in listOf("MIN_DAYS_INSTALLED" to 1, "MIN_DAYS_BETWEEN" to 60, "MAX_ASKS" to 3)) {
             assertTrue(Regex("const val $constant = ${expected}L?\\b").containsMatchIn(source))
         }
         val cases = mutableListOf<ReviewCase>()
@@ -27,7 +27,7 @@ class EngagementPolicyTest {
             if (allowed) { assertEquals(state.asks + 1, result.state.asks); assertEquals(now, result.state.lastAsked) }
             cases += ReviewCase(state, now, trigger, result)
         }
-        for (age in listOf(0L, 2 * day, 3 * day - 1, 3 * day, 90 * day)) check(old, installed + age, allowed = age >= 3 * day)
+        for (age in listOf(0L, day - 1, day, 2 * day, 90 * day)) check(old, installed + age, allowed = age >= day)
         val asked = ReviewBudget(installed, installed + 3 * day, 1)
         for (gap in listOf(0L, 59 * day, 60 * day - 1, 60 * day, 90 * day)) check(asked, asked.lastAsked + gap, allowed = gap >= 60 * day)
         check(asked.copy(asks = 3), installed + 200 * day, allowed = false)
@@ -43,7 +43,8 @@ class EngagementPolicyTest {
         assertFalse(result.request); assertEquals(2, result.state.asks); assertEquals(installed + 90 * day, result.state.lastAsked)
         val moved = EngagementPolicy.review(old, installed - day, "practice_done")
         assertFalse(moved.request); assertEquals(installed - day, moved.state.firstSeen)
-        assertFalse(EngagementPolicy.review(moved.state, installed, "practice_done").request)
+        assertFalse(EngagementPolicy.review(moved.state, installed - day / 2, "practice_done").request)
+        assertTrue(EngagementPolicy.review(moved.state, installed, "practice_done").request)
         assertNull(EngagementPolicy.reviewJson("invalid", installed, "practice_done"))
     }
     @Test fun countsOnlyCompletedUniqueReadingsAndMatchesAndroidMilestoneWords() {

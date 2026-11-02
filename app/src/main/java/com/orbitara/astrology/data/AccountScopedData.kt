@@ -44,6 +44,8 @@ object AccountScopedData {
         "orbitara_review_prefs",
         "share_prompt_policy",
         ReadingRecord.PREFS,
+        LibraryProgress.PREFS,
+        MomentStore.PREFS,
     )
 
     fun wipe(context: Context) {

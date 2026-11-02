@@ -96,6 +96,11 @@ class CosmicApplication : Application() {
             android.util.Log.e("CosmicApplication", "RemoteAppConfig initialize failed", e)
         }
         try {
+            com.orbitara.astrology.data.PublishedLibrary.initialize(this)
+        } catch (e: Throwable) {
+            android.util.Log.e("CosmicApplication", "PublishedLibrary initialize failed", e)
+        }
+        try {
             com.orbitara.astrology.data.OpsTelemetry.initialize(this)
         } catch (e: Throwable) {
             android.util.Log.e("CosmicApplication", "OpsTelemetry initialize failed", e)

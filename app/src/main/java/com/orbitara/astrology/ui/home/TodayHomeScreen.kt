@@ -119,6 +119,7 @@ fun HomeScreen(
     var showDayCard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val dateKey = rememberTodayKey()
     val today = remember(dateKey) { LocalDate.now() }
+    val localNow = com.orbitara.astrology.ui.components.rememberMomentClock()
 
     // ── Retention plumbing carried over from the previous Home ──
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -131,17 +132,16 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) { StreakManager.initialize(context) }
 
-    // ── Sun or Rising ──
-    // Many readers read their horoscope for their rising sign. With a known birth time the
-    // reading can be for either; both are shared readings, cached per sign, so switching is free.
-    val risingSign = remember(userProfile) {
-        runCatching { com.orbitara.astrology.data.WesternBigThree.of(context, userProfile)?.rising }.getOrNull()
-            ?.let { r -> com.orbitara.astrology.data.zodiacSigns.firstOrNull { it.name.equals(r, ignoreCase = true) } }
-            ?.takeIf { it.name != sign.name }
+    // The reader's Sun, Moon or Rising, all using the same sign/day reading cache.
+    val readingSigns = remember(userProfile) {
+        com.orbitara.astrology.data.DailyReadingSelection.signs(context, userProfile)
     }
-    val readPrefs = remember { context.getSharedPreferences("orbitara_today", android.content.Context.MODE_PRIVATE) }
-    var readRising by remember { mutableStateOf(readPrefs.getBoolean("read_rising", false)) }
-    val readSign = if (readRising && risingSign != null) risingSign else sign
+    var readingBasis by remember {
+        mutableStateOf(com.orbitara.astrology.data.DailyReadingSelection.load(context))
+    }
+    val effectiveBasis = readingBasis.takeIf { it in readingSigns }
+        ?: com.orbitara.astrology.data.DailyReadingBasis.SUN
+    val readSign = readingSigns[effectiveBasis] ?: sign
     val readProfile = remember(userProfile, readSign) { userProfile.copy(zodiacSign = readSign) }
 
     // ── Today's reading ──
@@ -239,14 +239,14 @@ fun HomeScreen(
 
     // ── Today's question ──
     val isPremium = SubscriptionManager.isPremiumUser.value
-    val questions = remember(dateKey, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear) {
+    val questions = remember(dateKey, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
         RecommendedQuestions.forToday(
             dayOfYear = today.dayOfYear,
             isPremium = isPremium,
             count = 8,
             gender = userProfile.gender,
             goal = userProfile.coreFocus,
-            age = userProfile.birthYear.trim().toIntOrNull()?.let { today.year - it }?.takeIf { it in 10..110 },
+            age = com.orbitara.astrology.data.moments.MomentEngine.ageOn(today.year, today.monthValue, today.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay),
         )
     }
     val ask: (String) -> Unit = { question ->
@@ -258,7 +258,7 @@ fun HomeScreen(
     val firstName = remember(userProfile.name) {
         userProfile.name.split(" ").firstOrNull()?.takeIf { it.isNotBlank() }
     }
-    val salutation = when (LocalTime.now().hour) {
+    val salutation = when (localNow.hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
         in 17..21 -> "Good evening"
@@ -339,24 +339,15 @@ fun HomeScreen(
                 ) {
                     // Control Center announcement; renders nothing when there is none.
                     ControlCenterAnnouncement(modifier = Modifier.padding(bottom = 28.dp))
-                    if (risingSign != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Read for", style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkMuted)
-                            Spacer(Modifier.width(14.dp))
-                            com.orbitara.astrology.ui.components.ShareWordChoice(
-                                options = listOf("Sun", "Rising"),
-                                selected = if (readRising) 1 else 0,
-                                onSelect = {
-                                    readRising = it == 1
-                                    readPrefs.edit().putBoolean("read_rising", readRising).apply()
-                                },
-                            )
-                        }
-                    }
+                    com.orbitara.astrology.ui.home.today.ReadingSignChoice(
+                        selected = effectiveBasis,
+                        available = readingSigns.keys,
+                        onSelect = { basis ->
+                            readingBasis = basis
+                            com.orbitara.astrology.data.DailyReadingSelection.save(context, basis)
+                        },
+                        modifier = Modifier.padding(bottom = 22.dp),
+                    )
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
                             signName = readSign.name,
@@ -398,6 +389,11 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
+
+                    com.orbitara.astrology.ui.components.PersonalMomentSection(
+                        profile = userProfile,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+                    )
 
                     // Your person, on the main page rather than in a sub-screen.
                     val person by com.orbitara.astrology.data.partner.YourPerson.current
@@ -468,6 +464,7 @@ fun HomeScreen(
                         colour = dayReading.luckyColor,
                         why = dayReading.why,
                         focus = dayReading.focus,
+                        date = today,
                     )
                 },
             )

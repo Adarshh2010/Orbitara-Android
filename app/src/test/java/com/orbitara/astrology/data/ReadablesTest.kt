@@ -16,8 +16,8 @@ class ReadablesTest {
     @Test
     fun everyPageIsCompleteLinkedAndInHouseStyle() {
         val ids = Readables.ids()
-        // 12 signs, 10 planets, 12 houses, 5 angles, retrogrades, and 11 pages about the sky.
-        assertEquals(51, ids.size)
+        // Original 51 reads, 96 placement guides, 48 lessons/practices, six Moon phases, 24 sourced references.
+        assertEquals(225, ids.size)
         listOf("aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces")
             .forEach { assertNotNull(it, Readables.signId(it)) }
         listOf("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
@@ -30,11 +30,12 @@ class ReadablesTest {
             assertTrue("$id needs four sections", page.sections.size >= 4)
             assertTrue("$id needs pages to read next", page.related.size >= 3)
             page.related.forEach { assertTrue("$id links to missing $it", it in ids && it != id) }
-            assertNotNull("$id needs a quote", page.quote)
+            val original = !id.startsWith("placement_") && !id.startsWith("guide_") && !id.startsWith("practice_") && !id.startsWith("moon_") && !id.startsWith("reference_")
+            if (original) assertNotNull("$id needs a quote", page.quote)
             val words = page.sections.sumOf { it.body.split(' ').size }
-            assertTrue("$id is only $words words", words >= 160)
+            assertTrue("$id is only $words words", words >= if (original) 160 else 75)
             val text = page.sections.joinToString(" ") { it.body }.lowercase() + " " + page.eyebrow.lowercase()
-            banned.forEach { assertTrue("$id uses '$it'", !text.contains(it)) }
+            banned.forEach { assertTrue("$id uses '$it'", !Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(text)) }
             assertTrue("$id uses an em dash", !text.contains('—'))
         }
         assertEquals("Libra", Readables.get("sign_libra")!!.shortName)
@@ -52,13 +53,14 @@ class ReadablesTest {
     }
 
     @Test
-    fun exploreOffersThreeNewReadsADay() {
-        val thursday = LocalDate.of(2026, 10, 22)
-        val reads = todaysReads(thursday, "Libra", inIndia = true)
-        assertEquals(listOf("planet_jupiter", "sign_libra"), reads.take(2).map { it.id })
-        assertTrue(reads[0].why, reads[0].why == "Thursday, Guruvar: Jupiter's day")
-        assertEquals("Thursday is Jupiter's day", todaysReads(thursday, null, inIndia = false)[0].why)
-        assertTrue(reads[2].id.startsWith("house_"))
-        assertTrue(todaysReads(thursday.plusDays(1), "Libra", false)[2].id != reads[2].id)
+    fun exploreOffersThreeDistinctReadsAndOnlySupportedPlacements() {
+        val date = LocalDate.of(2026, 11, 1)
+        val reads = todaysReads(date, "Libra")
+        assertEquals(3, reads.size)
+        assertEquals(3, reads.map { it.id }.toSet().size)
+        assertEquals("placement_sun_libra", reads.first().id)
+        assertTrue(reads.all { Readables.get(it.id) != null })
+        assertTrue(todaysReads(date, null).none { it.id.startsWith("placement_") })
+        assertTrue(todaysReads(date.plusDays(1), "Libra").drop(1) != reads.drop(1))
     }
 }

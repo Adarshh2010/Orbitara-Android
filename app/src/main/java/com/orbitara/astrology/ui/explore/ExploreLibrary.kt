@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,40 +18,38 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.readables.Readable
 import com.orbitara.astrology.data.readables.Readables
+import com.orbitara.astrology.data.readables.LibraryCatalog
+import androidx.compose.foundation.layout.heightIn
 import com.orbitara.astrology.theme.OrbitaraEyebrow
 import com.orbitara.astrology.theme.OrbitaraMonoFamily
 import com.orbitara.astrology.theme.OrbitaraRitual
@@ -66,111 +63,169 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import kotlin.math.absoluteValue
 
-/**
- * The order the Library is shelved in. Drawn once per app launch, so every visit in one session
- * finds the books where they were, and every new launch finds them reshuffled.
- */
-internal object LibraryOrder {
-    private val seed = kotlin.random.Random.nextLong()
-    fun shelve(pages: List<Readable>): List<Readable> = pages.shuffled(kotlin.random.Random(seed))
-}
-
-/** Every long read the app has, as a library: full screen, above the tab bar. */
+/** Every article, a route through it, and the reader's own place in the library. */
 @Composable
-internal fun LibraryDialog(onDismiss: () -> Unit) {
+internal fun LibraryDialog(onDismiss: () -> Unit, userProfile: UserProfile? = null) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        LibraryPage(onClose = onDismiss)
-    }
+    ) { LibraryPage(onClose = onDismiss, userProfile = userProfile) }
 }
 
 @Composable
-internal fun LibraryPage(onClose: () -> Unit) {
+internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, embedded: Boolean = false) {
     val c = rememberTodayColors()
-    val pages = remember { LibraryOrder.shelve(Readables.ids().mapNotNull { Readables.get(it) }) }
-    var open by remember { mutableStateOf<String?>(null) }
-    val pager = rememberPagerState(pageCount = { pages.size })
-
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val profile = userProfile ?: remember { runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context) }.getOrNull() }
+    val (store, progress) = com.orbitara.astrology.ui.components.rememberLibraryProgress()
+    val today = com.orbitara.astrology.ui.components.rememberLibraryDay()
+    val edition by com.orbitara.astrology.data.PublishedLibrary.revision.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(today) { com.orbitara.astrology.data.PublishedLibrary.refreshAsync() }
+    val placements = remember(profile, progress) { profile?.let { com.orbitara.astrology.data.LibraryPersonalization.placements(context, it) }.orEmpty() }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var subject by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var shelf by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LibraryCatalog.Shelf.ALL) }
+    var kind by remember { mutableStateOf<Readable.Kind?>(null) }
+    var pathId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val path = LibraryCatalog.paths.firstOrNull { it.id == pathId }
+    val matches = remember(query, subject, shelf, kind, path, progress, edition) {
+        val found = LibraryCatalog.browse(query, subject, kind, shelf, progress.saved, progress.completed)
+        if (path == null) found else path.ids.mapNotNull { id -> found.firstOrNull { it.id == id } }
+    }
+    val moment = profile?.let { com.orbitara.astrology.ui.components.rememberMomentContext(it) }
+    val picks = remember(today, profile, placements, progress, edition, moment) {
+        if (moment == null) LibraryCatalog.daily(today.toEpochDay(), profile?.coreFocus.orEmpty(), placements, progress.recent(today.toEpochDay()), progress.completed)
+        else LibraryCatalog.contextual(moment, placements, progress.recent(today.toEpochDay()), progress.completed)
+    }
+    val discovery = query.isBlank() && subject.isBlank() && kind == null && shelf == LibraryCatalog.Shelf.ALL && path == null
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(query, subject, shelf, kind, pathId) { listState.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())) {
-            // ── Masthead ──
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("READINGS", style = OrbitaraEyebrow, color = c.gold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) {
-                    Icon(OrbitaraIcons.Close, contentDescription = "Close the library", tint = c.inkMuted, modifier = Modifier.size(20.dp))
+        Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.systemBarsPadding())) {
+            if (!embedded) Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("THE LIBRARY", style = OrbitaraEyebrow, color = c.gold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(OrbitaraIcons.Close, contentDescription = "Close the library", tint = c.inkMuted, modifier = Modifier.size(20.dp)) }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(state = listState, modifier = Modifier.testTag("library_list"), contentPadding = PaddingValues(bottom = 40.dp)) {
+                item(key = "intro") {
+                    Text("A little more to discover.", fontFamily = OrbitaraSerifFamily, fontSize = 32.sp, lineHeight = 38.sp, color = c.ink, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text("${Readables.ids().size} reads. Your chart, real-life questions, and a place to begin.", style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp), color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        label = { Text("Search the library") }, placeholder = { Text("Try Venus, boundaries, or career") },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = c.gold, unfocusedBorderColor = c.hairline, focusedTextColor = c.ink, unfocusedTextColor = c.ink, focusedLabelColor = c.gold, unfocusedLabelColor = c.inkMuted, cursorColor = c.gold),
+                        modifier = Modifier.fillMaxWidth().testTag("library_search").padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+                item(key = "shelves") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(LibraryCatalog.Shelf.entries) { item -> LibraryChip(item.label, shelf == item) { shelf = item } }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(LibraryCatalog.subjects.toList()) { (key, label) -> LibraryChip(label, subject == key) { subject = key } }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { LibraryChip("Every kind", kind == null) { kind = null } }
+                        items(Readable.Kind.entries) { item -> LibraryChip(item.label, kind == item) { kind = item } }
+                    }
+                }
+                if (discovery) {
+                    progress.lastOpened?.takeIf { it !in progress.completed }?.let { id ->
+                        Readables.get(id)?.let { page -> item(key = "continue") {
+                            LibraryHeading("Pick up where you left off")
+                            LibraryRow(page, "Continue reading", page.id in progress.saved, false, { open = page.id }, { store.toggleSaved(page.id) })
+                        } }
+                    }
+                    if (Readables.editorialIds().isNotEmpty()) {
+                        item(key = "latest_title") { LibraryHeading("Latest additions") }
+                        items(Readables.editorialIds().take(3), key = { "latest:$it" }) { id ->
+                            Readables.get(id)?.let { page -> LibraryRow(page, page.eyebrow, id in progress.saved, id in progress.completed, { open = id }, { store.toggleSaved(id) }) }
+                        }
+                    }
+                    item(key = "daily_title") { LibraryHeading("For today") }
+                    items(picks, key = { "pick:" + it.id }) { pick ->
+                        Readables.get(pick.id)?.let { page -> LibraryRow(page, pick.reason, page.id in progress.saved, page.id in progress.completed, { open = page.id }, { store.toggleSaved(page.id) }) }
+                    }
+                    if (placements.isNotEmpty()) {
+                        item(key = "chart_title") { LibraryHeading("From your chart") }
+                        item(key = "chart") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(LibraryCatalog.personal(placements), key = { it.id }) { pick -> Readables.get(pick.id)?.let { page -> SpineCard(page) { open = page.id } } }
+                            }
+                        }
+                    }
+                    item(key = "paths_title") { LibraryHeading("Follow a thread") }
+                    item(key = "paths") {
+                        LazyRow(modifier = Modifier.testTag("library_paths"), contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(LibraryCatalog.paths, key = { it.id }) { route ->
+                                val done = route.ids.count { it in progress.completed }
+                                Column(Modifier.width(260.dp).testTag("library_path:${route.id}").border(1.dp, c.hairline, RoundedCornerShape(8.dp)).pressable { pathId = route.id }.padding(18.dp)) {
+                                    Text(route.title, fontFamily = OrbitaraSerifFamily, fontSize = 23.sp, lineHeight = 28.sp, color = c.ink)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(route.description, style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp), color = c.inkSecondary)
+                                    Spacer(Modifier.height(14.dp))
+                                    Text("$done of ${route.ids.size} read", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.gold)
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "results_title") {
+                    LibraryHeading(path?.title ?: if (query.isNotBlank()) "Search results" else shelf.label)
+                    path?.let { route ->
+                        Text(route.description, style = OrbitaraRitual, color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp))
+                        androidx.compose.material3.TextButton(onClick = { pathId = null }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Back to every read", color = c.gold) }
+                    }
+                    Text("${matches.size} ${if (matches.size == 1) "read" else "reads"}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
+                if (matches.isEmpty()) item(key = "empty") {
+                    Text(if (shelf == LibraryCatalog.Shelf.SAVED) "Keep something for later. Tap Save beside any read and find it here." else "No reads match these filters. Try another subject or a shorter search.", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary, modifier = Modifier.padding(24.dp))
+                    androidx.compose.material3.TextButton(onClick = { query = ""; subject = ""; kind = null; shelf = LibraryCatalog.Shelf.ALL; pathId = null }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Show every read", color = c.gold) }
+                }
+                items(matches, key = { "read:" + it.id }) { page ->
+                    LibraryRow(page, page.eyebrow, page.id in progress.saved, page.id in progress.completed, { open = page.id }, { store.toggleSaved(page.id) })
                 }
             }
-            Text(
-                "The Library",
-                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 40.sp),
-                color = c.ink,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "${pages.size} long reads, shelved in a new order each time you open the app.",
-                style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
-                color = c.inkSecondary,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-
-            // ── The shelf: one book at a time, the next one showing at the edge ──
-            Spacer(Modifier.height(24.dp))
-            HorizontalPager(
-                state = pager,
-                contentPadding = PaddingValues(horizontal = 46.dp),
-                pageSpacing = 14.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) { index ->
-                val page = pages[index]
-                val turn = Modifier.graphicsLayer {
-                    val offset = ((pager.currentPage - index) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                    val s = 1f - 0.07f * offset
-                    scaleX = s
-                    scaleY = s
-                    alpha = 1f - 0.45f * offset
-                }
-                Box(modifier = turn) {
-                    BookCover(page, onOpen = { open = page.id })
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "%02d / %02d".format(pager.currentPage + 1, pages.size),
-                fontFamily = OrbitaraMonoFamily,
-                fontSize = 11.sp,
-                letterSpacing = 1.4.sp,
-                color = c.inkMuted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // ── The shelves, by subject ──
-            val shelves = remember(pages) { pages.groupBy { it.kind } }
-            listOf(Readable.Kind.SIGN, Readable.Kind.PLANET, Readable.Kind.HOUSE, Readable.Kind.ANGLE, Readable.Kind.MOTION).forEach { kind ->
-                val shelf = shelves[kind].orEmpty()
-                if (shelf.isEmpty()) return@forEach
-                Spacer(Modifier.height(34.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(kind.label, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, modifier = Modifier.weight(1f))
-                    Text("${shelf.size}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted)
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.padding(horizontal = 24.dp)) { TodayHairline() }
-                Spacer(Modifier.height(14.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(shelf, key = { it.id }) { book -> SpineCard(book, onOpen = { open = book.id }) }
-                }
-            }
-            Spacer(Modifier.height(48.dp))
         }
     }
     open?.let { ReadableDialog(startId = it, onDismiss = { open = null }) }
+}
+
+@Composable
+private fun LibraryHeading(text: String) {
+    val c = rememberTodayColors()
+    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = 25.sp, lineHeight = 31.sp, color = c.ink, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
+}
+
+@Composable
+private fun LibraryChip(label: String, chosen: Boolean, onClick: () -> Unit) {
+    val c = rememberTodayColors()
+    androidx.compose.material3.FilterChip(selected = chosen, onClick = onClick, label = { Text(label) },
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(labelColor = c.inkSecondary, selectedLabelColor = c.ink, selectedContainerColor = c.gold.copy(alpha = .12f)),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("library_filter:$label"))
+}
+
+@Composable
+private fun LibraryRow(page: Readable, reason: String, saved: Boolean, completed: Boolean, onOpen: () -> Unit, onSave: () -> Unit) {
+    val c = rememberTodayColors()
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        TodayHairline()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).testTag("library_read:${page.id}").pressable(role = Role.Button, onClick = onOpen).padding(vertical = 16.dp)) {
+                Text(reason, style = OrbitaraEyebrow, color = c.inkMuted)
+                Spacer(Modifier.height(5.dp))
+                Text(page.title, fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp, color = c.ink)
+                Spacer(Modifier.height(5.dp))
+                Text("${page.minutes} min read${if (completed) " · Read" else ""}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted)
+            }
+            androidx.compose.material3.TextButton(onClick = onSave, modifier = Modifier.semantics { contentDescription = "${if (saved) "Remove saved read" else "Save read"}: ${page.title}" }) {
+                Text(if (saved) "Saved" else "Save", color = c.gold)
+            }
+        }
+    }
 }
 
 /** A plate for every book: its own when it has one, otherwise a constellation chosen by its id. */
@@ -198,58 +253,6 @@ private fun Engraving(page: Readable, modifier: Modifier) {
     )
 }
 
-/** A book cover: paper, a gold inner frame, the engraving, the title set like a frontispiece. */
-@Composable
-private fun BookCover(page: Readable, onOpen: () -> Unit) {
-    val c = rememberTodayColors()
-    val shape = RoundedCornerShape(4.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(0.68f)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
-            .border(0.8.dp, c.hairline, shape)
-            .pressable(role = Role.Button, onClick = onOpen)
-            .semantics { contentDescription = "${page.title}. ${page.eyebrow}. ${page.minutes} minute read" }
-            .padding(10.dp),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .border(0.6.dp, c.gold.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(page.kind.label.uppercase(), style = OrbitaraEyebrow, color = c.gold, letterSpacing = 2.sp, maxLines = 1)
-            Spacer(Modifier.height(12.dp))
-            Engraving(page, Modifier.fillMaxWidth().weight(1f))
-            Spacer(Modifier.height(16.dp))
-            Text(
-                page.title,
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 28.sp,
-                lineHeight = 32.sp,
-                color = c.ink,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                page.eyebrow,
-                style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                color = c.inkSecondary,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text("${page.minutes} MIN READ", fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, letterSpacing = 1.2.sp, color = c.inkMuted)
-        }
-    }
-}
-
 /** A smaller book on a subject shelf. */
 @Composable
 private fun SpineCard(page: Readable, onOpen: () -> Unit) {
@@ -258,7 +261,7 @@ private fun SpineCard(page: Readable, onOpen: () -> Unit) {
     Column(
         Modifier
             .width(136.dp)
-            .height(204.dp)
+            .heightIn(min = 204.dp)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)))
             .border(0.8.dp, c.hairline, shape)
@@ -276,8 +279,8 @@ private fun SpineCard(page: Readable, onOpen: () -> Unit) {
             color = c.ink,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
+        Spacer(Modifier.height(10.dp))
         Text("${page.minutes} MIN", fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, letterSpacing = 1.sp, color = c.inkMuted)
     }
 }

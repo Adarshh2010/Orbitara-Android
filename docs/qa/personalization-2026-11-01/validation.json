@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-01",
+  "authored_contextual_notes": 168,
+  "existing_long_reads": 225,
+  "tests": {
+    "android": {
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared": {
+      "tests": 120,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "context_cases": 2000,
+  "mirrored_matching_and_data": true,
+  "android_debug_build": "passed",
+  "ui": "One Orbitara reading, quiet evidence and existing reading link; rejected card, timer choices and checklist removed",
+  "release_published": false
+}

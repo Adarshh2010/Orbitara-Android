@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
     val title: String = "", val body: String = "", val date: String = "", val provenance: List<String> = emptyList(),
     val embrace: List<String> = emptyList(), val release: List<String> = emptyList(), val current: Int = 0, val longest: Int = 0,
     val userDay: Int = 0, val userMonth: Int = 0, val partnerDay: Int = 0, val partnerMonth: Int = 0, val cardId: String = "",
+    val colour: String = "", val focus: String = "", val dayKey: String = "",
 )
 @Serializable data class ShareCardMetric(val label: String, val value: Int)
 @Serializable data class ShareCardSpec(
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.Json
     val footer: String, val plate: String, val accent: String = "gold", val provenance: List<String> = emptyList(),
     val embrace: List<String> = emptyList(), val release: List<String> = emptyList(), val metrics: List<ShareCardMetric> = emptyList(),
     val score: Int? = null, val current: Int = 0, val longest: Int = 0, val numeral: String = "", val arcana: String = "", val secondaryPlate: String = "",
+    val picks: List<DailyPick> = emptyList(), val dayFocus: String = "",
 )
 
 /** Authored Android card content and privacy boundaries; no renderer/platform/share IO. */
@@ -64,8 +66,14 @@ object ShareCardPolicy {
                 ShareCardSpec(input.kind, "Reading", listOf(input.title.trim(), name.takeIf { it.isNotBlank() }?.let { "for $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString("  ·  "),
                     lead, rest, "Read yours free", plate("cassiopeia"), provenance = input.provenance.map(::plain).filter { it.isNotBlank() }.take(3))
             }
-            ShareCardKind.DAY -> ShareCardSpec(input.kind, input.date.ifBlank { "Today" }, "${sign.ifBlank { "Your sign" }} today", plain(input.title), footer = "Read your sky free", plate = plate("cygnus"),
-                embrace = input.embrace.map(::plain).filter { it.isNotBlank() }.take(3), release = input.release.map(::plain).filter { it.isNotBlank() }.take(3))
+            ShareCardKind.DAY -> {
+                val date = runCatching { kotlinx.datetime.LocalDate.parse(input.dayKey) }.getOrNull()
+                val picks = DailyReadingPresentation.picks(input.colour, input.embrace, input.release, date)
+                    .map { DailyPick(it.label, plain(it.value).replaceFirstChar { ch -> ch.uppercase() }) }
+                ShareCardSpec(input.kind, input.date.ifBlank { "Today" }, "${sign.ifBlank { "Your sign" }} today", plain(input.title),
+                    footer = "Your day, in a few words", plate = plate("cygnus"), picks = picks,
+                    dayFocus = plain(input.focus), provenance = input.provenance.map(::plain).filter { it.isNotBlank() }.take(1))
+            }
             ShareCardKind.STREAK -> {
                 if (input.current !in 1..100000 || input.longest < input.current) return null
                 ShareCardSpec(input.kind, "Daily ritual", headline = if (input.current == 1) "day in a row" else "days in a row",

@@ -53,7 +53,7 @@ class ShareCardPolicyTest {
             ShareCardInput(ShareCardKind.STREAK, name = "Priya Shah", current = 27, longest = 42),
             ShareCardInput(ShareCardKind.READING, title = "Growth", body = "You do not need to carry everything today.", provenance = listOf("Moon in Leo", "Mercury in Gemini"), sign = "Gemini"),
             ShareCardInput(ShareCardKind.READING, title = "Work", body = "Make room for the conversation you have been putting off. " + "Start with one honest question, then give the answer room to arrive. ".repeat(60), sign = "Capricorn"),
-            ShareCardInput(ShareCardKind.DAY, sign = "Gemini", date = "26 October", title = "A little space can change your whole day.", embrace = listOf("Honest conversations", "One clear priority", "A quieter evening"), release = listOf("Rushing the answer", "Other people's deadlines")),
+            ShareCardInput(ShareCardKind.DAY, sign = "Gemini", date = "26 October", title = "A little space can change your whole day.", embrace = listOf("Honest conversations", "One clear priority", "A quieter evening"), release = listOf("Rushing the answer", "Other people's deadlines"), colour = "Sage green", focus = "Make room for a different answer", dayKey = "2026-10-26", provenance = listOf("The Moon in Gemini makes room for a lighter conversation.")),
             ShareCardInput(ShareCardKind.JOURNAL, body = "Today I let myself take the slower path. I noticed the light through the kitchen window and called an old friend. Some days, that is enough.", date = "26 October 2026"),
             ShareCardInput(ShareCardKind.JOURNAL, body = ShareCardPolicy.journalExcerpt("हिन्दी में मेरे अपने शब्द। 😀 ".repeat(30))),
             ShareCardInput(ShareCardKind.SYNASTRY, name = "Priya Shah", partner = "Rohan Mehta", sign = "Gemini", partnerSign = "Leo", userDay = 18, userMonth = 6, partnerDay = 2, partnerMonth = 8),
@@ -66,5 +66,25 @@ class ShareCardPolicyTest {
             folder.resolve("card-$index.json").writeText(raw)
         }
         assertTrue(folder.resolve("card-4.json").readText().contains("A moment, kept"))
+        val longDay = ShareCardInput(ShareCardKind.DAY, sign = "Sagittarius", date = "31 October",
+            title = "Let the conversation take the time that it needs today.",
+            colour = "Something between a soft sage and a warm green", dayKey = "2026-10-31",
+            embrace = listOf("Make room for a thoughtful conversation with someone you have been missing"),
+            release = listOf("Trying to carry everyone else's deadlines as well as your own"),
+            focus = "One thing at a time is enough for today",
+            provenance = listOf("The Moon in Cancer brings attention to the everyday ways you give and receive care."))
+        folder.resolve("card-9.json").writeText(ShareCardPolicy.prepareJson(json.encodeToString(longDay), false, false)!!)
+    }
+    @Test fun dayExportUsesTheSamePicksAndExplanationFactsAsToday() {
+        val source = ShareCardInput(ShareCardKind.DAY, sign = "Gemini", title = "A little room", dayKey = "2026-10-31",
+            date = "31 October", colour = "blue", embrace = listOf("Ask once", "Second choice"), release = listOf("Guessing"),
+            focus = "Close bonds", provenance = listOf("The Moon in Cancer", "This second receipt should be omitted"))
+        val spec = ShareCardPolicy.prepare(source, false, false)!!
+        val today = DailyReadingPresentation.picks(source.colour, source.embrace, source.release, kotlinx.datetime.LocalDate.parse(source.dayKey))
+        assertEquals(today.map { it.label to it.value.replaceFirstChar { ch -> ch.uppercase() } }, spec.picks.map { it.label to it.value })
+        assertEquals("Close bonds", spec.dayFocus)
+        assertEquals(listOf("The Moon in Cancer"), spec.provenance)
+        val noFacts = ShareCardPolicy.prepare(source.copy(colour = "", embrace = emptyList(), release = emptyList(), dayKey = "bad"), false, false)!!
+        assertTrue(noFacts.picks.isEmpty())
     }
 }

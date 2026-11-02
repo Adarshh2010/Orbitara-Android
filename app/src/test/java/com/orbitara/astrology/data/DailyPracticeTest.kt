@@ -16,9 +16,9 @@ class DailyPracticeTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun fortyLinesNoneRepeatedWithinTwoWeeksAndStableForTheDay() {
-        assertEquals(40, DailyPractice.LINES.size)
-        assertEquals(40, DailyPractice.LINES.toSet().size)
+    fun hundredLinesNoneRepeatedWithinTwoWeeksAndStableForTheDay() {
+        assertEquals(100, DailyPractice.LINES.size)
+        assertEquals(100, DailyPractice.LINES.toSet().size)
         val banned = listOf("cosmic", "celestial", "universe", "journey", "energy", "sacred", "aura")
         DailyPractice.LINES.forEach { line -> banned.forEach { assertTrue("$line has $it", !line.lowercase().contains(it)) } }
 

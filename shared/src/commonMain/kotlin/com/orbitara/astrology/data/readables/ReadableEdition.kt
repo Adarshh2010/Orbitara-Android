@@ -26,6 +26,7 @@ internal object ReadableEdition {
             Readable.Kind.HOUSE -> page.sections.take(2).map { it.body }
             Readable.Kind.ANGLE -> emptyList()
             Readable.Kind.MOTION -> emptyList()
+            else -> emptyList()
         }
         val sources = when (page.kind) {
             Readable.Kind.SIGN -> listOf(constellations, history)
@@ -37,6 +38,7 @@ internal object ReadableEdition {
             Readable.Kind.HOUSE -> listOf(history, Readable.Source("Whipple Museum · Starry Messenger", "https://www.sites.hps.cam.ac.uk/starry/", "The historical uses of astronomy and astrological charts"))
             Readable.Kind.ANGLE -> listOf(history)
             Readable.Kind.MOTION -> listOf(Readable.Source("NASA · Apparent retrograde motion", "https://starchild.gsfc.nasa.gov/docs/StarChild/questions/question46.html", "Why planets appear to reverse direction from Earth"))
+            else -> page.sources
         }
         return page.copy(
             sections = listOf(

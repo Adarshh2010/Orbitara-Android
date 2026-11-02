@@ -267,7 +267,7 @@ private data class StatRowData(
  * link quietly becoming "Done, in your journal". Remembered for the day.
  */
 @Composable
-private fun DoTodayItem(text: String, key: String) {
+internal fun DoTodayItem(text: String, key: String) {
     val c = rememberTodayColors()
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()

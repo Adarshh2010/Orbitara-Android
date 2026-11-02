@@ -43,8 +43,8 @@ val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
         include(
             "PlanetaryTransitEngine.kt", "LocalMoon.kt", "LocalNatalChart.kt", "WesternChartView.kt",
             "RecommendedQuestions.kt", "AskQuestionBank.kt", "FeaturedQuestions.kt", "ZodiacData.kt", "SignReadings.kt",
-            "CosmicEventsRepository.kt", "readables/*.kt", "TarotData.kt", "TarotReadingsDatabase.kt",
-            "TarotSynthesis.kt", "NumerologyEngine.kt", "CompatibilityEngine.kt", "CompatibilitySynastryEngine.kt",
+            "CosmicEventsRepository.kt", "readables/*.kt", "moments/*.kt", "TarotData.kt", "TarotReadingsDatabase.kt",
+            "TarotSynthesis.kt", "NumerologyEngine.kt", "CompatibilityEngine.kt", "CompatibilitySynastryEngine.kt", "JournalMutation.kt",
             "CompatibilityPoetry.kt", "Transit2027Engine.kt", "RetrogradeGuide.kt", "PalmReadingAccess.kt", "SkyTension.kt",
         )
     }
@@ -53,10 +53,13 @@ val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
         when {
             line == "package com.orbitara.astrology.data" ->
                 "package com.orbitara.astrology.reference\n\nimport com.orbitara.astrology.data.*"
+            line == "package com.orbitara.astrology.data.moments" -> "package com.orbitara.astrology.reference.moments"
+            line.startsWith("import com.orbitara.astrology.data.moments.") ->
+                line.replace("com.orbitara.astrology.data.moments.", "com.orbitara.astrology.reference.moments.")
             line == "package com.orbitara.astrology.data.readables" -> "package com.orbitara.astrology.reference.readables"
             line.startsWith("import com.orbitara.astrology.data.readables.") ->
                 line.replace("com.orbitara.astrology.data.readables.", "com.orbitara.astrology.reference.readables.")
-            else -> line
+            else -> line.replace("com.orbitara.astrology.data.moments.", "com.orbitara.astrology.reference.moments.")
         }
     }
 }
@@ -270,3 +273,41 @@ val birthClockReferenceSources = tasks.register("birthClockReferenceSources") {
     }
 }
 kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(birthClockReferenceSources) }
+
+// The active Android Today-card rules, kept unmodified except for their test-only package.
+val dailyReadingPresentationReferenceSources = tasks.register<Sync>("dailyReadingPresentationReferenceSources") {
+    from("../app/src/main/java/com/orbitara/astrology/data") {
+        include("DailyReadingPresentation.kt", "LuckyWhy.kt")
+        filter { line: String -> line.replace("package com.orbitara.astrology.data", "package com.orbitara.astrology.reference.today") }
+    }
+    into(layout.buildDirectory.dir("generated/dailyReadingPresentationReference"))
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(dailyReadingPresentationReferenceSources) }
+
+val dailyReadingSelectionReferenceSources = tasks.register("dailyReadingSelectionReferenceSources") {
+    val source = file("../app/src/main/java/com/orbitara/astrology/data/DailyReadingSelection.kt")
+    val destination = layout.buildDirectory.dir("generated/dailyReadingSelectionReference")
+    inputs.file(source); outputs.dir(destination)
+    doLast {
+        val text = source.readText()
+        val enumeration = text.substring(text.indexOf("enum class DailyReadingBasis"), text.indexOf("/** One saved choice"))
+        val available = text.substring(text.indexOf("    fun availableSigns"), text.indexOf("    fun signs("))
+        destination.get().asFile.apply { mkdirs() }.resolve("ReadingSelectionReference.kt").writeText(
+            "package com.orbitara.astrology.reference.today\nimport com.orbitara.astrology.data.ZodiacSign\nimport com.orbitara.astrology.data.zodiacSigns\n" +
+                enumeration + "object AndroidReadingSelection {\n" + available + "}\n")
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(dailyReadingSelectionReferenceSources) }
+
+val libraryProgressReferenceSources = tasks.register("libraryProgressReferenceSources") {
+    val source = file("../app/src/main/java/com/orbitara/astrology/data/LibraryProgress.kt")
+    val destination = layout.buildDirectory.dir("generated/libraryProgressReference")
+    inputs.file(source); outputs.dir(destination)
+    doLast {
+        val text = source.readText()
+        val snapshot = text.substring(text.indexOf("    data class Snapshot"), text.indexOf("    private val prefs"))
+        destination.get().asFile.apply { mkdirs() }.resolve("LibraryProgressReference.kt").writeText(
+            "package com.orbitara.astrology.reference\nobject LibraryProgressReference {\n" + snapshot + "}\n")
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(libraryProgressReferenceSources) }

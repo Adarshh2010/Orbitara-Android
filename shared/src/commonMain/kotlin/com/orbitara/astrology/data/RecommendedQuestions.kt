@@ -5,10 +5,9 @@ import kotlin.native.ObjCName
 /**
  * The questions on Home's "Ask the astrologer" card.
  *
- * They come from the same hand-written bank as Ask ([AskQuestionBank]), so a question a reader
- * meets on Home is one the astrologer is built to answer well, and the two surfaces never drift
- * into different voices. On top of that bank sit a few lines written separately for men and
- * women, where the wording people actually use differs.
+ * Each Home topic has a hand-written set of short, personal questions, plus a few lines
+ * written separately for men and women where the wording people actually use differs.
+ * All questions route to the same Ask categories as the main question library.
  *
  * The old set was reflective journalling prompts ("When was the last time you danced alone in
  * your kitchen?") sent to an astrologer as if they were questions. People do not open an
@@ -28,8 +27,6 @@ object RecommendedQuestions {
         WORK("Career", "\u25C8", "Career"),
         MONEY("Money", "\u25CB", "Career"),
         FUTURE("Future", "\u25B3", "Growth"),
-        // Exported to Swift as `you`: an entry named SELF becomes `self`, which collides with
-        // NSObject.self and sends class set-up into endless recursion on iOS.
         @ObjCName("you")
         SELF("You", "\u2022", "Growth"),
         FAMILY("Family", "\u25CE", "Family"),
@@ -42,17 +39,90 @@ object RecommendedQuestions {
         val question: String,
     )
 
-    private fun bankTopic(category: InsightCategory): AskQuestionBank.Topic = when (category) {
-        // Home keeps its finer topics; Ask has four doors, so each one draws from the closest.
-        InsightCategory.LOVE -> AskQuestionBank.Topic.LOVE
-        InsightCategory.WORK -> AskQuestionBank.Topic.WORK
-        InsightCategory.MONEY -> AskQuestionBank.Topic.WORK
-        InsightCategory.FUTURE -> AskQuestionBank.Topic.SELF
-        InsightCategory.SELF -> AskQuestionBank.Topic.SELF
-        InsightCategory.FAMILY -> AskQuestionBank.Topic.SOCIAL
-        InsightCategory.MIND -> AskQuestionBank.Topic.SELF
-        InsightCategory.INTIMACY -> AskQuestionBank.Topic.LOVE
-    }
+    // Home's finer topics each have their own questions: Money should not read like Career,
+    // and Mind should not repeat the You list. Keep each line short enough to scan as a row.
+    private val homeQuestionsByCategory = mapOf(
+        InsightCategory.LOVE to listOf(
+            "Am I missing them, or missing being wanted?",
+            "Why do I fall for people who pull away?",
+            "Is love closer than I think?",
+            "What makes someone fall hard for me?",
+            "Why does the spark fade when things get real?",
+            "Am I ready to let someone choose me?",
+            "Will my next relationship feel different?",
+            "Where am I most likely to find love?",
+        ),
+        InsightCategory.WORK to listOf(
+            "Am I staying because I'm scared to start over?",
+            "What am I good at but overlooking?",
+            "Is my next big break already taking shape?",
+            "Will changing jobs change how I feel?",
+            "When will my work finally get noticed?",
+            "Should I build something with my name on it?",
+            "Is this ambition mine, or someone else's?",
+            "What would make me excited to work again?",
+        ),
+        InsightCategory.MONEY to listOf(
+            "When will money stop deciding everything for me?",
+            "What's keeping me stuck at the same income?",
+            "Am I closer to financial freedom than I think?",
+            "Could my side project become my main income?",
+            "Why is asking for more so hard for me?",
+            "What kind of work could pay me better?",
+            "When could owning a home feel possible?",
+            "How can I feel more secure with money?",
+        ),
+        InsightCategory.FUTURE to listOf(
+            "What if I'm closer than I think?",
+            "What's changing before I can see it?",
+            "Is this delay sending me somewhere better?",
+            "Which part of my life changes next?",
+            "Could moving cities change things for me?",
+            "What am I outgrowing without realising it?",
+            "What would starting over look like for me?",
+            "What's worth saying yes to this year?",
+        ),
+        InsightCategory.SELF to listOf(
+            "Who am I when nobody needs me?",
+            "What am I pretending not to want?",
+            "Am I changing, or finally becoming myself?",
+            "Why do I feel behind when I'm trying?",
+            "Which part of me deserves more room?",
+            "What happens if I stop needing everyone's approval?",
+            "What do people notice in me first?",
+            "What am I ready to stop apologising for?",
+        ),
+        InsightCategory.FAMILY to listOf(
+            "Can I choose myself without disappointing my family?",
+            "Why do I become someone else at home?",
+            "Will my family understand the life I want?",
+            "How can I stop carrying everyone's expectations?",
+            "What could bring me closer to my parents?",
+            "Am I keeping the peace or keeping quiet?",
+            "When will home feel like my safe place?",
+            "What family pattern ends with me?",
+        ),
+        InsightCategory.MIND to listOf(
+            "Why can't I switch off when everything is quiet?",
+            "Am I overthinking, or ignoring what I feel?",
+            "Why does resting make me feel guilty?",
+            "What am I still replaying that needs an ending?",
+            "How can I stop expecting things to go wrong?",
+            "What would help me trust myself again?",
+            "Am I tired, or carrying too much?",
+            "What deserves less space in my head?",
+        ),
+        InsightCategory.INTIMACY to listOf(
+            "Why do I pull away when someone gets close?",
+            "What makes me feel wanted beyond words?",
+            "Am I craving closeness, or just reassurance?",
+            "Why is asking for what I want so awkward?",
+            "What makes me hard to resist?",
+            "How can I feel more comfortable being seen?",
+            "What helps me let my guard down?",
+            "Why does being vulnerable feel harder than flirting?",
+        ),
+    )
 
     // ════════════════════════════════════════════════════════════════
     //  WRITTEN FOR MEN
@@ -228,7 +298,7 @@ object RecommendedQuestions {
         dayOfYear: Int,
         gender: String = "",
     ): List<String> {
-        val pool = AskQuestionBank.questions(bankTopic(category), personName = null)
+        val pool = homeQuestionsByCategory.getValue(category)
         val genderPool = when (gender.trim().lowercase()) {
             "male" -> maleQuestionsByCategory[category].orEmpty()
             "female" -> femaleQuestionsByCategory[category].orEmpty()
@@ -236,7 +306,7 @@ object RecommendedQuestions {
         }
         val random = JavaRandom(dayOfYear * 31L + category.ordinal * 17)
         return if (genderPool.isNotEmpty()) {
-            (genderPool.shuffledWith(random) + pool.shuffledWith(random)).distinct()
+            (genderPool + pool).distinct().shuffledWith(random)
         } else {
             pool.shuffledWith(random)
         }

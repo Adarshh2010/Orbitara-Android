@@ -25,8 +25,12 @@ data class Readable(
     /** Sources support the sky facts or historical context, never personality predictions. */
     val sources: List<Source> = emptyList(),
     val reflectionPrompt: String = "",
+    /** Subjects and synonyms used by library discovery; these are never chart facts. */
+    val topics: Set<String> = emptySet(),
+    val searchTerms: Set<String> = emptySet(),
 ) {
-    enum class Kind(val label: String) { SIGN("The signs"), PLANET("The planets"), HOUSE("The houses"), ANGLE("Close angles"), MOTION("The sky") }
+    enum class Kind(val label: String) { SIGN("The signs"), PLANET("The planets"), HOUSE("The houses"), ANGLE("Close angles"), MOTION("The sky"),
+        GUIDE("Reading your chart"), PLACEMENT("Your placements"), PRACTICE("Everyday practices"), REFERENCE("The reference desk") }
     data class Quote(val text: String, val source: String)
     data class Section(val heading: String?, val body: String)
     data class Source(val title: String, val url: String, val scope: String)
@@ -38,6 +42,7 @@ data class Readable(
             Kind.HOUSE -> title.substringBefore(',').replaceFirst("The ", "the ")
             Kind.PLANET, Kind.ANGLE -> title.replaceFirst("The ", "the ")
             Kind.MOTION -> title.lowercase()
+            Kind.GUIDE, Kind.PLACEMENT, Kind.PRACTICE, Kind.REFERENCE -> title
         }
 
     val minutes: Int
@@ -48,13 +53,28 @@ data class Readable(
 object Readables {
 
     private val all: Map<String, Readable> by lazy {
-        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all)
-            .map(ReadableEdition::expand).associateBy { it.id }
+        (ReadableSigns.all + ReadablePlanets.all + ReadableHouses.all + ReadableAngles.all + ReadableSky.all +
+            ReadablePlacements.all + ReadableFieldGuides.all + ReadablePractices.all + ReadableMoonCycle.all + ReadableReferenceDesk.all)
+            .map(ReadableEdition::expand).also { pages ->
+                check(pages.map { it.id }.distinct().size == pages.size) { "Duplicate library id" }
+            }.associateBy { it.id }
     }
 
-    fun get(id: String): Readable? = all[id]
+    @kotlin.concurrent.Volatile private var editorial: Map<String, Readable> = emptyMap()
 
-    fun ids(): Set<String> = all.keys
+    /** Replace the published snapshot, including removals. Bundled ids cannot be overridden. */
+    fun replaceEditorial(pages: List<Readable>): Boolean {
+        val eligible = pages.filter { it.id.startsWith("editorial_") && it.id !in all }.associateBy { it.id }
+        val valid = all.keys + eligible.keys
+        val next = eligible.mapValues { (_, page) -> page.copy(related = page.related.filter { it in valid && it != page.id }) }
+        if (editorial == next) return false
+        editorial = next
+        return true
+    }
+    fun editorialIds(): Set<String> = editorial.keys
+    fun get(id: String): Readable? = all[id] ?: editorial[id]
+
+    fun ids(): Set<String> = all.keys + editorial.keys
 
     /** "sign_libra" for "Libra", whatever its case. */
     fun signId(sign: String?): String? = sign?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { "sign_$it" }?.takeIf { it in all }

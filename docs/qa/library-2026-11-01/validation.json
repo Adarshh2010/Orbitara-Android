@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-01",
+  "edition": "2026.11",
+  "bundled_reads": 225,
+  "words": 47018,
+  "paths": 9,
+  "source_backed_additions": 24,
+  "tests": {
+    "android": {
+      "tests": 17,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "shared": {
+      "tests": 113,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android_debug_build": "passed",
+  "public_article_feed": {
+    "http_status": 200,
+    "published_english_articles": 0
+  },
+  "scope": "Android UI, mirrored shared catalog and discovery logic; no release publication or separate iPhone UI deployment"
+}

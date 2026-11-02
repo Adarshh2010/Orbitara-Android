@@ -102,6 +102,12 @@ class DesignRenders {
                 )
                 Spacer(Modifier.height(28.dp))
                 Column(Modifier.padding(horizontal = 24.dp)) {
+                    com.orbitara.astrology.ui.home.today.ReadingSignChoice(
+                        selected = com.orbitara.astrology.data.DailyReadingBasis.SUN,
+                        available = com.orbitara.astrology.data.DailyReadingBasis.entries.toSet(),
+                        onSelect = {},
+                        modifier = Modifier.padding(bottom = 22.dp),
+                    )
                     HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {})
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()

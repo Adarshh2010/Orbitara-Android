@@ -101,7 +101,7 @@ fun ExploreScreen(
         }
     }
     linkedRead?.let { com.orbitara.astrology.ui.components.ReadableDialog(startId = it, onDismiss = { linkedRead = null }) }
-    if (showLibrary) LibraryDialog(onDismiss = { showLibrary = false })
+    if (showLibrary) LibraryDialog(onDismiss = { showLibrary = false }, userProfile = userProfile)
 
     // A tool asked for from elsewhere (an Ask suggestion, a link): palm or numerology.
     val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
@@ -318,7 +318,7 @@ fun ExploreScreen(
                                 showSoulMetrics = true
                             },
                         ),
-                        ExploreFeature("Library", "Every reading, shelved", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
+                        ExploreFeature("Library", "${com.orbitara.astrology.data.readables.Readables.ids().size} reads, ${com.orbitara.astrology.data.readables.LibraryCatalog.paths.size} paths", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
                     ),
                 ),
                 ExploreGroup(
@@ -353,7 +353,7 @@ fun ExploreScreen(
 
             // ── Long reads: the stories behind the sky, three new ones a day ──
             Spacer(Modifier.height(44.dp))
-            LongReadsSection(sign = sign?.name)
+            LongReadsSection(sign = sign?.name, userProfile = userProfile)
 
             Spacer(modifier = Modifier.height(130.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
         }

@@ -12,7 +12,8 @@ import kotlin.test.*
 class DailyPracticePolicyTest {
     private val json = Json { encodeDefaults = true }
     @Test fun entirePoolWeightingAndSelectionMatchActualAndroid() {
-        assertEquals(40, DailyPracticePolicy.LINES.size)
+        assertEquals(AndroidPractice.LINES, DailyPracticePolicy.LINES)
+        assertEquals(DailyPracticePolicy.LINES.size, DailyPracticePolicy.LINES.distinct().size)
         for (focus in listOf("", "love", "money", "path", "mind", "calm", "work", "love work money path calm"))
             for (age in listOf(null, 10, 23, 24, 44, 45, 110)) for (india in listOf(false, true)) {
                 assertEquals(AndroidPractice.poolFor(focus, age, india), DailyPracticePolicy.poolFor(focus, age, india))

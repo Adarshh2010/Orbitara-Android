@@ -1,0 +1,870 @@
+{
+    "reviewedAt": "2026-11-01",
+    "description": "Independent summaries, examples and exercises; sources identify the supported facts or conventions",
+    "readings": [
+        {
+            "id": "reference_domicile",
+            "title": "Domicile: a planet's home sign",
+            "eyebrow": "Traditional astrology · Rulership",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Domicile is the sign a planet rules in an astrological system. The traditional seven-body scheme gives the Sun Leo and the Moon Cancer. Mercury rules Gemini and Virgo; Venus Taurus and Libra; Mars Aries and Scorpio; Jupiter Sagittarius and Pisces; Saturn Capricorn and Aquarius."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "For a learning example, place Venus in Taurus. The planet is in one of its own signs, so a traditional astrologer calls it domiciled. Venus in Libra receives the same designation even though the two sign descriptions differ. Domicile is a relationship in a scheme, not a separate planet position."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Modern systems may assign Scorpio, Aquarius and Pisces to Pluto, Uranus and Neptune. Keep the chosen scheme visible when following a house ruler or a chain of rulers. Otherwise a reading can change its method without making the change clear."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Choose one confirmed placement and identify its sign's ruler. Write the scheme beside the result. Then read the original placement again and ask what this extra connection adds. Keep the distinction between a symbolic convention and an observation about your actual conduct."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Domicile",
+                    "url": "https://www.astro.com/astrowiki/en/Domicile",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Which rulership convention is your reading using?",
+            "related": [
+                "reference_exaltation",
+                "reference_reception",
+                "guide_chart_ruler"
+            ]
+        },
+        {
+            "id": "reference_exaltation",
+            "title": "Exaltation is different from rulership",
+            "eyebrow": "Traditional astrology · Dignity",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Exaltation is another traditional dignity, separate from domicile. The usual seven-planet list places the Sun in Aries, Moon in Taurus, Mercury in Virgo, Venus in Pisces, Mars in Capricorn, Jupiter in Cancer and Saturn in Libra. The opposite sign is that planet's fall."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Saturn in Libra is therefore described as exalted, while Saturn in Capricorn is domiciled. Both are dignities, but they are different relationships between planet and sign. A careful lesson names which one it means instead of treating every favourable label as interchangeable."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Exaltations for the outer planets are not agreed in the same way. A table that includes them should identify its approach. Traditional strength also does not mean that every expression of a placement is pleasant or that its owner is more valuable than somebody else."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Look at one placement you have already read. If a dignity applies, add its name as a technical note. Return to the concrete question: what behaviour or choice are you trying to understand? Let the classification supply context rather than replace the rest of the reading."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Exaltation",
+                    "url": "https://www.astro.com/astrowiki/en/Exaltation",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Can you name the convention without turning it into a score for yourself?",
+            "related": [
+                "reference_domicile",
+                "reference_debility",
+                "planet_saturn"
+            ]
+        },
+        {
+            "id": "reference_debility",
+            "title": "Detriment and fall, without a verdict",
+            "eyebrow": "Traditional astrology · Reading difficult labels",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Traditional tables describe a planet opposite its domicile as in detriment, and opposite its exaltation as in fall. These labels belong to a particular interpretive framework. For example, the Sun rules Leo and is in detriment in Aquarius; it is exalted in Aries and in fall in Libra."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Notice that the same sign can receive different descriptions for different planets. Libra is not simply a weak sign because the Sun has its fall there. Saturn is exalted there. The classification concerns the planet-sign relationship, not a ranking of the twelve signs."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A difficult label cannot establish that somebody is unlovable, unsuccessful or unable to change. Even within traditional practice, interpreters consider additional conditions. Pulling one term out of the framework makes it sound more final than the method itself requires."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "If you encounter a troubling label, write its definition before reading a prediction attached to it. Check the rest of the explanation and compare it with experience. Ask what practical question it helps you examine, and leave room for the parts of the description that do not fit."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Detriment",
+                    "url": "https://www.astro.com/astrowiki/en/Detriment",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "What happens when a technical label becomes a judgement about a person?",
+            "related": [
+                "reference_domicile",
+                "reference_exaltation",
+                "guide_chart_contradictions"
+            ]
+        },
+        {
+            "id": "reference_sect",
+            "title": "Day charts and night charts",
+            "eyebrow": "Traditional astrology · Sect",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Sect begins with whether the Sun is above or below the local horizon at birth. The daytime group is the Sun, Jupiter and Saturn; the nighttime group is the Moon, Venus and Mars. Mercury's assignment has further conditions. This is a traditional organising principle for reading a chart."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Clock time alone is not a reliable substitute for the Sun's actual position. Sunrise changes with date and location. A birth at a given hour can occur in daylight in one setting and darkness in another. A borderline case needs care rather than an automatic morning-or-evening label."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Sect and the rising sign ask different questions. Sect distinguishes day from night; the rising sign identifies the zodiacal section at the eastern horizon. Both need enough birth information for the relevant calculation. This lesson does not assign a personal sect from a guessed time."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "On a reliably timed chart, find the Sun relative to the horizon and record the distinction. Then notice how the tradition changes its discussion of the planets. Keep the method visible so you can compare approaches without treating one unfamiliar term as a hidden verdict."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Robert Hand and Chris Brennan · Sect",
+                    "url": "https://theastrologypodcast.com/transcripts/ep-37-robert-hand-on-sect-day-vs-night-charts/",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Do the birth details support knowing where the Sun was relative to the horizon?",
+            "related": [
+                "reference_angularity",
+                "planet_sun",
+                "planet_moon"
+            ]
+        },
+        {
+            "id": "reference_reception",
+            "title": "Reception: who is hosting whom?",
+            "eyebrow": "Traditional astrology · Planetary relationships",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Reception connects a planet with the ruler of a dignity at its position. In a common domicile example, Venus in Aries occupies a sign ruled by Mars. Some traditions also require an aspect, and some require application. The details matter because the word is used in several ways."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Mutual reception occurs when each planet occupies a sign ruled by the other. Venus in Aries with Mars in Taurus provides a simple example of exchanged domiciles. That tells you about the rulership relationship; it does not by itself tell you whether the two planets form an aspect."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "The host-and-guest image helps explain the convention, but it should not become a literal story about two people. Reception in a natal chart is not evidence that someone secretly supports you, and it cannot tell you another person's intentions."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Draw arrows from each planet to the ruler of its sign. Label any exchange and separately note any actual aspect. Read the source's conditions before combining the two. Keeping the geometry and the rulership relationship distinct makes a complicated paragraph much easier to check."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Reception",
+                    "url": "https://www.astro.com/astrowiki/en/Reception",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Which planet supplies the setting in this example?",
+            "related": [
+                "reference_domicile",
+                "guide_aspects",
+                "reference_applying"
+            ]
+        },
+        {
+            "id": "reference_applying",
+            "title": "Applying or separating?",
+            "eyebrow": "Chart technique · Direction matters",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "An applying aspect is moving towards its exact angle; a separating aspect has passed exactness and is moving away. The distinction needs information about motion as well as the current separation. A single list of sign names is not enough to establish it."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Imagine two positions at ninety-one degrees apart. If their separation is decreasing towards ninety degrees, the square is applying. If it is increasing away from ninety degrees, it is separating. The same one-degree orb can therefore describe two different stages of an aspect."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Retrograde motion and stations can change what happens next, so 'the faster planet always catches the slower one' is not a complete rule. Check the actual motion. Astrologers also differ on how much interpretive weight to give this distinction in different chart types."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Choose an aspect with a stated orb and movement information. Write the exact angle, current separation and whether the gap is closing. If the information is absent, leave application unassigned. Learning to identify a missing input is part of learning the technique."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Applying aspect",
+                    "url": "https://www.astro.com/astrowiki/en/Applying_Aspect",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Is the angle moving towards exactness or away from it?",
+            "related": [
+                "guide_aspects",
+                "guide_orbs",
+                "reference_progressions"
+            ]
+        },
+        {
+            "id": "reference_profections",
+            "title": "Annual profections: one house per year",
+            "eyebrow": "Traditional astrology · A twelve-year cycle",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "In basic annual profections, the first year of life belongs to the first whole-sign house. Each birthday advances the count by one house. The sequence repeats every twelve years. The ruler of the activated sign is called the lord of the year in this traditional timing method."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "For a worked age example, twenty-four returns to the first house and thirty reaches the seventh: divide the age by twelve, take the remainder and add one. This gives a house number. Identifying its sign and ruler still requires the relevant natal chart information."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A profection is not a transit. Its yearly rotation is a symbolic timing rule, while a transit uses a moving body's later sky position. Reading them together requires keeping their roles separate. A seventh-house year does not establish that a marriage or breakup must occur."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Use the calculation as a labelled learning exercise. Read the activated house's topics, then note one real question from that area of life. If the rising sign is uncertain, stop before assigning the personal sign or year ruler. The arithmetic cannot repair missing birth information."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Chris Brennan · Annual profections",
+                    "url": "https://theastrologypodcast.com/transcripts/ep-153-annual-profections-an-ancient-time-lord-technique/",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Which method are you using to choose a yearly theme?",
+            "related": [
+                "guide_houses",
+                "reference_domicile",
+                "reference_solar_return"
+            ]
+        },
+        {
+            "id": "reference_solar_return",
+            "title": "The birthday chart is a moment",
+            "eyebrow": "Chart technique · Solar returns",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "A solar return is cast for the moment the transiting Sun reaches its natal zodiacal position. It occurs near the birthday, rather than necessarily at midnight on the calendar date. Astrologers use the resulting chart to explore themes for the following year."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Two charts can share the same return instant but show different house arrangements if they use different reference locations. Before comparing interpretations, check the zodiac, the return moment and the chosen location. A change in settings can explain a difference in the chart."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A general birthday reflection and a calculated solar return are different products. The reflection can be useful without the extra chart, but it should not borrow the technical name if no return was computed. The Sun's exact return supplies a moment, not a guaranteed account of the year ahead."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "If you have a return chart, note the year and its settings. Keep one question to revisit during the year and record what actually happens, including surprises. If no return has been calculated, use the birthday as a personal review without inventing its placements."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Solar return chart",
+                    "url": "https://www.astro.com/astrowiki/en/Solar_Return_Chart",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Are you reading a birthday date or an exact return moment?",
+            "related": [
+                "planet_sun",
+                "reference_profections",
+                "guide_transit_natal"
+            ]
+        },
+        {
+            "id": "reference_progressions",
+            "title": "Secondary progressions: a day for a year",
+            "eyebrow": "Chart technique · A symbolic clock",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Secondary progressions use the symbolic correspondence of one day after birth to one year of life. A basic example for age thirty examines positions about thirty days after birth. Those positions are then interpreted in relation to the natal chart."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "This differs from looking at today's actual sky. A progressed Moon position is derived from the symbolic day-year relationship; a transiting Moon position is the Moon's position at the later date. A careful reading keeps those labels visible instead of switching between them mid-paragraph."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Methods for progressing the angles and houses can differ between tools. Birth-time uncertainty matters for time-sensitive details too. An unexplained discrepancy is a reason to check the calculation settings before deciding that one interpretation has discovered something the other missed."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Write the three dates involved in a learning example: birth date, current date and the approximate progressed date. Label which chart you are reading. This small habit makes timing techniques easier to compare and prevents an attractive description from hiding an unclear calculation."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Secondary progression",
+                    "url": "https://www.astro.com/astrowiki/en/Secondary_Directions",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Which clock does the reading say it is using?",
+            "related": [
+                "guide_transit_natal",
+                "reference_applying",
+                "reference_solar_return"
+            ]
+        },
+        {
+            "id": "reference_angularity",
+            "title": "Angular houses and the actual angles",
+            "eyebrow": "Chart technique · Position in the local sky",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The first, fourth, seventh and tenth houses are called angular houses. In quadrant house systems their cusps coincide with the Ascendant, IC, Descendant and MC. Whole-sign houses do not use that same boundary arrangement, so an angle and its associated house must be distinguished."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "A planet can be in the tenth whole-sign house without being close to the exact MC degree. Those are separate pieces of information. Calling both 'angular' without explanation can make a reading sound consistent while changing the condition it is actually describing."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Traditional interpretation often gives angular placements prominence. That is a convention about emphasis, not proof that a person with fewer displayed angular planets has less agency or importance. Read the local geometry first, then ask what interpretation is being added."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "On a timed chart, locate one actual angle and one house boundary. Compare them under the selected system. If a reading describes a planet as close to an angle, look for its stated distance. Leave the question open when the necessary birth time or measurements are missing."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Angular house",
+                    "url": "https://www.astro.com/astrowiki/en/Angular_House",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Is the reading discussing a house or closeness to an exact angle?",
+            "related": [
+                "house_1",
+                "house_10",
+                "guide_houses"
+            ]
+        },
+        {
+            "id": "reference_fortune",
+            "title": "The Part of Fortune is a calculated point",
+            "eyebrow": "Traditional astrology · Lots",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Lots, also called parts, are calculated zodiacal points rather than physical objects. One common Part of Fortune formula for a day chart is Ascendant plus Moon minus Sun. For a night chart, it is Ascendant plus Sun minus Moon. Traditions differ, so the stated formula matters."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Use absolute longitudes for an example: Ascendant 40°, Moon 80°, Sun 5°. The day formula gives 115°, or 25° Cancer. The night formula gives minus 35°; adding 360° gives 325°, or 25° Aquarius. The arithmetic changes when the day-night rule changes."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "The name does not make this a money forecast or a measurement of luck. It identifies a traditional symbolic point. A convincing-looking degree is not meaningful if a guessed Ascendant or an unstated formula supplied the result."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Check whether your chart actually displays the point and explains its method. If it does, trace the inputs and compare the arithmetic. If it does not, keep this as a worked lesson rather than assigning yourself the example's sign or a promised outcome."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Astrodienst · Arabian parts",
+                    "url": "https://www.astro.com/astrowiki/en/Arabian_Parts",
+                    "scope": "The named astrological convention; not scientific evidence for effects on a person's life"
+                }
+            ],
+            "reflectionPrompt": "Can you see the formula and the inputs behind the point?",
+            "related": [
+                "reference_sect",
+                "reference_angularity",
+                "guide_showing_work"
+            ]
+        },
+        {
+            "id": "reference_old_texts",
+            "title": "Read an old astrology book with its context",
+            "eyebrow": "Historical reading · Ptolemy",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The Tetrabiblos is organised into four books. Its first book discusses planetary qualities, day and night, signs, rulerships, exaltations and aspects. Later books turn to wider events and birth-chart topics. The public Ashmand translation lets you inspect the text rather than rely on a modern reference to its authority."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "An old technical word can mislead when it looks like an everyday word. In discussions of planetary 'houses', check whether the passage means signs of rulership rather than the twelve house divisions of a natal chart. The surrounding chapter and its examples help establish the meaning."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Historical value does not require accepting every claim or social assumption in the book. A source can explain where a technique appears while offering no evidence that its predictions work. Translation choices and later commentary also deserve to remain visible."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Read one short passage beside a modern definition of the same term. Note what is shared, what differs and what depends on translation. Keep your own summary brief and link to the original passage so you can return with a better question."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "Ptolemy · Tetrabiblos, translated by J. M. Ashmand",
+                    "url": "https://www.gutenberg.org/files/70850/70850-h/70850-h.htm",
+                    "scope": "The historical text and its organisation; not modern scientific validation or endorsement of its social assumptions"
+                }
+            ],
+            "reflectionPrompt": "Which parts are historical technique, translation and assumptions about society?",
+            "related": [
+                "reference_domicile",
+                "reference_sect",
+                "guide_showing_work"
+            ]
+        },
+        {
+            "id": "reference_mercury_day",
+            "title": "Mercury has more than one kind of day",
+            "eyebrow": "The real sky · Rotation and orbit",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Mercury circles the Sun in about eighty-eight Earth days and rotates once in about fifty-nine. A complete sunrise-to-sunrise cycle lasts about 176 Earth days. Rotation, orbit and a solar day are different measurements; the relationship between them produces the surprising numbers."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Imagine keeping two clocks: one for a complete spin relative to distant stars and one for the Sun returning to the same place overhead. Because the planet also advances around the Sun, the two clocks do not finish together. The label attached to a period is part of the fact."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Mercury's apparent retrograde movement in our sky is a third question. It concerns our changing line of sight from Earth. Neither the slow surface day nor the apparent reversal means Mercury physically turns around in its orbit."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Next time a planetary period appears in a reading, identify the reference frame. Is it a rotation, an orbit or an apparent cycle as seen from Earth? Put the unit and viewpoint beside the number. That makes the astronomical basis much easier to check."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Mercury facts",
+                    "url": "https://science.nasa.gov/mercury/facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What does the word day mean in the number you are reading?",
+            "related": [
+                "planet_mercury",
+                "reference_venus_phases",
+                "motion_retrograde"
+            ]
+        },
+        {
+            "id": "reference_venus_phases",
+            "title": "Venus changes shape in the telescope",
+            "eyebrow": "The real sky · Perspective",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Venus shows phases because we see different portions of its sunlit half as Venus and Earth move around the Sun. Its repeating appearance from Earth's perspective follows a cycle of roughly 584 days, different from Venus's approximately 225-day orbit."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "One number describes Venus going once around the Sun. The other describes the changing relationship between Venus, Earth and the Sun returning to a similar arrangement. Both can be correct. Calling each simply 'the Venus cycle' hides the question being measured."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A bright-looking point in the sky and a crescent-looking disk through a telescope are compatible views of the same object. Its appearance is shaped by geometry as well as the planet itself. A chart symbol does not show all that observational detail."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Read a Venus forecast and underline which cycle it actually uses. If you observe the evening or morning sky, keep a dated note of its position and the conditions. Use a verified observing guide for identification, and keep optical equipment away from the Sun."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Venus facts",
+                    "url": "https://science.nasa.gov/venus/venus-facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Which part of a changing appearance comes from where you are looking?",
+            "related": [
+                "planet_venus",
+                "sky_venus_cycle",
+                "reference_mercury_day"
+            ]
+        },
+        {
+            "id": "reference_mars_colour",
+            "title": "Why Mars looks red",
+            "eyebrow": "The real sky · A colour with a cause",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Iron-bearing minerals in Martian surface material oxidise, contributing to the planet's reddish appearance. Mars is a cold desert world with a thin atmosphere, polar caps and seasons. Its year lasts roughly 687 Earth days, so its seasons run on a different calendar from ours."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "The red colour also helps explain why cultures connected Mars with blood or conflict. That is a connection between an observed appearance and a human story. The chemical explanation of the colour and the symbolic interpretation of the planet answer different questions."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A photograph, an unaided-eye view and a chart glyph supply different kinds of information. A small reddish point does not reveal the full surface, and a colour association does not establish what a person with a particular Mars placement will do."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Try describing Mars once with physical facts and once with an astrological theme. Keep the two descriptions labelled. You can appreciate the old imagery while understanding the material object behind it, and check whether a reading makes that same distinction clear."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Mars facts",
+                    "url": "https://science.nasa.gov/mars/facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Which part is an observation, and which part is the story built around it?",
+            "related": [
+                "planet_mars",
+                "reference_jupiter_clouds",
+                "guide_showing_work"
+            ]
+        },
+        {
+            "id": "reference_jupiter_clouds",
+            "title": "Jupiter's visible surface is weather",
+            "eyebrow": "The real sky · A gas giant",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Jupiter is a gas giant without a solid landing surface like Earth's. The bands and spots visible in pictures are atmospheric structures. The planet rotates in roughly ten hours; its rapid spin helps organise strong winds and the contrasting belts and zones."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "A familiar planet image can look like a painted globe, yet the visible patterns belong to moving clouds. A spot's size and appearance can change. This is why a date and an observing method matter when comparing images rather than treating one photograph as a permanent map."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "The largest planet can supply an evocative image for expansion in astrology, but physical size is not a measure of the success a placement promises. Keep the source's atmospheric facts separate from the interpretation a reading attaches to Jupiter."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Choose two dated images from the same reliable mission archive and compare one visible feature. Write what changed and what information the captions provide. The habit of reading the caption before supplying a story also helps when you encounter a striking chart interpretation."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Jupiter facts",
+                    "url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Are you looking at a solid surface or the upper layers of an atmosphere?",
+            "related": [
+                "planet_jupiter",
+                "reference_saturn_rings",
+                "reference_mars_colour"
+            ]
+        },
+        {
+            "id": "reference_saturn_rings",
+            "title": "Saturn's rings are a moving system",
+            "eyebrow": "The real sky · Ice, rock and perspective",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Saturn's rings consist of numerous separate particles, largely ice with rock and dust. They are not a solid disk attached to the planet. Different ring regions orbit at different speeds. The main rings spread enormously far outward while remaining comparatively thin."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "A distant view compresses the particles into what looks like a continuous band. The simple outline is useful, but it leaves out most of the structure. Mission observations reveal gaps, divisions and details that a small picture cannot show."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Saturn's approximately twenty-nine-year orbit helps explain the timing of a Saturn return. The rings do not establish the meaning of that return or cause a personal deadline. The physical object and the astrological reading deserve their own explanations."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Find one captioned ring image and distinguish the visible boundary from the particles making it. Then return to a complicated commitment in your own notes: which separate jobs have you been treating as one indivisible responsibility? That final question is a reflection you choose, not a claim about the rings."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Saturn facts",
+                    "url": "https://science.nasa.gov/saturn/facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What looks like one object but is actually many parts in motion?",
+            "related": [
+                "planet_saturn",
+                "reference_jupiter_clouds",
+                "sky_saturn_return"
+            ]
+        },
+        {
+            "id": "reference_uranus_tilt",
+            "title": "Uranus has an extraordinary tilt",
+            "eyebrow": "The real sky · Seasons on another scale",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Uranus's axis is tilted by about ninety-eight degrees relative to its orbital geometry. The planet rotates almost on its side. Combined with its long orbit, that orientation produces extreme seasonal lighting, including extended periods when one polar region faces the Sun and the other faces away."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "On Earth, seasons already depend on axial tilt rather than simply on being nearer the Sun. Uranus makes the role of orientation harder to overlook. A year is one orbit, but the experience of that year depends on the planet's spin and tilt too."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Scientists discuss a possible ancient collision as an explanation for the unusual orientation. That explanation remains distinct from observing the tilt itself. A careful source can state a measurement firmly while expressing more uncertainty about how the condition arose."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "When a reading gives you both an observation and an explanation, write them on separate lines. Ask how confident the source is about each. This is a useful way to read an astronomical article and a useful way to avoid confusing a chart calculation with its interpretation."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Uranus facts",
+                    "url": "https://science.nasa.gov/uranus/facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Which assumption about an ordinary year comes from living on Earth?",
+            "related": [
+                "planet_uranus",
+                "sky_equinoxes",
+                "reference_neptune_discovery"
+            ]
+        },
+        {
+            "id": "reference_neptune_discovery",
+            "title": "Neptune was found by testing a prediction",
+            "eyebrow": "The real sky · Calculation meets observation",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Unexpected differences in Uranus's observed motion helped lead to a prediction of another planet's position. Urbain Le Verrier sent his calculations to Johann Galle, who located Neptune in 1846. The important sequence was a specific prediction followed by an observation that could be checked."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Neptune takes roughly 165 Earth years to orbit the Sun. In 2011 it completed its first full orbit since that discovery. A long orbital period gives a different timescale from the short changes you can notice when watching the Moon over a week."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A testable positional prediction differs from a flexible statement about someone's future. The first names an observable target and a way to check it. A statement that fits every possible outcome does not acquire that precision merely by mentioning a real planet."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Take a prediction you encounter and identify what would confirm it and what would show it was wrong. If neither is clear, treat it as an interpretation or a prompt. Neptune's discovery is an invitation to appreciate the work involved in making a claim answerable to observation."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Neptune facts",
+                    "url": "https://science.nasa.gov/neptune/neptune-facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What observation would let somebody check the prediction?",
+            "related": [
+                "planet_neptune",
+                "reference_uranus_tilt",
+                "guide_showing_work"
+            ]
+        },
+        {
+            "id": "reference_pluto_category",
+            "title": "Pluto changed category, not identity",
+            "eyebrow": "The real sky · Definitions matter",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "Pluto was discovered in 1930 and reclassified as a dwarf planet by the International Astronomical Union in 2006. It is a world in the Kuiper Belt with varied terrain. NASA's New Horizons spacecraft visited the Pluto system in 2015, revealing mountains, plains and glaciers in close detail."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "The classification changed how Pluto fits an astronomical definition; it did not remove the object from the sky. The observations continued. This is a useful example of a label changing while the subject remains available for further study."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Astrologers can continue including Pluto as an interpretive choice, but that choice is separate from its astronomical category. A scientific classification does not settle an astrological meaning, and retaining a symbol in a chart does not alter the classification."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "When a label changes in a chart tool or an article, check what the change actually concerns. Has the position changed, has a setting changed, or has somebody used a different definition? Name that layer before deciding whether the reading itself needs to change."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Pluto facts",
+                    "url": "https://science.nasa.gov/dwarf-planets/pluto/facts/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What changed: the object, the definition or your interpretation?",
+            "related": [
+                "planet_pluto",
+                "reference_neptune_discovery",
+                "guide_signs_constellations"
+            ]
+        },
+        {
+            "id": "reference_moon_rotation",
+            "title": "The Moon really does rotate",
+            "eyebrow": "The real sky · Synchronous rotation",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The Moon turns on its axis while orbiting Earth. Its rotation period matches its orbital period, which keeps nearly the same face directed towards us. This arrangement is called synchronous rotation. Seeing the same familiar lunar features does not mean the Moon has stopped spinning."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "Try a tabletop model with two objects. Move one around the other while keeping a marked side facing the centre. Relative to the room, the moving object must turn as it travels. If it never turns, different sides will eventually face the central object."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A diagram's viewpoint is part of its explanation. Something that looks unchanged from one position can be moving relative to another reference. Reading a sky map carefully means noticing where the observer is placed and what the arrows are measured against."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Sketch the model before and after a quarter of the orbit. Label what faces Earth and what faces the room. Keep the drawing beside the definition. A simple experiment can make a technical term more memorable than a confident paragraph you have not yet understood."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Tidal locking",
+                    "url": "https://science.nasa.gov/moon/tidal-locking/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What changes when you choose a different viewpoint?",
+            "related": [
+                "planet_moon",
+                "reference_moon_distance",
+                "reference_tides"
+            ]
+        },
+        {
+            "id": "reference_tides",
+            "title": "Spring tides are about alignment",
+            "eyebrow": "The real sky · The Moon and the ocean",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The Moon and Sun both contribute to Earth's tides. Around New and Full Moon, their tidal contributions reinforce one another, producing spring tides with a greater range. Near the quarter phases, their contributions partly oppose, producing the smaller ranges called neap tides. Spring here does not mean the season."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "The phase gives a clue about the Sun-Earth-Moon geometry. A particular coast's high tide still depends on the location and other conditions. A phase diagram is therefore different from a local tide table, which is what an activity near the water needs."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "Explaining ocean tides does not establish a claim about your emotions. A physical mechanism affecting large bodies of water is not a substitute for evidence about an individual experience. Keep that distinction visible when a horoscope borrows the language of tides."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Compare a lunar-phase diagram with a local tide chart from an appropriate authority. Note what each tells you and what it leaves out. You can enjoy the image of a changing tide in a journal while using the actual local information for practical planning."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Tides",
+                    "url": "https://science.nasa.gov/moon/tides/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Which observed effect does the source actually explain?",
+            "related": [
+                "planet_moon",
+                "sky_new_moon",
+                "sky_full_moon"
+            ]
+        },
+        {
+            "id": "reference_eclipse_geometry",
+            "title": "Why there is not an eclipse every month",
+            "eyebrow": "The real sky · Orbital planes",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The Moon's orbit is tilted by about five degrees relative to Earth's orbital plane. Most New Moons pass above or below the alignment needed to cast the Moon's shadow on Earth. Eclipse seasons are the windows when the geometry can bring the Sun, Earth and Moon into the required alignment."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "A solar eclipse needs a New Moon, but a New Moon alone is not sufficient. A lunar eclipse similarly requires the Full Moon to meet the shadow geometry. The added condition explains why phases repeat more frequently than eclipses."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A condition can be necessary without being sufficient. That distinction helps when reading claims about a chart: a placement may be part of an astrologer's method without justifying the whole conclusion attached to it. Ask what additional information the method requires."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "Draw two slightly tilted circles and mark where their planes cross. Label a possible eclipse alignment. If planning to observe a solar eclipse, use an authoritative observing guide and appropriate certified solar protection; an ordinary dark lens does not provide the required protection."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Eclipse geometry",
+                    "url": "https://science.nasa.gov/eclipses/geometry/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "Which extra condition turns an ordinary alignment into an eclipse?",
+            "related": [
+                "sky_eclipses",
+                "sky_nodes",
+                "reference_moon_rotation"
+            ]
+        },
+        {
+            "id": "reference_moon_distance",
+            "title": "What makes a supermoon look different",
+            "eyebrow": "The real sky · Distance and appearance",
+            "sections": [
+                {
+                    "heading": "The idea",
+                    "body": "The Moon's orbit is not a perfect circle, so its distance from Earth varies. Perigee is the near part of the orbit and apogee the far part. Supermoon is an informal term usually applied when a Full Moon occurs near the closer part of that orbit."
+                },
+                {
+                    "heading": "Look closer",
+                    "body": "The often-quoted size and brightness differences compare favourable near and far cases, not necessarily this Full Moon with the previous one. A photograph also depends on lens, framing and exposure. A large-looking Moon in a picture needs more context than the label alone provides."
+                },
+                {
+                    "heading": "A useful distinction",
+                    "body": "A real change in apparent size does not demonstrate a stronger personal prediction. Keep the geometry in one column and any symbolic reflection in another. That gives you room to appreciate the view without treating a dramatic adjective as a measurement of what will happen to you."
+                },
+                {
+                    "heading": "Make a note",
+                    "body": "When an article offers a percentage, find its baseline: bigger than which comparison, measured how, and under what conditions? Write the comparison beside the number. This small question is useful far beyond Moon stories whenever a striking figure is doing most of the persuading."
+                }
+            ],
+            "sources": [
+                {
+                    "title": "NASA Science · Supermoons",
+                    "url": "https://science.nasa.gov/moon/supermoons/",
+                    "scope": "The physical facts and observational explanation; not personality or event predictions"
+                }
+            ],
+            "reflectionPrompt": "What is the comparison behind a striking percentage?",
+            "related": [
+                "sky_full_moon",
+                "reference_moon_rotation",
+                "reference_tides"
+            ]
+        }
+    ]
+}

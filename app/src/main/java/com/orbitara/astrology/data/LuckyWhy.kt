@@ -60,8 +60,8 @@ object LuckyWhy {
         val thing = carryFor(date)
         return "Why ${thing.replaceFirstChar { it.lowercase() }} today" to
             "${lord.day} belongs to ${lord.planet} in the old Indian and Roman week. Each planet was given its own " +
-            "metals, plants and objects, and ${thing.replaceFirstChar { it.lowercase() }} is one of ${lord.planet}'s. " +
-            "Keep it close today, in a pocket or on your desk."
+            "metals, plants and objects. Today's pick is a small everyday suggestion inspired by those associations. " +
+            "Keep it close if you like, in a pocket or on your desk."
     }
 
     fun number(value: Int, date: LocalDate): Pair<String, String> {

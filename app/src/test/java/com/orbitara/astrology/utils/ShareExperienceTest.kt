@@ -112,7 +112,7 @@ class ShareExperienceTest {
             ShareCardKit.dark = night
             val theme = if (night) "night" else "day"
             val images = linkedMapOf(
-                "today" to ShareCards.dayCard(context, "Libra", "19 Oct", "Say the kind thing first", listOf("A slow coffee", "An honest reply", "Early night"), listOf("Overthinking texts", "Old arguments", "Rushing"), colour = "Rose", why = "The Moon in Virgo brings attention to daily routines.", focus = "Small everyday choices"),
+                "today" to ShareCards.dayCard(context, "Libra", "19 Oct", "Say the kind thing first", listOf("A slow coffee", "An honest reply", "Early night"), listOf("Overthinking texts", "Old arguments", "Rushing"), colour = "Rose", why = "The Moon in Virgo brings attention to daily routines.", focus = "Small everyday choices", date = java.time.LocalDate.of(2026, 10, 19)),
                 "friend" to ShareCards.invitation(context, sign = "Libra"),
                 "partner" to ShareCards.invitation(context, true),
                 "reading" to ShareCards.reading(context, "Libra today", "Say the kind thing first. The person you are thinking of is waiting for you to go first.", sign = "Libra"),

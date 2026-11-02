@@ -22,7 +22,7 @@ object EngagementPolicy {
         if (!supported || state.asks >= 3 || state.asks < 0 || now <= 0) return ReviewDecision(state, false)
         // iOS has no public first-install timestamp. First app launch is a conservative floor.
         if (state.firstSeen <= 0 || state.firstSeen > now) return ReviewDecision(state.copy(firstSeen = now), false)
-        if (now - state.firstSeen < 3 * DAY) return ReviewDecision(state, false)
+        if (now - state.firstSeen < DAY) return ReviewDecision(state, false)
         if (state.lastAsked > now) return ReviewDecision(state.copy(lastAsked = now), false)
         if (state.lastAsked != 0L && now - state.lastAsked < 60 * DAY) return ReviewDecision(state, false)
         return ReviewDecision(state.copy(lastAsked = now, asks = state.asks + 1), true)
