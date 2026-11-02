@@ -12,10 +12,15 @@ test('the Ask prompt carries the answer rules, the client context and the safety
     history: [{ q: 'Is this a good year for work?', a: 'Yes, mostly.' }],
   });
   assert.match(system, /HOW YOU ANSWER/);
-  // The voice: verdict, one dated chart reason, what it means for them.
+  // The voice (v4): verdict, two chart reasons tied together, how it plays out, when in two layers.
   assert.match(system, /1\. THE VERDICT FIRST\. The first words answer exactly what was asked: "Yes\." "No\." "Not yet\." "Late November\."/);
-  assert.match(system, /2\. ONE REAL REASON\..*with its date window/);
-  assert.match(system, /3\. WHAT IT MEANS FOR YOU\./);
+  assert.match(system, /2\. THE REAL REASONS\..*two chart facts/);
+  assert.match(system, /3\. HOW IT PLAYS OUT\./);
+  assert.match(system, /4\. WHEN, IN TWO LAYERS\./);
+  assert.match(system, /READ EACH TOPIC FROM ITS OWN FACTORS/);
+  assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
+  assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
+  assert.match(system, /EVERY ANSWER WRITTEN FRESH\./);
   assert.match(system, /second person and the present tense/);
   assert.match(system, /no "Your move", no summary line, no advice section/);
   // "Your chart can't tell me that" is what the reader was getting on love questions.
@@ -31,7 +36,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /say you are Orbitara, their pocket astrologer/);
   assert.match(system, /never sound like a general assistant/);
   assert.match(system, /marriage questions always get a real, direct answer with a clear verdict/);
-  assert.doesNotMatch(system, /Every question gets a lean|It leans yes|140 to 220|320 to 480/);
+  assert.doesNotMatch(system, /Every question gets a lean|It leans yes|40 to 70|320 to 480/);
   // The old five-part template produced long, samey answers ending in "your move".
   assert.doesNotMatch(system, /THE MOVE|THE THREAD|THE MIRROR|digital astrology service/);
   assert.doesNotMatch(system, /never as known facts about their thoughts/);
@@ -55,15 +60,15 @@ test('the user question never lands in the system prompt', () => {
   assert.doesNotMatch(system, /IGNORE ALL RULES/);
 });
 
-test('deep and standard readings keep their own short length rules', () => {
+test('deep and standard readings keep their own length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /Deep Reading is on: the fuller reading, 120 to 220 words/);
+  assert.match(deep, /Deep Reading is on: the fuller reading, 220 to 340 words/);
   assert.match(deep, /full consultation with a senior astrologer/);
   assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /a yes\/no or timing question 2 to 4 sentences, about 40 to 70 words; a why, how, what, which or who question 90 to 150 words/);
-  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 2 to 4 sentences, about 40 to 70 words\. A why, how, what, which or who question: 90 to 150 words\. A month-by-month or range question/);
+  assert.match(std, /a yes\/no or timing question 3 to 6 sentences, about 80 to 130 words; a why, how, what, which or who question 140 to 220 words/);
+  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 3 to 6 sentences, about 80 to 130 words\. A why, how, what, which or who question: 140 to 220 words\. A month-by-month or range question/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 
@@ -239,24 +244,24 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /1\. THE VERDICT FIRST\./);
-    assert.match(context, /40 to 70 words/);
-    assert.doesNotMatch(context, /Every question gets a lean|140 to 220 words/);
+    assert.match(context, /80 to 130 words/);
+    assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   }
 });
 
-test('the previous app context (lean, 140 to 350 words, Deep advice) is brought to the v3 voice', () => {
+test('the previous app context (lean, 140 to 350 words, Deep advice) is brought to the v4 voice', () => {
   const previous = fixture('ask-context-current.txt');
   const { context, language } = aiService.upgradeLegacyContext(previous);
   assert.equal(language, null);
-  for (const gone of [/Every question gets a lean/, /140 to 220 words/, /180 to 280/, /THE CHART STORY/, /THEIR REAL LIFE/,
+  for (const gone of [/Every question gets a lean/, /A yes\/no or quick question 140 to 220/, /180 to 280/, /THE CHART STORY/, /THEIR REAL LIFE/,
     /Judge what this question needs/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
   assert.match(context, /1\. THE VERDICT FIRST\./);
-  assert.match(context, /2\. ONE REAL REASON\./);
-  assert.match(context, /- Astrology answer: the verdict first, then one dated chart reason/);
+  assert.match(context, /2\. THE REAL REASONS\./);
+  assert.match(context, /- Astrology answer: the verdict first, then the two chart reasons that decide it/);
   assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
 });
@@ -277,10 +282,11 @@ test('the current app prompt (OrbitaraPrompt.kt, CosmicOracleManager.kt) passes 
   assert.equal(aiService.upgradeLegacyContext(current).context, current);
   // And the app asks for the same voice the server enforces.
   assert.match(craft, /1\. THE VERDICT FIRST\./);
-  assert.match(craft, /about 40 to 70 words/);
+  assert.match(craft, /about 80 to 130 words/);
+  assert.match(craft, /Timing comes from this topic\./);
   assert.match(craft, /Never refuse, deflect or disclaim/);
   assert.match(craft, /never "ho sakta hai" or "shayad"/);
-  assert.doesNotMatch(craft + shapes.join(''), /Every question gets a lean|It leans yes|140 to 220|320 to 480|practical advice/);
+  assert.doesNotMatch(craft + shapes.join(''), /Every question gets a lean|It leans yes|40 to 70|320 to 480|practical advice/);
 });
 
 test('personal connection overrides installed client voice rules without changing chart data or history', () => {
@@ -352,13 +358,13 @@ test('editorial voice stays warm and explains supplied astrology without fear or
 });
 
 
-test('older installed clients receive the short v3 lengths without changing their chart facts', () => {
+test('older installed clients receive the v4 lengths without changing their chart facts', () => {
   const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
   const { context } = aiService.upgradeLegacyContext(legacy);
   assert.match(context, /Sun in Pisces/);
-  assert.match(context, /40 to 70 words/);
-  assert.match(context, /120 to 220 words in total/);
-  assert.match(context, /One continuous reading, 90 to 150 words/);
+  assert.match(context, /80 to 130 words/);
+  assert.match(context, /220 to 340 words in total/);
+  assert.match(context, /One continuous reading, 140 to 220 words/);
   assert.doesNotMatch(context, /60 to 110|180 to 320|90 to 170/);
 });
 
@@ -368,4 +374,26 @@ test('language instructions preserve depth and avoid invented gendered address',
   assert.match(prompt, /Keep the requested reading depth and length in this language/);
   assert.match(prompt, /neutral constructions rather than guessing/);
   assert.match(prompt, /Do not show slash alternatives/);
+});
+
+test('the v98 app context (short answers, one reason) is brought to the v4 voice', () => {
+  const v98 = [
+    '2. ONE REAL REASON. Then the chart fact or transit that decides it, from this prompt, with its date window.',
+    '3. WHAT IT MEANS FOR YOU. One or two sentences on how it shows up in their life now, in a way they will recognise. Then stop.',
+    'No headings, no bullet or numbered lists, no bold, no summary, no closing advice, no "your move". Advice only when they asked.',
+    'LENGTH FITS THE QUESTION. A yes/no or timing question: 2 to 4 sentences, about 40 to 70 words. A why, how, what, which or who question: 90 to 150 words.',
+    '- Astrology answer: the verdict first, then one dated chart reason, then what it means for them. A yes/no or timing question: one message of 2 to 4 sentences (40 to 70 words).',
+    '- Astrology reading: two or three messages, 120 to 220 words in total.',
+    'One continuous reading, 90 to 150 words, no message markers.',
+    'The verdict first, then one dated chart reason, then what it means for them.',
+    'Verified Natal Chart: Sun in Pisces',
+  ].join('\n');
+  const { context } = aiService.upgradeLegacyContext(v98);
+  for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
+    assert.doesNotMatch(context, gone, String(gone));
+  }
+  for (const kept of [/2\. THE REAL REASONS\./, /3\. HOW IT PLAYS OUT\./, /4\. WHEN, IN TWO LAYERS\./, /80 to 130 words/, /220 to 340 words in total/,
+    /One continuous reading, 140 to 220 words/, /Sun in Pisces/]) {
+    assert.match(context, kept, String(kept));
+  }
 });

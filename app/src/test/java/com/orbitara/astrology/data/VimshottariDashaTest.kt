@@ -338,4 +338,32 @@ class VimshottariDashaTest {
         )
         assertNull(VimshottariDasha.fromChart(chartWithMoonAt(20.0), feb31))
     }
+
+    @Test
+    fun pratyantarsFollowTheAntardashaLordAndFillItExactly() {
+        val antar = VimshottariDasha.Period("Venus", LocalDate.of(2024, 7, 1), LocalDate.of(2027, 5, 1))
+        val subs = VimshottariDasha.pratyantarsOf(antar)
+        assertEquals(listOf("Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury", "Ketu"), subs.map { it.lord })
+        assertEquals(antar.start, subs.first().start)
+        assertEquals(antar.end, subs.last().end)
+        subs.zipWithNext().forEach { (a, b) -> assertEquals(a.end, b.start) }
+        // Venus takes 20 of the 120 years: a sixth of the antardasha.
+        val total = java.time.temporal.ChronoUnit.DAYS.between(antar.start, antar.end).toDouble()
+        val venus = java.time.temporal.ChronoUnit.DAYS.between(subs[0].start, subs[0].end).toDouble()
+        assertTrue(kotlin.math.abs(venus / total - 20.0 / 120.0) < 0.01)
+    }
+
+    @Test
+    fun nearTimingListsOnlyTheNextMonthsInMonthWords() {
+        val antar = VimshottariDasha.Period("Venus", LocalDate.of(2024, 7, 1), LocalDate.of(2027, 5, 1))
+        val maha = VimshottariDasha.Period("Mercury", LocalDate.of(2021, 2, 1), LocalDate.of(2038, 2, 1), listOf(antar))
+        val timeline = VimshottariDasha.Timeline("Anuradha", "Saturn", 0.1, listOf(maha))
+        val text = VimshottariDasha.pratyantarAhead(timeline, today = LocalDate.of(2026, 10, 16), months = 18)
+        assertTrue(text, text.startsWith("Dasha sub-sub-periods, next 18 months"))
+        assertTrue(text, text.contains("Mercury-Venus-Mercury:"))
+        assertTrue(text, text.contains("Mercury-Venus-Ketu:"))
+        assertTrue("past sub-periods are left out: $text", !text.contains("Mercury-Venus-Venus:"))
+        assertTrue("no calendar days: $text", !Regex("""\b\d{1,2} [A-Z][a-z]{2} \d{4}""").containsMatchIn(text))
+        assertEquals("", VimshottariDasha.pratyantarAhead(null))
+    }
 }

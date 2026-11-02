@@ -216,14 +216,14 @@ function questionKind(question) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  short: { target: [40, 70], trimAt: 85 },
-  open: { target: [90, 150], trimAt: 175 },
+  short: { target: [80, 130], trimAt: 155 },
+  open: { target: [140, 220], trimAt: 255 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
-  feeling: { target: [60, 130], trimAt: 155 },
-  deep: { target: [120, 220], trimAt: 250 },
+  feeling: { target: [80, 150], trimAt: 175 },
+  deep: { target: [220, 340], trimAt: 380 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
-  range: { target: [120, 340], trimAt: 420 },
-  rangeDeep: { target: [160, 420], trimAt: 500 },
+  range: { target: [140, 400], trimAt: 480 },
+  rangeDeep: { target: [180, 480], trimAt: 560 },
 };
 
 function lengthFor(question, depth = 'standard') {
@@ -304,7 +304,7 @@ function retryNote(result) {
   if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
   return [
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
-    'Write it again as a confident astrologer. The first words are the verdict ("Yes." "No." "Not yet." a month and year). Then one real chart fact or transit from the context with its date window, then what it means for them, in the second person and present tense.',
+    'Write it again as a confident astrologer. The first words are the verdict ("Yes." "No." "Not yet." a month and year). Then the two chart facts or transits from the context that decide it, with their date windows, then how it plays out in their life and when (the next few months, then the bigger window), in the second person and present tense.',
     'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
     `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',

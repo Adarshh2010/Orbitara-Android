@@ -351,6 +351,49 @@ object VimshottariDasha {
     }
 
     /**
+     * The sub-sub-periods (pratyantardashas) for the next [months]: a few weeks to a few months
+     * each, so a near question ("this year", "the next few months", "when does money ease")
+     * gets a month-level window instead of the end of the running sub-period. The same
+     * arithmetic as the antardashas, one level down, starting from the antardasha's own lord.
+     */
+    fun pratyantarAhead(timeline: Timeline?, today: LocalDate = LocalDate.now(), months: Long = 18): String {
+        if (timeline == null) return ""
+        val until = today.plusMonths(months)
+        val month = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.US)
+        fun overlaps(p: Period) = p.end.isAfter(today) && p.start.isBefore(until)
+        val lines = timeline.mahadashas.filter(::overlaps).flatMap { maha ->
+            maha.subPeriods.filter(::overlaps).flatMap { antar ->
+                pratyantarsOf(antar).filter(::overlaps).map { p ->
+                    val from = p.start.format(month)
+                    val to = p.end.format(month)
+                    "${maha.lord}-${antar.lord}-${p.lord}: " + if (from == to) from else "$from to $to"
+                }
+            }
+        }
+        if (lines.isEmpty()) return ""
+        return buildString {
+            appendLine("Dasha sub-sub-periods, next $months months (mahadasha-antardasha-pratyantardasha, computed; use them for near timing in months):")
+            lines.forEach { appendLine(it) }
+        }.trimEnd()
+    }
+
+    /** The nine pratyantardashas inside one antardasha, the last ending exactly where it ends. */
+    internal fun pratyantarsOf(antar: Period): List<Period> {
+        val startIndex = LORDS.indexOfFirst { it.first == antar.lord }
+        if (startIndex < 0) return emptyList()
+        val totalDays = java.time.temporal.ChronoUnit.DAYS.between(antar.start, antar.end).toDouble()
+        val out = mutableListOf<Period>()
+        var cursor = antar.start
+        for (step in 0 until 9) {
+            val (lord, years) = LORDS[(startIndex + step) % 9]
+            val end = if (step == 8) antar.end else cursor.plusDays((totalDays * years / CYCLE_YEARS).toLong())
+            out += Period(lord, cursor, end)
+            cursor = end
+        }
+        return out
+    }
+
+    /**
      * The dasha context handed to the language model, or null when no chart supports it.
      *
      * Short on purpose. It names the periods and their boundaries and stops, because the

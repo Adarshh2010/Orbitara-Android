@@ -158,8 +158,8 @@ const MAX_OUTPUT_TOKENS = {
   // with the metadata line; a normal call is capped tighter by askMaxOutputTokens below.
   // The cross-provider backup and the failover get the ceiling itself, so a model that
   // thinks before it writes is never starved into an empty answer.
-  free: 1100,
-  standard: 1100,
+  free: 1400,
+  standard: 1400,
   // (A range answer, every month asked, can use up to the ceiling; see ASK_RANGE_EXTRA_TOKENS.)
   // Deep Reading: a longer reading (120 to 220 words), still never an essay.
   deep: 1500,
@@ -277,7 +277,7 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * Script factor: other Latin-script languages (and Hinglish) take about 1.3x the tokens of
  * English; Devanagari and other non-Latin scripts about 1.9x on current tokenizers.
  */
-const ASK_ANSWER_TOKENS = { free: 240, standard: 240, deep: 400 };
+const ASK_ANSWER_TOKENS = { free: 380, standard: 380, deep: 560 };
 const ASK_META_TOKENS = 320;
 const ASK_SCRIPT_FACTOR = { english: 1, latin: 1.3, nonLatin: 1.9 };
 

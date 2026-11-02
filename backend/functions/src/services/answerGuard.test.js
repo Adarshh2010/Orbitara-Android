@@ -101,11 +101,11 @@ test('question kinds set the length: yes/no and timing short, why/how/what open,
     assert.equal(guard.questionKind(q), 'open', q);
   }
   assert.equal(guard.questionKind('hi'), 'smalltalk');
-  assert.equal(guard.lengthFor('Will I get the job?').target[1], 70);
-  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 150);
+  assert.equal(guard.lengthFor('Will I get the job?').target[1], 130);
+  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 220);
   // "Why am I stuck?" shares a feeling: heart mode, long enough to feel understood.
-  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 130);
-  assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 220);
+  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 150);
+  assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 340);
 });
 
 test('an over-long answer is flagged and trimmed at a sentence, keeping the verdict, markers and metadata', () => {
@@ -151,7 +151,7 @@ test('the retry note is firmer and names what went wrong', () => {
   assert.match(note, /^REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed .* and it hedged \d times/);
   assert.match(note, /The first words are the verdict/);
   assert.match(note, /"hoga", not "ho sakta hai"/);
-  assert.match(note, /At most 70 words/);
+  assert.match(note, /At most 130 words/);
   assert.match(note, /Use only placements, periods and dates present in the context/);
 });
 
@@ -229,7 +229,7 @@ test('Ask output caps fit the length rules and stay inside each class ceiling', 
       assert.ok(cap >= Math.ceil(words * 1.33 + 200), `${cls}/${script} must not truncate a valid answer`);
     }
   }
-  assert.ok(pricing.askMaxOutputTokens('standard', 'english') <= 600, 'an English answer is short');
+  assert.ok(pricing.askMaxOutputTokens('standard', 'english') <= 750, 'an English answer stays compact');
   assert.ok(pricing.askMaxOutputTokens('deep', 'english') < pricing.askMaxOutputTokens('deep', 'nonLatin'));
 });
 

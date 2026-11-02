@@ -739,7 +739,7 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: the verdict first, then one dated chart reason, then what it means for them. A yes/no or timing question: one message of 2 to 4 sentences (40 to 70 words). A why, how, what or which question: 90 to 150 words in one or two messages. No closing advice.
+            - Astrology answer: the verdict first, then the two chart reasons that decide it, how it plays out in their life, and when (the next few months, then the bigger window). A yes/no or timing question: one or two messages, 80 to 130 words. A why, how, what or which question: 140 to 220 words in two messages.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -749,7 +749,7 @@ object CosmicOracleManager {
             The reader turned on Deep Reading: the fuller reading, still never an essay.
             Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
-            - Astrology reading: two or three messages, 120 to 220 words in total.
+            - Astrology reading: three or four messages, 220 to 340 words in total.
               First: the verdict and the two or three chart facts behind it, each with its date window.
               Then: every timing window that applies, and what it means for them day to day.
               No advice section unless they asked what to do.
@@ -759,8 +759,8 @@ object CosmicOracleManager {
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 90 to 150 words, no message markers.
-            The verdict first, then one dated chart reason, then what it means for them.
+            One continuous reading, 140 to 220 words, no message markers.
+            The verdict first, then the two chart reasons that decide it, how it plays out in their life, and when.
             """.trimIndent()
         }
 
@@ -925,6 +925,11 @@ object CosmicOracleManager {
             if (dashaAhead.isNotBlank()) {
                 appendLine()
                 append(dashaAhead)
+            }
+            val dashaNear = VimshottariDasha.pratyantarAhead(timeline)
+            if (dashaNear.isNotBlank()) {
+                appendLine()
+                append(dashaNear)
             }
             val ahead = slowPlanetsAheadLines(chart)
             if (ahead.isNotBlank()) {

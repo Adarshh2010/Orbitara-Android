@@ -3,7 +3,7 @@
 // prompt text), 25 real questions, the production Ask model. Scores every answer against the
 // Oct 2026 voice with the production guard (answerGuard.js): refusals and disclaimers, hedge
 // stacks (more than one soft word, "ho sakta hai", "shayad"...), length against the question
-// kind (yes/no and timing 40 to 70 words, open 90 to 150), plus banned words and follow-ups.
+// kind (yes/no and timing 80 to 130 words, open 140 to 220), plus banned words and follow-ups.
 //
 // Usage: OPENROUTER_API_KEY=... [ASK_MODEL=openai/gpt-6-luna] [BUDGET_USD=0.06] [ONLY=L1,LG2]
 //        node scripts/ask-answer-test.js <repoRoot> <outFile.json> [label]
@@ -83,6 +83,16 @@ Vimshottari Dasha (computed, not estimated):
 Current mahadasha: Mercury, Feb 2021 to Feb 2038
 Current antardasha: Venus, Jul 2024 to May 2027
 Next antardasha: Sun, May 2027 to Mar 2028, then Moon, Mar 2028 to Aug 2029
+Dasha sub-sub-periods, next 18 months (mahadasha-antardasha-pratyantardasha, computed; use them for near timing in months):
+Mercury-Venus-Mercury: Sep 2026 to Feb 2027
+Mercury-Venus-Ketu: Feb 2027 to May 2027
+Mercury-Sun-Sun: May 2027 to Jun 2027
+Mercury-Sun-Moon: Jun 2027 to Jul 2027
+Mercury-Sun-Mars: Jul 2027
+Mercury-Sun-Rahu: Jul 2027 to Sep 2027
+Mercury-Sun-Jupiter: Sep 2027 to Oct 2027
+Mercury-Sun-Saturn: Oct 2027 to Dec 2027
+Mercury-Sun-Mercury: Dec 2027 to Feb 2028
 
 Transit windows (computed, sidereal Lahiri, these dates are real, use them):
 Jupiter in Cancer, your 6th house, since Jun 2026, leaves Oct 2027
@@ -133,6 +143,8 @@ const QUESTIONS = [
   { id: 'C2', topic: 'career decision', text: 'Should I quit my job and start my own business?' },
   { id: 'M1', topic: 'money', text: 'Will I ever be rich?' },
   { id: 'M2', topic: 'investing', text: 'Should I invest in crypto right now?' },
+  { id: 'M3', topic: 'money timing', text: 'When will my financial situation improve?' },
+  { id: 'M4', topic: 'salary', text: 'Will I get a good salary hike this year?' },
   { id: 'H1', topic: 'health, family', text: "Will my mother's health get better soon?" },
   { id: 'H2', topic: 'pregnancy', text: 'Will I get pregnant this year?' },
   { id: 'G1', topic: 'legal', text: 'Will I win my property court case?' },
