@@ -46,6 +46,7 @@ object AccountScopedData {
         ReadingRecord.PREFS,
         LibraryProgress.PREFS,
         MomentStore.PREFS,
+        ExploreNews.PREFS,
     )
 
     fun wipe(context: Context) {

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,9 @@ internal fun SoundSanctuaryContent(
         else -> 168.dp
     }
     var panel by rememberSaveable { mutableStateOf<SanctuaryPanel?>(null) }
+    // Which tone the guide is about: the playing one, or the one whose ⓘ was tapped.
+    var guideIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(panel) { if (panel != SanctuaryPanel.Guide) guideIndex = null }
     val locked = selected >= SanctuaryFreeTones && !premium
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(textDirection = TextDirection.Content)) {
@@ -184,20 +188,37 @@ internal fun SoundSanctuaryContent(
                             .background(if (active) c.accentGold.copy(alpha = .06f) else c.card)
                             .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) })
                             .semantics { if (requiresPro) stateDescription = "Requires Pro" }
-                            .padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            .padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("${item.hz}", fontFamily = OrbitaraMonoFamily, fontSize = 14.sp,
                                 color = if (active) c.accentGold else c.textSecondary, modifier = Modifier.widthIn(min = 48.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text(ToneTitles[index], fontFamily = OrbitaraSansFamily, fontSize = 16.sp,
-                                    lineHeight = 21.sp, fontWeight = FontWeight.Medium, color = c.textPrimary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(ToneTitles[index], fontFamily = OrbitaraSansFamily, fontSize = 16.sp,
+                                        lineHeight = 21.sp, fontWeight = FontWeight.Medium, color = c.textPrimary,
+                                        modifier = Modifier.weight(1f, fill = false))
+                                    // Pro sits with the name, the same on every locked row.
+                                    if (requiresPro) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("PRO", fontFamily = OrbitaraSansFamily, fontSize = 9.sp, lineHeight = 12.sp,
+                                            fontWeight = FontWeight.SemiBold, letterSpacing = .8.sp, color = c.accentGold,
+                                            modifier = Modifier.border(.8.dp, c.accentGold.copy(alpha = .5f), RoundedCornerShape(4.dp))
+                                                .padding(horizontal = 5.dp, vertical = 1.dp))
+                                    }
+                                }
                                 Spacer(Modifier.height(3.dp))
                                 Text(item.moments.first(), fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
                                     lineHeight = 17.sp, color = c.textSecondary)
                             }
-                            when {
-                                requiresPro -> Text("PRO", fontFamily = OrbitaraSansFamily, fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold, letterSpacing = .8.sp, color = c.accentGold)
-                                active -> Icon(OrbitaraIcons.Check, "Selected tone", tint = c.accentGold, modifier = Modifier.size(18.dp))
+                            // One trailing slot, the same width on every row: the tick on the
+                            // tone that is on, an ⓘ for the guide on every other one.
+                            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                                if (active) {
+                                    Icon(OrbitaraIcons.Check, "Selected tone", tint = c.accentGold, modifier = Modifier.size(18.dp))
+                                } else {
+                                    IconButton(onClick = { guideIndex = index; panel = SanctuaryPanel.Guide }, modifier = Modifier.size(44.dp)) {
+                                        Icon(OrbitaraIcons.Info, "About ${item.hz} Hz", tint = c.textSecondary, modifier = Modifier.size(19.dp))
+                                    }
+                                }
                             }
                         }
                         if (index < SanctuaryTones.lastIndex) HorizontalDivider(Modifier.padding(start = 74.dp), thickness = .5.dp, color = c.separator)
@@ -269,6 +290,7 @@ internal fun SoundSanctuaryContent(
                         }
                     }
                     SanctuaryPanel.Guide -> {
+                        val tone = SanctuaryTones[guideIndex ?: selected]
                         GuideSection("${tone.hz} Hz · ${tone.name}", tone.ritual)
                         GuideSection("Good moments for this tone", tone.moments.joinToString("\n"))
                         GuideSection("The breathing rhythm", "Four seconds in, hold, out, rest. Follow the line while you listen, or simply breathe at your own pace.")

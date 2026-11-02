@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.data.ExploreNews.Item as News
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.Brush
@@ -273,6 +274,12 @@ fun ExploreScreen(
             // Four questions a reader arrives with: what does my chart say, what about us,
             // give me a reading, and help me slow down. Each group says in one line what it
             // is for, and every feature sits under its own engraved figure.
+            // The quiet "new" dots: today's card, and features not yet opened. Opening one clears it.
+            val newsVersion = com.orbitara.astrology.data.ExploreNews.version.intValue
+            val newsDay = com.orbitara.astrology.utils.rememberTodayKey()
+            fun isNew(item: News): Boolean = newsVersion >= 0 && newsDay.isNotEmpty() &&
+                com.orbitara.astrology.data.ExploreNews.isNew(context, item)
+            fun seen(item: News) = com.orbitara.astrology.data.ExploreNews.markSeen(context, item)
             val intimacyTool = ExploreFeature(
                 "Intimacy", "Love and desire", FeaturePlates.intimacy.first, FeaturePlates.intimacy.second, isPro = true,
                 onClick = {
@@ -289,9 +296,8 @@ fun ExploreScreen(
             val groups = listOf(
                 ExploreGroup(
                     title = "Your chart",
-                    subtitle = "Your birth chart and the year ahead.",
                     features = listOfNotNull(
-                        ExploreFeature("Birth chart", "Planets, houses, aspects", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
+                        ExploreFeature("Birth chart", "Your planets and houses", FeaturePlates.birthChart.first, FeaturePlates.birthChart.second, onClick = onNavigateToNatalWheel),
                         if (forecast2027On) ExploreFeature(
                             "Year ahead", "Your 2027, by month", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
@@ -300,35 +306,32 @@ fun ExploreScreen(
                 ),
                 ExploreGroup(
                     title = "Love and connection",
-                    subtitle = "You and the people in your life.",
                     features = listOfNotNull(
-                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Your chart and theirs", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, onClick = { showCompatibility = true }) else null,
+                        if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Your chart and theirs", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, isNew = isNew(News.COMPATIBILITY), onClick = { seen(News.COMPATIBILITY); showCompatibility = true }) else null,
                         intimacyTool,
                     ),
                 ),
                 ExploreGroup(
                     title = "Readings",
-                    subtitle = "Tarot, palm and numbers.",
                     features = listOfNotNull(
-                        if (tarotOn) ExploreFeature("Tarot", "One card or three", FeaturePlates.tarot.first, FeaturePlates.tarot.second, onClick = onNavigateToTarot) else null,
-                        if (palmistryOn) ExploreFeature("Palm reading", "From a photo of your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, onClick = { showPalmistry = true }) else null,
+                        if (tarotOn) ExploreFeature("Tarot", "One card or three", FeaturePlates.tarot.first, FeaturePlates.tarot.second, isNew = isNew(News.TAROT), onClick = { seen(News.TAROT); onNavigateToTarot() }) else null,
+                        if (palmistryOn) ExploreFeature("Palm reading", "From a photo of your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, isNew = isNew(News.PALM), onClick = { seen(News.PALM); showPalmistry = true }) else null,
                         ExploreFeature(
-                            "Numerology", "Life path and name numbers", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
+                            "Numerology", "Your life path number", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
                             onClick = {
                                 showSoulMetrics = true
                             },
                         ),
-                        ExploreFeature("Library", "${com.orbitara.astrology.data.readables.Readables.ids().size} reads, ${com.orbitara.astrology.data.readables.LibraryCatalog.paths.size} paths", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
+                        ExploreFeature("Library", "${com.orbitara.astrology.data.readables.Readables.ids().size}\u00A0articles and guides", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
                     ),
                 ),
                 ExploreGroup(
                     title = "Orbitara Wellness",
-                    subtitle = "Breathe, listen, write.",
                     wellness = true,
                     features = listOfNotNull(
                         if (orbaOn) ExploreFeature("Orba", "One-minute breathing", FeaturePlates.orba.first, FeaturePlates.orba.second, onClick = onNavigateToOrba) else null,
                         if (soundOn) ExploreFeature("Sound", "Tones for sleep and focus", FeaturePlates.sound.first, FeaturePlates.sound.second, onClick = { showSoundSanctuary = true }) else null,
-                        if (journalOn) ExploreFeature("Journal", "Daily notes, just for you", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
+                        if (journalOn) ExploreFeature("Journal", "Your private daily notes", FeaturePlates.journal.first, FeaturePlates.journal.second, onClick = onNavigateToJournal) else null,
                     ),
                 ),
             )

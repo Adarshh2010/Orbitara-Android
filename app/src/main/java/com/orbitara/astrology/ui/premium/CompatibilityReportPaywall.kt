@@ -902,39 +902,8 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!coupleUnlocked) {
-                        // The strongest real contact between the two charts, said plainly.
-                        val strongest = ready?.facts?.aspects?.firstOrNull()
-                        val contactCount = ready?.facts?.aspects?.size ?: 0
-                        if (strongest != null) {
-                            Text(
-                                text = "Your ${strongest.userBody} and $actualPartnerName's " +
-                                    "${strongest.partnerBody} ${compatAspectPhrase(strongest.aspect)}.",
-                                style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 19.sp, lineHeight = 25.sp),
-                                color = tc.ink,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                        }
-                        Text(
-                            text = if (contactCount > 0) {
-                                "The report reads all $contactCount contacts between your charts: attraction, " +
-                                    "feelings, how you talk, where you rub and how to repair it, and the long run."
-                            } else {
-                                "Chapters on the two of you: attraction, feelings, how you talk, love, " +
-                                    "where you rub and how to repair it, and the long run. Worked out from both birth dates."
-                            },
-                            style = TodayCaption,
-                            color = tc.inkSecondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Only what the buyer needs: the size of the report, then the button.
                         if (doc != null && totalPages > 1) {
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "$totalPages-page PDF · the first ${CompatReportBuilder.FREE_PAGES} pages are free to read",
                                 style = TodayCaption.copy(fontSize = 12.sp),
@@ -992,17 +961,6 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        if (!canUseAllowance) {
-                            val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Or get it free on day 30 of your streak. You are on day $currentStreak.",
-                                style = TodayCaption.copy(fontSize = 12.sp),
-                                color = tc.gold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
 
                     } else {
                         when (writing) {
@@ -1048,18 +1006,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
-                            CompatWriting.Idle -> {
-                                Text(
-                                    text = "Your report is ready",
-                                    style = MaterialTheme.typography.serifDisplayMedium.copy(
-                                        fontSize = 22.sp,
-                                        lineHeight = 28.sp
-                                    ),
-                                    color = tc.ink,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                            }
+                            CompatWriting.Idle -> Unit
                         }
 
                         // Hold the PDF while the writing is on its way, so nobody saves the

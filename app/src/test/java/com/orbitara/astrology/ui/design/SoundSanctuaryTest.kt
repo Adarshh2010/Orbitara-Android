@@ -111,6 +111,23 @@ class SoundSanctuaryTest {
         }
     }
 
+    @Test fun eachToneHasItsOwnGuideBehindAnInfoButton() {
+        var selectedTone = -1
+        compose.setContent { Theme(false, 1f) {
+            SoundSanctuaryContent(0, 15, 0, false, false, 0, { .5f }, .6f, false,
+                {}, { selectedTone = it }, {}, {}, {})
+        } }
+        // The playing tone shows the tick; every other tone has an ⓘ instead.
+        compose.onNodeWithContentDescription("Selected tone").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("About 432 Hz").assertDoesNotExist()
+        compose.onNodeWithText("Choose a tone").performScrollTo()
+        compose.onRoot().captureRoboImage("design_renders/sanctuary_tone_list.png")
+        compose.onNodeWithContentDescription("About 528 Hz").performScrollTo().assertHasClickAction().performClick()
+        compose.onNodeWithText("528 Hz · The warm tone").assertIsDisplayed()
+        assertEquals(-1, selectedTone)
+        compose.onNodeWithText("Done").performClick()
+    }
+
     @Test @Config(sdk = [24], qualifiers = "w320dp-h568dp-xhdpi")
     @GraphicsMode(GraphicsMode.Mode.LEGACY)
     fun minimumAndroidAndNarrowPhoneKeepControlsReachableAtLargeText() = configurationCheck(2f, false, "api24_narrow", render = false)

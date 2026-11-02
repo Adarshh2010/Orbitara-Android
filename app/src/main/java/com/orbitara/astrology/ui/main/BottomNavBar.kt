@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,6 +118,11 @@ fun BottomNavBar(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Explore's dot: today's card or a feature not yet opened is waiting there.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val newsVersion = com.orbitara.astrology.data.ExploreNews.version.intValue
+            val newsDay = com.orbitara.astrology.utils.rememberTodayKey()
+            val exploreNews = remember(newsVersion, newsDay) { com.orbitara.astrology.data.ExploreNews.anyNew(context) }
             entries.forEach { item ->
                 val isSelected = selectedDestination == item
                 DockItem(
@@ -124,6 +130,7 @@ fun BottomNavBar(
                     isSelected = isSelected,
                     isDark = isDark,
                     gold = gold,
+                    dot = exploreNews && item == MainDestination.Explore && !isSelected,
                     modifier = if (isSelected) Modifier else Modifier.weight(1f),
                     onClick = {
                         if (!isSelected) {
@@ -170,6 +177,7 @@ private fun DockItem(
     gold: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    dot: Boolean = false,
 ) {
     val label = stringResource(item.labelRes)
     val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
@@ -240,12 +248,20 @@ private fun DockItem(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = if (isSelected) item.iconFilled else item.iconOutlined,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(if (isSelected) 17.dp else 22.dp),
-            )
+            Box {
+                Icon(
+                    imageVector = if (isSelected) item.iconFilled else item.iconOutlined,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(if (isSelected) 17.dp else 22.dp),
+                )
+                com.orbitara.astrology.ui.explore.NewDot(
+                    visible = dot, color = gold,
+                    ring = if (isDark) DockPalette.obsidian else DockPalette.ivory,
+                    size = 8.dp,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp),
+                )
+            }
             AnimatedVisibility(
                 visible = isSelected,
                 enter = fadeIn(tween(200)) + expandHorizontally(expandFrom = Alignment.Start),

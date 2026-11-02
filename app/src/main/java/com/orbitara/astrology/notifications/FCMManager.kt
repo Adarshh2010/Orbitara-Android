@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
 import com.orbitara.astrology.BuildConfig
+import kotlinx.coroutines.tasks.await
 
 object FCMManager {
     private const val TAG = "FCMManager"
@@ -63,5 +64,25 @@ object FCMManager {
             .addOnFailureListener { e ->
                 Log.e(TAG, "Failed to sync FCM token to Firestore", e)
             }
+    }
+
+    /**
+     * Before sign-out: this phone stops being addressable as the old account. The token is
+     * removed from that account's document while the session can still write it, then
+     * rotated, so the next account on this phone gets a token the old one never had.
+     * Bounded, so a dead network never holds up signing out.
+     */
+    suspend fun detachFromAccount() {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        kotlinx.coroutines.withTimeoutOrNull(4_000) {
+            runCatching {
+                FirebaseFirestore.getInstance().collection("users").document(user.uid)
+                    .update("fcmToken", com.google.firebase.firestore.FieldValue.delete())
+                    .await()
+            }
+        }
+        kotlinx.coroutines.withTimeoutOrNull(4_000) {
+            runCatching { FirebaseMessaging.getInstance().deleteToken().await() }
+        }
     }
 }

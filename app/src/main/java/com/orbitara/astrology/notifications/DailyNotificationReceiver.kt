@@ -15,6 +15,7 @@ import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.data.UserManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 class DailyNotificationReceiver : BroadcastReceiver() {
@@ -29,7 +30,13 @@ class DailyNotificationReceiver : BroadcastReceiver() {
          * nowhere at all, which is how that bug survived.
          */
         const val EXTRA_SOURCE_SLOT = "extra_source_slot"
-    }    override fun onReceive(context: Context, intent: Intent) {
+
+        /** A background receiver has about ten seconds; network work stays well inside it. */
+        private const val WARM_BUDGET_MS = 5_000L
+        private const val ENRICH_BUDGET_MS = 3_000L
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
         // Re-schedule after boot, package replace, or timezone/time changes
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
@@ -49,8 +56,10 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    // Warm today's reading first so the glance can quote its real headline.
-                    runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context) }
+                    // Warm today's reading first so the glance can quote its real headline, but
+                    // never past the receiver's time: on a slow network the beat still goes out,
+                    // with the hand-written headline, instead of being killed half-way.
+                    warmWithin(context, WARM_BUDGET_MS)
                     DailyLoop.fire(context, index, date)
                 } catch (e: Exception) {
                     android.util.Log.w("DailyNotificationReceiver", "Loop beat $index failed: ${e.message}")
@@ -74,8 +83,8 @@ class DailyNotificationReceiver : BroadcastReceiver() {
                 try {
                     // A new day: plan it now with the hand-written lines, then try for written ones.
                     DailyLoop.ensurePlanned(context, force = true)
-                    com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context)
-                    kotlinx.coroutines.withTimeoutOrNull(8_000) { DailyLoop.enrich(context) }
+                    warmWithin(context, WARM_BUDGET_MS)
+                    kotlinx.coroutines.withTimeoutOrNull(ENRICH_BUDGET_MS) { DailyLoop.enrich(context) }
                     com.orbitara.astrology.widget.OrbitaraWidgets.refreshAll(context)
                 } catch (e: Throwable) {
                     // silent fallback
@@ -90,5 +99,16 @@ class DailyNotificationReceiver : BroadcastReceiver() {
         // cancelled rather than shown, and today's plan is made sure of instead.
         DailyLoop.cancelLegacy(context)
         DailyLoop.ensurePlanned(context)
+    }
+
+    /**
+     * Today's reading, fetched on its own job so a blocking network call cannot hold the
+     * receiver: after [budgetMs] the beat goes ahead and the fetch finishes (or not) on its own.
+     */
+    private suspend fun warmWithin(context: Context, budgetMs: Long) {
+        val warm = CoroutineScope(Dispatchers.IO).async {
+            runCatching { com.orbitara.astrology.data.DailyHoroscopeRepository.warmOwnReadingWindow(context) }
+        }
+        kotlinx.coroutines.withTimeoutOrNull(budgetMs) { warm.await() }
     }
 }

@@ -410,6 +410,8 @@ internal data class ExploreFeature(
     @DrawableRes val night: Int,
     @DrawableRes val day: Int,
     val isPro: Boolean = false,
+    /** Something waiting here: a small gold dot until the reader opens it. */
+    val isNew: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -428,12 +430,10 @@ internal object FeaturePlates {
     val library = R.drawable.engraving_argo to R.drawable.engraving_argo_ink
 }
 
-/** One Explore group: a name and its features. The name stands alone, no line under it. */
+/** One Explore group: a name and its features. The name stands alone; features carry the lines. */
 internal data class ExploreGroup(
     val title: String,
     val features: List<ExploreFeature>,
-    /** One plain line under the heading: what this group is for. */
-    val subtitle: String = "",
     /** Wellness moves at a slower, breathing tempo than the astrology groups. */
     val wellness: Boolean = false,
 )
@@ -448,15 +448,6 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        if (group.subtitle.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = group.subtitle,
-                style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = c.inkSecondary,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-        }
         Spacer(Modifier.height(16.dp))
         FeatureGrid(group.features, breathe = group.wellness)
     }
@@ -516,7 +507,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
                 translationY = (1f - appear.value) * 14.dp.toPx()
             }
             .pressable(role = Role.Button, onClick = f.onClick)
-            .semantics { contentDescription = f.title + ", " + f.hint + if (f.isPro) ", Pro" else "" }
+            .semantics { contentDescription = f.title + ", " + f.hint + (if (f.isPro) ", Pro" else "") + if (f.isNew) ", new" else "" }
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -542,6 +533,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
                         scaleY = b
                     },
             )
+            NewDot(visible = f.isNew, color = c.gold, ring = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp))
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -557,7 +549,8 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
             Spacer(Modifier.height(3.dp))
             Text(
                 text = f.hint,
-                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                // Balanced, so a two-line hint never leaves one word on its own.
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
                 color = c.inkSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 minLines = 2,
@@ -680,4 +673,25 @@ internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
 /** Whether the tool figures have already made their entrance this session. */
 internal object ExploreEntrance {
     @Volatile var played: Boolean = false
+}
+
+/**
+ * The "something new" mark, shared by Explore's tiles and its tab: a small gold dot with a
+ * ring of the page colour so it reads against an engraving. Fades and shrinks away on open.
+ */
+@Composable
+internal fun NewDot(visible: Boolean, color: Color, ring: Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 10.dp) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn(tween(240)) + androidx.compose.animation.scaleIn(tween(240), initialScale = 0.6f),
+        exit = androidx.compose.animation.fadeOut(tween(180)) + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f),
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier.size(size)
+                .background(ring, androidx.compose.foundation.shape.CircleShape)
+                .padding(1.5.dp)
+                .background(color, androidx.compose.foundation.shape.CircleShape),
+        )
+    }
 }

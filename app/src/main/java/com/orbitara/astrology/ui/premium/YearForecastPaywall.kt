@@ -622,85 +622,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!isUnlocked) {
-                        // Three real computed facts from the reader's chart as the hook
-                        fun ord(n: Int): String = when (n) { 1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th" }
-                        val factsList = buildList {
-                            val jup = ready?.facts?.jupiter?.firstOrNull()
-                            if (jup != null) {
-                                val monthStr = jup.from?.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()))
-                                val timing = if (monthStr != null) "in $monthStr" else "in 2027"
-                                add("Jupiter enters your ${ord(jup.house)} house (${jup.sign}) $timing")
-                            }
-                            val sat = ready?.facts?.saturn?.firstOrNull()
-                            if (sat != null) {
-                                add("Saturn grounds your ${ord(sat.house)} house in ${sat.sign}")
-                            }
-                            val firstHit = ready?.facts?.yearHits?.minByOrNull { it.date }
-                            if (firstHit != null) {
-                                val hitDate = firstHit.date.format(
-                                    java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
-                                )
-                                add("${firstHit.label.replaceFirstChar { it.uppercase() }}, exact on $hitDate")
-                            } else {
-                                val ecl = ready?.facts?.eclipses?.firstOrNull()
-                                if (ecl != null) {
-                                    val eclDate = ecl.date.format(
-                                        java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.getDefault())
-                                    )
-                                    add("Eclipse in your ${ord(ecl.house)} house (${ecl.sign}) on $eclDate")
-                                }
-                            }
-                        }
-
-                        if (factsList.isNotEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(tc.primaryFill.copy(alpha = 0.08f))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.Start,
-                            ) {
-                                Text(
-                                    text = "READ FROM YOUR 2027 SKY",
-                                    style = OrbitaraEyebrow.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
-                                    color = tc.gold,
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                factsList.take(3).forEach { fact ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.Top,
-                                    ) {
-                                        Text(
-                                            text = "•",
-                                            style = TodayBody.copy(fontWeight = FontWeight.Bold),
-                                            color = tc.gold,
-                                            modifier = Modifier.padding(end = 8.dp),
-                                        )
-                                        Text(
-                                            text = fact,
-                                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                                            color = tc.ink,
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                        }
-                        Text(
-                            text = "Twelve months read for you, each with its best and gentler days, the " +
-                                "year's turning points, and a letter written to you. Worked out from " +
-                                "your chart and the real 2027 sky.",
-                            style = TodayCaption,
-                            color = tc.inkSecondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Only what the buyer needs: the size of the report, then the button.
                         if (doc != null && totalPages > 1) {
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "$totalPages-page PDF · the first ${YearReportBuilder.FREE_PAGES} pages are free to read",
                                 style = TodayCaption.copy(fontSize = 12.sp),
@@ -722,8 +645,6 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             }
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        PaywallAssurances(listOf("Yours to keep", "PDF, light or dark"))
                     } else {
                         when (writing) {
                             YearWriting.Writing -> {
@@ -768,18 +689,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
-                            YearWriting.Idle -> {
-                                Text(
-                                    text = "Your 2027 is ready",
-                                    style = MaterialTheme.typography.serifDisplayMedium.copy(
-                                        fontSize = 22.sp,
-                                        lineHeight = 28.sp
-                                    ),
-                                    color = tc.ink,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.height(14.dp))
-                            }
+                            YearWriting.Idle -> Unit
                         }
 
                         // Hold the PDF while the writing is on its way, so nobody saves the

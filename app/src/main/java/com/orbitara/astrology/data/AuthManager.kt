@@ -180,6 +180,7 @@ object AuthManager {
     }
 
     suspend fun logout(context: Context) {
+        com.orbitara.astrology.notifications.FCMManager.detachFromAccount()
         UserManager.clear(context)
         ReferralManager.onSignedOut(context)
         com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)

@@ -63,6 +63,7 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
  * Everything Pro opens, as it is sold. Each line is enforced by a gate in the app — see
  * PAYWALL_COMPARISON_FEATURES for where. If a gate is removed, remove its line.
  */
+/** Everything Pro unlocks, each line checked against the gate that grants it. Nothing vaguer. */
 internal val proInventory: List<ProBenefit>
     get() = listOf(
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
@@ -74,7 +75,7 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Today's full reading", ""),
         ProBenefit("Intimacy questions", ""),
         ProBenefit("Every planet story", ""),
-        ProBenefit("Every sound tone", ""),
+        ProBenefit("All seven sound tones", ""),
         ProBenefit("Free streak repair", ""),
     )
 
@@ -180,12 +181,6 @@ internal fun ProPaywallContent(
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp, lineHeight = 31.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
-                    Text(
-                        "And so much more",
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 19.sp, lineHeight = 24.sp),
-                        color = colors.gold,
-                        modifier = Modifier.padding(start = 32.dp, top = 8.dp),
-                    )
                     Spacer(Modifier.height(34.dp))
                     // Frank, the way the app talks. Every plan costs less a month than one
                     // takeaway a week in the markets Orbitara sells in.

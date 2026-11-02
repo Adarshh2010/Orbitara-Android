@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.profile
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.drawBehind
 import android.Manifest
 import android.graphics.Bitmap
 import android.net.Uri
@@ -468,7 +470,9 @@ private fun StudioHeader(onClose: () -> Unit) {
 private fun PosterPreview(preview: Bitmap?, aspect: Float) {
     Box(
         modifier = Modifier
-            .fillMaxWidth(0.78f)
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .fillMaxWidth(0.88f)
             .aspectRatio(aspect)
             .clip(RoundedCornerShape(CosmicRadius.Small.dp))
             .background(CardBackground)
@@ -649,14 +653,12 @@ private fun StudioFooter(
             .fillMaxWidth()
             // Follows the theme: a hard-coded night colour made the caption under the button
             // invisible on the light canvas.
-            .background(OrbitaraTheme.colors.card)
-            .border(
-                width = 0.8.dp,
-                color = SeparatorColor.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-            )
+            // Flat, like the other report pages: a hairline and the button, so the preview
+            // keeps the room.
+            .background(OrbitaraTheme.colors.canvas)
+            .drawBehind { drawLine(SeparatorColor.copy(alpha = 0.4f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 0.8.dp.toPx()) }
             .navigationBarsPadding()
-            .padding(horizontal = CosmicSpacing.Large.dp, vertical = CosmicSpacing.Medium.dp),
+            .padding(horizontal = CosmicSpacing.Large.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedVisibility(
@@ -722,28 +724,6 @@ private fun StudioFooter(
             enabled = canOrder && !working,
         )
 
-        Spacer(modifier = Modifier.height(CosmicSpacing.XSmall.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!hasAccess) {
-                Icon(
-                    imageVector = OrbitaraIcons.Lock,
-                    contentDescription = null,
-                    tint = LabelTertiary,
-                    modifier = Modifier.size(CosmicIconSize.Small.dp),
-                )
-                Spacer(modifier = Modifier.width(CosmicSpacing.XXSmall.dp))
-            }
-            Text(
-                text = if (hasAccess) {
-                    "Yours. Download it as often as you like."
-                } else {
-                    "Your written report and print-ready poster, as one PDF."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = LabelTertiary,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }
 
