@@ -144,9 +144,10 @@ service cloud.firestore {
     }
 
     // ---- Server-Side Shared Caches (Read-Only to users) ----------------
+    // Prokerala results keyed by a hash of birth date, time and place. Only the server reads
+    // them (Admin SDK); no client does, so no client should be able to.
     match /shared_cache/{docId} {
-      allow read: if request.auth != null;
-      allow write: if false; 
+      allow read, write: if false;
     }
 
     // ---- Server-Generated Daily Horoscopes (Read-Only to users) --------

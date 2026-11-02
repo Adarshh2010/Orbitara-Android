@@ -268,6 +268,10 @@ class BillingManager(context: Context) {
         Purchases.sharedInstance.logIn(uid, object : LogInCallback {
             override fun onReceived(customerInfo: CustomerInfo, created: Boolean) {
                 handleCustomerInfo(customerInfo)
+                // Pro belongs to the account: once the store knows who this is (a new phone,
+                // a reinstall, a purchase made before signing in), the server re-reads it now
+                // rather than at the next launch.
+                scope.launch { BackendApiClient.refreshAccountState(reconcilePurchases = true) }
             }
 
             override fun onError(error: PurchasesError) = Unit

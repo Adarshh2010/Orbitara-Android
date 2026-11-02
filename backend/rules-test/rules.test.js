@@ -184,3 +184,9 @@ test('an explicit journal deletion publishes a zero-chunk tombstone without eras
   await assertSucceeds(publishJournal(alice(), { deleted: true, chunkCount: 0, excerpt: '' }));
   await assertFails(publishJournal(alice(), { deleted: true, chunkCount: 1 }));
 });
+
+test('the Prokerala cache, keyed by birth data, is server only', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'shared_cache/prokerala_abc'), { body: '{}' }));
+  await assertFails(getDoc(doc(alice(), 'shared_cache/prokerala_abc')));
+  await assertFails(setDoc(doc(alice(), 'shared_cache/prokerala_abc'), { body: '{}' }));
+});

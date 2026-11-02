@@ -89,7 +89,7 @@ class PremiumReadinessTest {
         assertTrue(started)
     }
 
-    @Test fun subscriptionFooterIsReadableAndReportDisclosureAppearsOnceAtLargeText() {
+    @Test fun subscriptionFooterIsReadableAndClearAtLargeText() {
         var termsOpened = 0
         compose.setContent { Theme(scale = 2f) {
             ProPaywallContent(
@@ -100,11 +100,11 @@ class PremiumReadinessTest {
                 onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = { termsOpened++ }, onClose = {}, closeEnabled = true,
             )
         } }
-        compose.onNodeWithText("Downloadable birth chart, compatibility and 2027 reports are separate.")
-            .performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Downloadable birth chart, compatibility and 2027 reports are separate.").assertCountEquals(1)
-        compose.onNodeWithText("Restore purchases").assertDoesNotExist()
-        compose.onNodeWithText("  ·  Terms & Privacy").performScrollTo().assertIsDisplayed().performClick()
+        // The paywall stays clear: no report caveat, no restore (Pro follows the account).
+        compose.onNodeWithText("reports are separate", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Restore", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Stay on free").assertIsDisplayed()
+        compose.onNodeWithText("Terms\u00A0&\u00A0Privacy", substring = true).performScrollTo().assertIsDisplayed().performFirstLinkClick()
         assertEquals(1, termsOpened)
     }
 

@@ -35,6 +35,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
@@ -138,7 +142,7 @@ internal fun ProPaywallContent(
                         color = colors.gold, modifier = Modifier.border(1.dp, colors.gold.copy(alpha = 0.45f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp))
                 }
                 TextButton(onClick = onClose, enabled = closeEnabled, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Text("Not now", style = ProSmall, color = colors.inkSecondary)
+                    Text("Stay on free", style = ProSmall, color = colors.inkSecondary)
                 }
             }
             val footer: @Composable () -> Unit = {
@@ -193,8 +197,7 @@ internal fun ProPaywallContent(
                         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
                         color = colors.ink,
                     )
-                    Text("Downloadable birth chart, compatibility and 2027 reports are separate.",
-                        style = ProSmall, color = colors.inkMuted, modifier = Modifier.padding(top = 18.dp, bottom = 24.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
                 if (inlineFooter) footer()
             }
@@ -208,9 +211,9 @@ internal fun ProPaywallContent(
 private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Boolean, enabled: Boolean, colors: TodayColors, modifier: Modifier, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) colors.gold else colors.hairline, label = "plan_border")
     val fill by animateColorAsState(if (selected) colors.gold.copy(alpha = if (colors.isDark) 0.12f else 0.08f) else Color.Transparent, label = "plan_fill")
-    val lift by animateFloatAsState(if (selected) 1f else 0.97f, label = "plan_lift")
+    // No lift: the three plans share one baseline; the border and tint carry the choice.
     Column(
-        modifier.graphicsLayer { scaleX = lift; scaleY = lift }.clip(RoundedCornerShape(14.dp)).background(fill)
+        modifier.clip(RoundedCornerShape(14.dp)).background(fill)
             .border(if (selected) 1.5.dp else 1.dp, border, RoundedCornerShape(14.dp))
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 10.dp),
@@ -288,18 +291,24 @@ private fun ProPurchaseFooter(
                     else -> "Continue with ${option.plan.title.lowercase()}"
                 }, style = ProLabel.copy(fontSize = 16.sp), textAlign = TextAlign.Center)
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (entitled) "Orbitara Pro is active on your account." else proRenewalDisclosure(option),
-                    style = ProSmall.copy(fontSize = 11.sp), color = colors.inkMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-                if (!entitled) {
-                    Text("  ·  Terms & Privacy", style = ProSmall.copy(fontSize = 11.sp), color = colors.inkSecondary,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).selectable(false, enabled = !busy, role = Role.Button, onClick = onTerms).padding(vertical = 6.dp))
-                    // As on iOS: a purchase made on another phone or before a reinstall comes back here.
-                    Text("  ·  Restore", style = ProSmall.copy(fontSize = 11.sp), color = colors.inkSecondary,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).selectable(false, enabled = !busy, role = Role.Button,
-                            onClick = { com.orbitara.astrology.data.SubscriptionManager.billingManager?.restorePurchases() }).padding(vertical = 6.dp))
-                }
-            }
+            // One centred paragraph under the button: the renewal terms, then the link inline,
+            // so it wraps as a single block at any width or text size.
+            val disclosure = if (entitled) "Orbitara Pro is active on your account." else proRenewalDisclosure(option)
+            Text(
+                buildAnnotatedString {
+                    append(disclosure)
+                    if (!entitled) {
+                        append("  ")
+                        withLink(LinkAnnotation.Clickable("terms", TextLinkStyles(SpanStyle(color = colors.inkSecondary, textDecoration = TextDecoration.Underline))) { if (!busy) onTerms() }) {
+                            append("Terms\u00A0&\u00A0Privacy")
+                        }
+                    }
+                },
+                style = ProSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                color = colors.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+            )
         }
     }
 }
