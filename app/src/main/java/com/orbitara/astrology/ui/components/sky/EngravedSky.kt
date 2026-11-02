@@ -126,6 +126,7 @@ fun EngravedSky(
     } else {
         remember { mutableFloatStateOf(0.5f) }
     }
+    val header = placement == SkyPlacement.HeaderEnd || placement == SkyPlacement.HeaderStart
     val lower = placement == SkyPlacement.FooterStart || placement == SkyPlacement.FooterEnd || placement == SkyPlacement.Low
 
     val ink = if (dark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
@@ -179,6 +180,12 @@ fun EngravedSky(
         fun x(u: Float) = left + u * pw
         fun y(v: Float) = top + v * pw
         val k = intensity.coerceIn(0f, 1.5f)
+        // A header plate dissolves into the paper instead of running on under the words: full
+        // strength at the top, gone before the reading begins. Applied per line, star and
+        // slice of the engraving, so it needs no offscreen layer.
+        val fadeFrom = HeaderDissolveFromDp.dp.toPx()
+        val fadeTo = HeaderDissolveDp.dp.toPx()
+        fun fade(py: Float): Float = if (!header) 1f else ease(clamp01((fadeTo - py) / (fadeTo - fadeFrom)))
 
         // 1. The rest of the sky, fading in.
         val fieldA = (if (dark) 0.15f else 0.13f) * k * ease(clamp01(p / 0.6f))
@@ -186,7 +193,8 @@ fun EngravedSky(
         val l = c.lines
         var i = 0
         while (i < l.size) {
-            drawLine(ink, Offset(x(l[i]), y(l[i + 1])), Offset(x(l[i + 2]), y(l[i + 3])), hair, alpha = fieldA)
+            val fl = fade(maxOf(y(l[i + 1]), y(l[i + 3])))
+            if (fl > 0.001f) drawLine(ink, Offset(x(l[i]), y(l[i + 1])), Offset(x(l[i + 2]), y(l[i + 3])), hair, alpha = fieldA * fl)
             i += 4
         }
 
@@ -195,13 +203,36 @@ fun EngravedSky(
             val plateA = (if (dark) 0.24f else 0.27f) * k * ease(clamp01((p - 0.35f) / 0.65f))
             if (plateA > 0.001f) {
                 val ph = pw * image.height / image.width
-                drawImage(
-                    image = image,
-                    dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-                    dstSize = IntSize(pw.roundToInt(), ph.roundToInt()),
-                    alpha = plateA,
-                    colorFilter = tint,
-                )
+                if (!header) {
+                    drawImage(
+                        image = image,
+                        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+                        dstSize = IntSize(pw.roundToInt(), ph.roundToInt()),
+                        alpha = plateA,
+                        colorFilter = tint,
+                    )
+                } else {
+                    // In thin horizontal slices, each at its own strength, so the engraving
+                    // dissolves smoothly into the paper.
+                    val slices = 48
+                    for (k2 in 0 until slices) {
+                        val srcTop = image.height * k2 / slices
+                        val srcBottom = image.height * (k2 + 1) / slices
+                        val dstTop = (top + ph * k2 / slices).roundToInt()
+                        val dstBottom = (top + ph * (k2 + 1) / slices).roundToInt()
+                        val a = plateA * fade((dstTop + dstBottom) / 2f)
+                        if (a <= 0.001f || srcBottom <= srcTop || dstBottom <= dstTop) continue
+                        drawImage(
+                            image = image,
+                            srcOffset = IntOffset(0, srcTop),
+                            srcSize = IntSize(image.width, srcBottom - srcTop),
+                            dstOffset = IntOffset(left.roundToInt(), dstTop),
+                            dstSize = IntSize(pw.roundToInt(), dstBottom - dstTop),
+                            alpha = a,
+                            colorFilter = tint,
+                        )
+                    }
+                }
             }
         }
 
@@ -216,7 +247,8 @@ fun EngravedSky(
             val sx = x(o[j]); val sy = y(o[j + 1]); val ex = x(o[j + 2]); val ey = y(o[j + 3])
             val len = c.ownLengths[j / 4]
             val f = ((traced - walked) / len).coerceAtMost(1f)
-            drawLine(ink, Offset(sx, sy), Offset(sx + (ex - sx) * f, sy + (ey - sy) * f), stroke, StrokeCap.Round, alpha = ownA)
+            val fo = fade(maxOf(sy, ey))
+            if (fo > 0.001f) drawLine(ink, Offset(sx, sy), Offset(sx + (ex - sx) * f, sy + (ey - sy) * f), stroke, StrokeCap.Round, alpha = ownA * fo)
             walked += len
             j += 4
         }
@@ -231,7 +263,8 @@ fun EngravedSky(
             if (appear > 0f) {
                 val r = maxOf(0.55f, (5.6f - m) * 0.42f) * unit
                 val a = (0.30f + 0.45f * clamp01((5.2f - m) / 4f)) * k * appear
-                drawCircle(ink, r, Offset(x(s[n]), y(s[n + 1])), alpha = a)
+                val fs = fade(y(s[n + 1]))
+                if (fs > 0.001f) drawCircle(ink, r, Offset(x(s[n]), y(s[n + 1])), alpha = a * fs)
             }
             n += 3
         }
@@ -276,6 +309,10 @@ fun LowerSky(
         )
     }
 }
+
+/** Where a header plate starts to dissolve into the paper, and where it is gone. */
+private const val HeaderDissolveFromDp = 190
+private const val HeaderDissolveDp = 420
 
 /** Where the plate sits. Offsets are in plate widths; the sky around it follows. */
 enum class SkyPlacement(

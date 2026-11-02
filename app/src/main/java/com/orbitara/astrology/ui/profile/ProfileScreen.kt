@@ -407,7 +407,7 @@ fun ProfileScreen(
         com.orbitara.astrology.ui.components.sky.EngravedSky(
             plate = skyPlate,
             placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
-            intensity = 0.7f,
+            intensity = 0.85f,
             scrollPx = { profileScrollState.value },
             fadeOutAfterDp = 420,
         )

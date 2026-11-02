@@ -83,8 +83,8 @@ fun HomeBackdrop(
             plate = plate,
             modifier = Modifier.fillMaxSize(),
             placement = SkyPlacement.HeaderEnd,
-            // Quieter than a cover plate: the reading's first lines start inside its reach.
-            intensity = 0.65f,
+            // Dissolves into the paper above the reading (see EngravedSky), so it can stay rich.
+            intensity = 0.85f,
             scrollPx = { scroll.value },
             fadeOutAfterDp = 460,
             wash = null,
