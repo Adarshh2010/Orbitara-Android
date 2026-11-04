@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.home.today
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +72,7 @@ fun MoonHistorySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .sheetMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .navigationBarsPadding(),
         ) {

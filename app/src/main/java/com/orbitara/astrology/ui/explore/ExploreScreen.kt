@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import com.orbitara.astrology.data.ExploreNews.Item as News
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -298,6 +300,11 @@ fun ExploreScreen(
                             "Year ahead", "Your 2027, by month", FeaturePlates.yearAhead.first, FeaturePlates.yearAhead.second,
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
                         ) else null,
+                        // Your number belongs with your chart: both are about you.
+                        ExploreFeature(
+                            "Numerology", "Your life path number", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
+                            onClick = { showSoulMetrics = true },
+                        ),
                     ),
                 ),
                 ExploreGroup(
@@ -312,12 +319,6 @@ fun ExploreScreen(
                     features = listOfNotNull(
                         if (tarotOn) ExploreFeature("Tarot", "One card or three", FeaturePlates.tarot.first, FeaturePlates.tarot.second, isNew = isNew(News.TAROT), onClick = { seen(News.TAROT); onNavigateToTarot() }) else null,
                         if (palmistryOn) ExploreFeature("Palm reading", "From a photo of your hand", FeaturePlates.palm.first, FeaturePlates.palm.second, isNew = isNew(News.PALM), onClick = { seen(News.PALM); showPalmistry = true }) else null,
-                        ExploreFeature(
-                            "Numerology", "Your life path number", FeaturePlates.numerology.first, FeaturePlates.numerology.second,
-                            onClick = {
-                                showSoulMetrics = true
-                            },
-                        ),
                         ExploreFeature("Library", "${com.orbitara.astrology.data.readables.Readables.ids().size}\u00A0articles and guides", FeaturePlates.library.first, FeaturePlates.library.second, onClick = { showLibrary = true }),
                     ),
                 ),
@@ -495,7 +496,7 @@ fun ExploreScreen(
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = OrbitaraTheme.colors.canvas,
             ) {
-                Column(Modifier.padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.padding(bottom = 28.dp).sheetMaxHeight().verticalScroll(rememberScrollState())) {
                     ExploreLabel("The sky now")
                     Spacer(Modifier.height(14.dp))
                     SkyNowCard(
@@ -521,7 +522,7 @@ fun ExploreScreen(
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = OrbitaraTheme.colors.canvas,
             ) {
-                Column(Modifier.padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.padding(bottom = 28.dp).sheetMaxHeight().verticalScroll(rememberScrollState())) {
                     ExploreLabel("Coming up in the sky")
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.padding(horizontal = 20.dp)) {

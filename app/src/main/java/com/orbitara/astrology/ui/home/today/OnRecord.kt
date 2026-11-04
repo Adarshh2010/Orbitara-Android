@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.home.today
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -173,7 +175,7 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .sheetMaxHeight().verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 4.dp, bottom = 32.dp)
                     .navigationBarsPadding(),

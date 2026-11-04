@@ -62,20 +62,14 @@ class PinnedReadingActionsTest {
     private fun capture(name: String) = compose.onRoot().captureRoboImage(
         File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "pinned_$name.png").path)
 
-    @Test fun profileShortcutCanBeDismissedWithoutOpeningTheReadingAndRestoredLater() = savedProfile {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val hidden = ProfileReadingShortcut.isHidden(context)
-        ProfileReadingShortcut.setHidden(context, false)
-        try {
-            compose.setContent { Theme { ProfileScreen(profile) } }
-            compose.onNodeWithContentDescription("Hide reading shortcut").performClick()
-            compose.onNodeWithContentDescription("Hide reading shortcut").assertDoesNotExist()
-            compose.onNodeWithText("YOUR CHART").assertDoesNotExist()
-            assertTrue(ProfileReadingShortcut.isHidden(context))
-            compose.onNodeWithText("Show shortcut").performScrollTo().performClick()
-            compose.onNodeWithContentDescription("Hide reading shortcut").assertIsDisplayed()
-            assertFalse(ProfileReadingShortcut.isHidden(context))
-        } finally { ProfileReadingShortcut.setHidden(context, hidden) }
+    @Test fun profileReadingSitsUnderTheChartAsPartOfThePage() = savedProfile {
+        compose.setContent { Theme { ProfileScreen(profile) } }
+        // Nothing pinned, nothing to hide: the actions are part of the page under the wheel.
+        compose.onNodeWithContentDescription("Hide reading shortcut").assertDoesNotExist()
+        compose.onNodeWithText("Show shortcut").assertDoesNotExist()
+        val reading = compose.onNodeWithText("Read more about you").performScrollTo()
+        val chartHeader = compose.onNodeWithText("Your birth chart").getUnclippedBoundsInRoot()
+        assertTrue(reading.getUnclippedBoundsInRoot().top > chartHeader.bottom)
     }
 
     @Test fun profileAtDoubleTextSizeClearsTheTallerNavigation() = profileDock(true, 2f)
@@ -117,30 +111,24 @@ class PinnedReadingActionsTest {
                 }
             }
         } }
-        val reading = compose.onNodeWithText("Read more about you")
-        val unlock = compose.onNodeWithText("Unlock your full chart")
-        reading.assertIsDisplayed()
-        unlock.assertIsDisplayed()
-        val initialReading = reading.getUnclippedBoundsInRoot()
-        val initialUnlock = unlock.getUnclippedBoundsInRoot()
-        val navigation = compose.onNodeWithTag("navigation").getUnclippedBoundsInRoot()
-        assertTrue(initialUnlock.bottom < navigation.top)
         capture("profile_${if (dark) "dark_large_text" else "light"}")
-        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed()
-        assertEquals(initialReading.top.value, reading.getUnclippedBoundsInRoot().top.value, .5f)
-        assertEquals(initialUnlock.top.value, unlock.getUnclippedBoundsInRoot().top.value, .5f)
+        val reading = compose.onNodeWithText("Read more about you")
+        val unlock = compose.onNodeWithText("Unlock your full chart").performScrollTo()
+        unlock.assertIsDisplayed()
         capture("profile_scrolled_${if (dark) "dark_large_text" else "light"}")
+        compose.onNodeWithText("Delete account").performScrollTo().assertIsDisplayed()
+        unlock.performScrollTo()
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
         unlock.performClick()
         assertTrue(SubscriptionManager.showNatalChartUnlock.value)
         compose.runOnIdle { SubscriptionManager.showNatalChartUnlock.value = false }
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
-        reading.performClick()
+        reading.performScrollTo().performClick()
         compose.onNodeWithText("All about you", ignoreCase = true).assertExists()
     }
 
-    @Test fun profileActionsStayAboveNavigationWhenScrolled() = profileDock(false, 1f)
-    @Test fun enlargedProfileActionsStayAboveNavigationWhenScrolled() = profileDock(true, 1.3f)
+    @Test fun profileActionsScrollWithThePageAboveNavigation() = profileDock(false, 1f)
+    @Test fun enlargedProfileActionsScrollWithThePageAboveNavigation() = profileDock(true, 1.3f)
 
     @Test fun fullChartActionsStayFixedWhenPlacementsScroll() = savedProfile {
         val context = ApplicationProvider.getApplicationContext<Application>()

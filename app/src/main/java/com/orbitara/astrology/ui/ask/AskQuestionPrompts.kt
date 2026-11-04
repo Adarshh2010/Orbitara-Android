@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.ask
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -165,7 +167,7 @@ internal fun AskNotSurePopup(
             onMore = onMore,
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .sheetMaxHeight().verticalScroll(rememberScrollState())
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp),
         )
     }
@@ -541,7 +543,7 @@ internal fun AskQuestionLibrary(
                             item(key = "intro_${topic.name}") {
                                 Text(
                                     text = lookOf(topic).tagline + ".",
-                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Normal),
+                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                                 )

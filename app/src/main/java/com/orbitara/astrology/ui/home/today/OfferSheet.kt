@@ -174,8 +174,8 @@ private data class OfferLook(
 )
 
 private fun lookFor(offer: Offer, signName: String?): OfferLook = when (offer) {
-    Offer.NOTIFICATIONS -> OfferLook("Notifications", "Your reading, every morning at 7", "Turn on notifications", SkyPlate.CANCER)
-    Offer.PRO -> OfferLook("Orbitara Pro", "Ask 15 questions every day", "See Pro", SkyPlate.ORION)
+    Offer.NOTIFICATIONS -> OfferLook("Notifications are off", "Tomorrow's reading won't reach you", "Turn on notifications", SkyPlate.CANCER)
+    Offer.PRO -> OfferLook("Orbitara Pro", "Ask 10 questions every day", "See Pro", SkyPlate.ORION)
     Offer.PACKS -> OfferLook("Question packs", "Ask more today, no waiting", "See question packs", SkyPlate.CASSIOPEIA)
     Offer.BIRTH_CHART -> OfferLook(
         "Your birth chart",
@@ -232,7 +232,7 @@ private fun rememberOfferPrice(offer: Offer): String? {
         }
         Offer.BIRTH_CHART -> billing.natalChartPackage.collectAsState().value?.price?.formatted?.let { "$it, yours to keep" }
         Offer.COMPATIBILITY -> billing.compatibilityReportPackage.collectAsState().value?.price?.formatted?.let { "$it a report" }
-        Offer.NOTIFICATIONS -> "Change it any time in Profile"
+        Offer.NOTIFICATIONS -> "Your 7 am reading, the Moon's turns and the days your chart lights up arrive only with notifications on."
         Offer.INVITE -> null
     }
 }

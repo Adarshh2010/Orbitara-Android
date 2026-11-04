@@ -589,7 +589,7 @@ private fun TendencyLine(label: String, items: List<String>) {
     if (list.isEmpty()) return
     Text(
         text = androidx.compose.ui.text.buildAnnotatedString {
-            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal))
+            pushStyle(androidx.compose.ui.text.SpanStyle(color = c.gold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
             append(label)
             pop()
             append("   ")

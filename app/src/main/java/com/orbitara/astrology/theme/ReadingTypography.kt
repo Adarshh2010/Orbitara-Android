@@ -21,7 +21,8 @@ object ReadingTypography {
         fontSize = 22.sp, lineHeight = 34.sp, letterSpacing = 0.sp)
     val Body = TextStyle(fontFamily = OrbitaraNoteFamily, fontWeight = FontWeight.Normal,
         fontSize = 18.sp, lineHeight = 29.sp, letterSpacing = 0.sp)
-    val Quote = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal,
+    val Quote = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium,
+        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
         fontSize = 24.sp, lineHeight = 32.sp, letterSpacing = 0.sp)
     val Caption = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Normal,
         fontSize = 12.sp, lineHeight = 19.sp, letterSpacing = .15.sp)

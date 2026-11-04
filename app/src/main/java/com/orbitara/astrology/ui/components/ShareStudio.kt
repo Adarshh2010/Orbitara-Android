@@ -216,7 +216,7 @@ fun ShareStudio(
                     contentAlignment = Alignment.Center,
                 ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).sheetMaxHeight().verticalScroll(rememberScrollState())) {
                 Box(
                     Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp).height(400.dp),
                     contentAlignment = Alignment.Center,

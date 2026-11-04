@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -219,7 +221,7 @@ fun FeatureInfoSheet(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .sheetMaxHeight().verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 44.dp)

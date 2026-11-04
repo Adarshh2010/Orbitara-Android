@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.home
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -1162,7 +1164,7 @@ internal fun LegacyHomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .sheetMaxHeight().verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 32.dp, top = 8.dp)
                 ) {

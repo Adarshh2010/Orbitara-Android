@@ -660,7 +660,7 @@ private fun VedicHouseInspectorSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp)
-                .verticalScroll(rememberScrollState())
+                .sheetMaxHeight().verticalScroll(rememberScrollState())
         ) {
             // Header Row
             Row(

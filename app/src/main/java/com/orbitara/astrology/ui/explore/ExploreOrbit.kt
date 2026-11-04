@@ -460,11 +460,14 @@ internal fun FeatureGrid(features: List<ExploreFeature>, modifier: Modifier = Mo
     // Once per app session the figures arrive one after another, reading order.
     val play = remember { !motion.reduceMotion && !ExploreEntrance.played }
     LaunchedEffect(Unit) { ExploreEntrance.played = true }
-    Column(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
-        features.chunked(3).forEachIndexed { rowIndex, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                row.forEachIndexed { col, f -> FeatureTile(f, Modifier.weight(1f), order = if (play) rowIndex * 3 + col else -1, breathe = breathe) }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+    // Every tile is a third of the row; a short row starts at the left, under its title.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.padding(horizontal = 20.dp)) {
+        val tile = (maxWidth - 28.dp) / 3
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+            features.chunked(3).forEachIndexed { rowIndex, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    row.forEachIndexed { col, f -> FeatureTile(f, Modifier.width(tile), order = if (play) rowIndex * 3 + col else -1, breathe = breathe) }
+                }
             }
         }
     }

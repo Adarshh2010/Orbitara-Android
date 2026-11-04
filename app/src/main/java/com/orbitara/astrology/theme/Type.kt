@@ -90,18 +90,25 @@ val OrbitaraDisplaySansFamily = FontFamily(
 // ── Secondary Font: Cormorant Garamond — emotion, horoscopes, prose ──
 //
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun cormorant(weight: FontWeight) = Font(
-    R.font.cormorantgaramond_regular,
+private fun cormorant(weight: FontWeight, italic: Boolean = false) = Font(
+    if (italic) R.font.cormorantgaramond_italic else R.font.cormorantgaramond_regular,
     weight = weight,
+    style = if (italic) FontStyle.Italic else FontStyle.Normal,
     variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
 )
 
+// The italic is Cormorant's own drawn italic (SIL OFL 1.1), not the phone slanting the upright.
 val OrbitaraSerifFamily = FontFamily(
     cormorant(FontWeight.Light),
     cormorant(FontWeight.Normal),
     cormorant(FontWeight.Medium),
     cormorant(FontWeight.SemiBold),
     cormorant(FontWeight.Bold),
+    cormorant(FontWeight.Light, italic = true),
+    cormorant(FontWeight.Normal, italic = true),
+    cormorant(FontWeight.Medium, italic = true),
+    cormorant(FontWeight.SemiBold, italic = true),
+    cormorant(FontWeight.Bold, italic = true),
 )
 
 // ── Newsreader — the "how this is made" notes, and nothing else ──
@@ -122,12 +129,6 @@ private fun newsreader(weight: FontWeight, opsz: Float) = Font(
 val OrbitaraNoteFamily = FontFamily(
     newsreader(FontWeight.Normal, 16f),
     newsreader(FontWeight.Medium, 16f),
-)
-
-/** Newsreader at a small display optical size: the reading's own voice ([OrbitaraRitual]). */
-val OrbitaraVoiceFamily = FontFamily(
-    newsreader(FontWeight.Normal, 20f),
-    newsreader(FontWeight.Medium, 20f),
 )
 
 val OrbitaraNoteTitleFamily = FontFamily(
@@ -428,42 +429,38 @@ val OrbitaraWordmark: TextStyle = TextStyle(
 )
 
 /**
- * The voice of the reading: Newsreader, upright, at a small display optical size.
+ * The voice of the reading: Cormorant Garamond's own italic, the highlight.
  *
  * ## What this is for
  *
- * The lines the app says *to* the reader about themselves: the provocative questions in the Ask
- * empty state, the opening line of a reply, a single revealed insight, a closing line on Today.
+ * The lines the app says *to* the reader about themselves, set apart from the body: the
+ * provocative questions in the Ask empty state, the opening line of a reply, a single revealed
+ * insight, a closing line on Today, a gold label. One or two per screen; body text stays upright
+ * (Newsreader and DM Sans), so the italic reads as a voice and never as a font.
  *
- * ## Why Newsreader, and why not italic (Nov 2 2026, was Cormorant Garamond italic)
+ * ## Why this italic (Nov 4 2026)
  *
- * Neither bundled serif has an italic, so the old italic was the phone slanting Cormorant's
- * upright letters: a fake italic with uneven strokes. Cormorant is also a display face with a
- * very small x-height (0.39 em), so at the 14 to 22sp these lines are set at it read about a
- * tenth smaller than their size and its hairlines thin out on either ground. Newsreader was
- * drawn for reading on screens (x-height 0.43 em, sturdier strokes) and its optical size axis
- * lets one file serve both a 15sp line and a 22sp one. The voice is now carried by the serif,
- * by colour and by size; Cormorant stays for display headings, where it is at its best.
- *
- * Use it sparingly: one or two accents per screen. A caller that wants this at 32sp wants a
- * headline, and should use [Typography.serifDisplayMedium].
+ * Until Nov 2 the italic was the phone slanting Cormorant's upright letters, a fake italic with
+ * uneven strokes, so it was briefly set upright. The app now ships Cormorant's real italic
+ * (`cormorantgaramond_italic`, the same OFL family), drawn as an italic. Medium weight, because
+ * Cormorant's hairlines are fine and these lines are set from 14 to 22sp, on both grounds.
  */
 val OrbitaraRitual: TextStyle = TextStyle(
-    fontFamily = OrbitaraVoiceFamily,
-    fontWeight = FontWeight.Normal,
-    fontStyle = FontStyle.Normal,
+    fontFamily = OrbitaraSerifFamily,
+    fontWeight = FontWeight.Medium,
+    fontStyle = FontStyle.Italic,
     fontSize = 20.sp,
     lineHeight = 29.sp,
-    letterSpacing = 0.sp,
+    letterSpacing = 0.1.sp,
     platformStyle = CosmicPlatformStyle,
     lineHeightStyle = CosmicLineHeightStyle,
 )
 
 /**
  * Cormorant upright: section titles, names and values (a sign, "Sun in Scorpio", an event
- * title), set from 20sp up, where the display face reads well.
+ * title). Anything read as a name or a heading is upright; the italic is for sentences.
  */
-val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontFamily = OrbitaraSerifFamily, letterSpacing = 0.1.sp)
+val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal)
 
 /**
  * Technical / Monospace data display (degrees, dates, coordinates).

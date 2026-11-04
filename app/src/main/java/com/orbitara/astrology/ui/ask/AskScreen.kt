@@ -1062,7 +1062,7 @@ fun AskScreen(
                     end = 14.dp,
                     top = 6.dp,
                     // The floating tab bar is 64 dp plus 12 dp of margin.
-                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 78.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()),
+                    bottom = if (isKeyboardOpen) 10.dp else (navBarBottom + 64.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()),
                 ),
             )
         }
@@ -1433,7 +1433,7 @@ private fun AskEmptyHero(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         t.line,
-                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Normal),
+                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Italic),
                         color = a.ink,
                     )
                     Row(Modifier.padding(top = 8.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1496,7 +1496,7 @@ private fun HeroLink(text: String, onClick: () -> Unit, trailing: androidx.compo
     ) {
         Text(
             text = text,
-            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Normal),
+            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
             color = a.gold,
         )
         if (trailing != null) {
@@ -1530,7 +1530,7 @@ private fun AskPersonPrompt(
 
         if (soloQuestions.isNotEmpty()) {
             Spacer(Modifier.height(30.dp))
-            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Normal), color = a.inkMuted)
+            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic), color = a.inkMuted)
             Spacer(Modifier.height(4.dp))
             soloQuestions.forEach { q ->
                 Text(

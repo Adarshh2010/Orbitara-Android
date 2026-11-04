@@ -32,11 +32,13 @@ internal fun ChartReadingActions(
     modifier: Modifier = Modifier,
     working: Boolean = false,
     onDismiss: (() -> Unit)? = null,
+    /** The fade from the page behind it, for when it floats over content. */
+    backdrop: Boolean = true,
 ) {
     val c = rememberTodayColors()
     val page = OrbitaraTheme.colors.canvas
     Column(modifier.fillMaxWidth()
-        .background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page, page)))
+        .then(if (backdrop) Modifier.background(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page, page))) else Modifier)
         .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 52.dp)

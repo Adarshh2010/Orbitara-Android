@@ -132,7 +132,7 @@ private val SerifHeadline = TextStyle(
 private val SerifItalic = TextStyle(
     fontFamily = OrbitaraSerifFamily,
     fontWeight = FontWeight.Light,
-    fontStyle = FontStyle.Normal,
+    fontStyle = FontStyle.Italic,
     fontSize = 21.sp,
     lineHeight = 30.sp,
 )

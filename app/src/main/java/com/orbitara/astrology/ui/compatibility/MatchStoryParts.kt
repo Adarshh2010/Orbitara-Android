@@ -63,7 +63,7 @@ internal fun CouplePlates(story: MatchStory.Story) {
         PlateWithName(story.userSign, story.you, Modifier.weight(1f))
         Text(
             "&",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Normal, fontSize = 34.sp),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 34.sp),
             color = c.gold,
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 22.dp),
         )
@@ -79,7 +79,7 @@ private fun PlateWithName(sign: String, name: String, modifier: Modifier) {
             EngravedSky(plate = SkyPlate.forSign(sign), placement = SkyPlacement.Vignette, intensity = 0.95f, grain = false)
         }
         Spacer(Modifier.height(4.dp))
-        Text(name, style = OrbitaraRitual.copy(fontSize = 18.sp, fontStyle = FontStyle.Normal), color = c.ink, maxLines = 1)
+        Text(name, style = OrbitaraRitual.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic), color = c.ink, maxLines = 1)
         Text(sign.uppercase(), style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
     }
 }

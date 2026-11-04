@@ -82,7 +82,7 @@ fun CalculationMethodologySheet(onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .sheetMaxHeight().verticalScroll(rememberScrollState())
                 .padding(horizontal = CosmicSpacing.Large.dp)
                 .padding(bottom = 40.dp),
         ) {

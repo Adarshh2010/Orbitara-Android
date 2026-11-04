@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -253,7 +255,7 @@ internal fun SoundSanctuaryContent(
                     TextButton({ panel = null }) { Text("Done", fontFamily = OrbitaraSansFamily, color = c.accentGold) }
                 }
                 Spacer(Modifier.height(12.dp))
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
+                Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
                 when (shown) {
                     SanctuaryPanel.Timer -> {
                         Text("The tone stops when your time is up.", fontFamily = OrbitaraSansFamily, fontSize = 14.sp,

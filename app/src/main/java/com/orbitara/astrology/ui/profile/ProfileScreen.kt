@@ -280,12 +280,6 @@ fun ProfileScreen(
         ) }
     }
     var showChartStory by rememberSaveable { mutableStateOf(false) }
-    val shortcutEpoch = AccountScopedData.epoch.intValue
-    var readingShortcutHidden by remember(context, shortcutEpoch) {
-        mutableStateOf(ProfileReadingShortcut.isHidden(context))
-    }
-    var chartActionsHeightPx by remember { mutableIntStateOf(0) }
-    val chartActionsHeight = with(LocalDensity.current) { chartActionsHeightPx.toDp() }
     val missingBirthDetails: List<String> = buildList {
         if (birthDateText == null) add("date of birth")
         if (!birthTimeKnown) add("birth time")
@@ -322,7 +316,6 @@ fun ProfileScreen(
         showJournalOverlay ||
         showChartStory
 
-    val showChartActions = chartStory != null && !readingShortcutHidden && !hasActiveProfileOverlay && !WindowInsets.isImeVisible
 
     BackHandler(enabled = hasActiveProfileOverlay) {
         when {
@@ -437,7 +430,6 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = if (showChartActions) chartActionsHeight else 0.dp)
                         .statusBarsPadding()
                         .verticalScroll(profileScrollState),
                 ) {
@@ -560,19 +552,6 @@ fun ProfileScreen(
                 // ── Natal wheel card ──
                 if (sign != null) {
                     ProfileSectionHeader("Your birth chart", modifier = Modifier.padding(top = 32.dp).entrance(2, entrance))
-                    if (readingShortcutHidden && chartStory != null) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { showChartStory = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                Text("Read more about you", color = tc.gold)
-                            }
-                            TextButton(onClick = {
-                                readingShortcutHidden = false
-                                ProfileReadingShortcut.setHidden(context, false)
-                            }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Show shortcut", color = tc.inkMuted)
-                            }
-                        }
-                    }
                     val chart = chartData
                     val failure = chartFailure
                     Box(
@@ -645,6 +624,24 @@ fun ProfileScreen(
                     if (chart != null && effectiveUserProfile.hasUnknownBirthTime()) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Box(modifier = Modifier.padding(horizontal = 16.dp)) { UnknownBirthTimeNotice() }
+                    }
+                    // The free reading and the full chart, right under the wheel and part of the
+                    // page: nothing pinned over the chart, nothing popping back in when a reading
+                    // or the PDF closes.
+                    chartStory?.let { story ->
+                        com.orbitara.astrology.ui.natal.ChartReadingActions(
+                            ownsChart = SubscriptionManager.hasNatalChartAccess,
+                            minutes = story.minutes,
+                            working = reportWorking,
+                            backdrop = false,
+                            modifier = Modifier.padding(top = 6.dp),
+                            onReadMore = { haptic.play(HapticFeedbackType.Selection); showChartStory = true },
+                            onFullChart = {
+                                haptic.play(HapticFeedbackType.Medium)
+                                if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
+                                else SubscriptionManager.showNatalChartUnlock.value = true
+                            },
+                        )
                     }
                 }
 
@@ -871,30 +868,8 @@ icon = OrbitaraIcons.Gem,
                 }
 
                 // Clears the floating tab bar and the system navigation bar.
-                Spacer(modifier = Modifier.height(if (showChartActions) 24.dp else 112.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
+                Spacer(modifier = Modifier.height(112.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
             }
-            }
-            if (showChartActions) chartStory?.let { story ->
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .onSizeChanged { chartActionsHeightPx = it.height }
-                    .navigationBarsPadding()
-                    .padding(bottom = com.orbitara.astrology.ui.main.MainDockLayout.occupiedHeight(LocalDensity.current.fontScale))) {
-                    com.orbitara.astrology.ui.natal.ChartReadingActions(
-                        ownsChart = SubscriptionManager.hasNatalChartAccess,
-                        minutes = story.minutes,
-                        working = reportWorking,
-                        onDismiss = {
-                            readingShortcutHidden = true
-                            ProfileReadingShortcut.setHidden(context, true)
-                        },
-                        onReadMore = { haptic.play(HapticFeedbackType.Selection); showChartStory = true },
-                        onFullChart = {
-                            haptic.play(HapticFeedbackType.Medium)
-                            if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
-                            else SubscriptionManager.showNatalChartUnlock.value = true
-                        },
-                    )
-                }
             }
             // A flat strip under the system navigation bar; the floating tab bar needs no fade.
             val page = profilePageColor()

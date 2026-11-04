@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
@@ -20,58 +21,79 @@ import kotlin.random.Random
 class OfferRotationTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val nothing = Holdings(notificationsOn = false, isPro = false, hasBirthChart = false, hasCompatibilityReport = false)
+    private val notificationsOff = Holdings(notificationsOn = false, isPro = false, hasBirthChart = false, hasCompatibilityReport = false)
+    private val notificationsOn = notificationsOff.copy(notificationsOn = true)
+    private val day0 = LocalDate.of(2026, 11, 4)
+    private val dayMs = 24L * 60 * 60 * 1000
 
     @Before
     fun clear() {
         context.getSharedPreferences("orbitara_offers", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test
-    fun neverOnTheFirstOpenThenEverySecondToFourthOpenNeverTheSameTwice() {
-        val random = Random(7)
-        assertNull("first open is left alone", OfferRotation.onVisit(context, nothing, random))
-        val shownAt = mutableListOf<Int>()
-        var last: Offer? = null
-        for (visit in 2..60) {
-            val due = OfferRotation.onVisit(context, nothing, random) ?: continue
-            assertTrue("never the same offer twice in a row", due.offer != last)
-            OfferRotation.markShown(context, due, random)
-            shownAt += visit
-            last = due.offer
+    /** Opens the app [opens] times on each of [days] days and records what went up. */
+    private fun simulate(holdings: Holdings, days: Int, opens: Int, random: Random = Random(5)): List<Pair<Int, Offer>> {
+        val shown = mutableListOf<Pair<Int, Offer>>()
+        for (d in 0 until days) {
+            val today = day0.plusDays(d.toLong())
+            val now = d * dayMs + 1
+            repeat(opens) {
+                val due = OfferRotation.onVisit(context, holdings, random, now, today) ?: return@repeat
+                OfferRotation.markShown(context, due, random, now, today)
+                shown += d to due.offer
+            }
         }
-        assertEquals("the first offer comes on the second open", 2, shownAt.first())
-        shownAt.zipWithNext().forEach { (a, b) -> assertTrue("gap ${b - a}", b - a in 2..4) }
+        return shown
+    }
+
+    @Test
+    fun whileNotificationsAreOffTheyAreTheOnlySheetOnceADay() {
+        assertNull("first open is left alone", OfferRotation.onVisit(context, notificationsOff, today = day0))
+        val shown = simulate(notificationsOff, days = 10, opens = 4)
+        assertTrue(shown.all { it.second == Offer.NOTIFICATIONS })
+        assertEquals("one a day, every day", (0 until 10).toList(), shown.map { it.first })
+    }
+
+    @Test
+    fun withNotificationsOnOffersAreRareAndNeverTwiceInARow() {
+        val shown = simulate(notificationsOn, days = 30, opens = 3)
+        assertTrue("some offers still come", shown.isNotEmpty())
+        shown.zipWithNext().forEach { (a, b) ->
+            assertTrue("three days apart at least: ${a.first} -> ${b.first}", b.first - a.first >= 3)
+            assertTrue("never the same twice in a row", a.second != b.second)
+        }
+        assertTrue("never more than one a day", shown.map { it.first }.distinct().size == shown.size)
+    }
+
+    @Test
+    fun theInviteIsTheRarestAndNeverReturnsOnceSent() {
+        val shown = simulate(notificationsOn, days = 120, opens = 3, random = Random(11))
+        val invites = shown.count { it.second == Offer.INVITE }
+        assertTrue("invite is the least shown: $invites of ${shown.size}", shown.groupingBy { it.second }.eachCount().values.all { it >= invites })
+        clear()
+        OfferRotation.markInvited(context)
+        assertTrue(simulate(notificationsOn, days = 120, opens = 3).none { it.second == Offer.INVITE })
     }
 
     @Test
     fun whatTheReaderAlreadyHasIsNeverOffered() {
-        val random = Random(3)
         val holdsAll = Holdings(notificationsOn = true, isPro = true, hasBirthChart = true, hasCompatibilityReport = false)
         OfferRotation.markInvited(context)
-        OfferRotation.onVisit(context, holdsAll, random)
-        repeat(40) {
-            val due = OfferRotation.onVisit(context, holdsAll, random)
-            if (due != null) {
-                assertEquals(Offer.COMPATIBILITY, due.offer)
-                OfferRotation.markShown(context, due, random)
-            }
-        }
+        assertTrue(simulate(holdsAll, days = 40, opens = 3).all { it.second == Offer.COMPATIBILITY })
     }
 
     @Test
     fun aReaderWhoHasEverythingSeesNothing() {
         val everything = Holdings(notificationsOn = true, isPro = true, hasBirthChart = true, hasCompatibilityReport = true)
         OfferRotation.markInvited(context)
-        repeat(10) { assertNull(OfferRotation.onVisit(context, everything)) }
+        assertTrue(simulate(everything, days = 20, opens = 3).isEmpty())
     }
 
     @Test
     fun anOfferThatCouldNotShowWaitsForTheNextOpen() {
-        OfferRotation.onVisit(context, nothing)
-        val due = OfferRotation.onVisit(context, nothing)
-        assertNotNull(due)
+        OfferRotation.onVisit(context, notificationsOff, today = day0)
+        assertNotNull(OfferRotation.onVisit(context, notificationsOff, today = day0))
         // Not marked shown (something else was open): the next open offers again.
-        assertNotNull(OfferRotation.onVisit(context, nothing))
+        assertNotNull(OfferRotation.onVisit(context, notificationsOff, today = day0))
     }
 }

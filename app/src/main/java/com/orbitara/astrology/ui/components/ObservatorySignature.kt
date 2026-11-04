@@ -95,7 +95,7 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
     ModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.canvas, contentColor = c.textPrimary) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)
+        Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)
             .navigationBarsPadding().padding(bottom = 32.dp)) {
             Text("THE METHOD", fontFamily = OrbitaraSansFamily, fontSize = 11.sp,
                 letterSpacing = 2.sp, color = c.textSecondary)

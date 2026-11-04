@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -80,9 +82,8 @@ fun CelestialEventDetailSheet(
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null,
-        modifier = Modifier.fillMaxHeight(0.92f),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.sheetMaxHeight().fillMaxSize()) {
             EngravedSky(
                 plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("sky_event"),
                 placement = SkyPlacement.HeaderEnd,
