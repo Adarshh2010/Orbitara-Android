@@ -13,7 +13,7 @@ export function render(ctx) {
   let firstPage = true;
   const columns = [
     { key: 'at', label: 'Time', render: (r) => fmt.dateTime(r.at), sub: (r) => fmt.rel(r.at) },
-    { key: 'uid', label: 'Reader', render: (r) => userCell(r.uid) },
+    { key: 'uid', label: 'Reader', render: (r) => userCell(r.uid, r.userEmail, r.userName) },
     { key: 'question', label: 'Question', cls: 'wrap', render: (r) => r.question, sub: (r) => `${fmt.label(r.plan)} · ${r.language} · ${r.depth}` },
     { key: 'status', label: 'Status', render: (r) => statusChip(r.status) },
     { key: 'model', label: 'Model', render: (r) => [...new Set((r.calls || []).map((c) => c.model).filter(Boolean))].join(', ') || DASH,
@@ -74,7 +74,7 @@ export function render(ctx) {
     ], d.models)));
 }
 
-function openLog(ctx, id) {
+export function openLog(ctx, id) {
   const drawer = openDrawer({ title: 'Ask question & answer', body: skeletonLines(8) });
   load(drawer.el.querySelector('.drawer-body'), () => ctx.api.get(`/ai/logs/${enc(id)}`), (r) => {
     const provider = h('div');
@@ -82,7 +82,7 @@ function openLog(ctx, id) {
       statusChip(r.status),
       h('section', null, h('h3', null, 'Question'), h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, r.question)),
       h('section', null, h('h3', null, 'Answer returned to the app'), h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, r.answer || r.error || 'No answer was recorded.')),
-      kv([['Reader', userCell(r.uid)], ['Time', fmt.dateTime(r.at)], ['Language', r.language], ['Plan', fmt.label(r.plan)],
+      kv([['Reader', userCell(r.uid, r.userEmail, r.userName)], ['Time', fmt.dateTime(r.at)], ['Language', r.language], ['Plan', fmt.label(r.plan)],
         ['Total AI cost', cost(r.costUsd)], ['Cost source', source(r.costSource)], ['Time taken', fmt.ms(r.latencyMs)],
         ['Questions charged', fmt.num(r.chargedQuestions)], ['Questions refunded', r.refundedQuestions == null ? 'Refund not confirmed; check the reader’s ledger.' : fmt.num(r.refundedQuestions)],
         ['Input tokens', fmt.num(r.inputTokens)], ['Output tokens', fmt.num(r.outputTokens)]]),

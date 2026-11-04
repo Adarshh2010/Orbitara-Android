@@ -1,11 +1,13 @@
 import { h, icon, fmt, card, load, replace, clear, kv, tabs, btn, statusChip, chip, table, emptyState, confirmAction, openModal, toast, toastError, initials, downloadJson, skeletonLines, select, input, idCell, DASH } from '../ui.js';
 import { enc } from '../api.js';
 import { purchaseColumns, reportTypeLabel } from '../common.js';
+import { openLog } from './ask-logs.js';
 
 const TABS = [
   { key: 'account', label: 'Account', icon: 'user' },
   { key: 'astrology', label: 'Astrology', icon: 'orbit' },
   { key: 'behavior', label: 'Behavior', icon: 'mouse-pointer-click' },
+  { key: 'questions', label: 'Questions', icon: 'messages-square', perm: 'ai.logs.read' },
   { key: 'journal', label: 'Journal', icon: 'book-open' },
   { key: 'monetization', label: 'Monetization', icon: 'wallet' },
   { key: 'support', label: 'Support', icon: 'life-buoy' },
@@ -59,15 +61,16 @@ function view(ctx, uid, d, reload) {
     h('div', { class: 'tools' }, actions.filter(Boolean)));
 
   const tabBody = h('div');
-  const initial = TABS.some((t) => t.key === ctx.query.tab) ? ctx.query.tab : 'account';
+  const shown = TABS.filter((t) => !t.perm || ctx.can(t.perm));
+  const initial = shown.some((t) => t.key === ctx.query.tab) ? ctx.query.tab : 'account';
   const show = (key) => {
     ctx.setQuery({ tab: key });
     clear(tabBody);
-    const fn = { account, astrology, behavior, journal, monetization, support, timeline }[key];
+    const fn = { account, astrology, behavior, questions, journal, monetization, support, timeline }[key];
     const out = fn(ctx, uid, d);
     if (out) tabBody.append(out);
   };
-  const t = tabs(TABS, initial, show);
+  const t = tabs(shown, initial, show);
   const out = h('div', null,
     header,
     a.status === 'blocked' ? h('div', { class: 'notice bad', style: { marginBottom: '16px' } }, icon('ban'), h('div', null, h('strong', null, 'Blocked. '), a.blockedReason || 'No reason recorded.')) : null,
@@ -155,6 +158,17 @@ function behavior(ctx, uid, d) {
 
 function mini(label, value) {
   return h('div', { class: 'card kpi compact' }, h('div', { class: 'kpi-label' }, label), h('div', { class: 'kpi-value' }, value));
+}
+
+function questions(ctx, uid) {
+  const body = h('div');
+  load(body, () => ctx.api.get('/ai/logs', { uid, range: '30d' }), (d) => table([
+    { key: 'at', label: 'Time', render: (r) => fmt.dateTime(r.at), sub: (r) => fmt.rel(r.at) },
+    { key: 'question', label: 'Question', cls: 'wrap', render: (r) => r.question, sub: (r) => [fmt.label(r.plan), r.language, r.depth].filter(Boolean).join(' · ') },
+    { key: 'status', label: 'Status', render: (r) => statusChip(r.status) },
+  ], d.items || [], { empty: { icon: 'messages-square', title: 'No questions in the last 30 days', text: 'Ask questions are kept for 30 days.' },
+    onRowClick: (r) => openLog(ctx, r.id), rowLabel: (r) => `Read question and answer: ${r.question}` }));
+  return card({ title: 'Questions asked', meta: 'Last 30 days · tap a question to read the answer · access is audited', flush: true, body });
 }
 
 function journal(ctx, uid) {
