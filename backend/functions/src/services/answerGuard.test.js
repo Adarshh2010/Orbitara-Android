@@ -149,7 +149,7 @@ test('the retry note is firmer and names what went wrong', () => {
   const r = guard.review('Shayad ho sakta hai, I cannot tell from your chart.', { question: 'Kya woh wapas aayega?' });
   const note = guard.retryNote(r);
   assert.match(note, /^REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed .* and it hedged \d times/);
-  assert.match(note, /The first words are the verdict/);
+  assert.match(note, /The answer within the first sentence or two/);
   assert.match(note, /"hoga", not "ho sakta hai"/);
   assert.match(note, /At most 130 words/);
   assert.match(note, /Use only placements, periods and dates present in the context/);

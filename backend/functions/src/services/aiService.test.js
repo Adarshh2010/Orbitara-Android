@@ -246,7 +246,7 @@ test('an answer that says what the chart cannot tell gets one more try on the sa
   assert.equal(calls.length, 2);
   assert.equal(calls[1].model, calls[0].model, 'the retry stays on the same model');
   assert.match(calls[1].system, /REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed/);
-  assert.match(calls[1].system, /The first words are the verdict/);
+  assert.match(calls[1].system, /The answer within the first sentence or two/);
   assert.match(calls[1].system, /Use only placements, periods and dates present in the context/);
 });
 

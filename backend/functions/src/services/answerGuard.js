@@ -304,7 +304,7 @@ function retryNote(result) {
   if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
   return [
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
-    'Write it again as a confident astrologer. The first words are the verdict ("Yes." "No." "Not yet." a month and year). Then the two chart facts or transits from the context that decide it, with their date windows, then how it plays out in their life and when (the next few months, then the bigger window), in the second person and present tense.',
+    'Write it again as a confident astrologer talking to a client. The answer within the first sentence or two (yes, no, not yet, a month and year). The placements, periods and transits from the context that decide it, in an astrologer\'s shorthand, what will happen and when, in the second person, in your own order, with no "not X, but Y" contrasts, lists of three or closing one-liners.',
     'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
     `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',

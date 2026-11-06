@@ -13,11 +13,13 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   });
   assert.match(system, /HOW YOU ANSWER/);
   // The voice (v4): verdict, two chart reasons tied together, how it plays out, when in two layers.
-  assert.match(system, /1\. THE VERDICT FIRST\. The first words answer exactly what was asked: "Yes\." "No\." "Not yet\." "Late November\."/);
-  assert.match(system, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\..*never teach astrology/);
-  assert.match(system, /3\. WHAT WILL HAPPEN\. The prediction itself/);
+  assert.match(system, /1\. THE ANSWER, EARLY\. Within the first sentence or two they know the answer to exactly what they asked/);
+  assert.match(system, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\..*not a lesson/);
+  assert.match(system, /3\. WHAT WILL HAPPEN\. The prediction as real events/);
   assert.match(system, /PREDICT, DO NOT TEACH: you are an astrologer, not a teacher, coach, therapist or mentor/);
-  assert.match(system, /4\. WHEN, IN TWO LAYERS\./);
+  assert.match(system, /4\. WHEN\./);
+  assert.match(system, /A READING, NOT A TEMPLATE\./);
+  assert.match(system, /WRITE LIKE A PERSON, NOT LIKE GENERATED TEXT\..*no "not X, but Y"/);
   assert.match(system, /READ EACH TOPIC FROM ITS OWN FACTORS/);
   assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
   assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
@@ -250,7 +252,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       /two to four sentences/, /40 to 90 words/, /ONE REASON/, /app language is Hinglish/]) {
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
-    assert.match(context, /1\. THE VERDICT FIRST\./);
+    assert.match(context, /1\. THE ANSWER, EARLY\./);
     assert.match(context, /80 to 130 words/);
     assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
@@ -266,8 +268,8 @@ test('the previous app context (lean, 140 to 350 words, Deep advice) is brought 
     /Judge what this question needs/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  assert.match(context, /1\. THE VERDICT FIRST\./);
-  assert.match(context, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./);
+  assert.match(context, /1\. THE ANSWER, EARLY\./);
+  assert.match(context, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./);
   assert.match(context, /- Astrology answer: the verdict first, then the two chart reasons that decide it/);
   assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
@@ -288,7 +290,7 @@ test('the current app prompt (OrbitaraPrompt.kt, CosmicOracleManager.kt) passes 
   const current = [craft, ...shapes].join('\n').split('\n').map((l) => l.trim()).join('\n');
   assert.equal(aiService.upgradeLegacyContext(current).context, current);
   // And the app asks for the same voice the server enforces.
-  assert.match(craft, /1\. THE VERDICT FIRST\./);
+  assert.match(craft, /1\. THE ANSWER, EARLY\./);
   assert.match(craft, /about 80 to 130 words/);
   assert.match(craft, /Timing comes from this topic\./);
   assert.match(craft, /Never refuse, deflect or disclaim/);
@@ -399,7 +401,7 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
   for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN, IN TWO LAYERS\./, /80 to 130 words/, /220 to 340 words in total/,
+  for (const kept of [/2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /80 to 130 words/, /220 to 340 words in total/,
     /One continuous reading, 140 to 220 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
@@ -412,8 +414,9 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
     '4. WHEN, IN TWO LAYERS. What moves in the next few months (a month-level window from the sub-sub-periods or a transit), then the bigger window with its year. Close on that next turning point.',
   ].join('\n');
   const { context } = aiService.upgradeLegacyContext(v99);
-  assert.match(context, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./);
+  assert.match(context, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./);
   assert.match(context, /3\. WHAT WILL HAPPEN\./);
-  assert.equal((context.match(/4\. WHEN, IN TWO LAYERS/g) || []).length, 1, 'the fourth step once');
+  assert.equal((context.match(/^4\. WHEN\b/gm) || []).length, 1, 'the fourth step once');
+  assert.match(context, /WRITE LIKE A PERSON, NOT LIKE GENERATED TEXT/);
   assert.doesNotMatch(context, /THE REAL REASONS|HOW IT PLAYS OUT/);
 });
