@@ -682,8 +682,8 @@ function seededExtras(sign, dateId) {
 }
 
 /**
- * What each sign opens on, which short beat follows, and where its picks come from, so the
- * twelve readings of one day never share an opening or a beat. Each sign reads only its own
+ * What each sign may open on and where its picks come from, so the twelve readings of one
+ * day never share an opening. Each sign reads only its own
  * history, so left alone the model gave eight of twelve signs "You keep rereading a message"
  * and "Enough." on the same day. The day number steps through the lists with multipliers
  * coprime to 12, so every sign gets a different entry each day and a new one tomorrow.
@@ -701,11 +701,6 @@ const OPENING_MOVES = [
   'something they notice in other people that is really about themselves, opening with "They"',
   'what they do late at night, opening with the hour or "At night"',
   'what they do first thing in the morning, opening with "Before"',
-];
-
-const DAY_BEATS = [
-  'Say it.', 'Not yet.', 'Good.', 'Let it.', 'Go slower.', 'Ask.',
-  'Choose.', 'Finish it.', 'Leave it.', 'Look again.', 'Stay.', 'Stop.',
 ];
 
 const PICK_AREAS = [
@@ -726,7 +721,6 @@ function dailyVariety(sign, dateId) {
   const pick = (list, a, b) => list[(((i * a + day * b) % 12) + 12) % 12];
   return {
     opening: pick(OPENING_MOVES, 1, 5),
-    beat: pick(DAY_BEATS, 7, 1),
     pickArea: pick(PICK_AREAS, 5, 7),
   };
 }
@@ -787,26 +781,34 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `Today's planetary ruler is ${ruler}; let it colour ${focus}.`,
     '',
     'HOW TO WRITE (this matters more than what you say):',
-    '- Write it like a friend who knows astrology and tells you the truth over coffee:',
-    '  plain, direct, a little blunt, warm underneath. Short sentences. No hedging.',
-    '- Open on something the reader is doing or feeling right now, so they think "that is me".',
-    `  Today open on ${variety.opening}, in the version that fits the house theme above.`,
-    '  Pick a behaviour many people of this sign have, never a private event only one reader could know.',
+    '- Write it like a sharp astrologer who knows this sign well: plain, direct, a little blunt,',
+    '  warm underneath. A forecast for the day, not advice on how to live.',
+    `- PREDICT THE DAY. Say what today will bring for ${label}: the kind of moment, message, delay,`,
+    '  conversation, small win or friction that comes, in the part of life the Moon house above',
+    '  touches, and how it goes. Say it with will. Day-sized predictions only (a reply comes, a plan',
+    '  shifts, money goes out before it comes in); no life-sized promises such as a windfall, a',
+    '  proposal or a new job, and no exact clock times.',
+    `- Open on what today brings, or on ${variety.opening}, whichever fits the house theme;`,
+    '  never the same opening shape as yesterday. A behaviour, if you open on one, is one many',
+    '  people of this sign share, never a private event only one reader could know.',
     '  Do not use "reread" or "rereading".',
-    `- Follow it with this exact beat as its own sentence: "${variety.beat}" Other signs get`,
-    '  other beats today, so do not swap it. Never "Enough." or "Stop" unless it is the beat given.',
-    '- Then say why, in plain words, using the supplied placement, and end on the choice.',
+    '- Name the placement behind it in a short clause, the way an astrologer does ("with the Moon',
+    '  in your 7th"); say what it does to today, never a lesson on what a planet or house means.',
+    '- End on one plain, manageable step for the day.',
     '- Do not open with Today, a planet name, or a question. Never "you may", "you might",',
-    '  "perhaps" or "it is possible": say it plainly. Never promise money, love, a job or any outcome.',
+    '  "perhaps" or "it is possible": say it plainly.',
     '- Firm, never cruel. No ominous warnings, no shame, no fated failures, no fear-based hooks.',
     '  A hard day gets a manageable next step.',
     '- No self-help seminar: no healing language, no generic compliments, no caution notes,',
     '  no "for reflection" or "not a prediction" lines.',
+    '- Write like a person, not generated text: no "not X, but Y" or "X, not Y" contrasts, no',
+    '  groups of three, no matched pairs, no closing one-liner or moral, no rhetorical questions.',
+    '  Vary sentence length; one short sentence among longer ones reads human.',
     '- Simple English for readers everywhere, including people who speak English as a second',
     '  language. Most sentences 4 to 12 words. One idea per sentence.',
     '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
     '  flow", "on the same page". Say the plain thing instead.',
-    '- The "text" field must be 45 to 65 words in length. Keep one theme and one useful choice.',
+    '- The "text" field must be 55 to 85 words in length. Keep one theme and one useful step.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
     '- A 12-year-old and a 70-year-old must both understand it on the first read.',
@@ -815,7 +817,6 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  testament, myriad, resonate, elevate, unleash, harness, cosmic dance, divine timing,',
     '  trust the process, the universe is telling you, energy, vibes.',
     '- Never start a sentence with "As", "Indeed", "Moreover", or "Remember that".',
-    '- When you name a planet or a house, say what it means straight after, in plain words.',
     '- Describe situations people actually have: a message they have not answered, a bill,',
     '  a tired evening, a colleague waiting for an answer, a friend who needs a call back.',
     '',
@@ -841,7 +842,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'Reply with strictly this JSON object and nothing else:',
     '{',
     `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
-    '  "text": "45 to 65 words in one or two short paragraphs. Open on a behaviour the reader will recognise that fits the supplied Moon and house theme, then a one-to-three-word beat. Include the supplied placement naturally, then end with one manageable next step. Never invent an event or an exact time when something will happen.",',
+    '  "text": "55 to 85 words in one or two short paragraphs. Say what today brings for the sign in the part of life the supplied Moon house touches, which fits the supplied Moon and house theme, name the placement in a short clause, and end with one manageable step. Day-sized predictions only; never an exact clock time or a life-sized event.",',
     '  "embrace": ["1 to 3 words, a concrete thing, place or small act that fits the reading and is a little unexpected, like Cold water, Handwritten lists, Long walks; the first is the main Try pick", "another", "another"],',
     '  "release": ["1 to 3 words, a concrete low-stakes habit or thing to skip today, like Group chats, Second-guessing, Late coffee; never essential tasks, medical care, bills or deadlines", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
