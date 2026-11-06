@@ -14,8 +14,9 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /HOW YOU ANSWER/);
   // The voice (v4): verdict, two chart reasons tied together, how it plays out, when in two layers.
   assert.match(system, /1\. THE VERDICT FIRST\. The first words answer exactly what was asked: "Yes\." "No\." "Not yet\." "Late November\."/);
-  assert.match(system, /2\. THE REAL REASONS\..*two chart facts/);
-  assert.match(system, /3\. HOW IT PLAYS OUT\./);
+  assert.match(system, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\..*never teach astrology/);
+  assert.match(system, /3\. WHAT WILL HAPPEN\. The prediction itself/);
+  assert.match(system, /PREDICT, DO NOT TEACH: you are an astrologer, not a teacher, coach, therapist or mentor/);
   assert.match(system, /4\. WHEN, IN TWO LAYERS\./);
   assert.match(system, /READ EACH TOPIC FROM ITS OWN FACTORS/);
   assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
@@ -266,7 +267,7 @@ test('the previous app context (lean, 140 to 350 words, Deep advice) is brought 
     assert.doesNotMatch(context, gone, String(gone));
   }
   assert.match(context, /1\. THE VERDICT FIRST\./);
-  assert.match(context, /2\. THE REAL REASONS\./);
+  assert.match(context, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./);
   assert.match(context, /- Astrology answer: the verdict first, then the two chart reasons that decide it/);
   assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
@@ -354,11 +355,11 @@ test('thin context and corrections cannot be filled with flattering personal cla
   assert.match(rules, /no emotional dependency/);
 });
 
-test('editorial voice stays warm and explains supplied astrology without fear or generic flattery', () => {
+test('editorial voice stays warm and predicts from supplied astrology without fear, lectures or generic flattery', () => {
   const { system } = require('./aiService').buildOracleSystemPrompt({ prompt: 'What should I focus on?', category: 'Self' });
   assert.match(system, /EDITORIAL VOICE, IN EVERY LANGUAGE/);
   assert.match(system, /fear-based hooks/);
-  assert.match(system, /LEARNING WITHOUT A LECTURE/);
+  assert.match(system, /PREDICT, DO NOT TEACH/);
   assert.match(system, /Do not repeat the same reassuring personality line/);
   assert.match(system, /Never manufacture a transit/);
 });
@@ -398,8 +399,21 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
   for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE REAL REASONS\./, /3\. HOW IT PLAYS OUT\./, /4\. WHEN, IN TWO LAYERS\./, /80 to 130 words/, /220 to 340 words in total/,
+  for (const kept of [/2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN, IN TWO LAYERS\./, /80 to 130 words/, /220 to 340 words in total/,
     /One continuous reading, 140 to 220 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
+});
+
+test('the v99 app context (reasons explained, how it plays out) is brought to the predictive voice', () => {
+  const v99 = [
+    '2. THE REAL REASONS. Then the two chart facts from this prompt that decide it, tied into one line of reasoning.',
+    '3. HOW IT PLAYS OUT. Two or three sentences on the concrete shape of it in their life for this question.',
+    '4. WHEN, IN TWO LAYERS. What moves in the next few months (a month-level window from the sub-sub-periods or a transit), then the bigger window with its year. Close on that next turning point.',
+  ].join('\n');
+  const { context } = aiService.upgradeLegacyContext(v99);
+  assert.match(context, /2\. THE REASON, THE WAY AN ASTROLOGER SAYS IT\./);
+  assert.match(context, /3\. WHAT WILL HAPPEN\./);
+  assert.equal((context.match(/4\. WHEN, IN TWO LAYERS/g) || []).length, 1, 'the fourth step once');
+  assert.doesNotMatch(context, /THE REAL REASONS|HOW IT PLAYS OUT/);
 });
