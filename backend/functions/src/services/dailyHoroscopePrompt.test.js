@@ -122,7 +122,8 @@ test('daily writing supports agency and varied everyday examples without invente
   assert.match(systemOverride, /manageable next step/);
   assert.match(systemOverride, /fits the supplied Moon and house theme/);
   assert.match(systemOverride, /Day-sized predictions only; never an exact clock time or a life-sized event/);
-  assert.match(systemOverride, /PREDICT THE DAY\./);
+  assert.match(systemOverride, /THE DAY, TRUTHFULLY\./);
+  assert.match(systemOverride, /Genuinely useful: by the end the\n  reader knows what to do differently today/);
   assert.match(systemOverride, /no "not X, but Y" or "X, not Y" contrasts/);
   assert.doesNotMatch(systemOverride, /say what it means straight after/);
 });
