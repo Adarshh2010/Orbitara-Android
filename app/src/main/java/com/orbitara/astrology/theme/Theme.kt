@@ -349,9 +349,12 @@ fun CosmicPathTheme(
                 typography = CosmicTypography,
                 shapes = CosmicShapes,
             ) {
-                // Every plain tappable surface dims under the thumb instead of rippling.
+                // Every plain tappable surface dims under the thumb instead of rippling, and
+                // nothing stretches or springs back at the end of a scroll: pages and sheets
+                // stop where their content stops, on every device and in every orientation.
                 CompositionLocalProvider(
                     androidx.compose.foundation.LocalIndication provides OrbitaraPressIndication,
+                    androidx.compose.foundation.LocalOverscrollFactory provides null,
                     content = content,
                 )
             }
@@ -378,6 +381,7 @@ fun ForceDarkTheme(
         ) {
             CompositionLocalProvider(
                 androidx.compose.foundation.LocalIndication provides OrbitaraPressIndication,
+                androidx.compose.foundation.LocalOverscrollFactory provides null,
                 content = content,
             )
         }

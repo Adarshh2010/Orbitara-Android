@@ -317,6 +317,7 @@ fun ProfileScreen(
         showChartStory
 
 
+    com.orbitara.astrology.ui.main.HideTabBarWhile("profile", hasActiveProfileOverlay)
     BackHandler(enabled = hasActiveProfileOverlay) {
         when {
             showChartStory -> showChartStory = false

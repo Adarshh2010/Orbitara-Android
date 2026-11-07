@@ -1,5 +1,9 @@
 package com.orbitara.astrology.ui.premium
 
+import androidx.compose.foundation.layout.widthIn
+
+import androidx.compose.ui.draw.drawBehind
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -122,7 +126,6 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
     val c = rememberTodayColors()
     val dark = OrbitaraTheme.colors.isDark
     val page = if (dark) Color(0xFF0B0B10) else Color(0xFFF6F3EE)
-    val surface = if (dark) Color(0xFF16161D) else Color.White
 
     val creditPackages by billing?.creditPackages?.collectAsState(initial = emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
@@ -216,39 +219,42 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     .padding(horizontal = 20.dp),
             ) {
                 Spacer(Modifier.height(4.dp))
+                com.orbitara.astrology.ui.home.today.TodayEyebrow("Question packs")
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "QUESTIONS",
-                    style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 11.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold),
-                    color = c.gold,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Keep the conversation going",
+                    text = "More questions",
                     style = Headline,
                     color = c.ink,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(18.dp))
-                BalancePill(balance = balance)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = when (balance) {
+                        0 -> "You're out of questions. Bought ones never expire."
+                        1 -> "You have 1 question left. Bought ones never expire."
+                        else -> "You have $balance questions left. Bought ones never expire."
+                    },
+                    style = Sub,
+                    color = c.inkSecondary,
+                )
 
-                Spacer(Modifier.height(24.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    packs.forEach { pack ->
-                        val pkg = creditPackages[pack.productId]
-                        PackRow(
-                            pack = pack,
-                            pkg = pkg,
-                            isSelected = pack.productId == selectedPackId,
-                            isBestValue = pack.productId == bestValueId,
-                            enabled = !processing,
-                            surface = surface,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                selectedPackId = pack.productId
-                                error = null
-                            },
-                        )
-                    }
+                Spacer(Modifier.height(26.dp))
+                com.orbitara.astrology.ui.home.today.TodayHairline()
+                packs.forEach { pack ->
+                    val pkg = creditPackages[pack.productId]
+                    PackRow(
+                        pack = pack,
+                        pkg = pkg,
+                        isSelected = pack.productId == selectedPackId,
+                        isBestValue = pack.productId == bestValueId,
+                        enabled = !processing,
+                        onClick = {
+                            haptic.play(HapticFeedbackType.Selection)
+                            selectedPackId = pack.productId
+                            error = null
+                        },
+                    )
+                    com.orbitara.astrology.ui.home.today.TodayHairline()
                 }
                 if (offeringsLoaded && creditPackages.isEmpty()) {
                     Text(
@@ -266,9 +272,8 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 }
 
                 if (!SubscriptionManager.isPremiumUser.value) {
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
                     ProCrossSell(
-                        surface = surface,
                         enabled = !processing,
                         onClick = {
                             AnalyticsManager.logPaywallCtaTapped(
@@ -306,17 +311,19 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     selectedPack == null -> "Choose a pack"
                     price == null && !offeringsLoaded -> "Loading price…"
                     price == null -> "Try again"
-                    else -> "Get ${selectedPack.questions} questions · $price"
+                    else -> "${selectedPack.questions} questions for $price"
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(c.gold)
-                        .graphicsLayer { alpha = if (price == null && !offeringsLoaded) 0.55f else 1f }
-                        .pressable(enabled = !processing && selectedPack != null, haptic = null) {
-                            val pack = selectedPack ?: return@pressable
+                if (processing && isThisSurface) {
+                    Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+                        com.orbitara.astrology.ui.components.ActivityIndicator(color = c.gold, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                    }
+                } else {
+                    com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                        text = label,
+                        enabled = !processing && selectedPack != null && !(price == null && !offeringsLoaded),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                        onClick = {
+                            val pack = selectedPack ?: return@TodayPrimaryPill
                             error = null
                             AnalyticsManager.logPaywallCtaTapped(
                                 surface = AnalyticsManager.PaywallSurface.CreditPack,
@@ -329,29 +336,9 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                                 haptic.play(HapticFeedbackType.Medium)
                                 billing?.purchaseCredits(pack)
                             }
-                        }
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (processing && isThisSurface) {
-                        com.orbitara.astrology.ui.components.ActivityIndicator(color = onGoldInk(), strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-                    } else {
-                        Text(
-                            text = label,
-                            style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                            color = onGoldInk(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                        },
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Charged once. Added to your balance as soon as the payment is confirmed.",
-                    style = Fine,
-                    color = c.inkSecondary,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
 
@@ -383,148 +370,88 @@ private fun bestValuePack(packs: List<CreditPack>, prices: Map<String, StoreProd
 }
 
 @Composable
-private fun BalancePill(balance: Int) {
-    val c = rememberTodayColors()
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(c.ink.copy(alpha = if (c.isDark) 0.08f else 0.05f))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(OrbitaraIcons.Message, contentDescription = null, tint = c.gold, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = if (balance == 1) "You have 1 question" else "You have $balance questions",
-            style = RowDetail.copy(fontWeight = FontWeight.Medium),
-            color = c.inkSecondary,
-        )
-    }
-}
-
-@Composable
 private fun PackRow(
     pack: CreditPack,
     pkg: StoreProduct?,
     isSelected: Boolean,
     isBestValue: Boolean,
     enabled: Boolean,
-    surface: Color,
     onClick: () -> Unit,
 ) {
     val c = rememberTodayColors()
-    val shape = RoundedCornerShape(18.dp)
-    val border by animateColorAsState(if (isSelected) c.gold else c.hairline, tween(200), label = "packBorder")
-    val wash by animateColorAsState(
-        if (isSelected) c.gold.copy(alpha = if (c.isDark) 0.09f else 0.06f) else Color.Transparent,
-        tween(200), label = "packWash",
-    )
+    val ribbon by animateFloatAsState(if (isSelected) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "packRibbon")
+    val ink by animateColorAsState(if (isSelected) c.ink else c.inkSecondary, tween(200), label = "packInk")
     val each = PricingFormatter.perUnitPriceLabel(pkg, pack.questions)
-    Box(modifier = Modifier.fillMaxWidth().padding(top = if (isBestValue) 10.dp else 0.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 72.dp)
-                .clip(shape)
-                .background(surface)
-                .background(wash)
-                .border(if (isSelected) 2.dp else 0.8.dp, border, shape)
-                .pressable(enabled = enabled, haptic = null, role = Role.RadioButton, onClick = onClick)
-                .semantics(mergeDescendants = true) { selected = isSelected }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Radio(selected = isSelected)
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "${pack.questions} questions", style = RowTitle, color = c.ink)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = each?.let { "$it a question" } ?: "One-time",
-                    style = RowDetail,
-                    color = if (isSelected) c.inkSecondary else c.inkMuted,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            val price = pkg?.price?.formatted
-            if (price != null) {
-                Text(text = price, style = Price, color = c.ink, maxLines = 1)
-            } else {
-                Box(
-                    modifier = Modifier
-                        .width(64.dp)
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(c.hairline),
-                )
-            }
-        }
-        if (isBestValue) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-16).dp, y = (-10).dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(c.gold)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "BEST VALUE",
-                    style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
-                    color = onGoldInk(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Radio(selected: Boolean) {
-    val c = rememberTodayColors()
-    val fill by animateFloatAsState(if (selected) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "packRadio")
-    val ink = onGoldInk()
-    Canvas(modifier = Modifier.size(24.dp)) {
-        val r = size.minDimension / 2f
-        drawCircle(c.inkMuted.copy(alpha = 0.6f * (1f - fill)), radius = r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
-        if (fill > 0f) {
-            drawCircle(c.gold, radius = r * fill)
-            val u = size.minDimension / 24f
-            val check = Path().apply { moveTo(7.2f * u, 12.4f * u); lineTo(10.4f * u, 15.6f * u); lineTo(16.8f * u, 8.8f * u) }
-            drawPath(check, ink.copy(alpha = fill), style = Stroke(width = 2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
-
-@Composable
-private fun ProCrossSell(surface: Color, enabled: Boolean, onClick: () -> Unit) {
-    val c = rememberTodayColors()
-    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(surface)
-            .border(0.8.dp, c.hairline, shape)
-            .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .heightIn(min = 76.dp)
+            .pressable(enabled = enabled, haptic = null, role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = isSelected }
+            .drawBehind {
+                // The chosen pack: a slim gold rule at the edge, nothing boxed.
+                if (ribbon > 0f) drawRect(c.gold, size = androidx.compose.ui.geometry.Size(3.dp.toPx() * ribbon, size.height))
+            }
+            .padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.gold.copy(alpha = if (c.isDark) 0.14f else 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(OrbitaraIcons.Infinity, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(14.dp))
+        Text(
+            text = "${pack.questions}",
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 36.sp, fontFeatureSettings = "lnum"),
+            color = ink,
+            modifier = Modifier.widthIn(min = 52.dp),
+        )
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Asking most days? Try Pro", style = RowTitle.copy(fontSize = 15.5.sp), color = c.ink)
-            Text(
-                text = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day with no balance to watch.",
-                style = RowDetail,
-                color = c.inkSecondary,
+            Text(text = "questions", style = RowTitle.copy(fontWeight = FontWeight.Medium), color = ink)
+            val tag = listOfNotNull(
+                if (pack.isPopular) "Popular" else null,
+                if (isBestValue && !pack.isPopular) "Best value" else null,
+            ).firstOrNull()
+            if (tag != null || each != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (tag != null) {
+                        Text(text = tag, style = RowDetail.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
+                        if (each != null) Text(text = " · ", style = RowDetail, color = c.inkMuted)
+                    }
+                    if (each != null) Text(text = "$each each", style = RowDetail, color = c.inkMuted)
+                }
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        val price = pkg?.price?.formatted
+        if (price != null) {
+            Text(text = price, style = Price, color = ink, maxLines = 1)
+        } else {
+            Box(
+                modifier = Modifier
+                    .width(64.dp)
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(c.hairline),
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(17.dp))
+    }
+}
+
+/** Pro, offered as one quiet line: packs cost more per question for anyone asking most days. */
+@Composable
+private fun ProCrossSell(enabled: Boolean, onClick: () -> Unit) {
+    val c = rememberTodayColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Asking most days? Pro gives you ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
+            style = RowDetail.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            color = c.gold,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
     }
 }

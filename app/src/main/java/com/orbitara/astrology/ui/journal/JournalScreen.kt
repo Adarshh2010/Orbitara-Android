@@ -134,6 +134,7 @@ fun JournalScreen(
     }
 
     val session = composer
+    com.orbitara.astrology.ui.main.HideTabBarWhile("journal", session != null || (readerId != null && !loading))
     if (session != null) {
         JournalComposer(
             original = session.original,

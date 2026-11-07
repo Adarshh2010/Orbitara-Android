@@ -453,6 +453,11 @@ fun ExploreScreen(
             )
         }
 
+        com.orbitara.astrology.ui.main.HideTabBarWhile(
+            "explore",
+            activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary || showPalmistry ||
+                showCompatibility || activeStoryIndex != null,
+        )
         androidx.activity.compose.BackHandler(
             enabled = activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary ||
                 showPalmistry || showCompatibility || showSkySheet || showEventsSheet ||

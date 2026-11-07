@@ -309,8 +309,14 @@ fun MainScreen(
                 }
             }
 
-            // Bottom navigation overlaid on top of content (hidden when keyboard is open)
-            if (!isKeyboardOpen) {
+            // Bottom navigation overlaid on top of content; it slides away while the keyboard is
+            // open or a full-screen page inside a tab is showing.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isKeyboardOpen && !TabBarVisibility.hidden,
+                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
                 val current = destinations[pagerState.currentPage]
                 BottomNavBar(
                     selectedDestination = current,
@@ -321,7 +327,6 @@ fun MainScreen(
                     },
                     // Ask keeps its composer and Profile its chart actions pinned to the dock.
                     collapsed = dockCollapsed && current != MainDestination.Ask && current != MainDestination.Profile,
-                    modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
         }
