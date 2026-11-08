@@ -121,9 +121,10 @@ object NotificationFrequencyController {
         val count = getDailySentCount(context)
         val mode = NotificationPreferenceManager.getFrequencyMode(context)
 
+        // Two or three a day from every source together, whatever the priority; see DailyLoop.
         val maxAllowed = when (mode) {
-            NotificationFrequencyMode.ALL -> if (priority == NotificationPriority.HIGH || priority == NotificationPriority.CRITICAL) 5 else 3
-            NotificationFrequencyMode.PERSONALIZED_ONLY -> if (priority == NotificationPriority.HIGH || priority == NotificationPriority.CRITICAL) 4 else 2
+            NotificationFrequencyMode.ALL -> DailyLoop.MAX_PER_DAY
+            NotificationFrequencyMode.PERSONALIZED_ONLY -> 2
             NotificationFrequencyMode.MINIMAL -> 1
             NotificationFrequencyMode.OFF -> 0
         }

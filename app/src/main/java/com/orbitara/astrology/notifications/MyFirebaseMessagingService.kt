@@ -70,6 +70,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
+        // A server push counts toward the same two or three a day as everything else. Campaigns
+        // are the owner's own, rare and capped on the server, so they still go through.
+        if (!isCampaign && NotificationFrequencyController.isDailyCapReached(applicationContext, NotificationPriority.NORMAL)) {
+            NotificationAnalytics.logSkipped("fcm_${category.name}", category.name, "Daily cap reached")
+            return
+        }
+
         val template = NotificationTemplate(
             id = if (campaignId != null) "campaign_$campaignId" else "fcm_${System.currentTimeMillis()}",
             category = category,

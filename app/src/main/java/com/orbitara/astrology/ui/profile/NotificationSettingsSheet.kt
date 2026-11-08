@@ -129,7 +129,7 @@ fun NotificationSettingsSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "A few a day, timed to when you usually check in",
+                                text = "Two or three a day, timed to when you usually check in",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -371,8 +371,8 @@ fun NotificationSettingsSheet(
                             NotificationFrequencyMode.values().forEach { mode ->
                                 val selected = frequencyMode == mode
                                 val label = when (mode) {
-                                    NotificationFrequencyMode.ALL -> "Up to 5"
-                                    NotificationFrequencyMode.PERSONALIZED_ONLY -> "3 a day"
+                                    NotificationFrequencyMode.ALL -> "Up to 3"
+                                    NotificationFrequencyMode.PERSONALIZED_ONLY -> "2 a day"
                                     NotificationFrequencyMode.MINIMAL -> "1 a day"
                                     NotificationFrequencyMode.OFF -> "Off"
                                 }

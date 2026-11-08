@@ -66,28 +66,24 @@ enum class LoopBeat(
  *
  * ## The shape of a day
  *
- * Every reader gets between one and five notifications a day, never more, built around a
- * fixed spine with variable content:
+ * Two notifications a day, three at most, and never two before noon:
  *
  * | When | Beat | Why it works |
  * |---|---|---|
- * | Just before they usually open the app | **Glance** — today's headline | Habit anchor. Same time, same place, every day: this is the cue half of cue → routine → reward. |
- * | Midday | **Card**, **Sky** or **Ask thread** | Variable reward. Which one arrives changes, and that unpredictability is what keeps a daily notification from going invisible. |
- * | Early evening | **Person**, **Ask thread**, tomorrow's **Sky** | Personal relevance: their person by name, their own unfinished question. |
- * | 9pm, every night | **Journal** | One line before bed, a different prompt each night. On a night their streak is about to end, the same notification says one line keeps it, so there is never a second late ping. |
- * | Sunday evening | **Week ahead** | Planning ritual for the week. |
+ * | Just before they usually open the app | **Glance**: today's headline | Habit anchor. Same time, same place, every day. |
+ * | Early evening | One personal note: their unfinished question, their person, a real sky event, the week ahead on Sunday, or whatever this reader opens most | Personal relevance, and a little variety so it never goes invisible. |
+ * | After lunch or 9pm, some days | A third, only with a real reason: a second personal note, or a journal line for someone who writes or has a streak to keep | Earned, never filler. |
  *
  * A reader who has been away for days gets one honest **Win-back** a day instead of the
- * full loop — and after two weeks, one every other day. Spamming a lapsed user is how an
- * app gets its notifications disabled for good.
+ * full loop, and after two weeks, one every other day. Spamming a lapsed user is how an
+ * app gets its notifications disabled for good. Every source counts toward the day's cap.
  *
  * ## What it learns
  *
  * From [NotificationSignals]: the hour each person actually opens the app (morning and
- * evening beats move to just before it), how many days a week they come (the budget grows
- * from 3 toward 5 for daily users, shrinks for drifting ones), and which beats each person
- * opens — a Thompson-sampling bandit chooses the variable slots, so a reader who always taps
- * the card sees more cards, while everything still gets an occasional turn.
+ * evening beats move to just before it), how many days they have been away, and which beats
+ * each person opens: a Thompson-sampling bandit chooses the evening note, so a reader who
+ * always taps the card sees more cards, while everything still gets an occasional turn.
  *
  * ## Copy
  *
@@ -110,6 +106,9 @@ object DailyLoop {
     private const val KEY_PLAN = "plan"
     private const val KEY_LAST_SENT = "last_sent_ms"
     private const val KEY_YESTERDAY_BEATS = "yesterday_beats"
+    /** Raised when the day's shape changes, so a plan saved by an older version is redone. */
+    private const val KEY_SHAPE = "plan_shape"
+    private const val SHAPE = 2
 
     const val ACTION_LOOP = "com.orbitara.astrology.action.LOOP_BEAT"
     const val EXTRA_INDEX = "loop_index"
@@ -119,6 +118,8 @@ object DailyLoop {
     private const val REQUEST_BASE = 8900
     private const val NOTIFICATION_BASE = 3100
     private const val MAX_ITEMS = 8
+    /** Two or three a day at most, whatever the setting; see [budget]. */
+    const val MAX_PER_DAY = 3
     private const val MIN_SPACING_MS = 90 * 60 * 1000L
 
     /** Beats whose words are tied to what the tap does; the server never rewrites them. */
@@ -175,7 +176,13 @@ object DailyLoop {
     fun ensurePlanned(context: Context, force: Boolean = false) {
         val today = LocalDate.now()
         val existing = loadPlan(context)
-        val plan = if (!force && existing?.date == today) existing else buildPlan(context, today).also { savePlan(context, it) }
+        val current = existing?.takeIf { it.date == today && prefs(context).getInt(KEY_SHAPE, 0) == SHAPE }
+        val plan = if (!force && current != null) current else buildPlan(context, today).let { fresh ->
+            // Replanning mid-day (a new app version, a changed setting) never repeats a slot that has passed.
+            val now = LocalTime.now()
+            val passed = if (existing?.date == today) fresh.copy(items = fresh.items.map { if (LocalTime.of(it.hour, it.minute).isAfter(now)) it else it.copy(fired = true) }) else fresh
+            passed.also { savePlan(context, it); prefs(context).edit().putInt(KEY_SHAPE, SHAPE).apply() }
+        }
         schedule(context, plan)
     }
 
@@ -191,32 +198,34 @@ object DailyLoop {
     }
 
     /**
-     * How many notifications today carries: three to eight by weekday (Sunday most, Monday
-     * least), capped by the reader's own setting. Someone away for two weeks gets one every
-     * other day instead, since a lapsed reader who is flooded turns notifications off for good.
+     * How many notifications today may carry: two or three, never more, and the third only on a
+     * day with a real reason for it (see [buildPlan]). The reader's own setting can lower it.
+     * Someone away for days gets one honest note; after two weeks, one every other day, since a
+     * lapsed reader who is flooded turns notifications off for good.
      */
     fun budget(context: Context, date: LocalDate = LocalDate.now()): Int {
-        val cap = when (NotificationPreferenceManager.getFrequencyMode(context)) {
-            NotificationFrequencyMode.OFF -> 0
-            NotificationFrequencyMode.MINIMAL -> 1
-            NotificationFrequencyMode.PERSONALIZED_ONLY -> 3
-            NotificationFrequencyMode.ALL -> 8
-        }
+        val cap = dailyCap(context)
         if (cap == 0) return 0
-        if (NotificationSignals.daysSinceLastOpen(context) >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
-        return minOf(weekdayCount(date), cap)
+        val away = NotificationSignals.daysSinceLastOpen(context)
+        if (away >= 14) return if (date.dayOfYear % 2 == 0) 1 else 0
+        if (away >= 3) return 1
+        return cap
     }
 
-    /** Monday 4 rising through the week to Sunday 8. */
-    internal fun weekdayCount(date: LocalDate): Int = when (date.dayOfWeek) {
-        java.time.DayOfWeek.MONDAY -> 4
-        java.time.DayOfWeek.TUESDAY -> 5
-        java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY -> 5
-        java.time.DayOfWeek.FRIDAY -> 6
-        java.time.DayOfWeek.SATURDAY -> 7
-        java.time.DayOfWeek.SUNDAY -> 8
+    /** The most Orbitara sends in a day, every source counted, by the reader's setting. */
+    fun dailyCap(context: Context): Int = when (NotificationPreferenceManager.getFrequencyMode(context)) {
+        NotificationFrequencyMode.OFF -> 0
+        NotificationFrequencyMode.MINIMAL -> 1
+        NotificationFrequencyMode.PERSONALIZED_ONLY -> 2
+        NotificationFrequencyMode.ALL -> MAX_PER_DAY
     }
 
+    /**
+     * The day's shape: today's reading in the morning, one note about this reader in the
+     * evening, and a third only when something real is waiting for them: their unfinished
+     * question, a genuine event in the sky, their person, or the journal they actually keep.
+     * Nothing else arrives before noon.
+     */
     private fun buildPlan(context: Context, date: LocalDate): Plan {
         val budget = budget(context, date)
         if (budget == 0) return Plan(date, emptyList())
@@ -228,69 +237,53 @@ object DailyLoop {
             // A long read only for someone who has opened the app in the last week.
             LoopBeat.READ -> facts.daysAway < 7
             LoopBeat.CARD -> com.orbitara.astrology.data.RemoteAppConfig.isEnabled("tarot")
+            LoopBeat.WEEK_AHEAD -> LoopCopy.isWeekAheadDay(date)
+            LoopBeat.SKY -> facts.eventToday != null || facts.eventTomorrow != null
+            LoopBeat.TENSE -> facts.tension != null
+            LoopBeat.PERSON -> facts.person != null
+            LoopBeat.ASK_THREAD -> facts.openLoop != null || facts.recentQuestion != null
             else -> true
         } && NotificationPreferenceManager.isCategoryEnabled(context, beat.category) && LoopCopy.lines(beat, facts).isNotEmpty()
 
-        // A real event or an unfinished question outranks the bandit; yesterday's beat loses a little.
-        fun bonus(beat: LoopBeat): Double = when {
-            beat == LoopBeat.SKY && facts.eventToday != null -> 1.0
-            beat == LoopBeat.TENSE && facts.tension != null -> 0.8
-            beat == LoopBeat.SELF -> 0.1
-            beat == LoopBeat.ASK_THREAD && facts.openLoop != null -> 0.35
-            beat == LoopBeat.ASK_THREAD && facts.recentQuestion != null -> 0.15
+        // Why this beat is about this reader today. Zero means it is merely pleasant.
+        fun reason(beat: LoopBeat): Double = when (beat) {
+            LoopBeat.WEEK_AHEAD -> 2.0
+            LoopBeat.SKY -> if (facts.eventToday != null) 1.2 else 0.0
+            LoopBeat.ASK_THREAD -> if (facts.openLoop != null) 1.0 else 0.0
+            LoopBeat.TENSE -> 0.8
+            LoopBeat.PERSON -> 0.5
             else -> 0.0
-        } - if (beat.name in yesterday) 0.2 else 0.0
+        }
 
         val used = mutableSetOf<LoopBeat>()
+        // The bandit learns which beats this reader opens; a real reason outranks it, and
+        // yesterday's beat steps back a little so the evenings vary.
         fun pick(pool: List<LoopBeat>): LoopBeat? = pool
             .filter { it !in used && available(it) }
-            .maxByOrNull { NotificationSignals.sampleBeat(context, it, rng) + bonus(it) }
+            .maxByOrNull { NotificationSignals.sampleBeat(context, it, rng) + reason(it) - if (it.name in yesterday) 0.2 else 0.0 }
             ?.also { used += it }
 
-        val morning = if (facts.daysAway >= 3) LoopBeat.WIN_BACK else LoopBeat.GLANCE
-
+        val times = slotTimes(context, rng)
         val chosen = mutableListOf<Pair<LoopBeat, LocalTime>>()
         fun add(beat: LoopBeat?, time: LocalTime) {
-            if (beat != null && chosen.size < budget && available(beat)) {
+            if (beat != null && chosen.size < budget) {
                 chosen += beat to time
                 used += beat
             }
         }
 
-        val times = slotTimes(context, rng)
-        // In order of value; the budget decides how far down the list today goes.
-        add(morning, times.morning)                                              // 1. 7am, before they're up
-        add(LoopBeat.ASK_HOOK, times.midday)                                     // 2. a question worth asking
-        // 3. the streak at about 8pm when it is really at risk (re-checked when it fires), with
-        //    the rest of the evening still to keep it; otherwise a journal prompt at night.
-        // The 9pm journal goes out every night, whatever the budget: it is the evening habit.
-        // An at-risk streak rides on it (see [fire]) instead of a separate 8pm warning.
-        if (available(LoopBeat.JOURNAL)) { chosen += LoopBeat.JOURNAL to times.night; used += LoopBeat.JOURNAL }
-        // 4. evening: their person or a compatibility check, or the open question, or the week.
-        val evening = when {
-            LoopCopy.isWeekAheadDay(date) && available(LoopBeat.WEEK_AHEAD) -> LoopBeat.WEEK_AHEAD
-            facts.openLoop != null && available(LoopBeat.ASK_THREAD) -> LoopBeat.ASK_THREAD
-            facts.person != null && date.dayOfYear % 2 == 0 && available(LoopBeat.PERSON) -> LoopBeat.PERSON
-            else -> LoopBeat.MATCH
-        }
-        add(evening, times.evening)
-        // 5. afternoon: a real sky event, else a tense sky, else whatever this reader opens most.
-        add(
-            when {
-                facts.eventToday != null -> LoopBeat.SKY
-                facts.tension != null && available(LoopBeat.TENSE) -> LoopBeat.TENSE
-                else -> pick(listOf(LoopBeat.SELF, LoopBeat.CARD, LoopBeat.SKY, LoopBeat.MATCH, LoopBeat.ASK_THREAD, LoopBeat.READ))
-            },
-            times.afternoon,
-        )
-        // 6. mid-morning: today's colour and number, the one small thing, or a second question.
-        add(pick(listOf(LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.ASK_HOOK)), times.lateMorning)
-        // 7. mid-afternoon: something different from the rest of the day.
-        add(pick(listOf(LoopBeat.SELF, LoopBeat.READ, LoopBeat.CARD, LoopBeat.MATCH, LoopBeat.SKY, LoopBeat.PERSON)), times.midAfternoon)
-        // 8. late morning, Sundays: a third question.
-        add(LoopBeat.ASK_HOOK, times.noon)
+        // 1. Morning: today's reading, waiting when they wake.
+        val morning = if (facts.daysAway >= 3) LoopBeat.WIN_BACK else LoopBeat.GLANCE
+        if (available(morning)) add(morning, times.morning)
+        // 2. Evening: the one note most about this reader today.
+        add(pick(EveningPool), times.evening)
+        // 3. Only with a real reason: what remains of the personal beats, in the afternoon;
+        //    else the 9pm journal line for someone who writes, or whose streak it can keep.
+        val third = pick(EveningPool.filter { reason(it) > 0.0 })
+        if (third != null) add(third, if (third == LoopBeat.TENSE) times.afternoon else times.midday)
+        else if (keepsJournal(context, facts.streak) && available(LoopBeat.JOURNAL)) add(LoopBeat.JOURNAL, times.night)
 
-        val items = chosen.sortedBy { it.second }.take(MAX_ITEMS).map { (beat, time) ->
+        val items = chosen.sortedBy { it.second }.map { (beat, time) ->
             val line = chooseLine(context, beat, facts)
             val link = line.ask?.let { "orbitara://ask?prefill=" + Uri.encode(it) } ?: linkFor(beat, facts)
             Item(beat, time.hour, time.minute, line.title, line.body, link, "preset")
@@ -299,17 +292,26 @@ object DailyLoop {
         return Plan(date, items)
     }
 
-    private data class SlotTimes(
-        val morning: LocalTime, val lateMorning: LocalTime, val noon: LocalTime, val midday: LocalTime,
-        val midAfternoon: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime,
-        val streak: LocalTime,
+    /** The evening's candidates: every one is about the reader, their question, person or sky. */
+    private val EveningPool = listOf(
+        LoopBeat.WEEK_AHEAD, LoopBeat.ASK_THREAD, LoopBeat.SKY, LoopBeat.TENSE, LoopBeat.PERSON,
+        LoopBeat.SELF, LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.CARD, LoopBeat.READ,
     )
 
+    /** Someone who wrote in the last week, or has a streak worth keeping tonight. */
+    private fun keepsJournal(context: Context, streak: Int): Boolean {
+        if (streak >= 3) return true
+        val weekAgo = LocalDateTime.now().minusDays(7)
+        return runCatching { com.orbitara.astrology.data.JournalManager.getEntries(context).any { it.date.isAfter(weekAgo) } }.getOrDefault(false)
+    }
+
+    private data class SlotTimes(val morning: LocalTime, val midday: LocalTime, val afternoon: LocalTime, val evening: LocalTime, val night: LocalTime)
+
     /**
-     * Times for today. The morning and evening beats land twenty minutes before the hour this
-     * reader usually opens the app — the notification becomes the reminder of a habit they
-     * already have. A few minutes of seeded jitter keeps them from arriving on the dot, which
-     * is what scheduled marketing does.
+     * Times for today. The morning and evening beats land a little before the hour this reader
+     * usually opens the app, so the notification becomes the reminder of a habit they already
+     * have. A few minutes of seeded jitter keeps them from arriving on the dot, which is what
+     * scheduled marketing does.
      */
     private fun slotTimes(context: Context, rng: java.util.Random): SlotTimes {
         fun jitter(base: LocalTime, spread: Int) = base.plusMinutes((rng.nextInt(spread * 2 + 1) - spread).toLong())
@@ -321,24 +323,19 @@ object DailyLoop {
             .coerceIn(LocalTime.of(6, 55), LocalTime.of(10, 45))
         val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
-        // 18:00 is the stored default, so it means "not chosen": learn, else 19:05.
+        // 18:00 is the stored default, so it means "not chosen": learn, else 19:00.
         val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 0) else prefEvening)
-            // Ends by 19:20 so the 9pm journal stays more than 90 minutes after it.
+            // Ends by 19:20 so a 9pm journal line stays more than 90 minutes after it.
             .coerceIn(LocalTime.of(18, 45), LocalTime.of(19, 20))
         return SlotTimes(
-            // Eight slots, each at least 105 minutes from the next, so the 90-minute spacing
-            // rule never has to drop one: 7:00, 9:15, 11:05, 13:00, 15:00, 17:00, 19:00, 21:45.
             morning = jitter(morning, 4),
-            lateMorning = jitter(LocalTime.of(9, 15), 6),
-            noon = jitter(LocalTime.of(11, 5), 6),
-            midday = jitter(LocalTime.of(13, 0), 6),
-            midAfternoon = jitter(LocalTime.of(15, 0), 6),
-            afternoon = jitter(LocalTime.of(17, 0), 6),
+            // The third, when there is one, waits until after lunch: never a second ping before noon.
+            midday = jitter(LocalTime.of(13, 30), 8),
+            // A tense sky is read for 3pm, so it arrives just before.
+            afternoon = jitter(LocalTime.of(14, 50), 6),
             evening = jitter(evening, 8),
-            // The journal prompt lands at 9pm, within its first five minutes.
+            // The journal line lands at 9pm, within its first five minutes.
             night = LocalTime.of(21, 0).plusMinutes(rng.nextInt(5).toLong()),
-            // A streak warning comes at about 8pm, while there is still an evening left to keep it.
-            streak = jitter(LocalTime.of(20, 0), 5),
         )
     }
 
@@ -543,6 +540,8 @@ object DailyLoop {
         if (!NotificationPreferenceManager.isCategoryEnabled(context, item.beat.category)) return "category off"
         if (NotificationPreferenceManager.isCurrentlyInQuietHours(context)) return "quiet hours"
         if (NotificationEligibilityEngine.isAppInForeground) return "app open"
+        // Every source counts: a campaign or a partner note earlier today uses up a place.
+        if (NotificationFrequencyController.getDailySentCount(context) >= dailyCap(context)) return "daily cap"
         val lastSent = prefs(context).getLong(KEY_LAST_SENT, 0L)
         // The journal keeps its 9pm place unless something went out in the last 45 minutes.
         val spacing = if (item.beat == LoopBeat.JOURNAL) MIN_SPACING_MS / 2 else MIN_SPACING_MS
@@ -550,8 +549,13 @@ object DailyLoop {
         return when (item.beat) {
             LoopBeat.GLANCE, LoopBeat.WIN_BACK -> if (NotificationSignals.openedToday(context)) "already opened today" else null
             LoopBeat.STREAK -> if (StreakManager.peekStreak(context).isAppOpenedToday || NotificationSignals.openedToday(context)) "streak safe" else null
-            // Writing a line is its own ritual, so a visit earlier in the evening does not cancel it.
-            LoopBeat.JOURNAL -> null
+            // Writing a line is its own ritual, so a visit earlier in the evening does not cancel
+            // it; but with no streak at stake and no recent entry, tonight stays quiet.
+            LoopBeat.JOURNAL -> {
+                val streak = StreakManager.peekStreak(context)
+                val atRisk = streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
+                if (atRisk || keepsJournal(context, streak = 0)) null else "nothing to keep"
+            }
             else -> if (NotificationSignals.minutesSinceLastOpen(context) < 60) "opened recently" else null
         }
     }
