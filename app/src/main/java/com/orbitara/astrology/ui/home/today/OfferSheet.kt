@@ -175,7 +175,7 @@ private data class OfferLook(
 
 private fun lookFor(offer: Offer, signName: String?): OfferLook = when (offer) {
     Offer.NOTIFICATIONS -> OfferLook("Notifications are off", "Tomorrow's reading won't reach you", "Turn on notifications", SkyPlate.CANCER)
-    Offer.PRO -> OfferLook("Orbitara Pro", "Ask 10 questions every day", "See Pro", SkyPlate.ORION)
+    Offer.PRO -> OfferLook("Orbitara Pro", "Ask ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", "See Pro", SkyPlate.ORION)
     Offer.PACKS -> OfferLook("Question packs", "Ask more today, no waiting", "See question packs", SkyPlate.CASSIOPEIA)
     Offer.BIRTH_CHART -> OfferLook(
         "Your birth chart",

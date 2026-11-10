@@ -196,12 +196,36 @@ object UserManager {
             latitude = lat,
             longitude = lon,
             avatarId = avatarId,
-        ).also { loaded ->
+        ).let { loaded ->
+            // Born on the day the Sun changed sign: the chart, once cast, decides which.
+            val trueSun = loaded.zodiacSign?.let { trueSunSign(context, loaded) }
+            if (trueSun != null) loaded.copy(zodiacSign = trueSun) else loaded
+        }.also { loaded ->
             if (_profileFlow.value == null) {
                 _profileFlow.value = loaded
             }
         }
     }.getOrNull()
+
+    private var trueSunMemo: Pair<String, ZodiacSign?>? = null
+
+    /** Only for birthdays within a day of a sign change; read from the cached chart, remembered. */
+    private fun trueSunSign(context: Context, profile: UserProfile): ZodiacSign? {
+        val tableSign = profile.zodiacSign ?: return null
+        val nearCusp = (-1..1).any { d ->
+            runCatching {
+                val y = profile.birthYear.trim().toIntOrNull() ?: 2000
+                val date = java.time.LocalDate.of(y, profile.birthMonth, profile.birthDay).plusDays(d.toLong())
+                getZodiacByMonth(date.monthValue, date.dayOfMonth) != tableSign
+            }.getOrDefault(false)
+        }
+        if (!nearCusp) return null
+        val key = listOf(profile.birthYear, profile.birthMonth, profile.birthDay, profile.birthTime.trim(), profile.birthPlace.trim().lowercase()).joinToString("|")
+        trueSunMemo?.takeIf { it.first == key && it.second != null }?.let { return it.second }
+        val sun = runCatching { WesternBigThree.sunFromChart(context, profile) }.getOrNull()
+        trueSunMemo = key to sun
+        return sun
+    }
 
     fun updateAvatarId(context: Context, avatarId: String) {
         getPrefs(context).edit().putString(KEY_AVATAR_ID, avatarId).apply()

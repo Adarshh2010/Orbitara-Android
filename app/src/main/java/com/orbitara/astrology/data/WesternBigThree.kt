@@ -13,7 +13,17 @@ object WesternBigThree {
 
     data class Signs(val sun: String?, val moon: String?, val rising: String?)
 
-    fun of(context: Context, profile: UserProfile): Signs? {
+    /**
+     * The real Sun sign from the cached chart, or null before the chart exists. The date table
+     * behind [UserProfile.zodiacSign] is a day off for people born as the Sun changes sign; the
+     * chart is not, and Profile's chart reads by it, so the whole app follows it once known.
+     */
+    fun sunFromChart(context: Context, profile: UserProfile): ZodiacSign? =
+        of(context, profile, sunFallback = false)?.sun?.let { name -> zodiacSigns.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+
+    fun of(context: Context, profile: UserProfile): Signs? = of(context, profile, sunFallback = true)
+
+    private fun of(context: Context, profile: UserProfile, sunFallback: Boolean): Signs? {
         val chart = runCatching { ChartCacheManager.getChart(context, profile) }.getOrNull() ?: return null
         val year = profile.birthYear.trim().toIntOrNull() ?: return null
         val birthDate = runCatching { java.time.LocalDate.of(year, profile.birthMonth, profile.birthDay) }.getOrNull()
@@ -28,7 +38,7 @@ object WesternBigThree {
             ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it + ayanamsa) }
 
         return Signs(
-            sun = tropicalSign("Sun") ?: profile.zodiacSign?.name,
+            sun = tropicalSign("Sun") ?: profile.zodiacSign?.name?.takeIf { sunFallback },
             moon = tropicalSign("Moon"),
             rising = if (profile.hasUnknownBirthTime()) null else tropicalSign("Ascendant"),
         )

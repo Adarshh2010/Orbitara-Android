@@ -44,7 +44,8 @@ class DailyHoroscopeWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val profile = runCatching { UserManager.loadProfile(context) }.getOrNull()
-        val sign = profile?.zodiacSign?.name
+        // The sign Today reads by (Sun, Moon or Rising), so the widget names the reading it shows.
+        val sign = profile?.let { runCatching { DailyHoroscopeRepository.selectedReadingProfile(context, it) }.getOrDefault(it).zodiacSign?.name }
         val today = LocalDate.now()
         val dateKey = DailyHoroscopeRepository.dateKeyOf(today)
         // No network here: a widget that waits on a request sits on "Loading" or times out.

@@ -554,8 +554,9 @@ fun AskScreen(
                 latitude = userProfile.latitude ?: 0.0,
                 longitude = userProfile.longitude ?: 0.0,
             )
-            val moonSign = m.moonSignWestern.ifBlank { m.moonRashi }
-            "Moon in $moonSign · ${m.phaseName} · ${m.illuminatedPercent}% lit"
+            // Western, like every other Moon sign in the app; no sidereal stand-in when it is missing.
+            val moonSign = m.moonSignWestern.takeIf { it.isNotBlank() }?.let { "Moon in $it · " }.orEmpty()
+            "$moonSign${m.phaseName} · ${m.illuminatedPercent}% lit"
         }.getOrNull()
         delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
         }
