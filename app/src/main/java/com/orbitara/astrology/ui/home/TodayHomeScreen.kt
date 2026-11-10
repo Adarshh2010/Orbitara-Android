@@ -170,6 +170,20 @@ fun HomeScreen(
         }
     }
 
+    // The day's practical picks always come from the Sun reading, so switching to Moon or Rising
+    // changes how the day is read but never what to wear or try. Usually already cached.
+    val picksSign = remember(userProfile) { com.orbitara.astrology.data.DailyReadingSelection.picksSign(context, userProfile) ?: sign }
+    var picksReading by remember(picksSign.name, dateKey) {
+        mutableStateOf(DailyHoroscopeRepository.cached(context, picksSign.name, dateKey))
+    }
+    LaunchedEffect(picksSign.name, readSign.name, dateKey) {
+        if (picksSign.name == readSign.name || picksReading != null) return@LaunchedEffect
+        picksReading = withTimeoutOrNull(9_000) {
+            runCatching { DailyHoroscopeRepository.reading(context, userProfile.copy(zodiacSign = picksSign)) }.getOrNull()
+        }
+    }
+    val dayPicks = if (picksSign.name == readSign.name) reading else picksReading?.takeUnless { it.isGeneralGuidance } ?: reading
+
     // Keep the words of the reading the reader actually saw, dated, for "On record".
     // The general fallback is not today's reading, so it is never recorded as one.
     LaunchedEffect(reading, dateKey) {
@@ -359,6 +373,7 @@ fun HomeScreen(
                             dateLabel = shortDate,
                             date = today,
                             reading = reading,
+                            picksFrom = dayPicks,
                             onShareStory = { showDayCard = true },
                             onShare = {
                                 reading?.let { r ->
@@ -451,14 +466,14 @@ fun HomeScreen(
                 subtitle = "For your story",
                 cardType = "daily_card",
                 caption = "${dayReading.headline} — ${readSign.name}, $shortDate. Orbitara.",
-                renderKey = Triple(readSign.name, dayReading, dateKey),
+                renderKey = Triple(readSign.name, dayReading to dayPicks, dateKey),
                 onDismiss = { showDayCard = false },
                 render = {
                     com.orbitara.astrology.utils.ShareCards.dayCard(
                         context, readSign.name, shortDate,
                         dayReading.headline.ifBlank { "${readSign.name} today" },
-                        dayReading.embrace, dayReading.release,
-                        colour = dayReading.luckyColor,
+                        (dayPicks ?: dayReading).embrace, (dayPicks ?: dayReading).release,
+                        colour = (dayPicks ?: dayReading).luckyColor,
                         why = dayReading.why,
                         focus = dayReading.focus,
                         date = today,

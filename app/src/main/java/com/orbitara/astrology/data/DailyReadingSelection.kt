@@ -30,4 +30,12 @@ object DailyReadingSelection {
         val big = runCatching { WesternBigThree.of(context, profile) }.getOrNull()
         return availableSigns(profile.zodiacSign?.name, big?.moon, big?.rising)
     }
+
+    /**
+     * Where the day's practical picks come from (Wear, Try, Not today, the one thing to do,
+     * mood and number): always the Sun reading, whichever lens is open. Sun, Moon and Rising
+     * read the day differently, but a reader asking "what do I wear?" gets one answer.
+     */
+    fun picksSign(context: Context, profile: UserProfile): ZodiacSign? =
+        signs(context, profile)[DailyReadingBasis.SUN] ?: profile.zodiacSign
 }

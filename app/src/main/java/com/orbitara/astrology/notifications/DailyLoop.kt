@@ -15,6 +15,7 @@ import com.orbitara.astrology.MainActivity
 import com.orbitara.astrology.R
 import com.orbitara.astrology.data.CosmicEventsRepository
 import com.orbitara.astrology.data.DailyHoroscopeRepository
+import com.orbitara.astrology.data.DailyReadingSelection
 import com.orbitara.astrology.data.PlanetaryTransitEngine
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.data.UserManager
@@ -386,6 +387,12 @@ object DailyLoop {
             runCatching { DailyHoroscopeRepository.cached(context, it, DailyHoroscopeRepository.dateKeyOf(date)) }.getOrNull()
                 ?.takeUnless { it.isGeneralGuidance }
         }
+        // Colour, number and the to-do come from the Sun reading, the same ones Today shows.
+        val picks = profile?.let { DailyReadingSelection.picksSign(context, it) }?.name?.let { picksSign ->
+            if (picksSign == sign) reading
+            else runCatching { DailyHoroscopeRepository.cached(context, picksSign, DailyHoroscopeRepository.dateKeyOf(date)) }.getOrNull()
+                ?.takeUnless { it.isGeneralGuidance }
+        } ?: reading
         val (moonNow, moonLater) = moonSigns(date)
         val big = profile?.let { runCatching { com.orbitara.astrology.data.WesternBigThree.of(context, it) }.getOrNull() }
         val events = CosmicEventsRepository.allEvents
@@ -398,7 +405,7 @@ object DailyLoop {
             person = person,
             streak = StreakManager.peekStreak(context).currentStreak,
             headline = reading?.headline?.takeIf { it.isNotBlank() },
-            hasTodo = !reading?.todo.isNullOrBlank(),
+            hasTodo = !picks?.todo.isNullOrBlank(),
             recentQuestion = NotificationSignals.recentQuestions(context).firstOrNull(),
             openLoop = NotificationSignals.openLoop(context),
             eventToday = events.firstOrNull { it.date == date },
@@ -406,8 +413,8 @@ object DailyLoop {
             daysAway = NotificationSignals.daysSinceLastOpen(context),
             privateMode = NotificationPreferenceManager.getPrivacyMode(context) != NotificationPrivacyMode.FULL,
             curiosity = curiosityFor(profile?.coreFocus.orEmpty(), date),
-            luckyColor = reading?.luckyColor?.takeIf { it.isNotBlank() },
-            luckyNumber = reading?.luckyNumber?.takeIf { it in 1..9 },
+            luckyColor = picks?.luckyColor?.takeIf { it.isNotBlank() },
+            luckyNumber = picks?.luckyNumber?.takeIf { it in 1..9 },
             practice = runCatching { com.orbitara.astrology.data.DailyPractice.forToday(context, date) }.getOrNull(),
             bigSun = big?.sun,
             bigMoon = big?.moon,
