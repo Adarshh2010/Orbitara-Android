@@ -127,7 +127,7 @@ class PremiumReadinessTest {
             compose.runOnIdle { dark = night }
             compose.onNodeWithText("Your whole sky,\nfully open.").performScrollTo().assertIsDisplayed()
             compose.onRoot().captureRoboImage("design_renders/restored_paywall_${if (night) "night" else "day"}_top.png")
-            compose.onNodeWithText("Less than your weekly takeout.\nBetter for you, too.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Cancel anytime,\nright in Google Play.").performScrollTo().assertIsDisplayed()
             compose.onRoot().captureRoboImage("design_renders/restored_paywall_${if (night) "night" else "day"}_bottom.png")
         }
     }

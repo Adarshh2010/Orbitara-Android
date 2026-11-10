@@ -182,12 +182,12 @@ internal fun ProPaywallContent(
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
                     Spacer(Modifier.height(34.dp))
-                    // Frank, the way the app talks. Every plan costs less a month than one
-                    // takeaway a week in the markets Orbitara sells in.
+                    // The one worry left before paying, answered plainly. A price comparison
+                    // ("less than your weekly takeout") read as a sales line.
                     Text(
                         buildAnnotatedString {
-                            append("Less than your weekly takeout.\n")
-                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("Better for you, too.") }
+                            append("Cancel anytime,\n")
+                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("right in Google Play.") }
                         },
                         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
                         color = colors.ink,
