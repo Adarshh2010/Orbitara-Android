@@ -6,12 +6,12 @@ import kotlin.random.Random
 /**
  * Which offer, if any, Today shows on this visit to the app. Never more than one sheet a day.
  *
- * Notifications first: while they are off, that is the only sheet, offered once a day from the
- * second open, because they are what brings a reader back. With notifications on, the other
- * offers are rare: at most one every three days and every three to five opens, never the same
- * one twice in a row. The invite is the rarest (about one in ten of those, never before the
- * eighth open) and never again once the reader has invited someone. What the reader already
- * has is never offered: a chart or compatibility report bought, Pro or packs for a Pro reader.
+ * Notifications first: while they are off, that is the only sheet, from the second open, but
+ * asked at most three times and three days apart; a reader who said no three times has
+ * answered. Then the other offers: at most one every three days and every three to five opens,
+ * never the same one twice in a row. The invite is the rarest (about one in ten of those, never
+ * before the eighth open) and never again once the reader has invited someone. What the reader
+ * already has is never offered, and a Pro reader is sold nothing: no packs, no reports.
  */
 object OfferRotation {
 
@@ -30,6 +30,8 @@ object OfferRotation {
 
     private const val PREFS = "orbitara_offers"
     private const val OTHER_REST_MS = 3L * 24 * 60 * 60 * 1000
+    private const val NOTIFICATION_ASKS = 3
+    private const val NOTIFICATION_REST_MS = 3L * 24 * 60 * 60 * 1000
     private const val INVITE_FROM_VISIT = 8
 
     /** Counts this visit and returns the offer due, without spending it. */
@@ -45,14 +47,19 @@ object OfferRotation {
         prefs.edit().putInt("visits", visit).apply()
         if (visit < 2) return null
         if (prefs.getString("shown_on", null) == today.toString()) return null
-        if (!holdings.notificationsOn) return Due(Offer.NOTIFICATIONS, visit)
+        if (!holdings.notificationsOn && prefs.getInt("notification_asks", 0) < NOTIFICATION_ASKS) {
+            val rested = now - prefs.getLong("notification_at", 0L) >= NOTIFICATION_REST_MS
+            return if (rested) Due(Offer.NOTIFICATIONS, visit) else null
+        }
 
         if (visit < prefs.getInt("next_at", 2)) return null
         if (now - prefs.getLong("other_at", 0L) < OTHER_REST_MS) return null
         val eligible = buildList {
-            if (!holdings.isPro) { add(Offer.PRO); add(Offer.PACKS) }
-            if (!holdings.hasBirthChart) add(Offer.BIRTH_CHART)
-            if (!holdings.hasCompatibilityReport) add(Offer.COMPATIBILITY)
+            if (!holdings.isPro) {
+                add(Offer.PRO); add(Offer.PACKS)
+                if (!holdings.hasBirthChart) add(Offer.BIRTH_CHART)
+                if (!holdings.hasCompatibilityReport) add(Offer.COMPATIBILITY)
+            }
         }
         val last = prefs.getString("last", null)
         val pool = eligible.filter { it.name != last }.ifEmpty { eligible }
@@ -73,8 +80,12 @@ object OfferRotation {
         now: Long = System.currentTimeMillis(),
         today: java.time.LocalDate = java.time.LocalDate.now(),
     ) {
-        val edit = prefs(context).edit().putString("shown_on", today.toString())
-        if (due.offer != Offer.NOTIFICATIONS) {
+        val prefs = prefs(context)
+        val edit = prefs.edit().putString("shown_on", today.toString())
+        if (due.offer == Offer.NOTIFICATIONS) {
+            edit.putInt("notification_asks", prefs.getInt("notification_asks", 0) + 1)
+                .putLong("notification_at", now)
+        } else {
             edit.putString("last", due.offer.name)
                 .putLong("other_at", now)
                 .putInt("next_at", due.visit + random.nextInt(3, 6))
