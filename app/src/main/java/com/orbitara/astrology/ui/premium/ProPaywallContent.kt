@@ -66,17 +66,17 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
 /** Everything Pro unlocks, each line checked against the gate that grants it. Nothing vaguer. */
 internal val proInventory: List<ProBenefit>
     get() = listOf(
+        // Led by what people pay for: answers to their own questions. The smaller extras
+        // (every planet story, all sound tones, streak repair) stay in Pro but off this list;
+        // eleven lines read as padding.
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
-        ProBenefit("Your full birth chart", ""),
         ProBenefit("Deep Readings", ""),
-        ProBenefit("Full palm reading", ""),
-        ProBenefit("Three-card tarot", ""),
-        ProBenefit("Numerology", ""),
-        ProBenefit("Today's full reading", ""),
         ProBenefit("Intimacy questions", ""),
-        ProBenefit("Every planet story", ""),
-        ProBenefit("All seven sound tones", ""),
-        ProBenefit("Free streak repair", ""),
+        ProBenefit("Today's full reading", ""),
+        ProBenefit("Your full birth chart", ""),
+        ProBenefit("Three-card tarot", ""),
+        ProBenefit("Full palm reading", ""),
+        ProBenefit("Numerology", ""),
     )
 
 @Composable
@@ -198,7 +198,7 @@ internal fun ProPaywallContent(
     }
 }
 
-/** One plan as a column in the pinned selector: its name, local price and a daily figure. */
+/** One plan as a column in the pinned selector: its name and local price. No daily figure: "₹8 a day" reads as a sales trick. */
 @Composable
 private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Boolean, enabled: Boolean, colors: TodayColors, modifier: Modifier, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) colors.gold else colors.hairline, label = "plan_border")
@@ -217,10 +217,6 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
             color = colors.ink, textAlign = TextAlign.Center)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 10.5.sp), color = colors.inkSecondary, maxLines = 1)
-        option.perDay?.let {
-            Spacer(Modifier.height(4.dp))
-            Text("$it a day", style = ProSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1)
-        }
     }
 }
 

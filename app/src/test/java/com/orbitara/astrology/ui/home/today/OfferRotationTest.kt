@@ -47,11 +47,15 @@ class OfferRotationTest {
     }
 
     @Test
-    fun whileNotificationsAreOffTheyAreTheOnlySheetOnceADay() {
+    fun notificationsAreAskedThreeTimesThreeDaysApartThenNeverAgain() {
         assertNull("first open is left alone", OfferRotation.onVisit(context, notificationsOff, today = day0))
-        val shown = simulate(notificationsOff, days = 10, opens = 4)
-        assertTrue(shown.all { it.second == Offer.NOTIFICATIONS })
-        assertEquals("one a day, every day", (0 until 10).toList(), shown.map { it.first })
+        val shown = simulate(notificationsOff, days = 40, opens = 4)
+        val asks = shown.filter { it.second == Offer.NOTIFICATIONS }
+        assertEquals("three asks in all", 3, asks.size)
+        asks.zipWithNext().forEach { (a, b) -> assertTrue("three days apart: ${a.first} -> ${b.first}", b.first - a.first >= 3) }
+        val firstOther = shown.indexOfFirst { it.second != Offer.NOTIFICATIONS }
+        assertTrue("nothing else while still asking", firstOther == -1 || firstOther >= 3)
+        assertTrue("never more than one a day", shown.map { it.first }.distinct().size == shown.size)
     }
 
     @Test
@@ -77,9 +81,18 @@ class OfferRotationTest {
 
     @Test
     fun whatTheReaderAlreadyHasIsNeverOffered() {
-        val holdsAll = Holdings(notificationsOn = true, isPro = true, hasBirthChart = true, hasCompatibilityReport = false)
+        val boughtBoth = Holdings(notificationsOn = true, isPro = false, hasBirthChart = true, hasCompatibilityReport = true)
         OfferRotation.markInvited(context)
-        assertTrue(simulate(holdsAll, days = 40, opens = 3).all { it.second == Offer.COMPATIBILITY })
+        val shown = simulate(boughtBoth, days = 40, opens = 3)
+        assertTrue(shown.isNotEmpty())
+        assertTrue(shown.all { it.second == Offer.PRO || it.second == Offer.PACKS })
+    }
+
+    @Test
+    fun aProReaderIsSoldNothing() {
+        val pro = Holdings(notificationsOn = true, isPro = true, hasBirthChart = false, hasCompatibilityReport = false)
+        OfferRotation.markInvited(context)
+        assertTrue(simulate(pro, days = 40, opens = 3).isEmpty())
     }
 
     @Test
