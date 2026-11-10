@@ -81,7 +81,8 @@ class ObservatoryExperienceTest {
         try {
             compose.setContent { Theme(false) { AskScreen(profile, {}) } }
             org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
-            compose.onNodeWithText("See all questions").performScrollTo().performClick()
+            // The library opens from the ideas button (the empty page no longer links to it).
+            compose.onNodeWithContentDescription("Question ideas").performClick()
             val first = FeaturedQuestions.forTopic(AskQuestionBank.Topic.SELF, "Hindi", java.time.LocalDate.now().dayOfYear).first()
             compose.onAllNodesWithText(first).onLast().assertIsDisplayed()
             capture("question_library_hindi")

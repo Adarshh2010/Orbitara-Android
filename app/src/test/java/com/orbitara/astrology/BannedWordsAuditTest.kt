@@ -23,8 +23,8 @@ class BannedWordsAuditTest {
     private val allowed = setOf(
         "OrbitaraPrompt.kt", "AstrologerPersona.kt", "ClaudeApiClient.kt", // model ban lists
         "AdminPanelScreen.kt", "ImageCreditsSheet.kt",
-        "CinematicLaunchScreen.kt", "CosmicInsightBanner.kt", "CompatibilityDossierBuilder.kt",
-        "DailyMysteryBlessingCard.kt", "PassionScreen.kt", "PastLivesScreen.kt",
+        "CinematicLaunchScreen.kt", "CosmicInsightBanner.kt",
+        "PassionScreen.kt", "PastLivesScreen.kt",
         "CelestialCoordinateLock.kt", "DimensionalAstrolabe.kt", "DailyHoroscopeRepository.kt",
     )
 
