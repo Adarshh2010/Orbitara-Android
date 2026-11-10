@@ -198,7 +198,7 @@ internal fun ProPaywallContent(
     }
 }
 
-/** One plan as a column in the pinned selector: its name and local price. No daily figure: "₹8 a day" reads as a sales trick. */
+/** One plan as a column in the pinned selector: its name, local price and a daily figure. */
 @Composable
 private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Boolean, enabled: Boolean, colors: TodayColors, modifier: Modifier, onClick: () -> Unit) {
     val border by animateColorAsState(if (selected) colors.gold else colors.hairline, label = "plan_border")
@@ -217,6 +217,11 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
             color = colors.ink, textAlign = TextAlign.Center)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 10.5.sp), color = colors.inkSecondary, maxLines = 1)
+        // The store's own price over the plan's days, in the reader's currency.
+        option.perDay?.let {
+            Spacer(Modifier.height(4.dp))
+            Text("$it a day", style = ProSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1)
+        }
     }
 }
 

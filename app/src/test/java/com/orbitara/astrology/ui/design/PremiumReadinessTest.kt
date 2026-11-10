@@ -114,8 +114,9 @@ class PremiumReadinessTest {
             ProPaywallContent(
                 headline = "Your whole sky,\nfully open.", subtitle = "Your daily questions and in-app readings",
                 benefits = emptyList(), options = listOf(
-                    ProPlanOption(ProPlan.Annual, "₹2,999/year", "", saving = 37),
-                    ProPlanOption(ProPlan.Monthly, "₹399/month", "")),
+                    ProPlanOption(ProPlan.Annual, "₹2,999/year", "", saving = 37, perDay = "₹8.22"),
+                    ProPlanOption(ProPlan.Monthly, "₹399/month", "", perDay = "₹13.30"),
+                    ProPlanOption(ProPlan.Weekly, "₹149/week", "", perDay = "₹21.29")),
                 selected = ProPlan.Annual, loaded = true, busy = false, processingLabel = "Opening checkout…",
                 entitled = false, message = null, isError = false,
                 onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = {}, onClose = {}, closeEnabled = true,

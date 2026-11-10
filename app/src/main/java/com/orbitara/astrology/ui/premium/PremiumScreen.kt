@@ -18,8 +18,7 @@ import com.revenuecat.purchases.models.StoreProduct
 internal enum class ProPlan(val productId: String, val title: String, val period: String) {
     Annual(SubscriptionManager.PRO_ANNUAL_PRODUCT_ID, "Yearly", "year"),
     Monthly(SubscriptionManager.PRO_MONTHLY_PRODUCT_ID, "Monthly", "month"),
-    // No weekly plan: a week-long subscription reads as a trap, not a premium product.
-    // Existing weekly subscribers keep Pro through RevenueCat; it is just no longer sold.
+    Weekly(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, "Weekly", "week"),
 }
 
 internal data class ProPlanOption(
@@ -29,6 +28,8 @@ internal data class ProPlanOption(
     val saving: Int? = null,
     val trial: String? = null,
     val usdReference: String? = null,
+    /** The live price spread over its days, so a yearly total reads at its daily scale. */
+    val perDay: String? = null,
 )
 
 internal data class ProBenefit(val title: String, val detail: String)
@@ -40,6 +41,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     val billing = SubscriptionManager.billingManager
     val annual by billing?.yearlyProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val monthly by billing?.premiumProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
+    val weekly by billing?.weeklyProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val loaded by billing?.offeringsLoaded?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     val purchaseState by billing?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
@@ -48,8 +50,8 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var completed by remember { mutableStateOf(false) }
-    val products = remember(annual, monthly) {
-        mapOf(ProPlan.Annual to annual, ProPlan.Monthly to monthly)
+    val products = remember(annual, monthly, weekly) {
+        mapOf(ProPlan.Annual to annual, ProPlan.Monthly to monthly, ProPlan.Weekly to weekly)
     }
     val result = purchaseState.result
     val pendingDelivery = result is PurchaseResult.Success && result.deliveryPending
@@ -70,7 +72,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(AnalyticsManager.PaywallSurface.Subscription, PRO_PAYWALL_PLACEMENT, entitled)
     }
-    LaunchedEffect(loaded, annual, monthly) {
+    LaunchedEffect(loaded, annual, monthly, weekly) {
         if (loaded && products[selected] == null) products.entries.firstOrNull { it.value != null }?.key?.let { selected = it }
     }
     LaunchedEffect(result, purchaseState.surface, entitled) {
@@ -100,6 +102,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     val options = products.map { (plan, product) ->
         val equivalent = when (plan) {
             ProPlan.Annual -> PricingFormatter.perUnitPriceLabel(product, 12)
+            ProPlan.Weekly -> PricingFormatter.weeklyPerMonthLabel(product)
             ProPlan.Monthly -> null
         }
         ProPlanOption(
@@ -108,9 +111,11 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             detail = when (plan) {
                 ProPlan.Annual -> equivalent?.let { "$it/month equivalent" } ?: "Billed once a year"
                 ProPlan.Monthly -> "Billed every month"
+                ProPlan.Weekly -> equivalent?.let { "About $it/month equivalent" } ?: "Billed every week"
             },
             saving = if (plan == ProPlan.Annual) PricingFormatter.savingPercent(annual, monthly) else null,
             trial = trialSummary(product),
+            perDay = PricingFormatter.perUnitPriceLabel(product, when (plan) { ProPlan.Annual -> 365; ProPlan.Monthly -> 30; ProPlan.Weekly -> 7 }),
         )
     }
     ProPaywallContent(

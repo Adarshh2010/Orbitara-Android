@@ -14,7 +14,7 @@ class ProPaywallTest {
     }
 
     @Test fun `receipt discloses the full renewal price and cancellation for every interval`() {
-        val prices = mapOf(ProPlan.Annual to "₹2,999/year", ProPlan.Monthly to "₹399/month")
+        val prices = mapOf(ProPlan.Annual to "₹2,999/year", ProPlan.Monthly to "₹399/month", ProPlan.Weekly to "₹149/week")
         for ((plan, price) in prices) {
             val text = proRenewalDisclosure(ProPlanOption(plan, price, ""))
             assertTrue(text.startsWith(price))
