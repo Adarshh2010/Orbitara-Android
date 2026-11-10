@@ -185,10 +185,7 @@ internal fun ProPaywallContent(
                     // The one worry left before paying, answered plainly. A price comparison
                     // ("less than your weekly takeout") read as a sales line.
                     Text(
-                        buildAnnotatedString {
-                            append("Cancel anytime,\n")
-                            withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append("right in Google Play.") }
-                        },
+                        "Cancel anytime.",
                         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp),
                         color = colors.ink,
                     )
