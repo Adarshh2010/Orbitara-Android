@@ -405,8 +405,8 @@ private fun PackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = "questions", style = RowTitle.copy(fontWeight = FontWeight.Medium), color = ink)
             val tag = listOfNotNull(
-                if (pack.isPopular) "Popular" else null,
-                if (isBestValue && !pack.isPopular) "Best value" else null,
+                // Only a computed saving earns a label; "Popular" was set by hand, not measured.
+                if (isBestValue) "Best value" else null,
             ).firstOrNull()
             if (tag != null || each != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -119,7 +119,6 @@ class DesignRenders {
                     DailyQuestionCard(
                         questions = RecommendedQuestions.forToday(dayOfYear = 288, isPremium = false, count = 8),
                         onAsk = {},
-                        dayOfYear = 288,
                     )
                 }
             }

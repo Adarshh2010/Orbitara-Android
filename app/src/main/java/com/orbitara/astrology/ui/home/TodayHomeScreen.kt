@@ -432,9 +432,6 @@ fun HomeScreen(
                         DailyQuestionCard(
                             questions = questions,
                             onAsk = ask,
-                            gender = userProfile.gender,
-                            dayOfYear = today.dayOfYear,
-                            goal = userProfile.coreFocus,
                         )
                     }
                 }

@@ -239,7 +239,6 @@ fun AskScreen(
                 // A category that is not a tab ("Astrology", "Vastu"): the strongest questions from
                 // the everyday topics in turn, five in all, never the generic pool.
                 val lists = AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
-                    .shuffled()
                     .map { com.orbitara.astrology.data.FeaturedQuestions.discovery(it, yourPerson?.name, questionLanguage, questionDay, 3) }
                 (0 until 3).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinct().take(5)
             }
@@ -661,15 +660,6 @@ fun AskScreen(
         viewModel.setCategory(category)
     }
 
-    fun surpriseMe() {
-        val topic = AskQuestionBank.topicForTab(selectedCategory)
-            ?.takeIf { !(it.isPro && !isPremium) }
-            ?: AskQuestionBank.topics.filter { !it.isPro }.random()
-        val q = com.orbitara.astrology.data.FeaturedQuestions.discovery(topic, yourPerson?.name, questionLanguage, questionDay).randomOrNull() ?: return
-        haptic.play(HapticFeedbackType.CelestialResonance)
-        askFromBank(q, topic)
-    }
-
     val askPlate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("ask")
     Box(modifier = modifier.fillMaxSize().background(a.canvas)) {
         // Leave long answers on quiet paper. Keep the celestial plate for the welcome state.
@@ -781,13 +771,10 @@ fun AskScreen(
                         } else {
                             AskEmptyHero(
                                 firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty(),
-                                openers = suggestedFollowUps.take(5),
+                                // Three, the same all day. More read as a menu; the rest are
+                                // behind the composer's ideas button.
+                                openers = suggestedFollowUps.take(3),
                                 onOpener = { submitQuestion(it) },
-                                onLibrary = {
-                                    val topic = AskQuestionBank.topicForTab(selectedCategory) ?: AskQuestionBank.Topic.SELF
-                                    libraryTopicName = topic.name
-                                },
-                                onSurprise = { surpriseMe() },
                                 trait = remember(westernChart) {
                                     westernChart?.let { com.orbitara.astrology.data.RelatableTraits.forDay(it) }
                                 },
@@ -1371,8 +1358,6 @@ private fun AskEmptyHero(
     firstName: String,
     openers: List<String>,
     onOpener: (String) -> Unit,
-    onLibrary: () -> Unit,
-    onSurprise: () -> Unit,
     trait: com.orbitara.astrology.data.RelatableTraits.Trait? = null,
 ) {
     val a = rememberAskPalette()
@@ -1468,40 +1453,6 @@ private fun AskEmptyHero(
                 }
             }
             Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            HeroLink(
-                text = "See all questions",
-                onClick = onLibrary,
-                trailing = OrbitaraIcons.ChevronDown,
-            )
-            HeroLink(text = "Surprise me", onClick = onSurprise)
-        }
-    }
-}
-
-/** A plain gold link in the serif italic, in place of a pill. */
-@Composable
-private fun HeroLink(text: String, onClick: () -> Unit, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null) {
-    val a = rememberAskPalette()
-    Row(
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
-            color = a.gold,
-        )
-        if (trailing != null) {
-            Spacer(Modifier.width(6.dp))
-            Icon(trailing, contentDescription = null, tint = a.gold, modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -1786,20 +1737,29 @@ private suspend fun LazyListState.stickToBottom() {
     if (overflow > 0) scrollBy(overflow.toFloat())
 }
 
-/** Time to the free question's renewal at local midnight, as "06:12:44", ticking each second. */
+/**
+ * Time to the free question's renewal at local midnight, in words: "6 hours", "40 minutes".
+ * Not a ticking clock: seconds running down read as a game's timer, not a reading.
+ */
 @Composable
 private fun rememberMidnightCountdown(): String {
     var seconds by remember { mutableLongStateOf(SubscriptionManager.getSecondsUntilMidnight()) }
     LaunchedEffect(Unit) {
         while (true) {
             seconds = SubscriptionManager.getSecondsUntilMidnight()
-            kotlinx.coroutines.delay(1000)
+            kotlinx.coroutines.delay(30_000)
         }
     }
-    return String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+    return untilMidnightInWords(seconds)
 }
 
-/** Serif numerals that hold still while they tick: lining and tabular. */
+internal fun untilMidnightInWords(seconds: Long): String = when {
+    seconds >= 5_400 -> "${Math.round(seconds / 3_600.0)} hours"
+    seconds > 60 -> "${(seconds + 59) / 60} minutes"
+    else -> "a minute"
+}
+
+/** Serif numerals for the time to midnight: lining and tabular. */
 private val CountdownNumerals = TextStyle(
     fontFamily = OrbitaraSerifFamily,
     fontWeight = FontWeight.Light,
@@ -1969,7 +1929,7 @@ private fun DailyQuestionCountdownBanner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Next question in ",
+            text = "Next free question in ",
             style = AskSans.copy(fontSize = 13.sp),
             color = a.inkMuted,
         )

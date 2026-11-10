@@ -437,20 +437,6 @@ class AskViewModel : ViewModel() {
         return SubmitValidation.Ok
     }
 
-    /** Start the 30-second countdown visible on the send button. */
-    private fun startCooldownTimer() {
-        cooldownJob?.cancel()
-        lastSubmitTimeMs = System.currentTimeMillis()
-        cooldownJob = viewModelScope.launch {
-            var remaining = COOLDOWN_SECONDS
-            while (remaining > 0) {
-                _cooldownRemaining.value = remaining
-                delay(1_000L)
-                remaining--
-            }
-            _cooldownRemaining.value = 0
-        }
-    }
     // ────────────────────────────────────────────────────────────────────────
 
     fun setCategory(category: String) {
@@ -712,7 +698,6 @@ class AskViewModel : ViewModel() {
         // switch turns itself off. There is no cap; the reader taps it again for the next one.
         val deepAnalysis = SubscriptionManager.isDeepAnalysisActive
         if (deepAnalysis) SubscriptionManager.setDeepAnalysisEnabled(false)
-        if (!isPremium) startCooldownTimer()
 
         requestJob = viewModelScope.launch {
             val reduceMotion = context?.let { com.orbitara.astrology.utils.readMotionPreferences(it).reduceMotion } ?: false
