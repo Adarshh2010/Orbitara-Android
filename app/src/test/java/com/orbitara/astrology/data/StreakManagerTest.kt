@@ -234,6 +234,26 @@ class StreakManagerTest {
         assertEquals(0, state.freezesAvailable)
     }
 
+    @Test
+    fun `a new run earns its first freeze on day seven after a break`() {
+        StreakManager.overrideStreak(mockContext, 30)
+        prefsStorage["freezes_available"] = 0
+        prefsStorage["last_freeze_grant_at"] = 28
+        setLastActiveDaysAgo(3) // two missed days, nothing banked: the run breaks
+
+        StreakManager.initialize(mockContext)
+        assertEquals(1, StreakManager.streakState.value.currentStreak)
+
+        // Six more kept days, then the seventh.
+        prefsStorage["current_streak"] = 6
+        setLastActiveDaysAgo(1)
+        StreakManager.initialize(mockContext)
+
+        val state = StreakManager.streakState.value
+        assertEquals(7, state.currentStreak)
+        assertEquals(1, state.freezesAvailable)
+    }
+
     /**
      * Partial coverage must not spend anything.
      *

@@ -274,6 +274,9 @@ object StreakManager {
                         val edit = prefs.edit()
                             .putString(KEY_LAST_ACTIVE_DATE, today.format(DateTimeFormatter.ISO_LOCAL_DATE))
                             .putInt(KEY_CURRENT_STREAK, currentStreak)
+                            // The new run earns its own freezes from day 7. Keeping the old
+                            // run's mark held them back until the new run passed the old one.
+                            .putInt(KEY_LAST_FREEZE_GRANT_AT, 0)
                         if (lost >= MIN_RECOVERABLE) {
                             edit.putInt(KEY_RECOVERABLE_STREAK, lost)
                                 .putString(KEY_RECOVERY_DEADLINE, today.format(DateTimeFormatter.ISO_LOCAL_DATE))
@@ -649,7 +652,7 @@ object StreakManager {
      *
      * @return true if successfully claimed now, false if already claimed.
      */
-    fun claimMilestone(context: Context, day: Int): Boolean {
+    fun claimMilestone(context: Context, day: Int, onGranted: (() -> Unit)? = null): Boolean {
         val prefs = getPrefs(context)
         val currentUnlocked = _streakState.value.unlockedMilestones.toMutableSet()
         if (!currentUnlocked.add(day)) return false
@@ -674,12 +677,18 @@ object StreakManager {
                 }.getOrDefault(BackendApiClient.StreakClaimOutcome.FAILED)
                 claimNotice.value = when (outcome) {
                     BackendApiClient.StreakClaimOutcome.GRANTED -> "Opened: ${milestone.rewardLabel}"
+                    BackendApiClient.StreakClaimOutcome.ALREADY_CLAIMED ->
+                        "Already opened on this account. Each reward opens once."
                     BackendApiClient.StreakClaimOutcome.NOT_REACHED ->
                         "Almost. This one opens once day $day is on record. Keep your streak going."
                     BackendApiClient.StreakClaimOutcome.FAILED ->
                         "Couldn't reach Orbitara. Check your connection and tap again."
                 }
-                if (outcome != BackendApiClient.StreakClaimOutcome.GRANTED) {
+                if (outcome == BackendApiClient.StreakClaimOutcome.GRANTED ||
+                    outcome == BackendApiClient.StreakClaimOutcome.ALREADY_CLAIMED
+                ) {
+                    onGranted?.let { kotlinx.coroutines.withContext(Dispatchers.Main) { it() } }
+                } else {
                     reopenMilestone(prefs, day)
                 }
             }

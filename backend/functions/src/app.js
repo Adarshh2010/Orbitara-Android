@@ -1286,17 +1286,21 @@ function createApp() {
         });
       }
 
+      // Each milestone pays once per account. A second claim (a new run, a new phone) is
+      // answered as already claimed with nothing added, so the app never says "+3" for
+      // questions that did not arrive.
       const idempotencyKey = `streak_milestone_day_${day}`;
       if (reward.kind === 'report') {
-        await purchaseService.grantCompatibilityReport(uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+        const fresh = await purchaseService.grantCompatibilityReport(uid, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
         const account = await accountState(uid);
-        return res.json({ granted: true, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
+        return res.json({ granted: true, alreadyClaimed: !fresh, day, questions: 0, credits: 0, reward: 'compatibility_report', account });
       }
 
       const count = reward.questions || reward.credits;
-      await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+      const fresh = await questionService.grantQuestions(uid, count, `STREAK_MILESTONE_DAY_${day}`, idempotencyKey);
+      const paid = fresh ? count : 0;
       const account = await accountState(uid);
-      return res.json({ granted: true, day, questions: count, credits: count, reward: 'questions', account });
+      return res.json({ granted: true, alreadyClaimed: !fresh, day, questions: paid, credits: paid, reward: 'questions', account });
     } catch (error) {
       console.error('Streak claim error:', error.message);
       return res.status(503).json({ error: 'Could not claim streak reward' });

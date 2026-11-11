@@ -274,10 +274,13 @@ fun StreakRoadmapScreen(
                 // The credit amount is not passed in: StreakManager looks it up from
                 // the same table this card rendered, so what was advertised is what
                 // gets granted.
-                StreakManager.claimMilestone(context, milestone.day)
-                if (milestone.day == 30) {
-                    revealMystery()
-                } else if (milestone.day >= REVIEW_PROMPT_FROM_DAY) {
+                // The day-30 reading opens once the server confirms the reward, not before:
+                // a refused claim used to show the reading and "Almost" together.
+                StreakManager.claimMilestone(
+                    context, milestone.day,
+                    onGranted = if (milestone.day == 30) revealMystery else null,
+                )
+                if (milestone.day != 30 && milestone.day >= REVIEW_PROMPT_FROM_DAY) {
                     // The best moment this app ever gets to ask for a rating: a reward
                     // just landed, on a screen the user opened themselves, on the
                     // strength of a week-plus habit they chose to keep. Day 30 is

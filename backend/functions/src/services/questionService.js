@@ -269,8 +269,9 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
 
   return db.runTransaction(async (transaction) => {
     const ledgerDoc = await transaction.get(ledgerRef);
+    // False when this key was already granted, so a caller can tell a replay from a payment.
     if (ledgerDoc.exists) {
-      return; 
+      return false;
     }
 
     await initializeUserDocSafe(transaction, userRef);
@@ -288,6 +289,7 @@ async function grantCredits(uid, amount, reason, idempotencyKey) {
       createdAt: FieldValue.serverTimestamp(),
       idempotencyKey
     });
+    return true;
   });
 }
 

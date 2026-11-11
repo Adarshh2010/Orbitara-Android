@@ -500,6 +500,27 @@ test('a milestone is paid once the server has seen that many days, and only once
   const again = await api.call('POST', '/streak/claim', { body: { day: 30 } });
   assert.equal(again.status, 200);
   assert.equal(api.fake.read(`users/${UID}`).compatibilityReportsRemaining, 1, 'idempotent');
+  assert.equal(claim.body.alreadyClaimed, false);
+  assert.equal(again.body.alreadyClaimed, true, 'a repeat claim says so instead of announcing a reward');
+});
+
+test('a repeat question milestone reports nothing added', async (t) => {
+  const api = await boot({
+    ...account(UID, { questions: 0, credits: 0 }),
+    [`users/${UID}/progress/streak`]: { activeDays: 6, lastActiveDate: '2000-01-01' },
+  });
+  t.after(api.close);
+
+  const first = await api.call('POST', '/streak/claim', { body: { day: 7 } });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.questions, 3);
+  assert.equal(first.body.alreadyClaimed, false);
+
+  const again = await api.call('POST', '/streak/claim', { body: { day: 7 } });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.questions, 0);
+  assert.equal(again.body.alreadyClaimed, true);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 3, 'paid once');
 });
 
 test('check-in counts each day once', async (t) => {

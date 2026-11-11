@@ -814,6 +814,8 @@ object BackendApiClient {
     enum class StreakClaimOutcome {
         /** Paid; the account state in the response has already been applied. */
         GRANTED,
+        /** Paid to this account before (another run, another phone); nothing added now. */
+        ALREADY_CLAIMED,
         /** The server has not seen enough days of use for this milestone yet. */
         NOT_REACHED,
         /** Network or server trouble; the claim can be tried again. */
@@ -846,6 +848,8 @@ object BackendApiClient {
                     ?.let { runCatching { JSONObject(it) }.getOrNull() }
                 json?.optJSONObject("account")?.let { applyAccountState(it) }
                 when {
+                    response.isSuccessful && json?.optBoolean("alreadyClaimed", false) == true ->
+                        StreakClaimOutcome.ALREADY_CLAIMED
                     response.isSuccessful -> StreakClaimOutcome.GRANTED
                     response.code == 403 && json?.optString("code") == "milestone_not_reached" ->
                         StreakClaimOutcome.NOT_REACHED
