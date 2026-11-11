@@ -28,11 +28,15 @@ const path = require('path');
 
 const DOC = path.join(__dirname, '..', 'ASO_ASSETS.md');
 
-// Play Console field limits, Sep 2026.
+// Play Console and App Store Connect field limits, Nov 2026.
 const LIMITS = [
   { match: /^3\. title/i, limit: 30, name: 'Title' },
   { match: /^4\. short description/i, limit: 80, name: 'Short description' },
   { match: /^5\. full description/i, limit: 4000, name: 'Full description' },
+  { match: /app store name/i, limit: 30, name: 'App Store name' },
+  { match: /app store subtitle/i, limit: 30, name: 'App Store subtitle' },
+  { match: /app store keywords/i, limit: 100, name: 'App Store keywords' },
+  { match: /app store promotional text/i, limit: 170, name: 'App Store promotional text' },
 ];
 
 const CAPTION_LIMIT = 40;
@@ -40,6 +44,8 @@ const CAPTION_LIMIT = 40;
 const BANNED_IN_INDEXED_FIELDS = [
   'best astrology', '#1', 'number one', 'psychic', 'fortune teller',
   'pinpoint', 'guaranteed', '100% accurate',
+  // Brand-banned reader-facing words (BannedWordsAuditTest holds the in-app list).
+  'cosmic', 'celestial', 'universe', 'journey', 'energy', 'sacred', 'aura', 'unlock your',
 ];
 
 function parse(md) {
@@ -172,11 +178,25 @@ function main() {
     { word: 'oracle', pattern: /\boracles?\b/gi },
   ];
 
+  const appStore = ['App Store name', 'App Store subtitle', 'App Store keywords', 'App Store promotional text']
+    .map((name) => [name, byField.get(name) || []]);
   const allCopy = [
     ['Title', titles],
     ['Short description', shorts],
     ['Full description', fulls],
+    ...appStore,
   ];
+
+  // Apple's keyword field: commas with no spaces, and no word repeated from the name or
+  // subtitle (Apple already indexes those, so a repeat wastes characters).
+  for (const keywords of byField.get('App Store keywords') || []) {
+    if (/,\s|\s,/.test(keywords)) failures.push('App Store keywords: use commas with no spaces');
+    const named = [...(byField.get('App Store name') || []), ...(byField.get('App Store subtitle') || [])]
+      .join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    for (const word of keywords.toLowerCase().split(',')) {
+      if (named.includes(word)) failures.push(`App Store keywords: "${word}" is already in the name or subtitle`);
+    }
+  }
 
   for (const { word, pattern } of BANNED_VOCABULARY) {
     for (const [fieldName, values] of allCopy) {
@@ -221,15 +241,16 @@ function main() {
   // the recommended variant, and the rest are alternates that will never be live at
   // the same time. Counting alternates would inflate every keyword by the number of
   // options offered and make the stuffing check fire on a listing that is fine.
+  // English-speaking markets lead (Nov 2026), so Western search terms come first.
   const KEYWORDS = [
     'birth chart', 'natal chart', 'horoscope', 'astrology', 'transit', 'compatibility',
-    'synastry', 'tarot', 'palmistry', 'vedic', 'kundali', 'nakshatra', 'dasha',
-    'ascendant', 'moon sign', 'vastu', 'ayanamsa',
+    'synastry', 'tarot', 'palm reading', 'numerology', 'vedic', 'rising sign', 'retrograde',
+    '2027',
   ];
   const shipping = [titles[0], shorts[0], fulls[0]].filter(Boolean).join('\n').toLowerCase();
   // Coverage may be satisfied by any variant, including a locale-specific one: a
   // keyword that only appears in the en-IN copy is still indexed, in that locale.
-  const anyVariant = [...titles, ...shorts, ...fulls].join('\n').toLowerCase();
+  const anyVariant = [...titles, ...shorts, ...fulls, ...appStore.flatMap(([, v]) => v)].join('\n').toLowerCase();
 
   for (const keyword of KEYWORDS) {
     const covered = anyVariant.includes(keyword);

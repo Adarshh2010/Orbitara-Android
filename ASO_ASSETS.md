@@ -1,288 +1,154 @@
-# Orbitara — Store Listing & ASO
+# Orbitara — Store Listing (English, US/UK first)
 
-Rewritten 2026-09-04. Supersedes the previous version, which was a feature list with
-emoji headers, a brand-first title, and the phrase "AI COSMIC ORACLE" in the one place
-every prospective user reads before installing.
+Rewritten 2026-11-11 for launch in English-speaking markets (US, UK, Canada, Australia).
+India is no longer the lead market, so Kundali, Vastu and Lahiri vocabulary moved out of the
+indexed fields; Vedic stays in the body as depth.
 
-Everything here resolves back to `BRAND.md`. The position is **provenance** — Orbitara is
-the astrology app that shows its work — and the listing's job is to make a stranger
-understand that in eight seconds.
+One description serves both stores. Every claim below matches the app as built:
+prices and limits come from `backend/functions/src/pricing.js`, the Pro list from
+`ui/premium/ProPaywallContent.kt`, privacy lines from `PRIVACY_POLICY.md`.
 
-**Character limits are enforced by `scripts/check_aso_limits.js`.** Run it before pasting
-anything into Play Console. Play silently truncates; it does not warn.
+**Limits and word rules are checked by `scripts/check_aso_limits.js`.** Run it after any edit.
+Both stores truncate silently.
 
 ---
 
-## 1. Why the previous listing was losing installs
+## 1. Positioning in one line
 
-| Problem | Cost |
-|---|---|
-| Title `Orbitara: Birth Chart & Tarot` led with the brand | The title is the **highest-weighted** field in Play's index. A new app's brand name has zero search volume, so ~9 of 30 characters were spent ranking for a term nobody types. |
-| "AI COSMIC ORACLE" as a feature header | Violates BRAND.md §4 in the highest-visibility surface we own, and positions us inside the commodity "AI astrology" cluster rather than above it. |
-| "pinpoint accuracy", "Silicon Valley-tier" | Unfalsifiable puffery. Play's misrepresentation policy treats accuracy claims for divination as a risk area, and "Silicon Valley-tier" means nothing to a reader. |
-| Nine emoji section headers | Reads as a template. Every low-quality competitor listing looks exactly like this, which is itself a signal. |
-| No position, no proof, no guarantee | Nothing to prefer us *for*. The listing described scope; scope is the one claim that invites the reader to assume shallowness. |
-| No Vedic vocabulary in the body | Discards both the India market (20–30% of intended revenue) and the genuinely differentiating half of the engine. |
-| No pricing transparency | Play requires subscription terms to be clear, and the trust position demands it anyway. |
+Most astrology apps give you your Sun sign's paragraph. Orbitara reads your whole chart and
+answers your own questions about it. The listing sells three things, in this order: ask
+anything (with the first 5 questions free), love and compatibility, and Your 2027.
 
-## 2. Why the word "AI" appears nowhere — and how the disclosure survives without it
+Timing matters: searches for "2027 horoscope" peak from December to January. Launching
+before mid-December puts Your 2027 in front of the biggest wave of the year.
 
-An earlier version of this document permitted the word exactly once, low in the full
-description, on the reasoning that "AI astrology" is a high-volume search term and that a
-single occurrence captures the keyword while satisfying the duty to disclose.
+## 2. Words we never use
 
-**That is overruled.** The product is the *Orbitara astrologer*. The word appears in no
-surface a user can read — not in the app, not in the listing, not in a screenshot caption.
-Neither does "oracle". `scripts/check_aso_limits.js` fails the build on either.
+No "AI" or "oracle" anywhere a reader can see, and none of the brand-banned words (the
+checker holds the list). The legal duty to say a reading is not written by a person stays, in
+plain words, at the end of the description. No emoji, no arrows, no "best" or "#1", no
+accuracy claims.
 
-**What this costs, stated plainly:** we forfeit the `ai astrology` and `ai astrologer` queries.
-That is real traffic and it is not nothing.
+## 3. Title
 
-**Why it is still the right call.** Those queries are the most contested in the category and
-they are contested by apps with acquisition budgets — a zero-authority listing does not rank
-for them in its first year regardless of what its description says. More to the point, an
-install that arrives from `ai astrologer` arrives expecting the commodity: a chat window with a
-zodiac skin, judged on how mystical it sounds. That is the one axis where Orbitara has no
-advantage and does not want one. The keyword would buy us traffic pre-sorted for the wrong
-expectation, and a mismatched install churns and leaves a two-star review on the way out.
-The traffic worth having searches `birth chart`, `kundali`, `nakshatra` and `vedic astrology` —
-all of which we rank for honestly, and none of which any commodity competitor contests
-seriously.
-
-**What is NOT dropped: the disclosure itself.** Three separate obligations require that a
-reader know they are not talking to a human being — EU AI Act Article 50, California SB 1001,
-and Play's own generated-content disclosure rules. India's Consumer Protection Act 2019 makes
-the same point from the other direction, and India is 20–30% of intended revenue.
-
-Every one of those obligations is to **inform the person**. None of them mandates a particular
-noun. So the disclosure stays, in the full description and in the app, in plainer words:
-
-> The interpretation is written by software working only from your computed chart. There is no
-> human astrologer on the other side, and Orbitara will never pretend there is.
-
-This is strictly *more* informative than the acronym. "AI" is a term a lay reader can hold
-several incompatible beliefs about; "written by software, not a person" cannot be
-misunderstood. Dropping the word made the disclosure better, which is the outcome to expect
-whenever a compliance sentence is rewritten to be read rather than to be seen.
-
-Note also what is *not* claimed anywhere: that no human is involved in the product, or that the
-astrologer is a person with credentials. `AstrologerPersona.kt` forbids the reading voice from
-claiming to be human, and forbids it from breaking a reading to describe its own
-implementation. Both rules, one purpose.
-
-## 3. Title — 30 characters max
-
-**Recommended:**
+Google Play, 30 characters max.
 
 ```
-Orbitara: Birth Chart, Vedic
+Orbitara: Birth Chart Reading
 ```
 
-28 characters. Reasoning: `Birth Chart` is the highest-intent head term we can realistically
-rank for, and `Vedic` is the differentiator that no Western competitor contests and that the
-India market searches directly. The brand stays first because share cards and word-of-mouth
-will drive branded search once the referral loop (§10) is live, and a listing that cannot be
-found by name is worse than one that ranks slightly lower on a head term.
+"Birth chart reading" is a high-intent phrase that the big apps do not own in their titles.
+"Horoscope" alone is too contested for a new listing.
 
-**Alternate, keyword-first — use this if paid acquisition stays off and organic search is the
-only channel:**
+## 4. Short description
+
+Google Play, 80 characters max. The only prose most people read.
 
 ```
-Birth Chart Reading: Orbitara
+Ask your birth chart about love, work and timing. Read for you, not your sign.
 ```
 
-29 characters. Moves the head term into the first position, which measurably helps a
-zero-authority listing. Costs brand prominence in the search result.
-
-**Do not use:** `Orbitara AI Astrology` (spends the whole field on a commodity term and the
-brand), or anything containing "best", "#1", "free" — all are Play policy risks in the title.
-
-## 4. Short description — 80 characters max
-
-This is the second-highest-weighted field and the only prose most people read. It carries
-the position, not a feature list.
-
-**Recommended:**
+**Alternate, for the December 2027 push:**
 
 ```
-Real birth charts. Every reading names the placement it came from.
+Your birth chart, read for you: love, compatibility and your 2027 forecast.
 ```
 
-65 characters. It states the mechanism and implies the whole trust argument without making
-a single unfalsifiable claim.
+## 5. Full description
 
-**Alternates:**
-
-```
-Birth chart readings that show their work — the exact placement, every time.
-```
+Both stores, 4000 characters max.
 
 ```
-Vedic and Western birth charts, with the placement behind every insight.
-```
+Your Sun sign is one line of a much longer story. Orbitara reads the whole thing.
 
-The second alternate trades a little of the position for two more head keywords; it is the
-right choice for the India locale (§8).
+Enter the day, time and place you were born. Orbitara works out where every planet stood at that minute, then reads your chart the way a good astrologer would: plainly, personally, and with the placement behind every line, so you can see where it came from.
 
-## 5. Full description — 4000 characters max
+ASK ANYTHING
+Will this relationship last? Is this the year to move? Why do I keep choosing the same kind of person? Ask in your own words and get an answer written from your chart and today's sky, not a paragraph meant for one twelfth of the planet. Your first 5 questions are free.
 
-Structure is position → proof → features → guarantees → pricing. Features come third
-deliberately: a reader who is not yet persuaded does not care what the feature list says.
+TODAY, FOR YOU
+A daily reading built from today's transits against your own chart: your Moon, your rising sign, your houses.
 
-```
-Most astrology apps tell you what to think about your chart. Orbitara shows you where the
-reading came from.
+YOUR NATAL CHART
+Sun, Moon and rising, all twelve houses and every aspect, drawn as a real chart wheel. Tap any planet to read what it means for you.
 
-Your birth chart is computed from real ephemeris data for the exact minute and place you
-were born — sidereal positions on the Lahiri ayanamsa, the same arithmetic an astrologer
-would work through by hand. Then every reading names the placement it was drawn from, so
-you can check it.
+LOVE AND COMPATIBILITY
+Add a partner, a crush or an ex and compare your charts with real synastry: where you pull together, where you clash, and what each of you needs. The full compatibility report goes deeper, chapter by chapter.
 
-If a reading can't be personalised from your chart, it says so. That is the whole idea.
+YOUR 2027
+Your year ahead, month by month, mapped from your chart and the real 2027 planet positions. Every retrograde and eclipse, and the dates that matter for you.
 
-WHAT YOU GET
+MORE TO EXPLORE
+Three-card tarot. Palm reading from a photo of your hand. Numerology. Vedic astrology with your nakshatra and dasha periods. A private journal and mood log. Streak rewards for coming back.
 
-Your full natal chart. Ascendant, Moon sign, all twelve houses, planetary aspects, and the
-nakshatra your Moon actually occupies — not a sun-sign lookup.
+BUILT ON REAL ASTRONOMY
+Planet positions are calculated from NASA JPL orbital data for your exact birth minute and place.
 
-Readings you can trace. Ask about work, love, timing or a decision you are sitting on. Each
-answer carries a short receipt: the placements behind it, and its limits.
+ORBITARA PRO
+Up to 10 questions every day, Deep Readings, today's full reading, your full birth chart, three-card tarot, full palm reading and numerology. Weekly, monthly or yearly plans. Cancel any time from your phone's subscription settings. The compatibility report and Your 2027 are one-time purchases.
 
-Daily transits against your own chart. Not your sun sign's horoscope. Today's real planetary
-positions, read against your birth positions.
-
-Vedic depth, properly done. Vimshottari dasha periods, nakshatra analysis, kundali, and
-Vastu guidance — alongside Western psychological interpretation, in one chart.
-
-Compatibility. Two charts compared for genuine synastry: where you reinforce each other,
-where you grind, and why.
-
-Tarot and palmistry. Traditional spreads and a real reading of your hand's lines. Depth
-inside a chart-centred app, never a substitute for the chart.
-
-WHAT WE PROMISE
-
-No invented placements. Every astrological claim traces to computed chart data.
-
-No fabricated astrologers. No invented practitioners, no stock-photo experts, no
-testimonials we wrote ourselves.
-
-No fake urgency. No countdown timers that reset, no invented scarcity, no crossed-out price
-we never charged.
-
-Cancellation is one screen. We will never make leaving harder than joining.
-
-Your chart is yours. Delete your account and it goes, from one screen, without emailing
-anyone.
-
-PRICING, PLAINLY
-
-Orbitara is free to use, with a daily allowance of questions. Orbitara Pro unlocks unlimited
-readings — with a disclosed fair-use ceiling of 30 questions a day, stated here and at the
-point of purchase rather than buried. Weekly, monthly and annual plans; cancel any time in
-Google Play. If you would rather not subscribe, question packs are available as one-off
-purchases with no recurring charge.
+YOUR DATA
+No ads, ever. Orbitara does not sell personal information. Delete your account and your data from one screen.
 
 HOW READINGS ARE WRITTEN
-
-Chart calculations are astronomical. The interpretation is written by software working only
-from your computed chart — there is no human astrologer on the other side, and Orbitara will
-never pretend there is. Astrology is for insight and reflection. It is not a substitute for
-medical, legal, psychological or financial advice, and Orbitara will not predict death or
-diagnose illness.
-
-Astrology asks you to take something on faith. The arithmetic underneath it shouldn't have
-to be.
+The chart is astronomy. The readings are written by software from your chart, so there is no human astrologer on the other side, and Orbitara never pretends there is.
 
 Questions: support@orbitara.app
 ```
 
-**Before publishing, confirm:** that `support@orbitara.app` mailbox exists and is monitored
-— a dead support address in a listing is a Play policy issue and a trust failure given §6 of
-BRAND.md. The previous listing's `@orbitara` Instagram handle has been removed rather than
-published unverified; add it back only once the account exists.
-
 ## 6. Screenshot captions
 
-Play shows the first two or three screenshots in search results, so captions carry real
-ranking and conversion weight. Order matters: the receipt goes second, immediately after the
-chart, because it is the differentiator and no competitor screenshot can show one.
+Sentence case, under 40 characters, and never a claim the screen does not show. Order
+follows the hooks: brand page, free questions, real data, love, the chart, the paid reports.
 
-1. **Your chart, to the exact minute** — the natal wheel.
-2. **Every reading shows its work** — a reading with the receipt expanded. *This is the most
-   important screenshot in the set.*
-3. **Today, against your chart** — transits, not a sun-sign horoscope.
-4. **Nakshatra and dasha, properly calculated** — the Vedic depth screen.
-5. **Two charts, honestly compared** — compatibility, including the friction.
-6. **One flat price. No meter.** — the paywall, with the fair-use line visible.
+1. **Your astrology super app**
+2. **Ask anything. First 5 questions free**
+3. **Built on NASA JPL planet data**
+4. **Ask about love, your ex, your timing**
+5. **Your birth chart, every planet read**
+6. **Two charts, honestly compared**
+7. **Your 2027, month by month**
 
-Caption rules: sentence case, no emoji, under 40 characters so nothing truncates on a small
-phone, and never a claim the screenshot itself does not show.
+## 7. App Store name
 
-Caption 1 previously read "Your chart, to the arc-second". It was cut because it is not true:
-an arc-second is 1/3600 of a degree, and per `CalculationProvenance.kt` the Sun resolves to
-about 0.01° and the Moon to about 1°. Birth *minute* is the real precision claim, it is the one
-that actually distinguishes us from a sun-sign app, and it is checkable. A listing whose whole
-argument is "we show our work" cannot open on a rounded-up number.
-
-## 7. Feature graphic
-
-1024 × 500, and it must read at thumbnail size. Text: **Astrology that shows its work.**
-Nothing else — no screenshots-inside-the-graphic, no feature bullets, no starburst. The three
-brand hues on the warm dark ground (see `theme/Color.kt`); the graphic should be recognisably
-ours from the search results page before the name is legible.
-
-## 8. India locale (`en-IN`)
-
-Same position, different emphasis — see BRAND.md §5. Do not translate the Tier-1 copy; the
-argument changes.
-
-**Short description:**
+30 characters max. Same as the Play title, so search and word of mouth find one name.
 
 ```
-Kundali, nakshatra and dasha — properly calculated, at one flat price.
+Orbitara: Birth Chart Reading
 ```
 
-**Lead paragraph replacement:**
+## 8. App Store subtitle
+
+30 characters max. Apple indexes it with the name and the keyword field, so no word repeats.
 
 ```
-Kundali that is actually calculated — nakshatra, Vimshottari dasha, and the exact planetary
-degrees for your birth minute, on the Lahiri ayanamsa. Every reading names the placement it
-came from. One flat price, no per-minute meter, and no waiting for someone to type.
+Horoscope & Love Compatibility
 ```
 
-The competitive frame in India is the ₹/min consultation wallet, so "no meter" is the
-strongest single line available to us. Keep `kundali`, `nakshatra`, `dasha` and `Lahiri` in
-the body — they are high-intent terms with almost no competition from Western apps.
+## 9. App Store keywords
 
-## 9. Keyword coverage checklist
+100 characters max, commas with no spaces, no word already in the name or subtitle, no
+competitor names (Apple rejects them).
 
-Play indexes the title, short description and full description. Confirm each of these
-appears at least once across the three, and none appears more than three times:
+```
+astrology,zodiac,natal,tarot,synastry,transit,rising,sign,moon,palm,numerology,vedic,2027,retrograde
+```
 
-`birth chart` · `natal chart` · `horoscope` · `astrology` · `transits` · `compatibility` ·
-`synastry` · `tarot` · `palmistry` · `vedic` · `kundali` · `nakshatra` · `dasha` ·
-`ascendant` · `moon sign` · `vastu` · `ayanamsa`
+## 10. App Store promotional text
 
-Deliberately absent: `free` (policy risk in title/short description, and misleading for a
-subscription app), `best`/`#1`/`top` (unsubstantiated superlatives), `accurate`/`pinpoint`
-(unfalsifiable accuracy claims about divination), `psychic`/`fortune teller` (wrong category
-and a different, stricter policy surface).
+170 characters max. It changes without a new build, so it carries the season.
 
-## 10. What the listing cannot fix
+```
+Your 2027 is here: twelve months mapped from your own birth chart, with every retrograde and eclipse and the dates that matter for you.
+```
 
-Distribution is the app's weakest dimension, and copy is only the first third of it. The
-listing makes an arriving visitor convert; it does not create arrivals. The two mechanisms
-that create arrivals both need product work, not ASO work:
+## 11. Before you publish
 
-1. **The share artefact is the viral unit, and it must carry the receipt.** A shared reading
-   that shows the placement behind it is an advertisement for the position — it is the only
-   share in this category that a skeptical friend can verify. A pretty card with a quote on
-   it is indistinguishable from every other astrology share and converts accordingly.
-2. **Referral needs an install-attributable reward.** Without a web presence there are no
-   App Links and no shareable chart URLs, so the loop has to run entirely through Play —
-   Play Install Referrer plus a credit grant on both sides.
-
-Both are tracked as product work. Until at least the first exists, organic growth is capped
-by search volume for `birth chart`, and this document is optimising the conversion rate on a
-fixed, small number of impressions.
+- Confirm `support@orbitara.app` receives mail. A dead support address is a policy problem.
+- Apple's guideline 4.3(b) names astrology and fortune telling as saturated categories and
+  rejects apps that look like the rest. The review notes should point at what is different:
+  questions answered from the reader's own chart, the real chart wheel, Your 2027, and the
+  Apple features the app ships (Sign in with Apple, widgets).
+- NASA's name may describe where the data comes from but must never suggest NASA endorses
+  the app. Keep it to the description and one screenshot, never the title or icon.
+- Prices never go in the listing: each store shows the local price.
