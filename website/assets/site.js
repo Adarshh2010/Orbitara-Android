@@ -5,11 +5,8 @@
   'use strict';
 
   // ------------------------------------------------------------------
-  // Links and the beta list endpoint (backend/functions/src/waitlist.js).
+  // The site's two lists (backend/functions/src/waitlist.js).
   // ------------------------------------------------------------------
-  const LINKS = {
-    invest: 'mailto:support@myorbitara.app?subject=Orbitara%20Investor%20Deck%20%26%20Partnership',
-  };
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const WAITLIST_URL = LOCAL
     ? 'http://localhost:5001/astrocat-22bb8/us-central1/waitlist' // Functions emulator
@@ -426,39 +423,37 @@
   // Features, as the Explore grid.
   // ------------------------------------------------------------------
   const GROUPS = [
-    ['Your chart', 'Cast from your exact birth time and place.', [
-      ['Daily reading', 'Every morning', sunKey, 'Written each day from the real sky and your chart, with what to lean into and what to let go of.'],
-      ['Birth chart', 'Your Vedic kundali', 'orion', 'Every planet and house, explained in plain words, with a beautiful PDF to keep.'],
-      ['Your 2027', 'The year ahead', 'argo', 'A written forecast of your coming year, month by month, from the transits that will actually touch your chart.'],
+    ['Your chart', [
+      ['Daily reading', sunKey, 'Today\'s sky against your chart.'],
+      ['Birth chart', 'orion', 'Western and Vedic, every planet and house in plain words.'],
+      ['Your 2027', 'argo', 'Your year ahead, month by month.'],
     ]],
-    ['Love', 'Two charts, read together.', [
-      ['Compatibility', 'Two charts, not two signs', 'cassiopeia', 'A full reading of how you and someone else fit: the ease, the friction, and what to do with both.'],
-      ['Your person', 'The one on your mind', 'dove', 'Keep them close in the app, and every love question you ask reads both of your charts.'],
-      ['Orbitara Astrologer', 'Ask anything', 'cygnus', 'Love, work, money, health. Ask in your own words and get an answer that names where it comes from.'],
+    ['Love', [
+      ['Compatibility', 'cassiopeia', 'Two charts, read together.'],
+      ['Your person', 'dove', 'Every love question reads both charts.'],
+      ['Orbitara Astrologer', 'cygnus', 'Ask anything. Every answer names its placement.'],
     ]],
-    ['Readings', 'Cards, palms and numbers, for when you want a different angle.', [
-      ['Tarot', 'Draw a card', 'draco', 'One card for today, or a full spread when something needs more light.'],
-      ['Palm reading', 'Scan your hand', 'hercules', 'Hold your palm to the camera and read the lines you were born with.'],
-      ['Numerology', 'Life path', 'unicorn', 'Your life path and soul urge numbers, and what they ask of you.', true],
+    ['Readings', [
+      ['Tarot', 'draco', 'One card for today, or a full spread.'],
+      ['Palm reading', 'hercules', 'Read the lines on your hand.'],
+      ['Numerology', 'unicorn', 'Your life path and soul urge numbers.', true],
     ]],
-    ['Orbitara Wellness', 'Quiet places to rest your mind. No charts, no predictions.', [
-      ['Orba', 'A 60-second reset', 'dolphin', 'Breathe with a slow light under a real night sky. One minute, and your shoulders come down.'],
-      ['Sound', 'Calm frequencies', 'lyra', 'Tones from 396 to 963 Hz for sleep, focus and quiet, made in our own studio.'],
-      ['Journal', 'Write it down', 'pegasus', 'A private page for the day. Your streak keeps the habit going.'],
+    ['Orbitara Wellness', [
+      ['Orba', 'dolphin', 'A one-minute breathing reset.'],
+      ['Sound', 'lyra', 'Calm tones for sleep and focus.'],
+      ['Journal', 'pegasus', 'A private page for the day.'],
     ]],
   ];
-  live('features').innerHTML = GROUPS.map(([title, sub, tiles]) => `
+  live('features').innerHTML = GROUPS.map(([title, tiles]) => `
     <div class="group">
       <div class="group-head" data-reveal>
         <h3 class="group-title">${title}</h3>
-        <p class="group-sub">${sub}</p>
       </div>
       <div class="tiles">
-        ${tiles.map(([t, s, key, d, pro], i) => `
+        ${tiles.map(([t, key, d, pro], i) => `
           <article class="tile" style="--i:${i}">
             <div class="tile-art" style="-webkit-mask-image:url('assets/sky/${key}.webp');mask-image:url('assets/sky/${key}.webp')" aria-hidden="true"></div>
-            <h4 class="tile-title">${t}</h4>
-            <p class="tile-sub">${s}${pro ? '<span class="tag">Pro</span>' : ''}</p>
+            <h4 class="tile-title">${t}${pro ? '<span class="tag">Pro</span>' : ''}</h4>
             <p class="tile-desc">${d}</p>
           </article>`).join('')}
       </div>
@@ -515,73 +510,97 @@
   new Sky($('.sky--faq'), { plate: 'orion', placement: wide ? 'side-end' : 'low', intensity: wide ? 0.9 : 0.55, maxPlate: 640 });
 
   // ------------------------------------------------------------------
-  // Links.
+  // Forms: the beta list and investor interest.
   // ------------------------------------------------------------------
-  $$('[data-link]').forEach((a) => {
-    const url = LINKS[a.dataset.link];
-    if (url) a.href = url;
-  });
-
-  // ------------------------------------------------------------------
-  // Beta list.
-  // ------------------------------------------------------------------
-  const betaForm = $('#beta-form');
-  const betaEmail = $('#beta-email');
-  const betaNote = live('beta-note');
-  const betaNoteText = betaNote.textContent;
-  const betaSubmit = $('button[type="submit"]', betaForm);
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const PHONE_RE = /^\+?[\d\s\-().]{7,24}$/;
 
-  function betaMessage(text) {
-    betaNote.textContent = text || betaNoteText;
-    betaNote.classList.toggle('is-error', Boolean(text));
-    betaEmail.setAttribute('aria-invalid', String(Boolean(text)));
+  /**
+   * Sends `form` to `url` once `check` passes. `check` returns `[message, field]` for the
+   * first problem, or nothing. Errors replace the note under the form; success hides the
+   * form and the note and shows `done`.
+   */
+  function wireForm({ form, url, note, done, check, body, onDone }) {
+    const noteHtml = note.innerHTML;
+    const submit = $('button[type="submit"]', form);
+    const label = submit.textContent;
+    const fields = $$('input:not([tabindex="-1"])', form);
+    const say = (text, field) => {
+      if (text) note.textContent = text; else note.innerHTML = noteHtml;
+      note.classList.toggle('is-error', Boolean(text));
+      fields.forEach((f) => f.setAttribute('aria-invalid', String(f === field)));
+    };
+    fields.forEach((f) => f.addEventListener('input', () => {
+      if (note.classList.contains('is-error')) say('');
+    }));
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (submit.disabled) return;
+      const problem = check();
+      if (problem) { say(problem[0], problem[1]); problem[1].focus(); return; }
+      say('');
+      submit.disabled = true;
+      submit.textContent = 'Sending';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body(), company: form.elements.company.value }),
+        });
+        const reply = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(reply.error || 'Something went wrong on our side. Please try again.');
+        if (onDone) onDone();
+        form.hidden = true;
+        note.hidden = true;
+        done.hidden = false;
+        done.focus({ preventScroll: true });
+      } catch (err) {
+        say(err instanceof TypeError ? 'We couldn’t reach Orbitara. Check your connection and try again.' : err.message);
+      } finally {
+        submit.disabled = false;
+        submit.textContent = label;
+      }
+    });
   }
 
+  const betaForm = $('#beta-form');
+  const betaEmail = $('#beta-email');
   // "Join the beta" in the nav and hero lands on the field, ready to type.
   $$('a[href="#beta"]').forEach((a) => a.addEventListener('click', () => {
     if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 700);
   }));
-  betaEmail.addEventListener('input', () => {
-    if (betaNote.classList.contains('is-error')) betaMessage('');
+  wireForm({
+    form: betaForm,
+    url: WAITLIST_URL,
+    note: live('beta-note'),
+    done: $('#beta-done'),
+    check: () => {
+      const email = betaEmail.value.trim();
+      if (!email) return ['Please enter your email address.', betaEmail];
+      if (!EMAIL_RE.test(email)) return ['That email address doesn’t look right.', betaEmail];
+      return null;
+    },
+    body: () => ({ email: betaEmail.value.trim(), platform: betaForm.elements.platform.value || 'android' }),
+    onDone: () => { live('beta-email').textContent = betaEmail.value.trim(); },
   });
 
-  betaForm.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (betaForm.classList.contains('is-sending')) return;
-    const email = betaEmail.value.trim();
-    if (!email) { betaMessage('Please enter your email address.'); betaEmail.focus(); return; }
-    if (!EMAIL_RE.test(email)) { betaMessage('That email address doesn’t look right.'); betaEmail.focus(); return; }
-
-    betaMessage('');
-    betaForm.classList.add('is-sending');
-    betaSubmit.disabled = true;
-    betaSubmit.textContent = 'Sending';
-    try {
-      const res = await fetch(WAITLIST_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          platform: (betaForm.elements.platform.value || 'android'),
-          company: betaForm.elements.company.value,
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Something went wrong on our side. Please try again.');
-      live('beta-email').textContent = email;
-      betaForm.hidden = true;
-      betaNote.hidden = true;
-      const done = $('#beta-done');
-      done.hidden = false;
-      done.focus({ preventScroll: true });
-    } catch (err) {
-      betaMessage(err instanceof TypeError ? 'We couldn’t reach Orbitara. Check your connection and try again.' : err.message);
-    } finally {
-      betaForm.classList.remove('is-sending');
-      betaSubmit.disabled = false;
-      betaSubmit.textContent = 'Join the beta';
-    }
+  const investName = $('#invest-name');
+  const investContact = $('#invest-contact');
+  wireForm({
+    form: $('#invest-form'),
+    url: `${WAITLIST_URL}/partners`,
+    note: live('invest-note'),
+    done: $('#invest-done'),
+    check: () => {
+      const contact = investContact.value.trim();
+      if (!investName.value.trim()) return ['Please enter your name.', investName];
+      if (!contact) return ['Please enter an email or phone number.', investContact];
+      if (contact.includes('@') ? !EMAIL_RE.test(contact) : !PHONE_RE.test(contact) || contact.replace(/\D/g, '').length < 7) {
+        return ['That doesn’t look like an email or phone number.', investContact];
+      }
+      return null;
+    },
+    body: () => ({ name: investName.value.trim(), contact: investContact.value.trim() }),
   });
 
   // ------------------------------------------------------------------

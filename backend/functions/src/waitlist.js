@@ -1,13 +1,15 @@
 /**
- * The website's beta list: POST an email (and which phone it is for) from the site.
+ * The website's two lists, both POSTed from the site:
+ *  - the beta list (`/`): an email and which phone it is for, in `waitlist/`;
+ *  - investors and partners (`/partners`): a name and an email or phone, in `partner_interest/`.
  *
  * It is its own small function rather than a route on `api`, because `api` deliberately
  * refuses every browser origin (see createApp's CORS note) and this is the one public,
  * unauthenticated write the site makes. Keeping it apart means the website origins are
  * allowed here and nowhere else, and a flood of sign-ups can only scale this function.
  *
- * One document per address in `waitlist/{sha256(email)}`, so signing up twice updates the
- * same entry instead of adding a second one. Admin SDK only: no client can read the list.
+ * One document per address (the sha256 of the email or phone), so sending twice updates the
+ * same entry instead of adding a second one. Admin SDK only: no client can read either list.
  */
 
 const crypto = require('node:crypto');
@@ -32,6 +34,8 @@ const PLATFORMS = new Set(['android', 'ios']);
 // invitation email arriving.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL = 254;
+const PHONE_RE = /^\+?[\d\s\-().]{7,24}$/;
+const MAX_NAME = 120;
 
 function allowOrigin(origin) {
   if (!origin) return true;
@@ -49,6 +53,42 @@ function parseSignup(body) {
   const platform = typeof body?.platform === 'string' ? body.platform : '';
   if (!PLATFORMS.has(platform)) return { error: 'Choose Android or iPhone.' };
   return { email: rawEmail.toLowerCase(), platform };
+}
+
+/** Returns `{ name, contact, contactType }` or `{ error }`, like parseSignup. */
+function parsePartner(body) {
+  const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name) return { error: 'Please enter your name.' };
+  if (name.length > MAX_NAME) return { error: 'That name is too long.' };
+  const contact = typeof body?.contact === 'string' ? body.contact.trim() : '';
+  if (!contact) return { error: 'Please enter an email or phone number.' };
+  if (contact.includes('@')) {
+    if (contact.length > MAX_EMAIL || !EMAIL_RE.test(contact)) return { error: 'That email address doesn’t look right.' };
+    return { name, contact: contact.toLowerCase(), contactType: 'email' };
+  }
+  const digits = contact.replace(/\D/g, '');
+  if (!PHONE_RE.test(contact) || digits.length < 7 || digits.length > 15) {
+    return { error: 'That doesn’t look like an email or phone number.' };
+  }
+  return { name, contact: `${contact.startsWith('+') ? '+' : ''}${digits}`, contactType: 'phone' };
+}
+
+/** Creates the entry, or refreshes `update` on it when the same address sends again. */
+async function saveOnce(collection, key, create, update) {
+  const ref = getFirestore().collection(collection).doc(crypto.createHash('sha256').update(key).digest('hex'));
+  await getFirestore().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (snap.exists) {
+      tx.update(ref, { ...update, updatedAt: FieldValue.serverTimestamp() });
+    } else {
+      tx.set(ref, {
+        ...create,
+        source: 'website',
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
 }
 
 function createWaitlistApp() {
@@ -74,39 +114,41 @@ function createWaitlistApp() {
     keyGenerator: (req) => ipKeyGenerator(req.ip),
   });
 
-  // Deployed as its own function the path is "/"; "/waitlist" serves local runs and tests.
-  app.post(['/', '/waitlist'], limiter, async (req, res) => {
-    if (!allowOrigin(req.get('origin'))) return res.status(403).json({ error: 'Not allowed' });
-    // Hidden field a person never fills. Answer as if it worked so a bot learns nothing.
+  // A sign-up from another site, or the hidden field a person never fills (answered as if it
+  // worked, so a bot learns nothing). Returns true when the request is already answered.
+  function refused(req, res) {
+    if (!allowOrigin(req.get('origin'))) {
+      res.status(403).json({ error: 'Not allowed' });
+      return true;
+    }
     if (typeof req.body?.company === 'string' && req.body.company.trim()) {
-      return res.status(200).json({ ok: true });
+      res.status(200).json({ ok: true });
+      return true;
     }
-    const signup = parseSignup(req.body);
-    if (signup.error) return res.status(400).json({ error: signup.error });
+    return false;
+  }
 
-    const id = crypto.createHash('sha256').update(signup.email).digest('hex');
-    const ref = getFirestore().collection('waitlist').doc(id);
-    try {
-      await getFirestore().runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        if (snap.exists) {
-          tx.update(ref, { platform: signup.platform, updatedAt: FieldValue.serverTimestamp() });
-        } else {
-          tx.set(ref, {
-            email: signup.email,
-            platform: signup.platform,
-            source: 'website',
-            createdAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-      });
-    } catch (err) {
-      console.error('Waitlist write failed:', err?.message);
-      return res.status(500).json({ error: 'Something went wrong on our side. Please try again.' });
-    }
-    return res.status(200).json({ ok: true });
-  });
+  function route(path, parse, store) {
+    app.post(path, limiter, async (req, res) => {
+      if (refused(req, res)) return undefined;
+      const entry = parse(req.body);
+      if (entry.error) return res.status(400).json({ error: entry.error });
+      try {
+        await store(entry);
+      } catch (err) {
+        console.error(`Website list write failed (${req.path}):`, err?.message);
+        return res.status(500).json({ error: 'Something went wrong on our side. Please try again.' });
+      }
+      return res.status(200).json({ ok: true });
+    });
+  }
+
+  // Deployed as its own function the paths are "/" and "/partners"; "/waitlist" serves
+  // local runs and tests.
+  route(['/', '/waitlist'], parseSignup, ({ email, platform }) => saveOnce('waitlist', email,
+    { email, platform }, { platform }));
+  route(['/partners', '/waitlist/partners'], parsePartner, ({ name, contact, contactType }) => saveOnce('partner_interest', contact,
+    { name, contact, contactType }, { name }));
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   // eslint-disable-next-line no-unused-vars
@@ -120,4 +162,4 @@ function createWaitlistApp() {
   return app;
 }
 
-module.exports = { createWaitlistApp, parseSignup, allowOrigin };
+module.exports = { createWaitlistApp, parseSignup, parsePartner, allowOrigin };

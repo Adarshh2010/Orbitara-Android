@@ -95,3 +95,48 @@ test('a burst from one address is rate limited', async () => {
     assert.equal(last.status, 429);
   });
 });
+
+async function postPartner(base, body, origin = SITE) {
+  const res = await fetch(`${base}/waitlist/partners`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: origin },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, json: await res.json() };
+}
+
+test('investor interest keeps a name and an email or phone, once per contact', async () => {
+  await withServer(async ({ fake, base }) => {
+    const byEmail = await postPartner(base, { name: '  Ada   Lovelace ', contact: 'Ada@Example.com' });
+    assert.equal(byEmail.status, 200);
+    const saved = fake.read(docPath('ada@example.com').replace('waitlist/', 'partner_interest/'));
+    assert.deepEqual([saved.name, saved.contact, saved.contactType, saved.source], ['Ada Lovelace', 'ada@example.com', 'email', 'website']);
+
+    const byPhone = await postPartner(base, { name: 'Ravi', contact: '+44 (20) 7946-0958' });
+    assert.equal(byPhone.status, 200);
+    assert.equal(fake.read(docPath('+442079460958').replace('waitlist/', 'partner_interest/')).contactType, 'phone');
+
+    await postPartner(base, { name: 'Ada L.', contact: 'ada@example.com' });
+    assert.equal(fake.paths().filter((p) => p.startsWith('partner_interest/')).length, 2);
+    assert.equal(fake.paths().filter((p) => p.startsWith('waitlist/')).length, 0);
+  });
+});
+
+test('investor interest refuses missing or unreadable details', async () => {
+  await withServer(async ({ fake, base }) => {
+    for (const [body, error] of [
+      [{ contact: 'ada@example.com' }, 'Please enter your name.'],
+      [{ name: 'x'.repeat(121), contact: 'ada@example.com' }, 'That name is too long.'],
+      [{ name: 'Ada' }, 'Please enter an email or phone number.'],
+      [{ name: 'Ada', contact: 'ada@' }, 'That email address doesn’t look right.'],
+      [{ name: 'Ada', contact: '12345' }, 'That doesn’t look like an email or phone number.'],
+      [{ name: 'Ada', contact: 'call me maybe' }, 'That doesn’t look like an email or phone number.'],
+    ]) {
+      const res = await postPartner(base, body);
+      assert.equal(res.status, 400);
+      assert.equal(res.json.error, error);
+    }
+    assert.equal((await postPartner(base, { name: 'Ada', contact: 'ada@example.com' }, 'https://evil.example')).status, 403);
+    assert.equal(fake.paths().length, 0);
+  });
+});

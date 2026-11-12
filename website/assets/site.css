@@ -401,7 +401,7 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 .tile-title { margin: 22px 0 0; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 30px; line-height: 1.1; text-align: center; }
 .tile-sub { margin: 4px 0 0; font-size: 15px; color: var(--muted); text-align: center; }
 .tile-desc { margin: 16px auto 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.55; color: var(--text-2); max-width: 22em; text-align: center; }
-.tag { display: inline-block; margin-left: 6px; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); vertical-align: 2px; }
+.tag { display: inline-block; margin-left: 8px; font-family: var(--sans); font-style: normal; font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); vertical-align: 2px; }
 
 /* ---------- Precision ---------- */
 .precision { padding-top: clamp(96px, 13vw, 170px); }
@@ -498,6 +498,22 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 .invest-points span { display: block; margin-bottom: 6px; font-family: var(--serif); font-size: 24px; color: #F5EFE6; }
 .invest-contact { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 10px; }
 .invest-note { margin: 0; font-size: 15px; line-height: 1.6; color: rgba(245,239,230,.76); max-width: 44em; }
+.invest-note.is-error { color: #E0937E; }
+.invest-form { position: relative; display: flex; gap: 10px; width: 100%; max-width: 780px; }
+.invest-form[hidden], .invest-done[hidden] { display: none; }
+.invest-form input {
+  flex: 1; min-width: 0; height: 50px; padding: 0 22px;
+  border: 1px solid rgba(245,239,230,.22); border-radius: 999px;
+  background: rgba(245,239,230,.05); color: #F5EFE6;
+  font: inherit; font-size: 16px; outline: none;
+  transition: border-color .4s var(--ease);
+}
+.invest-form input::placeholder { color: rgba(245,239,230,.5); }
+.invest-form input:focus { border-color: #E7C98C; }
+.invest-form input[aria-invalid="true"] { border-color: #E0937E; }
+.invest-form .pill { flex: none; }
+.invest-form .pill:disabled { cursor: default; opacity: .72; }
+.invest-done { margin: 0; font-family: var(--serif); font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; color: #F5EFE6; outline: none; }
 .invest-email { color: #E7C98C; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
 .invest-email:hover { color: #FFF; }
 
@@ -587,6 +603,9 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   .beta-field input:focus { border-color: var(--gold); }
   .beta-field input[aria-invalid="true"] { border-color: var(--error); }
   .beta-field .pill { width: 100%; min-height: 52px; }
+  .invest-form { flex-direction: column; }
+  .invest-form input { flex: none; width: 100%; height: 52px; }
+  .invest-form .pill { width: 100%; min-height: 52px; }
 }
 @media (max-width: 380px) {
   .nav { gap: 10px; }
