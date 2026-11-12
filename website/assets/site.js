@@ -5,12 +5,15 @@
   'use strict';
 
   // ------------------------------------------------------------------
-  // Links. Paste the channel links here when they're ready.
+  // Links and the beta list endpoint (backend/functions/src/waitlist.js).
   // ------------------------------------------------------------------
   const LINKS = {
     invest: 'mailto:support@myorbitara.app?subject=Orbitara%20Investor%20Deck%20%26%20Partnership',
-    support: 'mailto:support@myorbitara.app',
   };
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const WAITLIST_URL = LOCAL
+    ? 'http://localhost:5001/astrocat-22bb8/us-central1/waitlist' // Functions emulator
+    : 'https://us-central1-astrocat-22bb8.cloudfunctions.net/waitlist';
 
   const A = window.OrbAstro;
   const root = document.documentElement;
@@ -516,16 +519,68 @@
   // ------------------------------------------------------------------
   $$('[data-link]').forEach((a) => {
     const url = LINKS[a.dataset.link];
-    if (url) {
-      a.href = url;
-      if (/^https?:/.test(url)) a.target = '_blank';
-    } else {
-      a.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        const note = live('beta-note');
-        note.textContent = 'The channel opens in a few days. Check back here soon, we’ll be waiting for you.';
-        note.setAttribute('role', 'status');
+    if (url) a.href = url;
+  });
+
+  // ------------------------------------------------------------------
+  // Beta list.
+  // ------------------------------------------------------------------
+  const betaForm = $('#beta-form');
+  const betaEmail = $('#beta-email');
+  const betaNote = live('beta-note');
+  const betaNoteText = betaNote.textContent;
+  const betaSubmit = $('button[type="submit"]', betaForm);
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function betaMessage(text) {
+    betaNote.textContent = text || betaNoteText;
+    betaNote.classList.toggle('is-error', Boolean(text));
+    betaEmail.setAttribute('aria-invalid', String(Boolean(text)));
+  }
+
+  // "Join the beta" in the nav and hero lands on the field, ready to type.
+  $$('a[href="#beta"]').forEach((a) => a.addEventListener('click', () => {
+    if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 700);
+  }));
+  betaEmail.addEventListener('input', () => {
+    if (betaNote.classList.contains('is-error')) betaMessage('');
+  });
+
+  betaForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (betaForm.classList.contains('is-sending')) return;
+    const email = betaEmail.value.trim();
+    if (!email) { betaMessage('Please enter your email address.'); betaEmail.focus(); return; }
+    if (!EMAIL_RE.test(email)) { betaMessage('That email address doesn’t look right.'); betaEmail.focus(); return; }
+
+    betaMessage('');
+    betaForm.classList.add('is-sending');
+    betaSubmit.disabled = true;
+    betaSubmit.textContent = 'Sending';
+    try {
+      const res = await fetch(WAITLIST_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          platform: (betaForm.elements.platform.value || 'android'),
+          company: betaForm.elements.company.value,
+        }),
       });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Something went wrong on our side. Please try again.');
+      live('beta-email').textContent = email;
+      betaForm.hidden = true;
+      betaNote.hidden = true;
+      const done = $('#beta-done');
+      done.hidden = false;
+      done.focus({ preventScroll: true });
+    } catch (err) {
+      betaMessage(err instanceof TypeError ? 'We couldn’t reach Orbitara. Check your connection and try again.' : err.message);
+    } finally {
+      betaForm.classList.remove('is-sending');
+      betaSubmit.disabled = false;
+      betaSubmit.textContent = 'Join the beta';
     }
   });
 
@@ -564,337 +619,4 @@
       }, { threshold: 0.15 }).observe(vid);
     }
   }
-
-  // ------------------------------------------------------------------
-  // Modal Dialogs & Web3Forms
-  // ------------------------------------------------------------------
-  function openDialog(id) {
-    const dialog = document.getElementById(id);
-    if (!dialog) return;
-    document.body.classList.add('modal-open');
-    if (typeof dialog.showModal === 'function') {
-      dialog.showModal();
-    } else {
-      dialog.setAttribute('open', '');
-    }
-  }
-
-  function closeDialog(dialog) {
-    if (!dialog) return;
-    if (typeof dialog.close === 'function') {
-      dialog.close();
-    } else {
-      dialog.removeAttribute('open');
-    }
-    document.body.classList.remove('modal-open');
-  }
-
-  // Open triggers
-  $$('[data-open-dialog]').forEach((btn) => {
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const targetId = btn.getAttribute('data-open-dialog');
-      openDialog(targetId);
-    });
-  });
-
-  // Close triggers
-  $$('[data-close-dialog]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      closeDialog(btn.closest('dialog'));
-    });
-  });
-
-  // Native and light dismiss for all dialogs
-  $$('.orb-dialog').forEach((dialog) => {
-    dialog.addEventListener('close', () => {
-      document.body.classList.remove('modal-open');
-    });
-    dialog.addEventListener('cancel', () => {
-      document.body.classList.remove('modal-open');
-    });
-    // Fallback for browsers without native <dialog closedby="any">
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      dialog.addEventListener('click', (event) => {
-        if (event.target !== dialog) return;
-        const rect = dialog.getBoundingClientRect();
-        const isContent = (
-          rect.top <= event.clientY && event.clientY <= rect.bottom &&
-          rect.left <= event.clientX && event.clientX <= rect.right
-        );
-        if (!isContent) {
-          closeDialog(dialog);
-        }
-      });
-    }
-  });
-
-  // ------------------------------------------------------------------
-  // Investor Form Controls ($ vs INR, Chips, Web3Forms submission)
-  // ------------------------------------------------------------------
-  const investCurrencyToggle = $$('.orb-curr-toggle-btn');
-  const investAmountUnit = $('#invest-amount-unit');
-  const investAmountPrefix = $('#invest-amount-prefix');
-  const investAmountInput = $('#invest-amount');
-  const investChipContainer = $('#invest-amount-chips');
-
-  const AMOUNT_PRESETS = {
-    '$': [
-      { label: '$10,000', val: '10,000' },
-      { label: '$25,000', val: '25,000' },
-      { label: '$50,000', val: '50,000' },
-      { label: '$100,000+', val: '100,000+' },
-    ],
-    '₹': [
-      { label: '₹10 Lakh', val: '10,00,000' },
-      { label: '₹25 Lakh', val: '25,00,000' },
-      { label: '₹50 Lakh', val: '50,00,000' },
-      { label: '₹1 Crore+', val: '1,00,00,000+' },
-    ]
-  };
-
-  function updateCurrencyUnit(unit) {
-    if (investAmountUnit) investAmountUnit.value = unit;
-    if (investAmountPrefix) investAmountPrefix.textContent = unit;
-    investCurrencyToggle.forEach((b) => {
-      const active = b.dataset.unit === unit;
-      b.classList.toggle('is-active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-    if (investChipContainer) {
-      const presets = AMOUNT_PRESETS[unit] || AMOUNT_PRESETS['$'];
-      investChipContainer.innerHTML = '';
-      presets.forEach((p, idx) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = `orb-chip${idx === 1 ? ' is-active' : ''}`;
-        chip.dataset.val = p.val;
-        chip.textContent = p.label;
-        chip.addEventListener('click', () => {
-          if (investAmountInput) investAmountInput.value = p.val;
-          $$('.orb-chip', investChipContainer).forEach((c) => c.classList.remove('is-active'));
-          chip.classList.add('is-active');
-        });
-        investChipContainer.appendChild(chip);
-      });
-    }
-  }
-
-  investCurrencyToggle.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      updateCurrencyUnit(btn.dataset.unit);
-    });
-  });
-
-  // Initial chip click handlers
-  if (investChipContainer) {
-    $$('.orb-chip', investChipContainer).forEach((chip) => {
-      chip.addEventListener('click', () => {
-        if (investAmountInput) investAmountInput.value = chip.dataset.val;
-        $$('.orb-chip', investChipContainer).forEach((c) => c.classList.remove('is-active'));
-        chip.classList.add('is-active');
-      });
-    });
-  }
-
-  // Generic Web3Forms Submitter
-  function setupWeb3Form(formId, bodyContainerId, successContainerId, submitBtnId) {
-    const form = document.getElementById(formId);
-    const bodyBox = document.getElementById(bodyContainerId);
-    const successBox = document.getElementById(successContainerId);
-    const btn = document.getElementById(submitBtnId);
-    if (!form) return;
-
-    form.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      if (!form.reportValidity()) return;
-
-      if (btn) {
-        btn.classList.add('is-loading');
-        btn.disabled = true;
-      }
-
-      const formData = new FormData(form);
-
-      try {
-        const response = await fetch('https://api.web3forms.com/submit', {
-          method: 'POST',
-          body: formData,
-          headers: {
-            'Accept': 'application/json'
-          }
-        });
-        const result = await response.json();
-
-        if (response.status === 200 && result.success) {
-          if (bodyBox) bodyBox.style.display = 'none';
-          if (successBox) successBox.hidden = false;
-          form.reset();
-        } else {
-          alert(result.message || 'Submission could not be completed. Please write directly to support@myorbitara.app.');
-        }
-      } catch (err) {
-        console.error('Web3Forms Error:', err);
-        alert('Network connection interrupted. Please try again or email support@myorbitara.app.');
-      } finally {
-        if (btn) {
-          btn.classList.remove('is-loading');
-          btn.disabled = false;
-        }
-      }
-    });
-  }
-
-  setupWeb3Form('invest-form', 'invest-form-container', 'invest-success', 'invest-submit-btn');
-  setupWeb3Form('beta-form', 'beta-form-container', 'beta-success', 'beta-submit-btn');
-
-  // ------------------------------------------------------------------
-  // Mobile Dock Active Indicator
-  // ------------------------------------------------------------------
-  const dockSections = ['now', 'today', 'features'];
-  const dockMap = {};
-  dockSections.forEach((id) => {
-    const el = document.getElementById(id);
-    const item = $(`[data-dock="${id}"]`);
-    if (el && item) dockMap[id] = { el, item };
-  });
-
-  function updateMobileDock() {
-    const scrollMid = window.scrollY + window.innerHeight * 0.35;
-    let currentId = null;
-    dockSections.forEach((id) => {
-      const entry = dockMap[id];
-      if (entry && entry.el.offsetTop <= scrollMid) {
-        currentId = id;
-      }
-    });
-    dockSections.forEach((id) => {
-      const entry = dockMap[id];
-      if (entry) {
-        entry.item.classList.toggle('is-active', id === currentId);
-      }
-    });
-  }
-  window.addEventListener('scroll', updateMobileDock, { passive: true });
-
-  // ------------------------------------------------------------------
-  // Mobile Navigation Drawer
-  // ------------------------------------------------------------------
-  const hamburger = $('#nav-hamburger');
-  const drawer = $('#mobile-nav-drawer');
-  const overlay = $('#mobile-nav-overlay');
-
-  function toggleDrawer(open) {
-    const isOpen = typeof open === 'boolean' ? open : !drawer.classList.contains('is-open');
-    hamburger.classList.toggle('is-open', isOpen);
-    hamburger.setAttribute('aria-expanded', String(isOpen));
-    drawer.classList.toggle('is-open', isOpen);
-    drawer.setAttribute('aria-hidden', String(!isOpen));
-    overlay.classList.toggle('is-open', isOpen);
-    overlay.setAttribute('aria-hidden', String(!isOpen));
-    document.body.classList.toggle('drawer-open', isOpen);
-  }
-
-  if (hamburger) {
-    hamburger.addEventListener('click', () => toggleDrawer());
-  }
-  if (overlay) {
-    overlay.addEventListener('click', () => toggleDrawer(false));
-  }
-  // Close drawer when a link inside is tapped
-  if (drawer) {
-    $$('a, button[data-open-dialog]', drawer).forEach((link) => {
-      link.addEventListener('click', () => {
-        toggleDrawer(false);
-      });
-    });
-  }
-  // Close drawer on Escape
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && drawer && drawer.classList.contains('is-open')) {
-      toggleDrawer(false);
-      hamburger.focus();
-    }
-  });
-
-  // ------------------------------------------------------------------
-  // Inline Form Validation
-  // ------------------------------------------------------------------
-  const VALIDATORS = {
-    name: { msg: 'Please enter your name.', test: (v) => v.trim().length >= 2 },
-    investor_name: { msg: 'Please enter the investor name or entity.', test: (v) => v.trim().length >= 2 },
-    phone_number: { msg: 'Please enter a valid phone number.', test: (v) => /^\+?[\d\s\-().]{7,}$/.test(v.trim()) },
-    email: { msg: 'Please enter a valid email address.', test: (v) => !v.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
-    reason: { msg: 'Tell us a bit about what excites you.', test: (v) => v.trim().length >= 10 },
-    amount: { msg: 'Please enter an investment amount.', test: (v) => v.trim().length >= 1 },
-  };
-
-  function validateField(input) {
-    const name = input.name;
-    const rule = VALIDATORS[name];
-    if (!rule) return true;
-    const val = input.value;
-    const field = input.closest('.orb-field');
-    const errEl = field ? field.querySelector('.orb-field-error') : null;
-    const valid = rule.test(val);
-
-    input.classList.toggle('is-invalid', !valid);
-    input.classList.toggle('is-valid', valid && val.trim().length > 0);
-    if (errEl) {
-      errEl.textContent = valid ? '' : rule.msg;
-      errEl.classList.toggle('is-visible', !valid);
-    }
-    return valid;
-  }
-
-  function clearFieldError(input) {
-    input.classList.remove('is-invalid');
-    const field = input.closest('.orb-field');
-    const errEl = field ? field.querySelector('.orb-field-error') : null;
-    if (errEl) {
-      errEl.classList.remove('is-visible');
-    }
-  }
-
-  // Attach blur validation and input clearing to all form fields
-  $$('.orb-form .orb-input, .orb-form .orb-textarea').forEach((input) => {
-    input.addEventListener('blur', () => {
-      if (input.value.trim()) validateField(input);
-    });
-    input.addEventListener('input', () => {
-      if (input.classList.contains('is-invalid')) {
-        clearFieldError(input);
-      }
-      // Mark valid on the fly for filled fields
-      const rule = VALIDATORS[input.name];
-      if (rule && input.value.trim() && rule.test(input.value)) {
-        input.classList.add('is-valid');
-      } else {
-        input.classList.remove('is-valid');
-      }
-    });
-  });
-
-  // Override form submit to run validation first
-  $$('.orb-form').forEach((form) => {
-    const originalHandler = form._orbSubmit;
-    form.addEventListener('submit', (ev) => {
-      const inputs = $$('.orb-input[required], .orb-textarea[required]', form);
-      let allValid = true;
-      let firstInvalid = null;
-      inputs.forEach((input) => {
-        if (!validateField(input)) {
-          allValid = false;
-          if (!firstInvalid) firstInvalid = input;
-        }
-      });
-      if (!allValid) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        if (firstInvalid) firstInvalid.focus();
-      }
-    }, true); // capture phase, runs before Web3Forms handler
-  });
-
 })();
-

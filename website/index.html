@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orbitara · Astrology, read honestly</title>
-<meta name="description" content="Orbitara is an astrology app built on real planetary positions and a 1690 star atlas: a daily reading, your Vedic birth chart, compatibility, tarot, palm reading, numerology and quiet wellness. Private beta now open.">
+<meta name="description" content="Orbitara is an astrology app built on real planetary positions and a 1690 star atlas: a daily reading, your Vedic birth chart, compatibility, tarot, palm reading, numerology and quiet wellness. In internal testing now.">
 <meta name="theme-color" content="#09090D" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#F8F5EE" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="Orbitara · Astrology, read honestly">
@@ -46,7 +46,7 @@
     <svg class="mark mark--nav" viewBox="0 0 108 108" aria-hidden="true"><g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g></svg>
     <svg class="wordmark" aria-hidden="true"><use href="#wordmark"/></svg>
   </a>
-  <nav class="nav-links" id="nav-links" aria-label="Sections">
+  <nav class="nav-links" aria-label="Sections">
     <a href="#today">Today</a>
     <a href="#features">Inside</a>
     <a href="#precision">Accuracy</a>
@@ -58,42 +58,9 @@
       <img class="celestial-night" src="assets/img/toggle_night.webp" alt="" width="360" height="181">
       <span class="celestial-thumb"></span>
     </button>
-    <button class="pill pill--solid nav-cta nav-cta--desktop" type="button" data-open-dialog="beta-dialog">Join beta for free</button>
-    <button class="nav-hamburger" type="button" id="nav-hamburger" aria-label="Open menu" aria-expanded="false">
-      <span class="hamburger-line"></span>
-      <span class="hamburger-line"></span>
-      <span class="hamburger-line"></span>
-    </button>
+    <a class="pill pill--solid nav-cta" href="#beta">Join the beta</a>
   </div>
 </header>
-
-<!-- Mobile Navigation Drawer -->
-<div class="mobile-nav-overlay" id="mobile-nav-overlay" aria-hidden="true"></div>
-<nav class="mobile-nav-drawer" id="mobile-nav-drawer" aria-label="Mobile navigation" aria-hidden="true">
-  <div class="mobile-nav-header">
-    <svg class="mark mark--nav" viewBox="0 0 108 108" aria-hidden="true"><g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g></svg>
-    <svg class="wordmark" aria-hidden="true"><use href="#wordmark"/></svg>
-  </div>
-  <div class="mobile-nav-links">
-    <a href="#today" class="mobile-nav-link"><span class="mobile-nav-num">I</span>Today's Sky</a>
-    <a href="#features" class="mobile-nav-link"><span class="mobile-nav-num">II</span>Inside the App</a>
-    <a href="#precision" class="mobile-nav-link"><span class="mobile-nav-num">III</span>Accuracy</a>
-    <a href="#moon" class="mobile-nav-link"><span class="mobile-nav-num">IV</span>Tonight's Moon</a>
-    <a href="#beta" class="mobile-nav-link"><span class="mobile-nav-num">V</span>Join Beta</a>
-    <a href="#invest" class="mobile-nav-link mobile-nav-link--gold"><span class="mobile-nav-num">★</span>Investors</a>
-    <a href="#faq" class="mobile-nav-link"><span class="mobile-nav-num">VI</span>Questions</a>
-  </div>
-  <div class="mobile-nav-footer">
-    <button class="pill pill--solid mobile-nav-cta" type="button" data-open-dialog="beta-dialog">Join beta for free</button>
-    <div class="mobile-nav-meta">
-      <a href="privacy.html">Privacy</a>
-      <span class="dot">·</span>
-      <a href="terms.html">Terms</a>
-      <span class="dot">·</span>
-      <a href="mailto:support@myorbitara.app">Contact</a>
-    </div>
-  </div>
-</nav>
 
 <main>
 
@@ -108,10 +75,10 @@
       <h1 id="hero-title" class="display">The sky,<br><span class="nowrap">read honestly.</span></h1>
       <p class="lede">Orbitara reads the real positions of the planets against your chart and tells you what they mean for today, in plain words. A daily reading, your birth chart, love, tarot, palms and numbers, in one quiet place.</p>
       <div class="hero-actions">
-        <button class="pill pill--solid" type="button" data-open-dialog="beta-dialog">Join beta for free</button>
+        <a class="pill pill--solid" href="#beta">Join the beta</a>
         <a class="pill pill--quiet" href="#today">See today's sky</a>
       </div>
-      <p class="hero-note">Available in beta testing</p>
+      <p class="hero-note">In internal testing now <span class="dot">·</span> Launching in the US, UK, Canada and Australia</p>
     </div>
 
     <div class="hero-planet" aria-hidden="true">
@@ -121,21 +88,6 @@
 
   <a class="scroll-cue" href="#now" aria-label="Scroll to the live sky"><span></span></a>
 </section>
-
-<!-- ============ Mobile Section Quick Jump Rail ============ -->
-<nav class="mobile-jump-bar wrap" aria-label="Sections quick jump">
-  <div class="mobile-jump-scroll">
-    <a href="#now" class="jump-pill"><span>I</span> Sky Now</a>
-    <a href="#today" class="jump-pill"><span>II</span> Today</a>
-    <a href="#signs" class="jump-pill"><span>III</span> Signs</a>
-    <a href="#features" class="jump-pill"><span>IV</span> Inside</a>
-    <a href="#precision" class="jump-pill"><span>V</span> Precision</a>
-    <a href="#moon" class="jump-pill"><span>VI</span> Moon</a>
-    <a href="#beta" class="jump-pill jump-pill--highlight"><span>VII</span> Beta</a>
-    <a href="#invest" class="jump-pill jump-pill--invest"><span>★</span> Investors</a>
-    <a href="#faq" class="jump-pill"><span>VIII</span> FAQ</a>
-  </div>
-</nav>
 
 <!-- ============ The sky right now ============ -->
 <section class="now wrap" id="now" aria-labelledby="now-title">
@@ -293,16 +245,24 @@
     <p class="numeral">VII</p>
     <p class="eyebrow">Beta</p>
     <h2 id="beta-title" class="h2">Be one of the first to hold it.</h2>
-    <p class="lede lede--narrow">We are opening exclusive early beta access to a select circle. Claim your private invitation below for complimentary access as part of our founding community.</p>
-    <div class="beta-actions">
-      <button type="button" class="pill pill--solid" data-open-dialog="beta-dialog">
-        Join beta for free
-      </button>
-      <a class="pill pill--quiet" href="mailto:support@myorbitara.app">
-        support@myorbitara.app
-      </a>
+    <p class="lede lede--narrow">Orbitara is in internal testing. We're opening the beta to a small circle first. Leave your email and you'll hear before anyone else, with early access when it opens.</p>
+    <form class="beta-form" id="beta-form" novalidate>
+      <div class="beta-platform" role="radiogroup" aria-label="Your phone">
+        <label class="chip"><input type="radio" name="platform" value="android" checked><span>Android</span></label>
+        <label class="chip"><input type="radio" name="platform" value="ios"><span>iPhone</span></label>
+      </div>
+      <div class="beta-field">
+        <label class="sr-only" for="beta-email">Email</label>
+        <input id="beta-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Your email" required>
+        <button class="pill pill--solid" type="submit">Join the beta</button>
+      </div>
+      <div class="beta-trap" aria-hidden="true"><label for="beta-company">Company</label><input id="beta-company" name="company" type="text" tabindex="-1" autocomplete="off"></div>
+    </form>
+    <div class="beta-done" id="beta-done" hidden tabindex="-1">
+      <p class="beta-done-title">You're on the list.</p>
+      <p class="fine">We'll write to <span data-live="beta-email"></span> when your place opens.</p>
     </div>
-    <p class="fine" data-live="beta-note">Available in beta testing. Android first, with iOS following shortly.</p>
+    <p class="fine" data-live="beta-note" aria-live="polite">Android first. Launching in the United States, the United Kingdom, Canada and Australia.</p>
   </div>
 </section>
 
@@ -314,13 +274,13 @@
     <h2 id="invest-title" class="invest-title">Build Orbitara with us.</h2>
     <p class="invest-lede">Astrology is one of the most opened categories on a phone, and most of it still looks and reads like a horoscope column from 1998. Orbitara is the version made with taste and real data. We're welcoming a small group of early investors and partners who want to be part of it from the beginning.</p>
     <ul class="invest-points">
-      <li><span>Built end to end</span>Daily readings, Vedic charts, compatibility, reports, tarot, palm, numerology and wellness, fully crafted and live in private beta.</li>
-      <li><span>Tier 1 markets first</span>Available in beta testing across the United States, the United Kingdom, Canada and Australia.</li>
+      <li><span>Built end to end</span>Daily readings, Vedic charts, compatibility, reports, tarot, palm, numerology and wellness, live in testing.</li>
+      <li><span>Tier 1 markets first</span>Launching in the United States, the United Kingdom, Canada and Australia.</li>
       <li><span>Clear business model</span>A Pro subscription and one-time premium reports, sold through the store.</li>
     </ul>
     <div class="invest-contact">
-      <button type="button" class="pill pill--ivory" data-open-dialog="invest-dialog">Request the investor deck</button>
-      <p class="invest-note">For investment or partnership inquiries, reach us at <a href="mailto:support@myorbitara.app" class="invest-email">support@myorbitara.app</a>.</p>
+      <a class="pill pill--ivory" data-link="invest" href="mailto:support@myorbitara.app?subject=Orbitara%20Investor%20Deck%20%26%20Partnership">Request the investor deck</a>
+      <p class="invest-note">For investment or partnership inquiries, write to <a href="mailto:support@myorbitara.app" class="invest-email">support@myorbitara.app</a>.</p>
     </div>
   </div>
   <p class="credit">Image: NASA, ESA, CSA, STScI</p>
@@ -337,7 +297,7 @@
   <div class="faq-list" data-reveal>
     <details>
       <summary>When does Orbitara launch?</summary>
-      <div><p>Soon. Orbitara is rolling out in private beta with every screen meticulously finished. It launches first in the United States, the United Kingdom, Canada and Australia. Request free beta access above and you'll receive direct access when your spot opens.</p></div>
+      <div><p>Soon. Orbitara is in internal testing right now, and we're finishing every screen before it reaches you. Once testing is complete it launches first in the United States, the United Kingdom, Canada and Australia. Leave your email in the beta section above and you'll hear the day it goes live.</p></div>
     </details>
     <details>
       <summary>Is Orbitara free?</summary>
@@ -357,11 +317,11 @@
     </details>
     <details>
       <summary>Which phones does it run on?</summary>
-      <div><p>Orbitara launches on Android first, with iOS following shortly. Join the beta above or email support@myorbitara.app to be notified the day the iOS edition goes live.</p></div>
+      <div><p>Orbitara launches on Android first. If you're on iPhone, choose iPhone when you join the beta above and we'll tell you when it's ready for you.</p></div>
     </details>
     <details>
       <summary>How do I join the beta?</summary>
-      <div><p>Tap 'Join beta for free' above and submit your details. Our team invites members in priority waves and will contact you directly via phone or email.</p></div>
+      <div><p>Leave your email in the beta section above and choose your phone. We'll write to you first when beta places open. Questions are welcome at support@myorbitara.app.</p></div>
     </details>
     <details>
       <summary>What happens to my birth details?</summary>
@@ -371,30 +331,6 @@
 </section>
 
 </main>
-
-<!-- ============ Mobile Floating Navigation Dock ============ -->
-<nav class="mobile-dock" aria-label="Quick mobile navigation">
-  <a href="#now" class="dock-item" data-dock="now" aria-label="Sky now">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-    <span>Sky</span>
-  </a>
-  <a href="#today" class="dock-item" data-dock="today" aria-label="Today">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z"/><path d="M16 2v4M8 2v4M4 10h16"/></svg>
-    <span>Today</span>
-  </a>
-  <a href="#features" class="dock-item" data-dock="features" aria-label="Inside features">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4-6.2-4.5-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
-    <span>Inside</span>
-  </a>
-  <button type="button" class="dock-item dock-item--accent" data-open-dialog="beta-dialog" aria-label="Join Beta for free">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4 21l3.39-.97C8.93 20.66 10.4 21 12 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
-    <span>Beta</span>
-  </button>
-  <button type="button" class="dock-item dock-item--gold" data-open-dialog="invest-dialog" aria-label="Investor area">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-    <span>Invest</span>
-  </button>
-</nav>
 
 <!-- ============ Footer ============ -->
 <footer class="foot">
@@ -420,259 +356,6 @@
     <p class="foot-legal">© <span data-live="year">2026</span> Orbitara. All rights reserved.</p>
   </div>
 </footer>
-
-<!-- ============ Modals / Dialogs ============ -->
-
-<!-- Investor Inquiry Dialog -->
-<dialog id="invest-dialog" class="orb-dialog" closedby="any" aria-labelledby="invest-dialog-title">
-  <div class="orb-dialog-wrap">
-    <button type="button" class="orb-dialog-close" data-close-dialog aria-label="Close dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </button>
-
-    <div class="orb-dialog-body" id="invest-form-container">
-      <div class="orb-dialog-head">
-        <div class="orb-dialog-badge">
-          <svg class="mark mark--mini" viewBox="0 0 108 108" aria-hidden="true">
-            <g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g>
-          </svg>
-          <span>FOUNDERS & PARTNERS</span>
-        </div>
-        <h2 id="invest-dialog-title" class="orb-dialog-title">Build Orbitara with us.</h2>
-        <p class="orb-dialog-desc">Express investment interest or syndicate participation. Our founders will share the confidential deck and financial model.</p>
-      </div>
-
-      <form id="invest-form" class="orb-form" method="POST" novalidate>
-        <!-- Web3Forms API Configuration -->
-        <input type="hidden" name="access_key" value="bead05c4-5355-4e96-a094-a5100b55fa29">
-        <input type="hidden" name="subject" value="New Investment Inquiry — Orbitara">
-        <input type="hidden" name="from_name" value="Orbitara Investor Portal">
-        <input type="hidden" name="amount_unit" id="invest-amount-unit" value="$">
-        <input type="checkbox" name="botcheck" style="display:none">
-
-        <!-- Field: Investor Name -->
-        <div class="orb-field">
-          <label class="orb-label" for="invest-name">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 20c.7-3.2 3.3-5 6.5-5s5.8 1.8 6.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Investor Name / Entity <span class="orb-req">*</span>
-          </label>
-          <input class="orb-input" type="text" id="invest-name" name="investor_name" placeholder="Eleanor Vance / Starlight Capital" required autocomplete="name">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Phone Number -->
-        <div class="orb-field">
-          <label class="orb-label" for="invest-phone">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="10" y1="18" x2="14" y2="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Phone Number <span class="orb-req">*</span>
-          </label>
-          <input class="orb-input" type="tel" id="invest-phone" name="phone_number" placeholder="+1 (555) 234-5678 / +91 ..." required autocomplete="tel">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Email Address (Optional) -->
-        <div class="orb-field">
-          <label class="orb-label" for="invest-email">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            Email Address <span class="orb-opt">(Optional)</span>
-          </label>
-          <input class="orb-input" type="email" id="invest-email" name="email" placeholder="investor@domain.com" autocomplete="email">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Amount & Currency Unit ($ vs INR) -->
-        <div class="orb-field">
-          <div class="orb-field-header">
-            <label class="orb-label" for="invest-amount">
-              <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Investment Amount <span class="orb-req">*</span>
-            </label>
-            <!-- Currency denomination toggle ($ or INR) -->
-            <div class="orb-currency-toggle" role="radiogroup" aria-label="Choose currency unit">
-              <button type="button" class="orb-curr-toggle-btn is-active" data-unit="$" aria-pressed="true">$ USD</button>
-              <button type="button" class="orb-curr-toggle-btn" data-unit="₹" aria-pressed="false">₹ INR</button>
-            </div>
-          </div>
-          <div class="orb-amount-wrap">
-            <span class="orb-amount-prefix" id="invest-amount-prefix">$</span>
-            <input class="orb-input orb-input--prefix" type="text" id="invest-amount" name="amount" placeholder="50,000" required>
-          </div>
-          <!-- Quick Amount Chips for 1-Tap on Phone -->
-          <div class="orb-chip-row" id="invest-amount-chips" aria-label="Amount quick select">
-            <button type="button" class="orb-chip" data-val="10,000">$10,000</button>
-            <button type="button" class="orb-chip is-active" data-val="25,000">$25,000</button>
-            <button type="button" class="orb-chip" data-val="50,000">$50,000</button>
-            <button type="button" class="orb-chip" data-val="100,000+">$100,000+</button>
-          </div>
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Investment Settlement Currency (INR, USDT, USDC, BTC) -->
-        <div class="orb-field">
-          <label class="orb-label">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12h8M12 8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Investment Settlement Currency <span class="orb-req">*</span>
-          </label>
-          <div class="orb-settle-grid" role="radiogroup" aria-label="Select investment settlement currency">
-            <label class="orb-settle-card">
-              <input type="radio" name="settlement_currency" value="INR" checked>
-              <span class="orb-settle-box">
-                <span class="orb-settle-code">INR</span>
-                <span class="orb-settle-sub">Rupee</span>
-              </span>
-            </label>
-            <label class="orb-settle-card">
-              <input type="radio" name="settlement_currency" value="USDT">
-              <span class="orb-settle-box">
-                <span class="orb-settle-code">USDT</span>
-                <span class="orb-settle-sub">Tether</span>
-              </span>
-            </label>
-            <label class="orb-settle-card">
-              <input type="radio" name="settlement_currency" value="USDC">
-              <span class="orb-settle-box">
-                <span class="orb-settle-code">USDC</span>
-                <span class="orb-settle-sub">USD Coin</span>
-              </span>
-            </label>
-            <label class="orb-settle-card">
-              <input type="radio" name="settlement_currency" value="BTC">
-              <span class="orb-settle-box">
-                <span class="orb-settle-code">BTC</span>
-                <span class="orb-settle-sub">Bitcoin</span>
-              </span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Optional Message/Syndicate note -->
-        <div class="orb-field">
-          <label class="orb-label" for="invest-notes">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v6h6M10 13h4M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Notes / Syndicate Background <span class="orb-opt">(Optional)</span>
-          </label>
-          <textarea class="orb-textarea" id="invest-notes" name="notes" rows="2" placeholder="Tell us about your portfolio or investment timeline..."></textarea>
-        </div>
-
-        <!-- Actions -->
-        <div class="orb-form-actions">
-          <button type="submit" class="pill pill--ivory orb-btn-submit" id="invest-submit-btn">
-            <span class="orb-btn-text">Submit Investment Inquiry</span>
-            <span class="orb-btn-loader" aria-hidden="true"></span>
-          </button>
-          <p class="orb-form-footnote">
-            Prefer direct contact? Email <a href="mailto:support@myorbitara.app">support@myorbitara.app</a>
-          </p>
-        </div>
-      </form>
-    </div>
-
-    <!-- Success Feedback Container -->
-    <div class="orb-dialog-success" id="invest-success" hidden>
-      <div class="orb-success-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-      </div>
-      <h3 class="orb-success-title">Inquiry Received</h3>
-      <p class="orb-success-desc">Thank you. Your investment inquiry has been transmitted directly to our founding team. We will review your details and reach out shortly.</p>
-      <div class="orb-success-actions">
-        <button type="button" class="pill pill--ivory" data-close-dialog>Close</button>
-      </div>
-    </div>
-  </div>
-</dialog>
-
-<!-- Beta Application Dialog -->
-<dialog id="beta-dialog" class="orb-dialog" closedby="any" aria-labelledby="beta-dialog-title">
-  <div class="orb-dialog-wrap">
-    <button type="button" class="orb-dialog-close" data-close-dialog aria-label="Close dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-    </button>
-
-    <div class="orb-dialog-body" id="beta-form-container">
-      <div class="orb-dialog-head">
-        <div class="orb-dialog-badge">
-          <svg class="mark mark--mini" viewBox="0 0 108 108" aria-hidden="true">
-            <g class="mark-spin"><path class="ring-back" d="M17.28,54 A36.72,11.41 0 0 1 90.72,54"/><circle class="body" cx="54" cy="54" r="25.43"/><path class="ring-front" d="M17.28,54 A36.72,11.41 0 0 0 90.72,54"/></g>
-          </svg>
-          <span>EXCLUSIVE BETA</span>
-        </div>
-        <h2 id="beta-dialog-title" class="orb-dialog-title">Join Beta For Free</h2>
-        <p class="orb-dialog-desc">Reserve your complimentary invitation to experience Orbitara before global release. Priority invites are delivered directly.</p>
-      </div>
-
-      <form id="beta-form" class="orb-form" method="POST" novalidate>
-        <!-- Web3Forms API Configuration -->
-        <input type="hidden" name="access_key" value="bead05c4-5355-4e96-a094-a5100b55fa29">
-        <input type="hidden" name="subject" value="New Beta Access Request — Orbitara">
-        <input type="hidden" name="from_name" value="Orbitara Beta Access">
-        <input type="checkbox" name="botcheck" style="display:none">
-
-        <!-- Field: Full Name -->
-        <div class="orb-field">
-          <label class="orb-label" for="beta-name">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 20c.7-3.2 3.3-5 6.5-5s5.8 1.8 6.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Your Name <span class="orb-req">*</span>
-          </label>
-          <input class="orb-input" type="text" id="beta-name" name="name" placeholder="Your full name" required autocomplete="name">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Phone Number -->
-        <div class="orb-field">
-          <label class="orb-label" for="beta-phone">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><line x1="10" y1="18" x2="14" y2="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            Phone Number <span class="orb-req">*</span>
-          </label>
-          <input class="orb-input" type="tel" id="beta-phone" name="phone_number" placeholder="+1 (555) 000-0000 / +91 ..." required autocomplete="tel">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Email ID (Optional) -->
-        <div class="orb-field">
-          <label class="orb-label" for="beta-email">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            Email ID <span class="orb-opt">(Optional)</span>
-          </label>
-          <input class="orb-input" type="email" id="beta-email" name="email" placeholder="you@email.com (optional)" autocomplete="email">
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Field: Why do you want to use Orbitara? -->
-        <div class="orb-field">
-          <label class="orb-label" for="beta-reason">
-            <svg class="orb-field-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4-6.2-4.5-6.2 4.5 2.4-7.4L2 9.4h7.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            Why do you want to use Orbitara? <span class="orb-req">*</span>
-          </label>
-          <textarea class="orb-textarea" id="beta-reason" name="reason" rows="3" placeholder="Tell us what you are most excited for (real sky positions, Vedic birth chart, wellness, compatibility...)" required></textarea>
-          <span class="orb-field-error" aria-live="polite"></span>
-        </div>
-
-        <!-- Actions -->
-        <div class="orb-form-actions">
-          <button type="submit" class="pill pill--solid orb-btn-submit" id="beta-submit-btn">
-            <span class="orb-btn-text">Join Beta For Free</span>
-            <span class="orb-btn-loader" aria-hidden="true"></span>
-          </button>
-          <p class="orb-form-footnote">
-            Questions? Contact <a href="mailto:support@myorbitara.app">support@myorbitara.app</a>
-          </p>
-        </div>
-      </form>
-    </div>
-
-    <!-- Success Feedback Container -->
-    <div class="orb-dialog-success" id="beta-success" hidden>
-      <div class="orb-success-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-      </div>
-      <h3 class="orb-success-title">You're on the list.</h3>
-      <p class="orb-success-desc">Thank you for joining our early circle. As our next wave opens, we will reach out directly with your free beta access pass.</p>
-      <div class="orb-success-actions">
-        <button type="button" class="pill pill--solid" data-close-dialog>Close</button>
-      </div>
-    </div>
-  </div>
-</dialog>
 
 <script src="assets/sky/charts.js" defer></script>
 <script src="assets/astro.js" defer></script>

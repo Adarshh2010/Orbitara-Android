@@ -63,6 +63,17 @@ exports.api = onRequest({
   secrets: SECRETS,
 }, createApp());
 
+// The website's beta list (src/waitlist.js). Separate from `api` so only it accepts the
+// site's origin, and small: it does one Firestore write per sign-up.
+exports.waitlist = onRequest({
+  region: 'us-central1',
+  memory: '256MiB',
+  timeoutSeconds: 15,
+  minInstances: 0,
+  maxInstances: 5,
+  concurrency: 80,
+}, require('./src/waitlist').createWaitlistApp());
+
 exports.warmDailyHoroscopes = onSchedule({
   schedule: '0 0,6,12,18 * * *',
   timeZone: 'UTC',

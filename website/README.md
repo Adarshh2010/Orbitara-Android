@@ -15,8 +15,9 @@ Use a local server rather than double-clicking `index.html`. Browsers block the 
 
 ## Before going live
 
-- **Contact & Web3Forms.** Web3Forms API key is integrated for both investor inquiries and free beta access (`bead05c4-5355-4e96-a094-a5100b55fa29`).
-- **Support email.** All inquiries and notifications route to `support@myorbitara.app`.
+- **Beta list.** The form in the Beta section posts to the `waitlist` Cloud Function (`backend/functions/src/waitlist.js`), which saves one Firestore document per email in `waitlist/`. Deploy it with the backend (`firebase deploy --only functions:waitlist`) before the site goes live, or the form shows "Something went wrong". On `localhost` the site posts to the Functions emulator instead (port 5001).
+- **Allowed sites.** The function only accepts sign-ups from `myorbitara.app`, `orbitara.app` (with `www.`) and the Firebase Hosting domains. Add any other domain the site is served from to `ALLOWED_ORIGINS` in `waitlist.js`.
+- **Email.** Investor and support links go to `support@myorbitara.app`. Make sure that mailbox exists.
 
 ## Deploy
 
