@@ -2,7 +2,7 @@
   "name": "orbitara-cloud-functions",
   "description": "Orbitara Ultra-Fast Firebase Cloud Functions API",
   "scripts": {
-    "test": "node --test \"src/**/*.test.js\"",
+    "test": "node --test --test-concurrency=4 \"src/**/*.test.js\"",
     "test:admin-ui": "node --test scripts/admin-dashboard.test.cjs",
     "serve": "firebase serve --only functions",
     "shell": "firebase functions:shell",

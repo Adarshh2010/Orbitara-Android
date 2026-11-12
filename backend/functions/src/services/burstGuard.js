@@ -8,8 +8,8 @@
  * a transaction. Daily allowances (the question ledger, model budgets) still bound spend over
  * a day; this bounds how fast it can be spent.
  *
- * Fails open: if Firestore cannot be reached the request goes on, because the daily
- * allowances still hold and refusing paying users on an infrastructure hiccup is worse.
+ * If Firestore is unavailable or contention exhausts its retries, refuse before any
+ * paid work starts. Treating a failed check as permission lets parallel floods bypass it.
  */
 
 const { getFirestore } = require('firebase-admin/firestore');
@@ -19,6 +19,7 @@ const MINUTE = 60_000;
 /** Calls per minute per user. Generous for a person, tight for a script. */
 const LIMITS = {
   ask: { limit: 8, windowMs: MINUTE },
+  ephemeris: { limit: 12, windowMs: MINUTE },
   palmistry: { limit: 3, windowMs: MINUTE },
   reportWriting: { limit: 6, windowMs: MINUTE },
   compatibilityReport: { limit: 6, windowMs: MINUTE },
@@ -60,8 +61,9 @@ function middleware(key) {
     try {
       verdict = await take(uid, key);
     } catch (error) {
-      console.warn(`[burstGuard] ${key} check failed, allowing:`, error.message);
-      return next();
+      console.warn(`[burstGuard] ${key} check unavailable:`, error.message);
+      res.set('Retry-After', '5');
+      return res.status(503).json({ error: 'Please try again in a few seconds.', retryAfterMs: 5000 });
     }
     if (verdict.allowed) return next();
     res.set('Retry-After', String(Math.max(1, Math.ceil(verdict.retryAfterMs / 1000))));

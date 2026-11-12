@@ -16,6 +16,7 @@
 const crypto = require('node:crypto');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { readConfigDoc } = require('./remoteConfigStore');
+const { createAsyncCache } = require('./asyncCache');
 const { validator } = require('../admin/controlUtil');
 
 const PLACEMENTS = Object.freeze(['pro', 'compatibility', 'natal', 'ask', 'forecast2027', 'tarot']);
@@ -193,23 +194,31 @@ function resolvePaywallFor(merged, uid) {
   return { paywall, experimentAssignments };
 }
 
-let cache = { at: 0, value: null };
+const readCache = createAsyncCache({ ttlMs: CACHE_MS, maxEntries: 1 });
+let lastGood = null;
+let cacheGeneration = 0;
 
 async function loadPaywall({ fresh = false } = {}) {
-  if (!fresh && cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
-  try {
+  const generation = cacheGeneration;
+  const load = async () => {
     const value = mergePaywall(await readConfigDoc('paywall'));
-    cache = { at: Date.now(), value };
+    if (generation === cacheGeneration) lastGood = value;
     return value;
+  };
+  try {
+    // Admin edits must read the current stored value, never a cached or pending read.
+    return await (fresh ? load() : readCache.get('paywall', load));
   } catch (error) {
     if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current paywall settings could not be loaded. Please retry before editing.');
-    console.error('Paywall config load failed:', error.message);
-    return cache.value || mergePaywall(null);
+    console.error('paywall config load failed:', error.message);
+    return lastGood || mergePaywall(null);
   }
 }
 
 function clearPaywallCache() {
-  cache = { at: 0, value: null };
+  cacheGeneration += 1;
+  lastGood = null;
+  readCache.clear();
 }
 
 /**

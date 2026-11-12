@@ -60,7 +60,7 @@ async function buildAppConfig(uid) {
 // memory for a short window. Without this, unauthenticated traffic spread across many IPs
 // (each under the per-IP limit) turned straight into Firestore reads.
 const ANON_TTL_MS = 30 * 1000;
-const anonCache = new Map();
+const anonCache = require('../services/asyncCache').createAsyncCache({ ttlMs: ANON_TTL_MS, maxEntries: 50 });
 
 // Only on a deployed instance (Cloud Run / Functions set K_SERVICE), so local runs and
 // tests always see the current config.
@@ -68,12 +68,7 @@ const cacheEnabled = () => Boolean(process.env.K_SERVICE);
 
 async function cached(key, load) {
   if (!cacheEnabled()) return load();
-  const hit = anonCache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.value;
-  const value = await load();
-  if (anonCache.size > 50) anonCache.clear();
-  anonCache.set(key, { value, expires: Date.now() + ANON_TTL_MS });
-  return value;
+  return anonCache.get(key, load);
 }
 
 function _resetPublicCache() {

@@ -1,4 +1,4 @@
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getFirestore } = require('firebase-admin/firestore');
 const { envSecret } = require('../envSecret');
 const { ENGINE } = require('../engineVersion');
 
@@ -143,35 +143,15 @@ function validateProkeralaProxyRequest(rawPath, params) {
 /**
  * Fetch and return the parsed body, heavily cached in Firestore.
  */
+const sharedCaches = new WeakMap();
 async function fetchProkeralaJsonWithCache(path, params, cacheKey, ttlHours = 6) {
   const db = getFirestore();
-  const cacheRef = db.collection('shared_cache').doc(cacheKey);
-  const cacheDoc = await cacheRef.get();
-  
-  if (cacheDoc.exists) {
-     const data = cacheDoc.data();
-     const fetchedAt = data.fetchedAt;
-     // fetchedAtMs is a plain number written alongside the server timestamp, so the age
-     // check never depends on how a sentinel was resolved.
-     const fetchedMs = Number.isFinite(data.fetchedAtMs) ? data.fetchedAtMs
-       : typeof fetchedAt?.toMillis === 'function'
-         ? fetchedAt.toMillis()
-         : (fetchedAt instanceof Date ? fetchedAt.getTime() : 0);
-     const ageMs = Date.now() - fetchedMs;
-     if (ageMs < ttlHours * 60 * 60 * 1000) {
-        return data.payload;
-     }
+  let cache = sharedCaches.get(db);
+  if (!cache) {
+    cache = require('./sharedCacheService').createSharedCache({ db });
+    sharedCaches.set(db, cache);
   }
-
-  const payload = await fetchProkeralaJson(path, params);
-  if (payload) {
-    await cacheRef.set({
-      payload,
-      fetchedAt: FieldValue.serverTimestamp(),
-      fetchedAtMs: Date.now(),
-    });
-  }
-  return payload;
+  return cache(cacheKey, ttlHours * 3600_000, () => fetchProkeralaJson(path, params));
 }
 
 async function fetchProkeralaJson(path, params) {

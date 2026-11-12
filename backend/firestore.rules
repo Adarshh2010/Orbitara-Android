@@ -137,8 +137,10 @@ service cloud.firestore {
       }
 
       // Server-only: usage counters, streak tally, stored reports and forecasts.
-      match /{serverOnly=**} {
-        allow read: if isOwner(userId);
+      match /{collection}/{serverOnly=**} {
+        // Allow rules are additive: an explicit deny on answer_reports cannot override
+        // a recursive owner-read grant here. Exclude it from the grant itself.
+        allow read: if isOwner(userId) && collection != 'answer_reports';
         allow write: if false;
       }
     }

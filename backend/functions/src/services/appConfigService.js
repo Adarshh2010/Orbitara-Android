@@ -10,6 +10,7 @@
  */
 
 const { readConfigDoc } = require('./remoteConfigStore');
+const { createAsyncCache } = require('./asyncCache');
 const { validator, EMAIL_RE } = require('../admin/controlUtil');
 
 const CACHE_MS = 60 * 1000;
@@ -161,24 +162,31 @@ function validateAppConfig(body, currentMerged) {
   return next;
 }
 
-let cache = { at: 0, value: null };
+const readCache = createAsyncCache({ ttlMs: CACHE_MS, maxEntries: 1 });
+let lastGood = null;
+let cacheGeneration = 0;
 
 async function loadAppConfig({ fresh = false } = {}) {
-  if (!fresh && cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
-  try {
+  const generation = cacheGeneration;
+  const load = async () => {
     const value = mergeAppConfig(await readConfigDoc('app'));
-    cache = { at: Date.now(), value };
+    if (generation === cacheGeneration) lastGood = value;
     return value;
+  };
+  try {
+    // Admin edits must read the current stored value, never a cached or pending read.
+    return await (fresh ? load() : readCache.get('app', load));
   } catch (error) {
     if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current app settings could not be loaded. Please retry before editing.');
-    console.error('App config load failed:', error.message);
-    if (cache.value) return cache.value;
-    return mergeAppConfig(null);
+    console.error('app config load failed:', error.message);
+    return lastGood || mergeAppConfig(null);
   }
 }
 
 function clearAppConfigCache() {
-  cache = { at: 0, value: null };
+  cacheGeneration += 1;
+  lastGood = null;
+  readCache.clear();
 }
 
 module.exports = {

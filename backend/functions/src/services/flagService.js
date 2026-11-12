@@ -11,6 +11,7 @@
 
 const crypto = require('node:crypto');
 const { readConfigDoc } = require('./remoteConfigStore');
+const { createAsyncCache } = require('./asyncCache');
 
 const CACHE_MS = 60 * 1000;
 const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
@@ -61,25 +62,31 @@ function evaluate(flag, uid) {
   return bucketOf(String(uid), flag.key) < rollout;
 }
 
-let cache = { at: 0, flags: null };
+const readCache = createAsyncCache({ ttlMs: CACHE_MS, maxEntries: 1 });
+let lastGood = null;
+let cacheGeneration = 0;
 
 async function loadFlags({ fresh = false } = {}) {
-  if (!fresh && cache.flags && Date.now() - cache.at < CACHE_MS) return cache.flags;
-  let stored = null;
+  const generation = cacheGeneration;
+  const load = async () => {
+    const value = mergeFlags(await readConfigDoc('flags'));
+    if (generation === cacheGeneration) lastGood = value;
+    return value;
+  };
   try {
-    stored = await readConfigDoc('flags');
+    // Admin edits must read the current stored value, never a cached or pending read.
+    return await (fresh ? load() : readCache.get('flags', load));
   } catch (error) {
     if (fresh) throw new (require('../admin/dataReads').AdminDataError)('Current feature flags could not be loaded. Please retry before editing.');
-    console.error('Flag load failed, using defaults:', error.message);
-    if (cache.flags) return cache.flags; // keep serving the last known good set
+    console.error('flags config load failed:', error.message);
+    return lastGood || mergeFlags(null);
   }
-  const flags = mergeFlags(stored);
-  cache = { at: Date.now(), flags };
-  return flags;
 }
 
 function clearFlagCache() {
-  cache = { at: 0, flags: null };
+  cacheGeneration += 1;
+  lastGood = null;
+  readCache.clear();
 }
 
 /** Server-side flag check. Never throws: an unreadable config falls back to defaults. */

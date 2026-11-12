@@ -1424,7 +1424,7 @@ function createApp() {
    * Planet positions for a given instant and place never change, so responses are cached
    * in Firestore and served to every user who asks the same question.
    */
-  app.all('/astrology/*', ...userRoute, async (req, res) => {
+  app.all('/astrology/*', ...userRoute, burstGuard.middleware('ephemeris'), async (req, res) => {
     const uid = req.user.uid;
     const path = req.path.replace(/^\/astrology/, '');
     const params = { ...req.query, ...(req.body || {}) };
