@@ -22,8 +22,6 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const ALLOWED_ORIGINS = new Set([
   'https://myorbitara.app',
   'https://www.myorbitara.app',
-  'https://orbitara.app',
-  'https://www.orbitara.app',
   'https://astrocat-22bb8.web.app',
   'https://astrocat-22bb8.firebaseapp.com',
 ]);

@@ -140,3 +140,12 @@ test('investor interest refuses missing or unreadable details', async () => {
     assert.equal(fake.paths().length, 0);
   });
 });
+
+test('orbitara.app is someone else\'s site and cannot post', async () => {
+  await withServer(async ({ fake, post }) => {
+    for (const origin of ['https://orbitara.app', 'https://www.orbitara.app']) {
+      assert.equal((await post({ email: 'reader@example.com', platform: 'android' }, origin)).status, 403);
+    }
+    assert.equal(fake.paths().length, 0);
+  });
+});

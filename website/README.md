@@ -16,7 +16,7 @@ Use a local server rather than double-clicking `index.html`. Browsers block the 
 ## Before going live
 
 - **Forms.** Both forms post to the `waitlist` Cloud Function (`backend/functions/src/waitlist.js`). The beta form saves an email and phone type to `waitlist/`. The investor form saves a name and an email or phone to `partner_interest/`. Each address is stored once. Deploy it with the backend (`firebase deploy --only functions:waitlist`) before the site goes live, or both forms show "Something went wrong". On `localhost` the site posts to the Functions emulator instead (port 5001).
-- **Allowed sites.** The function only accepts sign-ups from `myorbitara.app`, `orbitara.app` (with `www.`) and the Firebase Hosting domains. Add any other domain the site is served from to `ALLOWED_ORIGINS` in `waitlist.js`.
+- **Allowed sites.** The function only accepts sign-ups from `myorbitara.app`, `www.myorbitara.app` and the Firebase Hosting domains. Add any other domain the site is served from to `ALLOWED_ORIGINS` in `waitlist.js`.
 - **Email.** Investor and support links go to `support@myorbitara.app`. Make sure that mailbox exists.
 
 ## Deploy
