@@ -74,7 +74,7 @@ object EmotionalCopy {
     const val ERROR_RATE_LIMIT_SUBTITLE = "Please wait a moment before trying again."
 
     const val ERROR_TOKENS = "Daily limit reached"
-    const val ERROR_TOKENS_SUBTITLE = "Pro gives you up to 15 personal questions a day."
+    const val ERROR_TOKENS_SUBTITLE = "Pro gives you up to ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day."
 
     const val ERROR_GENERIC = "Something went wrong"
     const val ERROR_GENERIC_SUBTITLE = "Tap to try again."
@@ -100,7 +100,7 @@ object EmotionalCopy {
     const val PREMIUM_FREE_LABEL = "Free"
     const val PREMIUM_PRO_LABEL = "Pro"
 
-    const val PREMIUM_BENEFIT_AI = "Up to 15 personal questions a day"
+    const val PREMIUM_BENEFIT_AI = "Up to ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day"
     const val PREMIUM_BENEFIT_REPORTS = "Detailed planetary reports and analysis"
     const val PREMIUM_BENEFIT_COMPATIBILITY = "Full synastry and compatibility readings"
     const val PREMIUM_BENEFIT_TRANSITS = "Real-time transit alerts and forecasts"

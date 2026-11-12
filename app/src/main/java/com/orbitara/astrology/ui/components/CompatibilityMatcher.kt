@@ -916,7 +916,7 @@ private fun IosDropdownSelector(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(CardBackgroundSubtle)
             .border(1.dp, SeparatorColor, RoundedCornerShape(12.dp))

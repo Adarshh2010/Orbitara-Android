@@ -237,6 +237,13 @@ android {
     }
     // qa compiles the release-only sources (Play Integrity App Check) so it behaves as release.
     sourceSets {
+        getByName("main") {
+            // Share the calculation sources without bringing the separate core into the APK.
+            kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/readings/numerology")
+            kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/dasha")
+            kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/readingFallback")
+            kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/chartAccess")
+        }
         getByName("qa") {
             java.srcDirs("src/release/java")
             kotlin.srcDirs("src/release/java")
@@ -346,6 +353,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.kotlinx.datetime)
   implementation("androidx.glance:glance-appwidget:1.2.0")
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)

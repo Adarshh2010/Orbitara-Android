@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -252,25 +255,25 @@ fun OrbitaraDialogInline(
 
             // ── Side-by-side actions ──
             Row(
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 44.dp),
             ) {
                 DialogActionCell(
                     action = secondaryAction,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 Box(
                     modifier = Modifier
                         .width(0.5.dp)
-                        .height(44.dp)
+                        .fillMaxHeight()
                         .background(hairline),
                 )
                 DialogActionCell(
                     action = primaryAction,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
         }

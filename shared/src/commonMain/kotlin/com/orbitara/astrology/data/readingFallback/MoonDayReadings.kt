@@ -2,7 +2,7 @@ package com.orbitara.astrology.data
 
 /**
  * A real reading with no network: the Moon's house from the reader's sign, worked out on the
- * phone by [SkyToday], with a day written by hand for each of the twelve houses. The Moon moves
+ * phone by the shared engine, with a day written by hand for each of the twelve houses. The Moon moves
  * house every two to three days, so these turn over with the real sky. The server's reading
  * replaces it as soon as it arrives.
  */
@@ -21,24 +21,59 @@ object MoonDayReadings {
 
     fun forHouse(house: Int): Day? = DAYS[house]
 
-    /** Today's reading for [sign], from where the Moon is at [nowMs]; null without a sign. */
-    fun reading(sign: String, nowMs: Long = System.currentTimeMillis()): CosmicOracleManager.DailyHoroscopeResult? {
-        val moon = SkyToday.moon(nowMs = nowMs, readerSign = sign) ?: return null
-        val house = moon.house ?: return null
-        val day = DAYS[house] ?: return null
-        return CosmicOracleManager.DailyHoroscopeResult(
-            headline = day.headline,
-            text = day.opening + "\n\n" + day.closing + "\n\n" + day.advice,
-            why = "The Moon is in ${moon.sign}, your ${ordinal(house)} house: ${moon.houseWords ?: "today's focus"}.",
-            todo = day.todo,
-            mood = "",
-            loveScore = 0f, mindScore = 0f, careerScore = 0f,
-            categoryScores = emptyMap(), luckyColor = "", luckyNumber = 0,
-            embrace = day.embrace,
-            release = day.release,
-            isGeneralGuidance = true,
-        )
+    data class Reading(
+        val headline: String,
+        val text: String,
+        val why: String,
+        val todo: String,
+        val embrace: List<String>,
+        val release: List<String>,
+    )
+
+    /** Offline content, anchored to the tropical Moon and the sign selected on Today. */
+    fun fallback(sign: String, atMs: Long, dayOfYear: Int): Reading {
+        val signs = zodiacSigns.map { it.name }
+        val reader = signs.indexOfFirst { it.equals(sign.trim(), ignoreCase = true) }
+        val longitude = PlanetaryTransitEngine.moonLongitude(PlanetaryTransitEngine.julianDay(atMs))
+        if (reader >= 0 && longitude.isFinite()) {
+            val moon = (PlanetaryTransitEngine.norm360(longitude) / 30).toInt().coerceIn(0, 11)
+            val house = (moon - reader + 12) % 12 + 1
+            val day = DAYS.getValue(house)
+            return Reading(day.headline, listOf(day.opening, day.closing, day.advice).joinToString("\n\n"),
+                "The Moon is in ${signs[moon]}, your ${ordinal(house)} house: ${HOUSE_WORDS.getValue(house)}.",
+                day.todo, day.embrace, day.release)
+        }
+        return Reading("A question for today", prompts[(dayOfYear.coerceIn(1, 366) - 1) % prompts.size], "",
+            "Take a moment to write down your answer.", listOf("A little reflection"), listOf("The need to rush"))
     }
+
+    private val prompts = listOf(
+        "Who would you like to make time for today?",
+        "What deserves your attention, and what can wait?",
+        "What is one thing you would like to understand better?",
+        "Where could you make a little more room for yourself?",
+        "What would make today feel well spent?",
+        "Which conversation have you been putting off?",
+        "What helped you feel grounded this week?",
+    )
+
+    /** What each house from the reader's sign covers, in a few everyday words. */
+    private val HOUSE_WORDS = mapOf(
+        1 to "you, your body and how you come across",
+        2 to "money, spending and what you value",
+        3 to "messages, calls and short trips",
+        4 to "home, family and rest",
+        5 to "romance, fun and making things",
+        6 to "work, routines and small fixes",
+        7 to "partners and the people closest to you",
+        8 to "intimacy, trust and shared money",
+        9 to "travel, learning and the bigger picture",
+        10 to "career and how the world sees you",
+        11 to "friends, groups and hopes",
+        12 to "rest, privacy and what you keep to yourself",
+    )
+
+    fun houseWords(house: Int): String? = HOUSE_WORDS[house]
 
     private fun ordinal(n: Int): String = when {
         n % 100 in 11..13 -> "${n}th"

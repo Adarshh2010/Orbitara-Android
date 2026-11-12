@@ -19,22 +19,6 @@ object SkyToday {
         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
     )
 
-    /** What each house from the reader's sign covers, in a few everyday words. */
-    private val HOUSE_WORDS = mapOf(
-        1 to "you, your body and how you come across",
-        2 to "money, spending and what you value",
-        3 to "messages, calls and short trips",
-        4 to "home, family and rest",
-        5 to "romance, fun and making things",
-        6 to "work, routines and small fixes",
-        7 to "partners and the people closest to you",
-        8 to "intimacy, trust and shared money",
-        9 to "travel, learning and the bigger picture",
-        10 to "career and how the world sees you",
-        11 to "friends, groups and hopes",
-        12 to "rest, privacy and what you keep to yourself",
-    )
-
     data class MoonStay(
         val sign: String,
         /** House from the reader's sign, or null without one. */
@@ -68,7 +52,7 @@ object SkyToday {
             MoonStay(
                 sign = SIGNS[s0],
                 house = house,
-                houseWords = house?.let { HOUSE_WORDS[it] },
+                houseWords = house?.let(MoonDayReadings::houseWords),
                 leaves = Instant.ofEpochMilli(leavesMs).atZone(zone),
                 nextSign = SIGNS[(s0 + 1) % 12],
             )

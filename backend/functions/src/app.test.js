@@ -441,12 +441,112 @@ test('a failed reading is refunded and its request id cannot be replayed into a 
   const body = { prompt: 'Health?', metered: true, requestId: REQUEST_1 };
   const failed = await api.call('POST', '/ask', { body });
   assert.equal(failed.status, 503);
+  assert.equal(failed.body.code, 'ask_released');
+  assert.equal(failed.body.requestId, REQUEST_1);
   assert.equal(api.fake.read(`users/${UID}`).questions, 5, 'refunded');
 
   fail = false;
   const replay = await api.call('POST', '/ask', { body });
   assert.equal(replay.status, 409);
+  assert.equal(replay.body.code, 'ask_released');
+  assert.equal(replay.body.requestId, REQUEST_1);
   assert.equal(api.aiCalls.length, 1);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 5);
+
+  const retry = await api.call('POST', '/ask', { body: { ...body, requestId: REQUEST_2 } });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.responseText, 'late answer');
+  assert.equal(api.fake.read(`users/${UID}`).questions, 4, 'only the successful reading is paid');
+});
+
+test('an Ask that is still writing can only be checked with its original ID', async (t) => {
+  let started, finish;
+  const entered = new Promise((resolve) => { started = resolve; });
+  const writing = new Promise((resolve) => { finish = resolve; });
+  const api = await boot(account(UID), { generate: async () => { started(); await writing; return 'Original answer'; } });
+  t.after(api.close);
+  const body = { prompt: 'Career?', metered: true, requestId: REQUEST_1 };
+  const first = api.call('POST', '/ask', { body });
+  try {
+    await entered;
+    const waiting = await api.call('POST', '/ask', { body });
+    assert.equal(waiting.status, 409);
+    assert.equal(waiting.body.code, 'request_replayed');
+    assert.equal(api.fake.read(`users/${UID}`).questions, 4);
+    assert.equal(api.aiCalls.length, 1);
+  } finally {
+    finish();
+  }
+  assert.equal((await first).status, 200);
+  const completed = await api.call('POST', '/ask', { body });
+  assert.equal(completed.body.responseText, 'Original answer');
+  assert.equal(completed.body.replayed, true);
+});
+
+test('a failed Pro Ask returns its original daily unit before allowing a new attempt', async (t) => {
+  let fail = true;
+  const api = await boot(account(UID, { isPremium: true }), {
+    generate: async () => { if (fail) throw new Error('provider down'); return 'Pro answer'; },
+  });
+  t.after(api.close);
+  const body = { prompt: 'Career?', metered: true, requestId: REQUEST_1 };
+  const failed = await api.call('POST', '/ask', { body });
+  assert.equal(failed.status, 503);
+  assert.equal(failed.body.code, 'ask_released');
+  assert.equal(api.fake.read(`users/${UID}/daily_limits/${utcDateId()}`).aiCount, 0);
+  const old = await api.call('POST', '/ask', { body });
+  assert.equal(old.status, 409);
+  assert.equal(old.body.code, 'ask_released');
+  assert.equal(api.aiCalls.length, 1);
+  fail = false;
+  const retry = await api.call('POST', '/ask', { body: { ...body, requestId: REQUEST_2 } });
+  assert.equal(retry.status, 200);
+  assert.equal(api.fake.read(`users/${UID}/daily_limits/${utcDateId()}`).aiCount, 1);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 5);
+});
+
+test('a failed Ask whose wallet return could not be recorded stays unresolved', async (t) => {
+  const api = await boot(account(UID), { generate: async () => { throw new Error('provider down'); } });
+  t.after(api.close);
+  const service = require('./services/questionService');
+  service.releaseAskWallet = async () => { throw new Error('write unavailable'); };
+  const body = { prompt: 'Career?', metered: true, requestId: REQUEST_1 };
+  const failed = await api.call('POST', '/ask', { body });
+  assert.equal(failed.status, 503);
+  assert.equal(failed.body.code, undefined);
+  const retry = await api.call('POST', '/ask', { body });
+  assert.equal(retry.status, 409);
+  assert.equal(retry.body.code, 'request_replayed');
+  assert.equal(api.fake.read(`users/${UID}`).questions, 4);
+});
+
+test('an empty Ask reading returns its wallet question, including Pro wallet overage', async (t) => {
+  const day = utcDateId();
+  const api = await boot({
+    ...account(UID, { isPremium: true }),
+    [`users/${UID}/daily_limits/${day}`]: { aiCount: pricing.PRO_DAILY_QUESTION_CAP },
+  }, { generate: async () => ' [[ORBITARA_META]]\n{}' });
+  t.after(api.close);
+  const body = { prompt: 'Career?', metered: true, requestId: REQUEST_1 };
+  const reply = await api.call('POST', '/ask', { body });
+  assert.equal(reply.status, 503);
+  assert.equal(reply.body.code, 'ask_released');
+  assert.equal(api.fake.read(`users/${UID}`).questions, 5);
+  assert.equal(api.fake.read(`users/${UID}/daily_limits/${day}`).aiCount, pricing.PRO_DAILY_QUESTION_CAP);
+});
+
+test('a wallet refund from an older Ask is still recognized on replay', async (t) => {
+  const ledger = `users/${UID}/ledger`;
+  const api = await boot({
+    ...account(UID),
+    [`${ledger}/${REQUEST_1}`]: { type: 'spend', amount: -1, claimed: true, reason: 'ASK' },
+    [`${ledger}/${REQUEST_1}_refund`]: { type: 'grant', amount: 1, reason: 'ASK_REFUND' },
+  });
+  t.after(api.close);
+  const reply = await api.call('POST', '/ask', { body: { prompt: 'Career?', metered: true, requestId: REQUEST_1 } });
+  assert.equal(reply.status, 409);
+  assert.equal(reply.body.code, 'ask_released');
+  assert.equal(api.aiCalls.length, 0);
   assert.equal(api.fake.read(`users/${UID}`).questions, 5);
 });
 
@@ -552,6 +652,65 @@ test('streak restore charges at most once per day whatever key the client sends'
   await api.call('POST', '/streak/restore', { body: { streakDays: 12, requestId: 'aaaaaaaaaaaa' } });
   await api.call('POST', '/streak/restore', { body: { streakDays: 12, requestId: 'bbbbbbbbbbbb' } });
   assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+});
+
+test('a restore confirmed for a different day expires before spending', async (t) => {
+  const api = await boot(account(UID, { questions: 10, credits: 10 }));
+  t.after(api.close);
+
+  const stale = await api.call('POST', '/streak/restore', { body: { streakDays: 12, expectedDay: '2000-01-01' } });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, 'streak_offer_expired');
+  assert.equal(api.fake.read(`users/${UID}`).questions, 10);
+});
+
+test('a paid streak receipt is owner scoped and a replay does not spend again', async (t) => {
+  const api = await boot({ ...account(UID, { questions: 10, credits: 10 }), ...account('user_b') });
+  t.after(api.close);
+  const headers = { 'x-timezone-offset': '840' };
+  const day = new Date(Date.now() + 840 * 60_000).toISOString().slice(0, 10);
+  const restore = await api.call('POST', '/streak/restore', { headers, body: { streakDays: 12, expectedDay: day } });
+  assert.equal(restore.body.restorationDay, day);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+  const replay = await api.call('POST', '/streak/restore', { headers, body: { streakDays: 24, expectedDay: day } });
+  assert.equal(replay.body.streakDays, 12, 'the day’s first receipt remains authoritative');
+  const lookup = await api.call('POST', '/streak/restore-status', {
+    headers: { 'x-timezone-offset': '-720' }, body: { expectedDay: day },
+  });
+  assert.deepEqual(lookup.body, { status: 'confirmed', streakDays: 12, restorationDay: day });
+  assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+  const other = await api.call('POST', '/streak/restore-status', { token: 'uid:user_b', body: { expectedDay: day } });
+  assert.equal(other.body.status, 'waiting');
+});
+
+test('an older receipt is recoverable and a missing old receipt expires without spending', async (t) => {
+  const key = `users/${UID}/ledger/streak_restore_2026-01-04`;
+  const api = await boot({
+    ...account(UID, { questions: 6, credits: 6 }),
+    [key]: { type: 'spend', amount: -4, reason: 'STREAK_RESTORE', streakDays: 12 },
+    [`users/${UID}/ledger/streak_restore_2026-01-06`]: { type: 'spend', amount: -4, reason: 'STREAK_RESTORE' },
+  });
+  t.after(api.close);
+  const lookup = await api.call('POST', '/streak/restore-status', { body: { expectedDay: '2026-01-04' } });
+  assert.deepEqual(lookup.body, { status: 'confirmed', streakDays: 12, restorationDay: '2026-01-04' });
+  const expired = await api.call('POST', '/streak/restore-status', { body: { expectedDay: '2026-01-05' } });
+  assert.equal(expired.body.status, 'expired');
+  const invalid = await api.call('POST', '/streak/restore-status', { body: { expectedDay: '2026-02-29' } });
+  assert.equal(invalid.status, 400);
+  const legacy = await api.call('POST', '/streak/restore-status', { body: { expectedDay: '2026-01-06' } });
+  assert.deepEqual(legacy.body, { status: 'legacy' });
+  assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+});
+
+test('a Pro restore stores the same receipt without charging the wallet', async (t) => {
+  const api = await boot(account(UID, { isPremium: true, questions: 10, credits: 10 }));
+  t.after(api.close);
+  const day = utcDateId();
+  const restore = await api.call('POST', '/streak/restore', { body: { streakDays: 7, expectedDay: day } });
+  assert.equal(restore.body.restored, true);
+  const lookup = await api.call('POST', '/streak/restore-status', { body: { expectedDay: day } });
+  assert.deepEqual(lookup.body, { status: 'confirmed', streakDays: 7, restorationDay: day });
+  assert.equal(api.fake.read(`users/${UID}`).questions, 10);
 });
 
 // ── Exploit 4: unbounded free previews ──────────────────────────────────────

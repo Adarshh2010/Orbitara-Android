@@ -1,6 +1,7 @@
 package com.orbitara.astrology.data
 
 import com.orbitara.astrology.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -35,6 +36,7 @@ class AskClientRequestException(statusCode: Int, detail: String?) : AskBackendEx
     message = "Request rejected by /ask (${detail ?: "http $statusCode"})",
     statusCode = statusCode,
 )
+class AskReleasedException : AskBackendException("The question was returned")
 /** A Pro reader has used today's questions and holds no purchased ones. */
 class ProDailyCapException(message: String?) : AskBackendException(
     message = message ?: "You've used today's Pro questions. They come back at midnight, or you can keep going with a question pack.",
@@ -251,7 +253,16 @@ object BackendApiClient {
         history: List<Pair<String, String>> = emptyList(),
         /** The reader's Ask language from Profile; the answer is written in it, whatever the question's language. */
         answerLanguage: String? = null,
+        expectedAccountEpoch: Int? = null,
+        expectedAccountUid: String? = null,
     ): String? = withContext(Dispatchers.IO) {
+        fun checkAccount() {
+            if (expectedAccountEpoch != null && (AccountScopedData.epoch.intValue != expectedAccountEpoch ||
+                    FirebaseAuthTokenProvider.currentUid() != expectedAccountUid)) {
+                throw CancellationException("Ask account changed")
+            }
+        }
+        checkAccount()
         // /ask rejects systemOverride > 12_000 characters with a 400, and this used to collapse
         // into the same generic REQUEST_FAILED card as a timeout. Clamping at the transport
         // boundary keeps large chart contexts diagnosable instead of masquerading as "chat broke".
@@ -320,9 +331,14 @@ object BackendApiClient {
             .addHeader("content-type", "application/json")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
+        suspend fun executeAsk(): okhttp3.Response {
+            val request = buildRequest(jsonBody)
+            checkAccount()
+            return askClient.newCall(request).execute()
+        }
 
         try {
-            var call = askClient.newCall(buildRequest(jsonBody)).execute()
+            var call = executeAsk()
             // A server deployed before the context limit was raised answers 400 "Context too
             // long" above 12,000 characters. Retry once at that size: the answer rules and the
             // reader's details sit first in the context, so only persona text is trimmed.
@@ -332,7 +348,7 @@ object BackendApiClient {
                     call.close()
                     AnalyticsManager.logBreadcrumb("ask /ask 400 context too long; retrying at 12000")
                     jsonBody.put("systemOverride", boundedSystemOverride!!.take(12_000))
-                    call = askClient.newCall(buildRequest(jsonBody)).execute()
+                    call = executeAsk()
                 }
             }
             // The app believed this account was Pro (a debug entitlement, or a subscription
@@ -347,7 +363,7 @@ object BackendApiClient {
                     AnalyticsManager.logBreadcrumb("ask /ask 403 for a client-side Pro; retrying metered")
                     jsonBody.put("metered", true)
                     jsonBody.put("depth", "brief")
-                    call = askClient.newCall(buildRequest(jsonBody)).execute()
+                    call = executeAsk()
                 }
             }
             // An ID token can expire between the check above and the server reading it (or the
@@ -355,12 +371,13 @@ object BackendApiClient {
             // server de-duplicates, before treating a signed-in reader as signed out.
             if (call.code == 401 && FirebaseAuthTokenProvider.hasSignedInUser()) {
                 call.close()
-                if (FirebaseAuthTokenProvider.forceRefresh()) call = askClient.newCall(buildRequest(jsonBody)).execute()
+                if (FirebaseAuthTokenProvider.forceRefresh()) call = executeAsk()
                 else throw AskNetworkException(java.io.IOException("ID token refresh failed after 401"))
             }
             call.use { response ->
                 val responseBody = response.body?.let(::readBounded)
                 val json = responseBody?.let { runCatching { JSONObject(it) }.getOrNull() }
+                checkAccount()
                 json?.optJSONObject("account")?.let(::applyAccountState)
                 val backendError = json?.optString("error")?.takeIf { it.isNotBlank() }
 
@@ -375,6 +392,8 @@ object BackendApiClient {
                 if (!response.isSuccessful) {
                     AnalyticsManager.logBreadcrumb("ask /ask http=${response.code}")
                     if (surfaceErrors) {
+                        if ((response.code == 409 || response.code == 503) && json?.optString("code") == "ask_released" &&
+                            json.optString("requestId") == requestId) throw AskReleasedException()
                         if (response.code == 429 && json?.optString("code") == "pro_daily_cap") {
                             throw ProDailyCapException(backendError)
                         }
@@ -395,6 +414,8 @@ object BackendApiClient {
                 if (surfaceErrors) throw AskUpstreamException(502, "Empty response from /ask")
                 return@withContext null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: PremiumRequiredException) {
             throw e
         } catch (e: AskBackendException) {

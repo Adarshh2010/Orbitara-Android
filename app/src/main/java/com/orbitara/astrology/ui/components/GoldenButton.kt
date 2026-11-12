@@ -86,7 +86,7 @@ fun GoldenButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -106,7 +106,8 @@ fun GoldenButton(
                         onClick()
                     }
                 },
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -159,7 +160,7 @@ fun SecondaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -184,7 +185,8 @@ fun SecondaryButton(
                         onClick()
                     }
                 },
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -270,7 +272,7 @@ fun GoogleSignInButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -291,7 +293,8 @@ fun GoogleSignInButton(
                         onClick()
                     }
                 },
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -356,7 +359,7 @@ fun AccentButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -376,7 +379,8 @@ fun AccentButton(
                         onClick()
                     }
                 },
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

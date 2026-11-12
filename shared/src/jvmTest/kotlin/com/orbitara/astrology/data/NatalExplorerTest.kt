@@ -91,6 +91,11 @@ class NatalExplorerTest {
         val raw = NatalExplorer.chartJson("Priya Shah", 1988, 6, 18, "08:45", "Asia/Kolkata", 28.6, 77.2)!!
         val snapshot = Json.parseToJsonElement(raw).jsonObject
         assertEquals(12, snapshot.getValue("houses").jsonArray.size)
+        val calculation = snapshot.getValue("calculation").jsonObject
+        assertEquals("local", calculation.getValue("origin").jsonPrimitive.content)
+        assertEquals("tropical", calculation.getValue("referenceFrame").jsonPrimitive.content)
+        assertEquals(ChartCalculation.LOCAL_ENGINE_VERSION, calculation.getValue("engineVersion").jsonPrimitive.content)
+        assertTrue(calculation.getValue("calculatedAtMs").jsonPrimitive.long > 0)
         val story = snapshot.getValue("story").jsonObject
         val types = story.getValue("chapters").jsonArray.flatMap { it.jsonObject.getValue("blocks").jsonArray }
             .map { it.jsonObject.getValue("type").jsonPrimitive.content }.toSet()

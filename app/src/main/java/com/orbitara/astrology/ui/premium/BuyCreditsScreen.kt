@@ -421,7 +421,7 @@ private fun PackRow(
         Spacer(Modifier.width(10.dp))
         val price = pkg?.price?.formatted
         if (price != null) {
-            Text(text = price, style = Price, color = ink, maxLines = 1)
+            Text(text = price, style = Price, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
             Box(
                 modifier = Modifier

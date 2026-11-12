@@ -2,6 +2,7 @@ package com.orbitara.astrology.viewmodel
 
 import com.orbitara.astrology.data.AskAuthConfigurationException
 import com.orbitara.astrology.data.AskNetworkException
+import com.orbitara.astrology.data.AskReleasedException
 import com.orbitara.astrology.data.AskUpstreamException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -40,6 +41,13 @@ class AskErrorMappingTest {
         )
 
         assertEquals(SystemNoticeKind.UPSTREAM_UNAVAILABLE, notice.kind)
-        assertTrue(notice.text.contains("couldn't answer just now", ignoreCase = true))
+        assertTrue(notice.text.contains("complete the reply", ignoreCase = true))
+    }
+
+    @Test
+    fun `only a released question notice says another reply can be requested`() {
+        val notice = mapAskFailureToNotice(AskReleasedException(), walletBalance = 100)
+        assertEquals(SystemNoticeKind.REQUEST_FAILED, notice.kind)
+        assertTrue(notice.text.contains("available again"))
     }
 }

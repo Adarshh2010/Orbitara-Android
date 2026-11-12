@@ -50,8 +50,12 @@ class ChartStudioPolicyTest {
         for (hour in 0..23) for (minute in listOf(0, 1, 30, 59)) samples += "$hour:${minute.toString().padStart(2, '0')}"
         for (hour in 1..12) for (suffix in listOf("AM", "pm", "a.m.", "P.M.")) samples += " $hour:30 $suffix "
         for (sample in samples) assertEquals(com.orbitara.astrology.reference.clock.parseBirthTimeTo24Hour(sample), BirthClock.normalize(sample), sample)
-        val canonical = NatalExplorer.chartJson("Priya", 1988, 6, 18, "14:30", "Asia/Kolkata", 28.6, 77.2)
-        assertEquals(canonical, NatalExplorer.chartJson("Priya", 1988, 6, 18, "2:30 p.m.", "Asia/Kolkata", 28.6, 77.2))
+        fun cast(time: String): NatalExplorerSnapshot {
+            val chart = assertNotNull(NatalExplorer.chart("Priya", 1988, 6, 18, time, "Asia/Kolkata", 28.6, 77.2))
+            // Two equivalent casts can finish at different times. Positions and source still match.
+            return chart.copy(calculation = assertNotNull(chart.calculation).copy(calculatedAtMs = 0))
+        }
+        assertEquals(cast("14:30"), cast("2:30 p.m."))
         assertEquals(ChartStudioPolicy.birthRecordJson("Priya", 1988, 6, 18, "14:30", "Asia/Kolkata", "Delhi", 28.6, 77.2),
             ChartStudioPolicy.birthRecordJson("Priya", 1988, 6, 18, "2:30 PM", "Asia/Kolkata", "Delhi", 28.6, 77.2))
         val report = com.orbitara.astrology.data.reports.ReportFacts.natal("Priya", "1988-06-18", "2:30 PM", "Asia/Kolkata", 28.6, 77.2)!!

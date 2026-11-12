@@ -29,6 +29,10 @@ object NatalCachePolicy {
         require(value.year.toInt() in 1..9999)
         LocalDate(value.year.toInt(), value.month, value.day)
         val chart = json.decodeFromString<NatalExplorerSnapshot>(snapshot)
+        chart.calculation?.let {
+            require(it.origin == "local" && it.referenceFrame == "tropical" &&
+                it.isReusable() && it.calculatedAtMs in 1..253_402_300_799_999)
+        }
         val bodies = chart.planets
         val required = setOf("Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Rahu", "Ketu")
         val names = bodies.map { it.name }.toSet()

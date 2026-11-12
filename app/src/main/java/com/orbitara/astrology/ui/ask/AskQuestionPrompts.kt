@@ -65,6 +65,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.orbitara.astrology.data.FeaturedQuestions
 import com.orbitara.astrology.data.UserManager
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -338,7 +341,7 @@ private fun TopicDoors(
                             text = topic.label,
                             style = AskSerif.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
                             color = ink,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (topic.isPro && !isPremium) {
                             Text("PRO", style = OrbitaraEyebrow.copy(fontSize = 7.sp), color = a.gold, modifier = Modifier.padding(start = 3.dp, top = 2.dp))
@@ -647,14 +650,16 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier
             },
         )
         if (value.isNotEmpty()) {
-            Icon(
-                OrbitaraIcons.Close,
-                contentDescription = "Clear search",
-                tint = a.inkMuted,
+            // A 48 dp target around the 18 dp mark, so the clear button is easy to hit.
+            Box(
                 modifier = Modifier
-                    .size(18.dp)
-                    .pressable { onValueChange("") },
-            )
+                    .size(48.dp)
+                    .pressable(role = Role.Button) { onValueChange("") }
+                    .semantics { contentDescription = "Clear search" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(OrbitaraIcons.Close, contentDescription = null, tint = a.inkMuted, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

@@ -96,7 +96,7 @@ function cleanText(value, max) {
  *
  * @returns {Promise<{allowed: boolean, count: number, max: number, unavailable?: boolean}>}
  */
-async function consumeDailyQuota(uid, field, max, requestId = null, dayId = utcDateId()) {
+async function consumeDailyQuota(uid, field, max, requestId = null, dayId = utcDateId(), tracksAsk = false) {
   const db = getFirestore();
   const ref = db.collection('users').doc(uid).collection('daily_limits').doc(dayId);
   try {
@@ -106,7 +106,10 @@ async function consumeDailyQuota(uid, field, max, requestId = null, dayId = utcD
       const requestRef = requestId ? db.collection('users').doc(uid).collection('ledger').doc(requestId) : null;
       if (requestRef && (await t.get(requestRef)).exists) return { allowed: true, count, max, replay: true };
       if (count >= max) return { allowed: false, count, max };
-      if (requestRef) t.set(requestRef, { claimed: true, reason: 'PRO_REQUEST', createdAt: FieldValue.serverTimestamp() });
+      if (requestRef) t.set(requestRef, {
+        claimed: true, reason: 'PRO_REQUEST', createdAt: FieldValue.serverTimestamp(),
+        ...(tracksAsk ? { askQuotaDay: dayId } : {}),
+      });
       t.set(ref, { [field]: count + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       return { allowed: true, count: count + 1, max };
     });
@@ -117,15 +120,24 @@ async function consumeDailyQuota(uid, field, max, requestId = null, dayId = utcD
 }
 
 /** Gives back one unit of a daily quota after a failed generation. */
-async function releaseDailyQuota(uid, field, dayId = utcDateId()) {
+async function releaseDailyQuota(uid, field, dayId = utcDateId(), askRequestId = null) {
   const db = getFirestore();
   const ref = db.collection('users').doc(uid).collection('daily_limits').doc(dayId);
-  await db.runTransaction(async (t) => {
+  const askRequest = askRequestId ? db.collection('users').doc(uid).collection('ledger').doc(askRequestId) : null;
+  return db.runTransaction(async (t) => {
+    if (askRequest) {
+      const entry = (await t.get(askRequest)).data();
+      if (!entry || entry.reason !== 'PRO_REQUEST' || entry.askQuotaDay !== dayId || entry.response) return false;
+      if (entry.askState === 'released') return true;
+    }
     const doc = await t.get(ref);
-    if (!doc.exists) return;
+    if (!doc.exists) return false;
     const count = Number(doc.data()[field]) || 0;
-    if (count > 0) t.update(ref, { [field]: count - 1 });
-  }).catch(() => {});
+    if (count <= 0) return false;
+    t.update(ref, { [field]: count - 1 });
+    if (askRequest) t.update(askRequest, { askState: 'released' });
+    return true;
+  }).catch(() => false);
 }
 
 /**
@@ -301,6 +313,15 @@ async function replayReading(res, uid, account, stored) {
     await settleReferrerPayout(uid, account).catch((e) => console.error('Referral replay payout failed:', e.message));
   }
   return res.json({ ...stored, replayed: true, account });
+}
+
+async function replayAsk(res, uid, account, requestId) {
+  const stored = await questionService.readLedgerResponse(uid, requestId);
+  if (stored) return replayReading(res, uid, account, stored);
+  if (await questionService.askWasReleased(uid, requestId, QUESTION_COST)) {
+    return res.status(409).json({ error: 'The question was returned', code: 'ask_released', requestId, account });
+  }
+  return res.status(409).json({ error: 'The reply is not available yet', code: 'request_replayed', account });
 }
 
 /**
@@ -884,11 +905,9 @@ function createApp() {
       if (account.isPremium === true) {
         proDay = await proQuestionDay(uid, tzOffset);
         const quota = await consumeDailyQuota(uid, 'aiCount', pricing.PRO_DAILY_QUESTION_CAP,
-          REQUEST_ID_RE.test(requestId) ? requestId : null, proDay);
+          REQUEST_ID_RE.test(requestId) ? requestId : null, proDay, true);
         if (quota.replay) {
-          const stored = await questionService.readLedgerResponse(uid, requestId);
-          if (stored) return replayReading(res, uid, account, stored);
-          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+          return await replayAsk(res, uid, account, requestId);
         }
         if (quota.allowed) {
           dailyCount = quota.count;
@@ -903,10 +922,8 @@ function createApp() {
             return res.status(429).json({ error: PRO_CAP_MESSAGE, code: 'pro_daily_cap', account });
           }
           if (outcome === 'replay') {
-            const stored = await questionService.readLedgerResponse(uid, requestId);
             account = await accountState(uid, tzOffset);
-            if (stored) return replayReading(res, uid, account, stored);
-            return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+            return await replayAsk(res, uid, account, requestId);
           }
           charged = true;
           dailyCount = pricing.PRO_DAILY_QUESTION_CAP;
@@ -915,10 +932,8 @@ function createApp() {
         const outcome = await questionService.spendQuestionsOnce(uid, QUESTION_COST, 'ASK', requestId, tzOffset);
         if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient credits', account });
         if (outcome === 'replay') {
-          const stored = await questionService.readLedgerResponse(uid, requestId);
           account = await accountState(uid, tzOffset);
-          if (stored) return replayReading(res, uid, account, stored);
-          return res.status(409).json({ error: 'This request was already processed', code: 'request_replayed', account });
+          return await replayAsk(res, uid, account, requestId);
         }
         charged = true;
       } else {
@@ -971,8 +986,11 @@ function createApp() {
         modelId: routing.modelId,
         usage,
         estimatedInput: budgetService.estimateTokens(prompt + clientContext + JSON.stringify(history)),
-        estimatedOutput: budgetService.estimateTokens(responseText),
+        estimatedOutput: budgetService.estimateTokens(typeof responseText === 'string' ? responseText : ''),
       });
+      if (typeof responseText !== 'string' || !responseText.split('[[ORBITARA_META]]', 1)[0].trim()) {
+        throw new Error('Ask returned no reading');
+      }
 
       // From here the answer exists and has been paid for: bookkeeping must never cost the
       // reader their answer. A failure below is logged, and the answer is still returned.
@@ -994,17 +1012,25 @@ function createApp() {
     } catch (error) {
       console.error('[ask] failed:', error && error.message, error && error.stack ? error.stack.split('\n')[1] : '');
       let refunded = false;
+      let released = false;
       if (charged) {
-        refunded = await questionService.grantQuestions(uid, QUESTION_COST, 'ASK_REFUND', `${requestId}_refund`).then(() => true).catch(() => false);
+        refunded = await questionService.releaseAskWallet(uid, requestId, QUESTION_COST).catch(() => false);
+        released = refunded;
       } else if (systemQuotaTaken) {
         await releaseDailyQuota(uid, 'systemCount');
       } else if (account?.isPremium) {
-        await releaseDailyQuota(uid, 'aiCount', proDay);
+        const tracked = REQUEST_ID_RE.test(requestId) ? requestId : null;
+        const returned = await releaseDailyQuota(uid, 'aiCount', proDay, tracked);
+        released = tracked !== null && returned;
       }
       if (!isFreeSystemCall) await askLogService.recordAsk({
         uid, requestId, question: prompt, error: true, usage: error?.aiUsage, startedAtMs: askStartedAtMs,
         isPremium: account?.isPremium, charged, refunded, language: answerLanguage, category,
       });
+      if (released) {
+        account = await accountState(uid, tzOffset).catch(() => undefined);
+        return res.status(503).json({ error: 'The question was returned', code: 'ask_released', requestId, account });
+      }
       return res.status(503).json({ error: 'The reading service is temporarily unavailable' });
     }
   });
@@ -1321,19 +1347,41 @@ function createApp() {
 
     try {
       const tzOffset = req.headers['x-timezone-offset'];
-      let account = await accountState(uid, tzOffset);
-      if (!account.isPremium) {
-        const day = questionService.resolveTodayDate(tzOffset);
-        const outcome = await questionService.spendQuestionsOnce(
-          uid, STREAK_RESTORE_COST, 'STREAK_RESTORE', `streak_restore_${day}`, tzOffset,
-        );
-        if (outcome === 'insufficient') return res.status(402).json({ error: 'Insufficient questions', account });
+      const day = questionService.resolveTodayDate(tzOffset);
+      if (req.body?.expectedDay !== undefined && req.body.expectedDay !== day) {
+        return res.status(409).json({ error: 'Restoration offer expired', code: 'streak_offer_expired' });
       }
-      account = await accountState(uid, tzOffset);
-      return res.json({ restored: true, streakDays, account });
+      const outcome = await questionService.restoreStreakOnce(uid, day, streakDays, STREAK_RESTORE_COST, tzOffset);
+      if (outcome.status === 'expired') {
+        return res.status(409).json({ error: 'Restoration offer expired', code: 'streak_offer_expired' });
+      }
+      if (outcome.status === 'legacy' && req.body?.expectedDay !== undefined) {
+        return res.status(409).json({ error: 'A restoration was already recorded', code: 'streak_restore_legacy' });
+      }
+      const account = await accountState(uid, tzOffset);
+      if (outcome.status === 'insufficient') return res.status(402).json({ error: 'Insufficient questions', account });
+      return res.json({ restored: true, streakDays: outcome.streakDays ?? streakDays, restorationDay: day, account });
     } catch (error) {
       console.error('Streak restore error:', error.message);
       return res.status(503).json({ error: 'Could not restore streak' });
+    }
+  });
+
+  app.post('/streak/restore-status', ...userRoute, async (req, res) => {
+    const day = req.body?.expectedDay;
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      return res.status(400).json({ error: 'Invalid restoration day' });
+    }
+    const instant = new Date(`${day}T00:00:00.000Z`);
+    if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== day) {
+      return res.status(400).json({ error: 'Invalid restoration day' });
+    }
+    try {
+      const outcome = await questionService.findStreakRestore(req.user.uid, day);
+      return res.json(outcome);
+    } catch (error) {
+      console.error('Streak restore receipt lookup error:', error.message);
+      return res.status(503).json({ error: 'Could not check streak restoration' });
     }
   });
 

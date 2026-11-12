@@ -725,7 +725,7 @@ fun DimensionalAstrolabe(
                         color = if (inspectorMode == 0) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         softWrap = false
                     )
                 }
@@ -746,7 +746,7 @@ fun DimensionalAstrolabe(
                         color = if (inspectorMode == 1) (if (isDark) AccentGold else Color(0xFF735620)) else LabelSecondary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 9.sp,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         softWrap = false
                     )
                 }

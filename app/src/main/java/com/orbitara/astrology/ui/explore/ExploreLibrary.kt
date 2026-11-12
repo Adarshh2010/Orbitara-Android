@@ -86,6 +86,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
     var subject by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var shelf by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LibraryCatalog.Shelf.ALL) }
     var kind by remember { mutableStateOf<Readable.Kind?>(null) }
+    var refine by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var pathId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val path = LibraryCatalog.paths.firstOrNull { it.id == pathId }
@@ -122,14 +123,40 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                     LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(LibraryCatalog.Shelf.entries) { item -> LibraryChip(item.label, shelf == item) { shelf = item } }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(LibraryCatalog.subjects.toList()) { (key, label) -> LibraryChip(label, subject == key) { subject = key } }
+                    // Subject and kind fold away behind one quiet link, so the page opens on
+                    // reading rather than on three rows of chips. They stay open while in use.
+                    val filtering = subject.isNotBlank() || kind != null
+                    val showRefine = refine || filtering
+                    Row(
+                        Modifier
+                            .padding(horizontal = 16.dp)
+                            .heightIn(min = 48.dp)
+                            .pressable(role = androidx.compose.ui.semantics.Role.Button) { if (!filtering) refine = !refine }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (showRefine) "Subject and kind" else "Refine by subject or kind",
+                            style = OrbitaraRitual.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                            color = c.gold,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            if (showRefine) OrbitaraIcons.ChevronUp else OrbitaraIcons.ChevronDown,
+                            contentDescription = null, tint = c.gold, modifier = Modifier.size(14.dp),
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { LibraryChip("Every kind", kind == null) { kind = null } }
-                        items(Readable.Kind.entries) { item -> LibraryChip(item.label, kind == item) { kind = item } }
+                    androidx.compose.animation.AnimatedVisibility(visible = showRefine) {
+                        Column {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(LibraryCatalog.subjects.toList()) { (key, label) -> LibraryChip(label, subject == key) { subject = key } }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { LibraryChip("Every kind", kind == null) { kind = null } }
+                                items(Readable.Kind.entries) { item -> LibraryChip(item.label, kind == item) { kind = item } }
+                            }
+                        }
                     }
                 }
                 if (discovery) {

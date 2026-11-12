@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.LiveSkyState
@@ -310,14 +311,14 @@ private fun LivePlanetCard(
             style = MaterialTheme.typography.labelLarge,
             color = LabelPrimary,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = planet.rasiName,
             style = MaterialTheme.typography.labelSmall,
             color = LabelSecondary,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (degreeLabel != null) {
             Spacer(modifier = Modifier.height(4.dp))

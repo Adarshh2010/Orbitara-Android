@@ -347,7 +347,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             lineHeight = 26.sp
                         ),
                         color = tc.ink,
-                        maxLines = 1
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                     // The reader's Sun, from their own chart.
                     val sunLine = ready?.facts?.chart?.sun?.sign
@@ -707,7 +707,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp),
+                                    .heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = tc.primaryFill,
                                     contentColor = tc.primaryInk,
@@ -733,7 +733,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp),
+                                    .heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(26.dp),
                                 border = BorderStroke(0.8.dp, tc.hairline)
                             ) {

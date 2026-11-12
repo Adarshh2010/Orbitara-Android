@@ -5,7 +5,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
 
 /**
  * Tests for [VimshottariDasha].
@@ -120,7 +123,7 @@ class VimshottariDashaTest {
      */
     @Test
     fun moonAtNakshatraStartGivesAFullFirstPeriod() {
-        val birth = LocalDate.of(1990, 5, 15)
+        val birth = LocalDate(1990, 5, 15)
         val timeline = VimshottariDasha.forMoon(0.0, birth)
 
         assertEquals("Ashwini", timeline.nakshatra)
@@ -143,7 +146,7 @@ class VimshottariDashaTest {
      */
     @Test
     fun balanceOfDashaShortensTheFirstPeriod() {
-        val birth = LocalDate.of(1990, 5, 15)
+        val birth = LocalDate(1990, 5, 15)
         val halfwayThroughAshwini = (360.0 / 27.0) / 2.0
         val timeline = VimshottariDasha.forMoon(halfwayThroughAshwini, birth)
 
@@ -154,7 +157,7 @@ class VimshottariDashaTest {
         assertEquals("Ketu", running!!.lord)
 
         val remainingYears =
-            java.time.temporal.ChronoUnit.DAYS.between(birth, running.end) / 365.25
+            birth.daysUntil(running.end) / 365.25
         assertEquals(
             "Half of Ketu's 7 years should remain at birth",
             3.5, remainingYears, 0.05
@@ -164,7 +167,7 @@ class VimshottariDashaTest {
     /** Mahadashas follow the Vimshottari order from the birth lord, with no gaps. */
     @Test
     fun mahadashasRunInOrderAndAreContiguous() {
-        val timeline = VimshottariDasha.forMoon(0.0, LocalDate.of(1990, 5, 15))
+        val timeline = VimshottariDasha.forMoon(0.0, LocalDate(1990, 5, 15))
 
         assertEquals(
             listOf("Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"),
@@ -188,7 +191,7 @@ class VimshottariDashaTest {
      */
     @Test
     fun antardashaSequenceStartsWithTheMahadashaLord() {
-        val timeline = VimshottariDasha.forMoon(0.0, LocalDate.of(1990, 5, 15))
+        val timeline = VimshottariDasha.forMoon(0.0, LocalDate(1990, 5, 15))
 
         timeline.mahadashas.take(9).forEach { maha ->
             assertEquals(
@@ -203,24 +206,22 @@ class VimshottariDashaTest {
     /** Antardashas fill their mahadasha exactly, within rounding. */
     @Test
     fun antardashasSpanTheirMahadasha() {
-        val timeline = VimshottariDasha.forMoon(0.0, LocalDate.of(1990, 5, 15))
+        val timeline = VimshottariDasha.forMoon(0.0, LocalDate(1990, 5, 15))
         val maha = timeline.mahadashas.first { it.lord == "Saturn" }
 
         assertEquals(maha.start, maha.subPeriods.first().start)
-        val drift = java.time.temporal.ChronoUnit.DAYS.between(
-            maha.subPeriods.last().end, maha.end
-        )
+        val drift = maha.subPeriods.last().end.daysUntil(maha.end)
         assertTrue("Antardashas should fill the period, drift was $drift days", kotlin.math.abs(drift) <= 9)
     }
 
     /** Some period is always running at any date inside the projection. */
     @Test
     fun aPeriodIsRunningAtEveryReasonableDate() {
-        val birth = LocalDate.of(1990, 5, 15)
+        val birth = LocalDate(1990, 5, 15)
         val timeline = VimshottariDasha.forMoon(123.456, birth)
 
         listOf(0L, 1L, 5L, 20L, 40L, 70L).forEach { yearsOn ->
-            val date = birth.plusYears(yearsOn)
+            val date = birth.plus(yearsOn, DateTimeUnit.YEAR)
             assertNotNull("No mahadasha at $date", timeline.mahadashaOn(date))
             assertNotNull("No antardasha at $date", timeline.antardashaOn(date))
         }
@@ -234,13 +235,37 @@ class VimshottariDashaTest {
         val chart = NatalChartData(
             planets = listOf(PlanetPosition(name = "Moon", longitude = 205.3, nakshatraName = "Vishakha"))
         )
-        val timeline = VimshottariDasha.fromChart(chart, LocalDate.of(1990, 5, 15))
+        val timeline = VimshottariDasha.fromChart(chart, LocalDate(1990, 5, 15))
         assertNotNull(timeline)
         assertEquals("Vishakha", timeline!!.nakshatra)
 
-        val context = VimshottariDasha.promptContext(chart, LocalDate.of(1990, 5, 15))
+        val context = VimshottariDasha.promptContext(chart, LocalDate(1990, 5, 15))
         assertNotNull(context)
         assertTrue(context!!.contains("mahadasha"))
+    }
+
+    @Test
+    fun chartReadingAndAskChangePeriodsOnTheSameDate() {
+        val chart = chartWithMoonAt(20.0)
+        val birth = LocalDate(1990, 5, 15)
+        val timeline = requireNotNull(VimshottariDasha.fromChart(chart, birth))
+        val first = timeline.mahadashas[0]
+        val second = timeline.mahadashas[1]
+        val dayBefore = first.end.plus(-1, DateTimeUnit.DAY).toString()
+        val boundary = second.start.toString()
+
+        val before = requireNotNull(VimshottariDasha.reading(chart, 1990, 5, 15, dayBefore))
+        assertTrue(before.main.startsWith(first.lord + " ·"))
+        val onBoundary = requireNotNull(VimshottariDasha.reading(chart, 1990, 5, 15, boundary))
+        assertTrue(onBoundary.main.startsWith(second.lord + " ·"))
+        assertEquals(before.next, onBoundary.main)
+
+        val context = VimshottariDasha.askContext(chart, 1990, 5, 15, boundary)
+        assertTrue(context.contains("Current mahadasha: ${second.lord}, ${second.start} to ${second.end}"))
+        assertTrue(context.contains("Dasha sub-periods ahead"))
+        assertTrue(context.contains("Dasha sub-sub-periods"))
+        assertNull(VimshottariDasha.reading(chart, 1990, 2, 30, boundary))
+        assertEquals("", VimshottariDasha.askContext(chartWithMoonAt(Double.NaN), 1990, 5, 15, boundary))
     }
 
     /**
@@ -254,12 +279,12 @@ class VimshottariDashaTest {
     @Test
     fun chartWithoutUsableMoonReturnsNull() {
         assertNull(
-            VimshottariDasha.fromChart(NatalChartData(planets = emptyList()), LocalDate.of(1990, 5, 15))
+            VimshottariDasha.fromChart(NatalChartData(planets = emptyList()), LocalDate(1990, 5, 15))
         )
         assertNull(
             VimshottariDasha.fromChart(
                 NatalChartData(planets = listOf(PlanetPosition(name = "Moon", longitude = 0.0))),
-                LocalDate.of(1990, 5, 15)
+                LocalDate(1990, 5, 15)
             )
         )
     }
@@ -341,24 +366,24 @@ class VimshottariDashaTest {
 
     @Test
     fun pratyantarsFollowTheAntardashaLordAndFillItExactly() {
-        val antar = VimshottariDasha.Period("Venus", LocalDate.of(2024, 7, 1), LocalDate.of(2027, 5, 1))
+        val antar = VimshottariDasha.Period("Venus", LocalDate(2024, 7, 1), LocalDate(2027, 5, 1))
         val subs = VimshottariDasha.pratyantarsOf(antar)
         assertEquals(listOf("Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury", "Ketu"), subs.map { it.lord })
         assertEquals(antar.start, subs.first().start)
         assertEquals(antar.end, subs.last().end)
         subs.zipWithNext().forEach { (a, b) -> assertEquals(a.end, b.start) }
         // Venus takes 20 of the 120 years: a sixth of the antardasha.
-        val total = java.time.temporal.ChronoUnit.DAYS.between(antar.start, antar.end).toDouble()
-        val venus = java.time.temporal.ChronoUnit.DAYS.between(subs[0].start, subs[0].end).toDouble()
+        val total = antar.start.daysUntil(antar.end).toDouble()
+        val venus = subs[0].start.daysUntil(subs[0].end).toDouble()
         assertTrue(kotlin.math.abs(venus / total - 20.0 / 120.0) < 0.01)
     }
 
     @Test
     fun nearTimingListsOnlyTheNextMonthsInMonthWords() {
-        val antar = VimshottariDasha.Period("Venus", LocalDate.of(2024, 7, 1), LocalDate.of(2027, 5, 1))
-        val maha = VimshottariDasha.Period("Mercury", LocalDate.of(2021, 2, 1), LocalDate.of(2038, 2, 1), listOf(antar))
+        val antar = VimshottariDasha.Period("Venus", LocalDate(2024, 7, 1), LocalDate(2027, 5, 1))
+        val maha = VimshottariDasha.Period("Mercury", LocalDate(2021, 2, 1), LocalDate(2038, 2, 1), listOf(antar))
         val timeline = VimshottariDasha.Timeline("Anuradha", "Saturn", 0.1, listOf(maha))
-        val text = VimshottariDasha.pratyantarAhead(timeline, today = LocalDate.of(2026, 10, 16), months = 18)
+        val text = VimshottariDasha.pratyantarAhead(timeline, today = LocalDate(2026, 10, 16), months = 18)
         assertTrue(text, text.startsWith("Dasha sub-sub-periods, next 18 months"))
         assertTrue(text, text.contains("Mercury-Venus-Mercury:"))
         assertTrue(text, text.contains("Mercury-Venus-Ketu:"))

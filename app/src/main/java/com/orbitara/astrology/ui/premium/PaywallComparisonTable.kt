@@ -230,7 +230,7 @@ fun PaywallComparisonTable(
                 fontWeight = FontWeight.Bold,
                 color = palette.textMuted,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(0.8f),
                 letterSpacing = 1.sp
             )
@@ -257,7 +257,7 @@ fun PaywallComparisonTable(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = proPillLabel,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         letterSpacing = 1.sp
                     )
                 }

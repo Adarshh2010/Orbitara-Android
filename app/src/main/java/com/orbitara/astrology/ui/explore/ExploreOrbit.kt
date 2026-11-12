@@ -567,7 +567,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
                 text = "Pro",
                 style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = c.inkMuted,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -624,7 +624,7 @@ internal fun SignsRow(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(sign.name, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1)
+                Text(sign.name, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 15.sp, lineHeight = 19.sp), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 val moonHere = sign.name.equals(moonSign, ignoreCase = true)
                 val season = sign.name.equals(sunSign, ignoreCase = true)
@@ -649,7 +649,7 @@ internal fun SignsRow(
                         text = if (moonHere) "\u263D Moon here now" else "\u2609 In season",
                         style = TodayCaption.copy(fontSize = 10.sp),
                         color = c.ink,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (mine) {

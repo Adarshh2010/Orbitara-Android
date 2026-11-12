@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.home.today
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.orbitara.astrology.ui.components.sheetMaxHeight
 
 import androidx.compose.foundation.border
@@ -122,7 +123,7 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
                     Text(
                         date.format(DayInitial).uppercase(),
                         style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 9.sp),
-                        color = if (isYesterday) c.gold else c.inkMuted, maxLines = 1, softWrap = false,
+                        color = if (isYesterday) c.gold else c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(

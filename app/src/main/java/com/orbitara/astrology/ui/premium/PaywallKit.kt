@@ -306,7 +306,7 @@ fun PaywallPlanCard(
                         text = title,
                         style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
                         color = c.ink,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (saving != null) {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -314,7 +314,7 @@ fun PaywallPlanCard(
                             text = saving,
                             style = TodayCaption.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold),
                             color = c.gold,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(c.gold.copy(alpha = if (c.isDark) 0.18f else 0.12f))
@@ -340,7 +340,7 @@ fun PaywallPlanCard(
                         text = price,
                         style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 24.sp),
                         color = c.ink,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 } else {
                     Box(
@@ -356,7 +356,7 @@ fun PaywallPlanCard(
                         text = "$perWeek / week",
                         style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = c.inkSecondary,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -366,7 +366,7 @@ fun PaywallPlanCard(
                 text = ribbon.uppercase(),
                 style = OrbitaraEyebrow.copy(fontSize = 9.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
                 color = c.primaryInk,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = 18.dp, y = (-9).dp)
@@ -471,7 +471,7 @@ fun PaywallAssurances(items: List<String>, modifier: Modifier = Modifier) {
             if (i > 0) {
                 Box(modifier = Modifier.padding(horizontal = 8.dp).size(3.dp).clip(CircleShape).background(c.inkMuted.copy(alpha = 0.5f)))
             }
-            Text(text = s, style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium), color = c.inkSecondary, maxLines = 1)
+            Text(text = s, style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium), color = c.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

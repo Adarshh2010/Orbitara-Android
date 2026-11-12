@@ -16,6 +16,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -431,15 +433,16 @@ object DailyHoroscopeRepository {
         if (chart.planets.isEmpty()) return ""
 
         val timeline = VimshottariDasha.fromChart(chart, userProfile) ?: return ""
-        val maha = timeline.mahadashaOn(date) ?: return ""
-        val antar = timeline.antardashaOn(date)
+        val periodDate = date.toKotlinLocalDate()
+        val maha = timeline.mahadashaOn(periodDate) ?: return ""
+        val antar = timeline.antardashaOn(periodDate)
 
         return buildString {
             append("${maha.lord} mahadasha")
             if (antar != null) {
-                append(", ${antar.lord} antardasha until ${monthYear(antar.end)}")
+                append(", ${antar.lord} antardasha until ${monthYear(antar.end.toJavaLocalDate())}")
             } else {
-                append(" until ${monthYear(maha.end)}")
+                append(" until ${monthYear(maha.end.toJavaLocalDate())}")
             }
             append(". Birth Moon in ${timeline.nakshatra}.")
         }

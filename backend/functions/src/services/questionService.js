@@ -254,6 +254,56 @@ async function spendCredits(uid, amount, reason, idempotencyKey, timezoneOffsetH
   });
 }
 
+/** A restore and its receipt commit together. The day key is shared with legacy clients. */
+async function restoreStreakOnce(uid, day, streakDays, cost, timezoneOffsetHeader) {
+  const db = getFirestore();
+  const userRef = db.collection('users').doc(uid);
+  const key = `streak_restore_${day}`;
+  const ledgerRef = userRef.collection('ledger').doc(key);
+  return db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(ledgerRef);
+    if (existing.exists) return streakRestoreReceipt(existing.data(), day);
+    if (day !== resolveTodayDate(timezoneOffsetHeader)) return { status: 'expired' };
+
+    let userData = await initializeUserDocSafe(transaction, userRef);
+    const charge = userData.isPremium === true ? 0 : cost;
+    if (charge > 0) {
+      userData = await checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userData, timezoneOffsetHeader);
+      if (Number(userData.questions ?? userData.credits ?? 0) < charge) return { status: 'insufficient' };
+      transaction.update(userRef, {
+        questions: FieldValue.increment(-charge),
+        credits: FieldValue.increment(-charge),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    transaction.set(ledgerRef, {
+      type: charge > 0 ? 'spend' : 'restore',
+      amount: -charge,
+      reason: 'STREAK_RESTORE',
+      createdAt: FieldValue.serverTimestamp(),
+      idempotencyKey: key,
+      streakDays,
+    });
+    return { status: 'confirmed', streakDays, restorationDay: day };
+  });
+}
+
+function streakRestoreReceipt(data, day) {
+  if (data.reason !== 'STREAK_RESTORE' || !Number.isInteger(data.streakDays) ||
+      data.streakDays < 1 || data.streakDays > 3650) return { status: 'legacy' };
+  return { status: 'confirmed', streakDays: data.streakDays, restorationDay: day };
+}
+
+async function findStreakRestore(uid, day) {
+  const entry = await getFirestore().collection('users').doc(uid)
+    .collection('ledger').doc(`streak_restore_${day}`).get();
+  if (entry.exists) return streakRestoreReceipt(entry.data(), day);
+  // Allow a request already running at midnight to finish. Ten minutes exceeds the
+  // HTTP function's timeout, and UTC−12 is the latest timezone to leave a date.
+  const oldestOpenDay = localDateId(String(-12 * 60), new Date(Date.now() - 10 * 60_000));
+  return { status: day < oldestOpenDay ? 'expired' : 'waiting' };
+}
+
 /**
  * Grants a specific amount of questions idempotently.
  * 
@@ -348,6 +398,51 @@ async function readLedgerResponse(uid, idempotencyKey) {
   }
 }
 
+/** Return a wallet question and close the original Ask in one transaction. */
+async function releaseAskWallet(uid, requestId, amount) {
+  const db = getFirestore();
+  const user = db.collection('users').doc(uid);
+  const ledger = user.collection('ledger');
+  const request = ledger.doc(requestId);
+  const refund = ledger.doc(`${requestId}_refund`);
+  return db.runTransaction(async (t) => {
+    const original = (await t.get(request)).data();
+    if (!original || !['ASK', 'ASK_PRO_EXTRA'].includes(original.reason) ||
+        original.amount !== -amount || original.claimed !== true || original.response) return false;
+    if (original.askState === 'released') return true;
+    const existing = (await t.get(refund)).data();
+    if (existing && !isAskRefund(existing, amount)) return false;
+    if (!existing) {
+      t.update(user, {
+        questions: FieldValue.increment(amount),
+        credits: FieldValue.increment(amount),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      t.set(refund, {
+        type: 'grant', amount, reason: 'ASK_REFUND',
+        createdAt: FieldValue.serverTimestamp(), idempotencyKey: refund.id,
+      });
+    }
+    t.update(request, { askState: 'released' });
+    return true;
+  });
+}
+
+function isAskRefund(entry, amount) {
+  return entry?.type === 'grant' && entry.reason === 'ASK_REFUND' && entry.amount === amount;
+}
+
+async function askWasReleased(uid, requestId, amount) {
+  const ledger = getFirestore().collection('users').doc(uid).collection('ledger');
+  const original = (await ledger.doc(requestId).get()).data();
+  if (!original || original.response) return false;
+  if (original.reason === 'PRO_REQUEST') return original.askState === 'released' && typeof original.askQuotaDay === 'string';
+  // Earlier wallet releases recorded the refund separately from the request.
+  if (!['ASK', 'ASK_PRO_EXTRA'].includes(original.reason) || original.amount !== -amount) return false;
+  if (original.askState === 'released') return true;
+  return isAskRefund((await ledger.doc(`${requestId}_refund`).get()).data(), amount);
+}
+
 
 
 /**
@@ -373,8 +468,12 @@ module.exports = {
   spendCredits,
   spendQuestions: spendCredits,
   spendQuestionsOnce,
+  restoreStreakOnce,
+  findStreakRestore,
   saveLedgerResponse,
   readLedgerResponse,
+  releaseAskWallet,
+  askWasReleased,
   grantCredits,
   grantQuestions: grantCredits,
   getAccountState,

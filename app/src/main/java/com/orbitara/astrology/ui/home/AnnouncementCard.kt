@@ -104,7 +104,7 @@ fun ControlCenterAnnouncement(modifier: Modifier = Modifier) {
                 }
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .pressable(role = Role.Button) {
                             RemoteAppConfig.dismissAnnouncement(context, announcement)
                             dismissed = true

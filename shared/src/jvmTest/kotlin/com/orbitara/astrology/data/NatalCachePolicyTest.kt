@@ -60,6 +60,12 @@ class NatalCachePolicyTest {
 
     @Test fun malformedOrPlaceholderSnapshotsAreNeverReused() {
         val snapshot = chart()
+        val calculation = assertNotNull(snapshot.calculation)
+        assertTrue(accepts(input, snapshot.copy(calculation = null)), "Older snapshots have no provenance")
+        assertFalse(accepts(input, snapshot.copy(calculation = calculation.copy(referenceFrame = "sidereal_lahiri"))))
+        assertFalse(accepts(input, snapshot.copy(calculation = calculation.copy(calculatedAtMs = -1))))
+        assertFalse(accepts(input, snapshot.copy(calculation = calculation.copy(engineVersion = "older-engine"))))
+        assertFalse(accepts(input, snapshot.copy(calculation = ChartCalculation.ephemeris())))
         assertFalse(accepts(input, snapshot.copy(planets = emptyList())))
         assertFalse(accepts(input, snapshot.copy(planets = snapshot.planets + snapshot.planets.first())))
         assertFalse(accepts(input, snapshot.copy(planets = snapshot.planets.map { it.copy(longitude = 0.0, sign = "Aries") })))

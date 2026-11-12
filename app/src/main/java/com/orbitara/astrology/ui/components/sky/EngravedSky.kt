@@ -237,7 +237,9 @@ fun EngravedSky(
         }
 
         // 3. The constellation's own lines, traced.
-        val ownA = (if (dark) 0.44f else 0.40f) * k
+        // Behind a header the traced lines run through the greeting and the date, so they sit a
+        // step quieter there: still drawn, never competing with the words.
+        val ownA = (if (header) (if (dark) 0.32f else 0.28f) else (if (dark) 0.44f else 0.40f)) * k
         val traced = c.ownTotal * ease(clamp01(p / 0.7f))
         val o = c.own
         var walked = 0f

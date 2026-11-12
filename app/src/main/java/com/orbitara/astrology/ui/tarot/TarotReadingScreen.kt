@@ -456,7 +456,7 @@ private fun CardFrontFace(
                 letterSpacing = if (isCompact) 1.sp else 2.sp,
                 fontSize = if (isCompact) 8.5.sp else 12.sp,
                 fontWeight = FontWeight.Light,
-                maxLines = 1
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))

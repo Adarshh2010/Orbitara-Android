@@ -619,14 +619,12 @@ object StreakManager {
                 50 -> "Fifty days"
                 75 -> "Seventy-five days"
                 100 -> "One hundred days"
-                365 -> "A full year"
                 else -> "Still going"
             }
             val rewardQuestions = when (nextDay) {
                 50 -> 15
                 75 -> 25
                 100 -> 35
-                365 -> 100
                 else -> if (nextDay % 100 == 0) 35 else 8
             }
             list.add(
@@ -638,7 +636,8 @@ object StreakManager {
             )
             nextDay += if (nextDay < 100) 25 else 50
         }
-        return list
+        if (targetDayLimit >= 365) list.add(StreakMilestone(365, "A full year", questions = 100))
+        return list.sortedBy { it.day }
     }
 
     /** Look up a single milestone by day, using the same table the roadmap renders. */

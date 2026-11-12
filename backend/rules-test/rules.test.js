@@ -190,3 +190,19 @@ test('the Prokerala cache, keyed by birth data, is server only', async () => {
   await assertFails(getDoc(doc(alice(), 'shared_cache/prokerala_abc')));
   await assertFails(setDoc(doc(alice(), 'shared_cache/prokerala_abc'), { body: '{}' }));
 });
+
+test('a reader can report an answer but never read, change or delete a report', async () => {
+  const report = {
+    reason: 'harmful', note: 'felt cruel', answer: 'An answer.', question: 'A question?',
+    messageId: 'm1', appVersion: '2.3.13', createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(alice(), 'users/alice/answer_reports/r1'), report));
+  await assertFails(getDoc(doc(alice(), 'users/alice/answer_reports/r1')));
+  await assertFails(updateDoc(doc(alice(), 'users/alice/answer_reports/r1'), { note: 'changed' }));
+  await assertFails(deleteDoc(doc(alice(), 'users/alice/answer_reports/r1')));
+  // Only one's own account, only the listed reasons, only the listed fields, bounded sizes.
+  await assertFails(setDoc(doc(bob(), 'users/alice/answer_reports/r2'), report));
+  await assertFails(setDoc(doc(alice(), 'users/alice/answer_reports/r3'), { ...report, reason: 'spam' }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/answer_reports/r4'), { ...report, extra: true }));
+  await assertFails(setDoc(doc(alice(), 'users/alice/answer_reports/r5'), { ...report, answer: 'x'.repeat(8001) }));
+});

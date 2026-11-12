@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 import com.orbitara.astrology.theme.ReadingTypography
 import androidx.compose.foundation.layout.size
@@ -79,7 +80,7 @@ private fun PlateWithName(sign: String, name: String, modifier: Modifier) {
             EngravedSky(plate = SkyPlate.forSign(sign), placement = SkyPlacement.Vignette, intensity = 0.95f, grain = false)
         }
         Spacer(Modifier.height(4.dp))
-        Text(name, style = OrbitaraRitual.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic), color = c.ink, maxLines = 1)
+        Text(name, style = OrbitaraRitual.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(sign.uppercase(), style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
     }
 }

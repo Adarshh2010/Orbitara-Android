@@ -38,6 +38,8 @@ object FirebaseAuthTokenProvider {
     /** True when Firebase holds a user for this device, whether or not a token is fresh. */
     fun hasSignedInUser(): Boolean = runCatching { FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
 
+    fun currentUid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+
     /**
      * The signed-in user, signing in anonymously if there is not one yet — or null.
      *

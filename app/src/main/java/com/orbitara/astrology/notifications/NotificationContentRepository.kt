@@ -494,7 +494,7 @@ object NotificationContentRepository {
             id = "pro_getting_deeper",
             category = NotificationCategory.PRO,
             title = "You're getting deeper.",
-            body = "Pro opens up to 15 personal questions a day and your full chart.",
+            body = "Pro opens up to ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day and your full chart.",
             deepLink = "orbitara://pro",
             preferredWindow = TimeWindow.EVENING,
             requiredContext = setOf(ContextRequirement.NON_PRO),

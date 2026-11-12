@@ -93,6 +93,22 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
+      // Answer reports (Google Play's AI-generated content policy): a reader may report an
+      // answer from inside the app. Create-only, bounded, and closed to every client read; they
+      // are reviewed in the Firebase console and erased with the account.
+      match /answer_reports/{reportId} {
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['reason', 'note', 'answer', 'question', 'messageId', 'appVersion', 'createdAt'])
+          && request.resource.data.reason in ['harmful', 'wrong', 'not_me', 'other']
+          && request.resource.data.answer is string && request.resource.data.answer.size() <= 8000
+          && request.resource.data.get('question', '') is string && request.resource.data.get('question', '').size() <= 2000
+          && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 500
+          && request.resource.data.get('messageId', '') is string && request.resource.data.get('messageId', '').size() <= 120
+          && request.resource.data.get('appVersion', '') is string && request.resource.data.get('appVersion', '').size() <= 40
+          && request.resource.data.createdAt == request.time;
+        allow read, update, delete: if false;
+      }
+
       function journalWritable() {
         return isOwner(userId)
           && exists(/databases/$(database)/documents/users/$(userId))

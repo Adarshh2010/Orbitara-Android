@@ -363,7 +363,7 @@ fun BirthTimePlaceScreen(
                                             text = item.displayName,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = LabelPrimary,
-                                            maxLines = 1,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }
@@ -424,7 +424,7 @@ fun BirthTimePlaceScreen(
                     enabled = birthPlace.isNotBlank(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp),
+                        .heightIn(min = 54.dp),
                     shape = RoundedCornerShape(27.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFEFE8DC),

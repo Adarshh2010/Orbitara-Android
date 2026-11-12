@@ -92,7 +92,21 @@ object CosmicOracleManager {
         return generateResponseRaw(prompt, fallbackResponse, systemOverride = systemInstructionText)
     }
 
-    suspend fun generateAskResponse(
+    internal data class AskContextSnapshot(val systemPrompt: String, val language: String?)
+
+    internal suspend fun prepareAskContext(
+        profile: UserProfile,
+        context: android.content.Context?,
+        category: String,
+        shape: AnswerShape,
+        structured: Boolean,
+    ): AskContextSnapshot = AskContextSnapshot(
+        buildDeepProfileContext(profile, context, category, shape = shape,
+            structuredResponse = structured, useReaderLanguage = true),
+        context?.let { UserManager.getSelectedLanguage(it) },
+    )
+
+    internal suspend fun generateAskResponse(
         prompt: String,
         userProfile: UserProfile,
         category: String,
@@ -104,30 +118,28 @@ object CosmicOracleManager {
         requestId: String = java.util.UUID.randomUUID().toString(),
         structuredResponse: Boolean = false,
         history: List<Pair<String, String>> = emptyList(),
+        preparedContext: AskContextSnapshot? = null,
+        expectedAccountEpoch: Int? = null,
+        expectedAccountUid: String? = null,
     ): String {
-        val fullSystemPrompt = buildDeepProfileContext(
-            userProfile,
-            context,
-            category,
-            shape = shape,
-            structuredResponse = structuredResponse,
-            useReaderLanguage = true
-        )
+        val prepared = preparedContext ?: prepareAskContext(userProfile, context, category, shape, structuredResponse)
         // deepAnalysis reaches the transport: it selects the model tier and the answer
         // depth the backend generates. It is NOT the same thing as holding a subscription
         // — see SubscriptionManager.isDeepAnalysisActive. A subscriber with the switch off
         // deliberately gets the cheap, short path, which is most of the point of it.
-        val answer = generateResponseRaw(
+        val answer = generateGeminiResponseRaw(
             prompt,
             fallbackResponse,
-            systemOverride = fullSystemPrompt,
+            systemOverride = prepared.systemPrompt,
             category = category,
             deepAnalysis = deepAnalysis,
             metered = metered,
             requestId = requestId,
             throwExceptions = true,
             history = history,
-            answerLanguage = context?.let { UserManager.getSelectedLanguage(it) },
+            answerLanguage = prepared.language,
+            expectedAccountEpoch = expectedAccountEpoch,
+            expectedAccountUid = expectedAccountUid,
         )
         // A canned identity or assistant reply ("Orbitara is a digital astrology service...",
         // "How can I assist you?") is a failed call, never an answer. The backend already
@@ -467,6 +479,8 @@ object CosmicOracleManager {
         throwExceptions: Boolean = false,
         history: List<Pair<String, String>> = emptyList(),
         answerLanguage: String? = null,
+        expectedAccountEpoch: Int? = null,
+        expectedAccountUid: String? = null,
     ): String {
         return withContext(Dispatchers.IO) {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
@@ -503,6 +517,8 @@ object CosmicOracleManager {
                     surfaceErrors = throwExceptions,
                     history = history,
                     answerLanguage = answerLanguage,
+                    expectedAccountEpoch = expectedAccountEpoch,
+                    expectedAccountUid = expectedAccountUid,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
                 enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {

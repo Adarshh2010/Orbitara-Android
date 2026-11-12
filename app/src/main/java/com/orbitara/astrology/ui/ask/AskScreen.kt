@@ -797,7 +797,9 @@ fun AskScreen(
                             balance = msg.noticeBalance,
                             onGetPro = { SubscriptionManager.showPaywall(PaywallContext.AskLimit) },
                             onTopUp = { SubscriptionManager.showPaywall(PaywallContext.AskLimit) },
-                            onRetry = { viewModel.retryLastQuestion(userProfile, context) },
+                            onRetry = if (viewModel.canRetry(msg.id)) {
+                                { viewModel.retryLastQuestion(msg.id, context) }
+                            } else null,
                             titleOverride = msg.noticeTitle,
                         )
                         else -> {

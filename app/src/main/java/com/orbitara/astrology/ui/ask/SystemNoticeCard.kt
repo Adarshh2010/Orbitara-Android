@@ -68,7 +68,7 @@ fun SystemNoticeCard(
     balance: Int,
     onGetPro: () -> Unit,
     onTopUp: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
     titleOverride: String? = null,
 ) {
@@ -89,8 +89,6 @@ fun SystemNoticeCard(
         // Uses the ViewModel-supplied text rather than a static string, so it can name the tab.
         SystemNoticeKind.SIGN_IN_REQUIRED -> text
         SystemNoticeKind.AUTH_CONFIGURATION -> stringResource(R.string.ask_auth_message)
-        SystemNoticeKind.NETWORK_UNAVAILABLE -> stringResource(R.string.ask_network_message)
-        SystemNoticeKind.UPSTREAM_UNAVAILABLE -> stringResource(R.string.ask_upstream_message)
         else -> text
     }
 
@@ -171,7 +169,7 @@ fun SystemNoticeCard(
             SystemNoticeKind.AUTH_CONFIGURATION,
             SystemNoticeKind.NETWORK_UNAVAILABLE,
             SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-            SystemNoticeKind.REQUEST_FAILED -> NoticeAction(
+            SystemNoticeKind.REQUEST_FAILED -> if (onRetry != null) NoticeAction(
                 label = "Try again",
                 filled = false,
                 showRefresh = true,

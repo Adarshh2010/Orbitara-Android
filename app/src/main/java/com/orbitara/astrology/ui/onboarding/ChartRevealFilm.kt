@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -215,10 +216,10 @@ internal fun RevealInputsLine(
     Layout(
         modifier = modifier.semantics(mergeDescendants = true) {},
         content = {
-            Text(facts.dateLabel, style = style.copy(color = c.textPrimary), maxLines = 1)
-            Text(facts.timeLabel ?: "time unknown", style = style, maxLines = 1)
-            Text(facts.placeShort, style = style, maxLines = 1)
-            Text(coords ?: facts.placeShort, style = style, maxLines = 1)
+            Text(facts.dateLabel, style = style.copy(color = c.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(facts.timeLabel ?: "time unknown", style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(facts.placeShort, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(coords ?: facts.placeShort, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("·", style = style)
             Text("·", style = style)
         },
@@ -412,9 +413,9 @@ internal fun Ledger(lines: List<LedgerLine>, ms: () -> Float, modifier: Modifier
             val active = !complete && t >= 0f && t < line.typeMs + line.rollMs + 450f
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(line.label.take(chars), style = style, color = if (active) c.accentGold else c.textSecondary,
-                    maxLines = 1, modifier = Modifier.weight(1f))
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(value, style = style, color = if (line.emphasis) c.textPrimary else c.textPrimary.copy(alpha = .86f),
-                    textAlign = TextAlign.End, maxLines = 1)
+                    textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -440,11 +441,11 @@ internal fun ResolveLedger(facts: ChartRevealFacts, ms: () -> Float, modifier: M
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         val lon = ChartMath.fixed(p.longitude, 2)
                         Text("$lon° → ⌊$lon ÷ 30⌋ = ${p.signIndex}", style = style, color = c.textSecondary,
-                            maxLines = 1, modifier = Modifier.graphicsLayer {
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer {
                                 alpha = if (complete) 0f else 1f - ease(window(ms(), start + 900f, 500f))
                             })
                         Text("${p.sign}   ${p.degreeLabel}", style = style.copy(fontSize = 15.sp), color = c.textPrimary,
-                            maxLines = 1, modifier = Modifier.graphicsLayer {
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer {
                                 alpha = if (complete) 1f else ease(window(ms(), start + 900f, 500f))
                                 translationY = (1f - alpha) * 4.dp.toPx()
                             })

@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.ask
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.orbitara.astrology.data.AstrologerPersona
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
@@ -346,7 +347,7 @@ internal fun AskSkyLine(text: String, modifier: Modifier = Modifier) {
             text = text,
             style = AskSans.copy(fontSize = 12.sp, letterSpacing = 0.2.sp),
             color = a.inkSecondary,
-            maxLines = 1,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -697,10 +698,15 @@ internal fun AskAnswerActions(
     onSave: () -> Unit,
     listen: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    question: String = "",
+    messageId: String = "",
 ) {
     val a = rememberAskPalette()
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
+    // Play's AI-generated content policy: every answer can be reported without leaving the app.
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) AnswerReportSheet(answer = text, question = question, messageId = messageId, onDismiss = { reporting = false })
     LaunchedEffect(copied) {
         if (copied) {
             delay(1600)
@@ -729,6 +735,11 @@ internal fun AskAnswerActions(
         )
         Spacer(Modifier.width(2.dp))
         listen()
+        ActionChip(
+            label = "Report",
+            icon = { Icon(OrbitaraIcons.AlertCircle, null, tint = a.inkMuted, modifier = Modifier.size(14.dp)) },
+            onClick = { reporting = true },
+        )
     }
 }
 

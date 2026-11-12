@@ -77,7 +77,7 @@ fun ShareMomentCard(
                 Text(body, style = TodayCaption, color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(6.dp))
-            Text(action, style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold, maxLines = 1)
+            Text(action, style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(10.dp))
         Box(

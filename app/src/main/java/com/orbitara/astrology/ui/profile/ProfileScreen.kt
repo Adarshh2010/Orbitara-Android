@@ -1099,7 +1099,7 @@ icon = OrbitaraIcons.Gem,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
                                 color = if (isSelected) pGold else pInk2,
-                                maxLines = 1,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -2534,7 +2534,7 @@ private fun ProfileBigThree(placements: List<Pair<String, String>>, modifier: Mo
             ) {
                 TodayEyebrow(label, color = c.inkMuted)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(sign, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1)
+                Text(sign, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

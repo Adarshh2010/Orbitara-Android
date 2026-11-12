@@ -67,6 +67,26 @@ kotlin.sourceSets.named("jvmTest") {
     kotlin.srcDir(androidReferenceSources)
 }
 
+// Run the active Android aspect calculation as an independent parity reference. Drawable IDs
+// are placeholders; its separate enum is mapped by name only at the shared prose-catalog call.
+val aspectReferenceSources = tasks.register<Sync>("aspectReferenceSources") {
+    inputs.file(layout.projectDirectory.file("build.gradle.kts"))
+    from("../app/src/main/java/com/orbitara/astrology/data/AspectEngine.kt")
+    into(layout.buildDirectory.dir("generated/aspectReference"))
+    filter { line ->
+        when {
+            line == "package com.orbitara.astrology.data" ->
+                "package com.orbitara.astrology.reference.aspects\n\nimport com.orbitara.astrology.data.*"
+            line == "import com.orbitara.astrology.R" -> ""
+            line.contains("-> R.drawable.") -> line.substringBefore("->") + "-> 0"
+            line.contains("AspectSnippetCatalog.getInterpretation(") ->
+                line.replace(", type)", ", com.orbitara.astrology.data.AspectType.valueOf(type.name))")
+            else -> line
+        }
+    }
+}
+kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(aspectReferenceSources) }
+
 // The report parity reference retains Android's java.time arithmetic; only platform lookups
 // and org.json serialization are left out. Production source files are never changed.
 val reportReferenceSources = tasks.register("reportReferenceSources") {
@@ -286,8 +306,9 @@ kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(dailyReadingPresentationRefer
 
 val dailyReadingSelectionReferenceSources = tasks.register("dailyReadingSelectionReferenceSources") {
     val source = file("../app/src/main/java/com/orbitara/astrology/data/DailyReadingSelection.kt")
+    val card = file("../app/src/main/java/com/orbitara/astrology/ui/home/today/HoroscopeCard.kt")
     val destination = layout.buildDirectory.dir("generated/dailyReadingSelectionReference")
-    inputs.file(source); outputs.dir(destination)
+    inputs.files(source, card); outputs.dir(destination)
     doLast {
         val text = source.readText()
         val enumeration = text.substring(text.indexOf("enum class DailyReadingBasis"), text.indexOf("/** One saved choice"))
@@ -295,6 +316,10 @@ val dailyReadingSelectionReferenceSources = tasks.register("dailyReadingSelectio
         destination.get().asFile.apply { mkdirs() }.resolve("ReadingSelectionReference.kt").writeText(
             "package com.orbitara.astrology.reference.today\nimport com.orbitara.astrology.data.ZodiacSign\nimport com.orbitara.astrology.data.zodiacSigns\n" +
                 enumeration + "object AndroidReadingSelection {\n" + available + "}\n")
+        val cardText = card.readText()
+        val note = cardText.substring(cardText.indexOf("internal fun basisNote("), cardText.indexOf("@Composable\nprivate fun BasisInfoButton"))
+            .replace("com.orbitara.astrology.data.DailyReadingBasis", "DailyReadingBasis")
+        destination.get().asFile.resolve("ReadingBasisReference.kt").writeText("package com.orbitara.astrology.reference.today\n" + note)
     }
 }
 kotlin.sourceSets.named("jvmTest") { kotlin.srcDir(dailyReadingSelectionReferenceSources) }

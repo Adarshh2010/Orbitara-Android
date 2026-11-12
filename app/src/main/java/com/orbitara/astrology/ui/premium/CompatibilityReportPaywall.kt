@@ -612,7 +612,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .background(tc.primaryFill)
                             .iosPressable {
@@ -620,7 +620,8 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 CompatibilityReportSubject.openToolRequested.value = true
                                 DeepLinkRouter.pendingTab.value = DeepLinkTab.Explore
                                 onDismiss()
-                            },
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1024,7 +1025,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .heightIn(min = 48.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = tc.primaryFill,
                                     contentColor = tc.primaryInk,
@@ -1050,7 +1051,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 enabled = canSave,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(24.dp),
                                 border = BorderStroke(0.8.dp, tc.hairline)
                             ) {

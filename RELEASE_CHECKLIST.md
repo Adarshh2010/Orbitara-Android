@@ -132,8 +132,14 @@ in the identifier.
 
 - [ ] Privacy policy URL live and reachable (required: the app collects birth date,
       birth time, birth location and camera images)
-- [ ] Data safety form declares — account info, precise location (birth place lookup),
-      photos (palmistry capture), device identifiers (Analytics/Crashlytics)
+- [ ] Data safety form matches the table "Play Data Safety answers" in
+      `docs/audit/production-audit-2026-11-09.md`: name and email; birth date, time and
+      place (as "Other info", **not** Location; the app never reads device location);
+      purchase history; palm photo (processed, not stored); questions and answers
+      ("Other in-app messages"); journal entries and reading reports; app interactions;
+      crash logs and diagnostics; device IDs (FCM, App Check). Audio: **not** collected
+      (Android's speech recognizer returns text only). Encrypted in transit; deletion
+      in-app and on the web. Nothing is shared.
 - [ ] Ads declaration set to **No** (Orbitara is 100% ad-free)
 - [ ] Content rating questionnaire completed
 - [ ] Target audience: not directed to children (personalised astrology content)

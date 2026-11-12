@@ -101,31 +101,13 @@ object PreGeneratedContent {
         sign: String,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        // First choice: a real reading from where the Moon actually is, worked out on the phone.
         val atMs = if (date == java.time.LocalDate.now()) System.currentTimeMillis()
             else date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        MoonDayReadings.reading(sign, atMs)?.let { return it }
-
-        // Without a sign, a question to carry through the day; never a made-up forecast.
-        val prompts = listOf(
-            "Who would you like to make time for today?",
-            "What deserves your attention, and what can wait?",
-            "What is one thing you would like to understand better?",
-            "Where could you make a little more room for yourself?",
-            "What would make today feel well spent?",
-            "Which conversation have you been putting off?",
-            "What helped you feel grounded this week?",
-        )
-        val prompt = prompts[(date.dayOfYear - 1) % prompts.size]
+        val fallback = MoonDayReadings.fallback(sign, atMs, date.dayOfYear)
         return CosmicOracleManager.DailyHoroscopeResult(
-            headline = "A question for today",
-            text = prompt,
-            why = "",
-            todo = "Take a moment to write down your answer.",
-            mood = "",
-            loveScore = 0f, mindScore = 0f, careerScore = 0f,
-            categoryScores = emptyMap(), luckyColor = "", luckyNumber = 0,
-            embrace = listOf("A little reflection"), release = listOf("The need to rush"),
+            headline = fallback.headline, text = fallback.text, why = fallback.why, todo = fallback.todo,
+            mood = "", loveScore = 0f, mindScore = 0f, careerScore = 0f, categoryScores = emptyMap(),
+            luckyColor = "", luckyNumber = 0, embrace = fallback.embrace, release = fallback.release,
             isGeneralGuidance = true,
         )
     }

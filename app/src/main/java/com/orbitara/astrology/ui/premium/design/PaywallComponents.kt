@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
@@ -268,7 +269,7 @@ private fun PlanRow(
                     text = if (plan.available) plan.footnote else "Unavailable right now",
                     style = MaterialTheme.typography.labelMedium,
                     color = PaywallTokens.TextTertiary,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -292,7 +293,7 @@ private fun PlanRow(
                         text = "${plan.effectivePrice} / month",
                         style = MaterialTheme.typography.labelSmall,
                         color = PaywallTokens.TextTertiary,
-                        maxLines = 1,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -450,7 +451,7 @@ fun PremiumCTA(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(baseColor)
@@ -490,7 +491,8 @@ fun PremiumCTA(
                     haptic.play(HapticFeedbackType.Medium)
                     onClick()
                 },
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (processing) {
@@ -505,7 +507,7 @@ fun PremiumCTA(
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.onAccent,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )

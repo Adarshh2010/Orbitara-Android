@@ -30,6 +30,8 @@ import kotlin.math.floor
     val timeUnknown: Boolean, val hasHouses: Boolean, val note: String?,
     val planets: List<NatalPlanetDetail>, val houses: List<NatalHouseDetail>, val angles: List<NatalAngleDetail>,
     val introduction: List<NatalIntroPage>, val story: NatalStorySnapshot?,
+    val calculation: ChartCalculation? = null,
+    val wheelAspects: List<WheelAspectFact> = emptyList(),
 )
 
 /** Android's native chart content, with explicit missing-input rules at the platform boundary. */
@@ -80,10 +82,11 @@ object NatalExplorer {
             if (!moonCertain) "Your Moon sign is not confirmed until the missing birth details are added." else null).joinToString(" ").takeIf { it.isNotEmpty() }
         val planets = bodies.map(::planet)
         val houses = if (rising != null) (1..12).map { house(it, planets) } else emptyList()
-        val angles = AspectEngine.calculateAspects(bodies).filter {
+        val aspects = AspectEngine.calculateAspects(bodies).filter {
             setOf(it.planet1.name.lowercase(), it.planet2.name.lowercase()) != setOf("rahu", "ketu") &&
                 it.planet1.withinSignDegreeLabel != null && it.planet2.withinSignDegreeLabel != null
-        }.take(6).map {
+        }
+        val angles = aspects.take(6).map {
             val tenths = floor(it.orb * 10.0 + 0.5).toInt()
             NatalAngleDetail(it.planet1.name, it.planet2.name, it.type.label, it.type.angle.toInt(), it.orb,
                 "${tenths / 10}.${tenths % 10}° off", Readables.angleId(it.type.label),
@@ -94,7 +97,8 @@ object NatalExplorer {
             NatalIntroPage(point.label, point.meaning, sign!!, reading.line, reading.body, reading.inLife, Readables.signId(sign))
         }
         return NatalExplorerSnapshot(sun, moon, rising, ascendant, time == null || reportReference, houses.isNotEmpty(), note,
-            planets, houses, angles, pages, story(name, sun, moon, rising))
+            planets, houses, angles, pages, story(name, sun, moon, rising),
+            western.calculation?.copy(referenceFrame = "tropical"), WheelAspects.facts(aspects))
     }
 
     fun planet(p: PlanetPosition): NatalPlanetDetail {

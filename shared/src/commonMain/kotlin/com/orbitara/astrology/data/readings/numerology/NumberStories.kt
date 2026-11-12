@@ -1,6 +1,6 @@
 package com.orbitara.astrology.data.readings
 
-/** Original, offline readings. Calculation stays in SoulMetricsScreen; no invented inputs. */
+/** Original, offline readings for the profile numbers from SoulNumbers. */
 object NumberStories {
     enum class Kind { LIFE_PATH, SOUL_URGE, DESTINY }
     data class Chapter(val title: String, val opening: String, val turningPoint: String, val practice: String)

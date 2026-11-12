@@ -17,6 +17,9 @@ Google Play listing and in-app disclosure.
 - Device, diagnostics, crash, and feature-usage information through Firebase services.
 - Notification token and preferences when notifications are enabled.
 - A palm image only when the user deliberately uses palm analysis.
+- A report about a reading, only when the user files one from inside the app: the reason chosen,
+  any note written, and the question and answer it concerns. Reports are used to review and
+  improve reading quality and are erased with the account.
 
 ## How information is used and shared
 

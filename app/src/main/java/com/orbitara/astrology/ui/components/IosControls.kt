@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.theme.*
@@ -78,7 +79,7 @@ fun IosNavigationBar(
                             color = colors.textPrimary,
                             fontFamily = OrbitaraSansFamily,
                             fontSize = 15.sp,
-                            maxLines = 1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -115,7 +116,7 @@ fun IosNavigationBar(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 15.sp,
-                    maxLines = 1,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -150,7 +151,7 @@ fun IosTextField(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(CardBackground)
             .padding(horizontal = 14.dp),
@@ -588,7 +589,7 @@ fun IosActionSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .clickable(onClick = {
                                     action.onClick()
                                     onDismissRequest()
@@ -621,7 +622,7 @@ fun IosActionSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(SystemDarkElevated)
                         .border(0.5.dp, SeparatorColor, RoundedCornerShape(14.dp))

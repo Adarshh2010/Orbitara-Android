@@ -93,18 +93,18 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  * before being asked for anything.
  */
 object ChartAccess {
-    private val FREE_PLANETS = setOf("sun", "moon", "mercury", "venus", "ascendant")
-    const val FREE_HOUSES = 4
+    private val policy = com.orbitara.astrology.data.ChartReadingAccess
+    const val FREE_HOUSES = com.orbitara.astrology.data.ChartReadingAccess.FREE_HOUSES
 
     /** Pro, or the one-time birth chart unlock. Read inside composition so it recomposes. */
     val unlocked: Boolean
-        get() = SubscriptionManager.isPremiumUser.value || SubscriptionManager.natalChartUnlocked.value
+        get() = policy.unlocked(SubscriptionManager.isPremiumUser.value, SubscriptionManager.natalChartUnlocked.value)
 
     fun planetOpen(name: String, unlocked: Boolean = this.unlocked): Boolean =
-        unlocked || name.trim().lowercase() in FREE_PLANETS
+        policy.planetOpen(name, unlocked)
 
     fun houseOpen(house: Int, unlocked: Boolean = this.unlocked): Boolean =
-        unlocked || house in 1..FREE_HOUSES
+        policy.houseOpen(house, unlocked)
 
     fun lockedBodies(chart: NatalChartData, unlocked: Boolean = this.unlocked): Set<String> =
         if (unlocked) emptySet()

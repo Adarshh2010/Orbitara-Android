@@ -569,7 +569,7 @@ private fun RecoveryCard(
             GoldenButton(
                 text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST} Questions",
                 onClick = onRestore,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
             if (errorMessage != null) {
                 Spacer(modifier = Modifier.height(10.dp))

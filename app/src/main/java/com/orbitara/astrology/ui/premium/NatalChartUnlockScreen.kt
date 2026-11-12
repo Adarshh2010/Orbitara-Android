@@ -559,7 +559,7 @@ private fun NatalBuyButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -571,7 +571,8 @@ private fun NatalBuyButton(
                 indication = null,
                 enabled = !isProcessing,
                 onClick = onClick
-            ),
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         if (isProcessing) {
