@@ -15,6 +15,7 @@
 
 const crypto = require('node:crypto');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { addCounters } = require('../telemetry/counterBuffer');
 const { readConfigDoc } = require('./remoteConfigStore');
 const { createAsyncCache } = require('./asyncCache');
 const { validator } = require('../admin/controlUtil');
@@ -221,6 +222,22 @@ function clearPaywallCache() {
   readCache.clear();
 }
 
+/** Experiments whose stats document this instance has seen with a start time. */
+const measurementStarted = new Set();
+
+/** Stamps when counting began for an experiment, once; checked once per instance. */
+async function ensureMeasurementStarted(db, statsRef, expId, now) {
+  if (measurementStarted.has(expId)) return;
+  await db.runTransaction(async (t) => {
+    const stats = await t.get(statsRef);
+    if (!stats.data()?.measurementStartedAtMs) {
+      t.set(statsRef, { measurementVersion: 2, measurementStartedAtMs: now }, { merge: true });
+    }
+  });
+  measurementStarted.add(expId);
+  if (measurementStarted.size > 1000) measurementStarted.clear();
+}
+
 /**
  * Counts one experiment event. kind: 'view' | 'paywall_viewed' | 'purchase'.
  * With options.uid, a user counts once per variant for views and once for purchases.
@@ -239,7 +256,7 @@ async function recordExperimentEvent(expId, variantId, kind, amountUsd = 0, opti
     const db = getFirestore();
     const statsRef = db.collection('paywall_experiment_stats').doc(expId);
     const markerRef = statsRef.collection('seen').doc(`${uid}__${field}`);
-    return await db.runTransaction(async (t) => {
+    const counted = await db.runTransaction(async (t) => {
       const config = await t.get(db.collection('remote_config').doc('paywall'));
       const experiment = config.exists && config.data().experiments?.[expId];
       if (!experiment || experiment.status !== 'running' || assignVariant(uid, experiment) !== variantId) return false;
@@ -253,17 +270,20 @@ async function recordExperimentEvent(expId, variantId, kind, amountUsd = 0, opti
         const view = await t.get(statsRef.collection('seen').doc(`${uid}__reportedViews`));
         if (!view.exists || view.data().variantId !== variantId) return false;
       }
-      const stats = await t.get(statsRef);
-      const now = Date.now();
-      t.set(markerRef, { variantId, atMs: now });
-      t.set(statsRef, {
-        [`v_${variantId}_${field}`]: FieldValue.increment(1),
-        measurementVersion: 2,
-        measurementStartedAtMs: stats.data()?.measurementStartedAtMs || now,
-        updatedAtMs: now,
-      }, { merge: true });
+      t.set(markerRef, { variantId, atMs: Date.now() });
       return true;
     });
+    if (!counted) return false;
+    // Every reader in a running experiment adds to the same stats document, so the counts
+    // go through the counter buffer; the per-reader marker above keeps them once per reader.
+    const now = Date.now();
+    await ensureMeasurementStarted(db, statsRef, expId, now);
+    await addCounters('paywall_experiment_stats', expId, {
+      [`v_${variantId}_${field}`]: FieldValue.increment(1),
+      measurementVersion: 2,
+      updatedAtMs: now,
+    });
+    return true;
   } catch (error) {
     console.error('recordExperimentEvent failed:', error.message);
     return false;

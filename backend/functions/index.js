@@ -56,9 +56,11 @@ exports.api = onRequest({
   // Paid report writing runs several model calls in one request; the app waits 150 s.
   timeoutSeconds: 180,
   minInstances: 0,
-  // 20 instances x 80 concurrent requests is far above pre-launch traffic, and caps what a
-  // flood of requests can scale the bill to. Raise it with real traffic data.
-  maxInstances: 20,
+  // A ceiling, not a reservation: instances that are not running cost nothing. 200 x 80
+  // concurrent requests covers a burst of about 500k readers opening the app within a
+  // minute (docs/audit/backend-cost-and-scale-2026-11-13.md). Above 100, check the Cloud
+  // Run "max instances" quota for us-central1 before relying on it.
+  maxInstances: 200,
   concurrency: 80,
   secrets: SECRETS,
 }, createApp());
@@ -186,7 +188,8 @@ exports.controlCenterScheduler = onSchedule({
   timeZone: 'UTC',
   region: 'us-central1',
   memory: '256MiB',
-  timeoutSeconds: 300,
+  // A large campaign keeps sending for up to 8 minutes per tick; an idle tick takes about a second.
+  timeoutSeconds: 540,
   secrets: SECRETS,
 }, async () => {
   // eslint-disable-next-line global-require
@@ -194,7 +197,7 @@ exports.controlCenterScheduler = onSchedule({
   // eslint-disable-next-line global-require
   const { runAdminMaintenance } = require('./src/admin/maintenance');
   // Each half runs even if the other fails.
-  const result = await runControlCenterTick()
+  const result = await runControlCenterTick({ budgetMs: 480 * 1000 })
     .catch((e) => ({ published: 0, planned: 0, drained: 0, errors: [e.message] }));
   console.log(`controlCenterScheduler: published=${result.published}, campaignsPlanned=${result.planned}, `
     + `campaignsDrained=${result.drained}` + (result.errors.length ? `, errors=${result.errors.join('; ')}` : ''));

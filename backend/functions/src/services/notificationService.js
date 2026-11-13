@@ -29,13 +29,15 @@
 
 const crypto = require('node:crypto');
 const { getFirestore, FieldValue, FieldPath } = require('firebase-admin/firestore');
+const { addCounters } = require('../telemetry/counterBuffer');
 const { validator, DEEP_LINK_RE } = require('../admin/controlUtil');
 
 const FCM_CHUNK = 500;
 const PAGE_SIZE = 500;
 const BATCH_OPS = 400;
 const DEFAULT_MAX_SCAN = 50000;
-const LEASE_MS = 3 * 60 * 1000;
+// Longer than one scheduler tick can send for (8 min), so no second sender takes over mid-run.
+const LEASE_MS = 9 * 60 * 1000;
 const DAILY_CATCH_UP_MS = 60 * 60 * 1000;
 const STAT_KEYS = ['targeted', 'sent', 'failed', 'delivered', 'opened', 'clicked', 'converted',
   'skippedQuietHours', 'skippedFrequencyCap', 'noToken'];
@@ -749,8 +751,7 @@ async function recordNotificationEvent(uid, campaignId, kind) {
     if (!k || typeof uid !== 'string' || !uid || uid.length > 128) return false;
     if (typeof campaignId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(campaignId)) return false;
     const deliveryRef = db().collection('notification_deliveries').doc(`${campaignId}__${uid}`);
-    const campaignRef = campaignsCol().doc(campaignId);
-    return await db().runTransaction(async (t) => {
+    const result = await db().runTransaction(async (t) => {
       const snap = await t.get(deliveryRef);
       if (!snap.exists) return false;
       const d = snap.data();
@@ -765,9 +766,13 @@ async function recordNotificationEvent(uid, campaignId, kind) {
         inc[`s_${f}`] = FieldValue.increment(1);
       }
       t.set(deliveryRef, patch, { merge: true });
-      if (!d.test) t.set(campaignRef, inc, { merge: true });
-      return true;
+      return d.test ? 'test' : inc;
     });
+    if (!result) return false;
+    // A campaign reaches every reader at once, so its totals go through the counter buffer
+    // instead of the per-reader transaction.
+    if (result !== 'test') await addCounters('notification_campaigns', campaignId, result);
+    return true;
   } catch (error) {
     console.error('recordNotificationEvent failed:', error.message);
     return false;

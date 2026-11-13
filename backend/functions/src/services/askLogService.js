@@ -2,6 +2,7 @@
  * system prompts, conversation history, API credentials, or hidden model reasoning. */
 const crypto = require('node:crypto');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { addCounters } = require('../telemetry/counterBuffer');
 const pricing = require('../pricing');
 
 const RETENTION_DAYS = 30;
@@ -44,8 +45,9 @@ function buildLog(input, now = Date.now()) {
   };
 }
 
-/** Logging failure must never hide the reader's paid answer. One idempotent transaction
- * keeps the log and daily totals consistent; replayed readings do not create new logs. */
+/** Logging failure must never hide the reader's paid answer. An idempotent transaction
+ * writes the log once; the daily totals are added only when it did, through the counter
+ * buffer (every Ask adds to the same day's document). Replayed readings change nothing. */
 async function recordAsk(input) {
   if (process.env.ASK_LOGS_DISABLED === 'true') return;
   try {
@@ -53,17 +55,20 @@ async function recordAsk(input) {
     const db = getFirestore();
     const id = crypto.createHash('sha256').update(`${input.uid}:${input.requestId || crypto.randomUUID()}`).digest('hex');
     const ref = db.collection('ask_logs').doc(id);
-    await db.runTransaction(async (tx) => {
-      if ((await tx.get(ref)).exists) return;
+    const created = await db.runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return false;
       tx.set(ref, record);
+      return true;
+    });
+    if (created) {
       const inc = FieldValue.increment;
-      tx.set(db.collection('ask_log_daily').doc(new Date(record.atMs).toISOString().slice(0, 10)), {
+      await addCounters('ask_log_daily', new Date(record.atMs).toISOString().slice(0, 10), {
         questions: inc(1), completed: inc(record.status === 'completed' ? 1 : 0), failed: inc(record.status === 'failed' ? 1 : 0),
         chargedQuestions: inc(record.chargedQuestions), reportedCostUsd: inc(record.reportedCostUsd), estimatedCostUsd: inc(record.estimatedCostUsd),
         unknownCosts: inc(record.costUsd == null ? 1 : 0), unknownTokenUsage: inc(record.inputTokens == null || record.outputTokens == null ? 1 : 0),
         inputTokens: inc(record.inputTokens || 0), outputTokens: inc(record.outputTokens || 0),
-      }, { merge: true });
-    });
+      });
+    }
   } catch (error) { console.warn('[ask logs] write unavailable:', error.code || 'unknown'); }
 }
 

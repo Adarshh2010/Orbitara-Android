@@ -19,6 +19,7 @@
 
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { addCounters } = require('./counterBuffer');
 const pricing = require('../pricing');
 const promptVersions = require('./promptVersions');
 const { dateId, hourId, uidHash, safeKey, scrubMessage, DAY_MS } = require('./util');
@@ -162,7 +163,8 @@ async function write(rec) {
   const db = getFirestore();
   await Promise.all([
     db.collection('ai_calls').doc().set(rec),
-    db.collection('ai_daily').doc(rec.dateId).set(dailyPatch(rec), { merge: true }),
+    // Every model call adds to the same day's document, so it goes through the counter buffer.
+    addCounters('ai_daily', rec.dateId, dailyPatch(rec)),
     notePromptVersion(db, rec.feature, rec.promptVersion, rec.atMs),
   ]);
 }

@@ -20,6 +20,7 @@
  */
 
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { addCounters } = require('./counterBuffer');
 const crypto = require('node:crypto');
 const { dateId, dayStartMs, toMs, safeKey, encodeKey, scrubMessage, DAY_MS } = require('./util');
 
@@ -310,6 +311,19 @@ function planWrites({ user, events, context, now, authCreatedMs }) {
 /** Uids whose users/{uid}.signupAt is known to exist (skips the Auth lookup). */
 const signupKnown = new Set();
 
+/** Set once this instance has confirmed analytics_meta/segments exists. */
+let segmentsMetaReady = false;
+
+/** Marks when segment analytics began. Once per instance, outside the per-request transaction. */
+async function ensureSegmentsMeta(db, now) {
+  if (segmentsMetaReady) return;
+  const metaRef = db.collection('analytics_meta').doc('segments');
+  await db.runTransaction(async (t) => {
+    if (!(await t.get(metaRef)).exists) t.set(metaRef, { enabledAtMs: now, version: 1 });
+  });
+  segmentsMetaReady = true;
+}
+
 async function authCreationMs(uid, getAuthUser) {
   try {
     const record = await getAuthUser(uid);
@@ -332,25 +346,28 @@ async function ingestEvents({ uid, body, getAuthUser, now = Date.now() }) {
     if (!pre.exists || !toMs(pre.data().signupAt)) authCreatedMs = await authCreationMs(uid, getAuthUser);
   }
 
+  await ensureSegmentsMeta(db, now);
+  // The transaction covers only this reader's documents. The shared daily and cohort totals
+  // are added after it commits, through the counter buffer: every reader writes them, and
+  // inside a transaction they would make all readers contend on the same few documents.
   const result = await db.runTransaction(async (t) => {
     const doc = await t.get(userRef);
-    const metaRef = db.collection('analytics_meta').doc('segments');
-    const meta = await t.get(metaRef);
     const receipts = await Promise.all(parsed.events.filter((e) => e.receiptId).map(async (e) => [e.receiptId, await t.get(userRef.collection('event_receipts').doc(e.receiptId))]));
     const seen = new Set(receipts.filter(([, snap]) => snap.exists).map(([id]) => id));
     const events = parsed.events.filter((e) => !e.receiptId || !seen.has(e.receiptId));
     const user = doc.exists ? doc.data() : {};
     const plan = planWrites({ user, events, context: parsed.context, now, authCreatedMs });
-    if (!meta.exists) t.set(metaRef, { enabledAtMs: now, version: 1 });
     for (const e of events) if (e.receiptId) t.set(userRef.collection('event_receipts').doc(e.receiptId), { expireAt: new Date(now + EVENT_TTL_MS) });
     if (Object.keys(plan.userPatch).length) t.set(userRef, plan.userPatch, { merge: true });
-    for (const [id, patch] of plan.daily) t.set(db.collection('analytics_daily').doc(id), patch, { merge: true });
-    for (const [id, patch] of plan.cohorts) t.set(db.collection('cohorts').doc(id), patch, { merge: true });
-    for (const [id, patch] of plan.segments.daily) t.set(db.collection('analytics_segments').doc(id), patch, { merge: true });
-    for (const [id, patch] of plan.segments.cohorts) t.set(db.collection('cohort_segments').doc(id), patch, { merge: true });
     for (const entry of plan.timeline) t.set(userRef.collection('events').doc(), entry);
     return { ...plan, acceptedEvents: events, retried: parsed.events.length - events.length };
   });
+  await Promise.all([
+    ...result.daily.map(([id, patch]) => addCounters('analytics_daily', id, patch)),
+    ...result.cohorts.map(([id, patch]) => addCounters('cohorts', id, patch)),
+    ...result.segments.daily.map(([id, patch]) => addCounters('analytics_segments', id, patch)),
+    ...result.segments.cohorts.map(([id, patch]) => addCounters('cohort_segments', id, patch)),
+  ]);
   // Paywall experiment and push campaign analytics (src/admin/eventHooks.js; never throws).
   // eslint-disable-next-line global-require
   await require('../admin/eventHooks').onAppEvents(uid, result.acceptedEvents);
