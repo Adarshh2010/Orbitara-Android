@@ -258,7 +258,7 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 }
                 if (offeringsLoaded && creditPackages.isEmpty()) {
                     Text(
-                        text = "Couldn't load prices. Tap to try again.",
+                        text = "Couldn't load prices · Try again",
                         style = RowDetail.copy(fontWeight = FontWeight.Medium),
                         color = c.gold,
                         textAlign = TextAlign.Center,

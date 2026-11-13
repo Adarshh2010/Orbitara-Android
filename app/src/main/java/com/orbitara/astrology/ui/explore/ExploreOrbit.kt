@@ -129,7 +129,7 @@ internal fun TonightCard(
                             color = c.inkSecondary,
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text("Tap to try again", style = TodayCaption, color = c.inkMuted)
+                        Text("Try again", style = TodayCaption, color = c.inkMuted)
                     }
                     else -> {
                         val ordered = remember(planets) { WesternSky.ordered(planets) }

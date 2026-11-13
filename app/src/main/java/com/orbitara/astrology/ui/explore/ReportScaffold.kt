@@ -295,7 +295,7 @@ fun ReportFallbackNotice(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Your personalised reading could not be prepared. Tap to try again.",
+                text = "Your reading could not be prepared. Try again.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 lineHeight = 15.sp,

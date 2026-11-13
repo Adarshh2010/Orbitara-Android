@@ -142,7 +142,7 @@ fun SoulMetricsScreen(
                 if (together != null) {
                     TodayHairline()
                     Text("How the three fit together", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink, modifier = Modifier.padding(top = 28.dp, bottom = 14.dp))
-                    Text(together, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+                    Text(together, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
                     Spacer(Modifier.height(28.dp))
                 }
             } else if (results.isNotEmpty()) {
@@ -254,7 +254,7 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = chapter.opening, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+        Text(text = chapter.opening, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
         NumberStories.lore(result.number)?.let { fact ->
             Spacer(Modifier.height(20.dp))
             TodayHairline()
@@ -269,7 +269,7 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
             Spacer(Modifier.height(22.dp))
             Text("The part that takes practice", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
             Spacer(Modifier.height(12.dp))
-            Text(chapter.turningPoint, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
+            Text(chapter.turningPoint, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
             Spacer(Modifier.height(20.dp))
             Text("Take this into your day", style = OrbitaraEyebrow, color = c.gold)
             Spacer(Modifier.height(10.dp))

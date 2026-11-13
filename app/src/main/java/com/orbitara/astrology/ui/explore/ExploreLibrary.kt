@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,7 +52,6 @@ import com.orbitara.astrology.data.readables.Readables
 import com.orbitara.astrology.data.readables.LibraryCatalog
 import androidx.compose.foundation.layout.heightIn
 import com.orbitara.astrology.theme.OrbitaraEyebrow
-import com.orbitara.astrology.theme.OrbitaraMonoFamily
 import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
@@ -120,7 +120,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                     )
                 }
                 item(key = "shelves") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         items(LibraryCatalog.Shelf.entries) { item -> LibraryChip(item.label, shelf == item) { shelf = item } }
                     }
                     // Subject and kind fold away behind one quiet link, so the page opens on
@@ -148,11 +148,11 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                     }
                     androidx.compose.animation.AnimatedVisibility(visible = showRefine) {
                         Column {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                                 items(LibraryCatalog.subjects.toList()) { (key, label) -> LibraryChip(label, subject == key) { subject = key } }
                             }
                             Spacer(Modifier.height(8.dp))
-                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                                 item { LibraryChip("Every kind", kind == null) { kind = null } }
                                 items(Readable.Kind.entries) { item -> LibraryChip(item.label, kind == item) { kind = item } }
                             }
@@ -194,7 +194,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                                     Spacer(Modifier.height(8.dp))
                                     Text(route.description, style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp), color = c.inkSecondary)
                                     Spacer(Modifier.height(14.dp))
-                                    Text("$done of ${route.ids.size} read", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.gold)
+                                    Text("$done of ${route.ids.size} read", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 12.sp), color = c.gold)
                                 }
                             }
                         }
@@ -206,10 +206,10 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                         Text(route.description, style = OrbitaraRitual, color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp))
                         androidx.compose.material3.TextButton(onClick = { pathId = null }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Back to every read", color = c.gold) }
                     }
-                    Text("${matches.size} ${if (matches.size == 1) "read" else "reads"}", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.inkMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    Text("${matches.size} ${if (matches.size == 1) "read" else "reads"}", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
                 if (matches.isEmpty()) item(key = "empty") {
-                    Text(if (shelf == LibraryCatalog.Shelf.SAVED) "Keep something for later. Tap Save beside any read and find it here." else "No reads match these filters. Try another subject or a shorter search.", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary, modifier = Modifier.padding(24.dp))
+                    Text(if (shelf == LibraryCatalog.Shelf.SAVED) "Nothing saved yet. Save a read and it waits here." else "No reads match these filters. Try another subject or a shorter search.", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary, modifier = Modifier.padding(24.dp))
                     androidx.compose.material3.TextButton(onClick = { query = ""; subject = ""; kind = null; shelf = LibraryCatalog.Shelf.ALL; pathId = null }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Show every read", color = c.gold) }
                 }
                 items(matches, key = { "read:" + it.id }) { page ->
@@ -230,9 +230,20 @@ private fun LibraryHeading(text: String) {
 @Composable
 private fun LibraryChip(label: String, chosen: Boolean, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    androidx.compose.material3.FilterChip(selected = chosen, onClick = onClick, label = { Text(label) },
-        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(labelColor = c.inkSecondary, selectedLabelColor = c.ink, selectedContainerColor = c.gold.copy(alpha = .12f)),
-        modifier = Modifier.heightIn(min = 48.dp).testTag("library_filter:$label"))
+    // A word with a short gold rule under the chosen one, as in Journal; not a stock chip.
+    Column(
+        Modifier.heightIn(min = 48.dp).testTag("library_filter:$label")
+            .selectable(selected = chosen, role = Role.Tab, onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            label,
+            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 15.sp),
+            color = if (chosen) c.ink else c.inkSecondary,
+        )
+        Spacer(Modifier.height(7.dp))
+        Box(Modifier.width(24.dp).height(1.dp).background(if (chosen) c.gold else Color.Transparent))
+    }
 }
 
 @Composable
@@ -242,11 +253,11 @@ private fun LibraryRow(page: Readable, reason: String, saved: Boolean, completed
         TodayHairline()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).testTag("library_read:${page.id}").pressable(role = Role.Button, onClick = onOpen).padding(vertical = 16.dp)) {
-                Text(reason, style = OrbitaraEyebrow, color = c.inkMuted)
+                Text(reason, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = c.inkMuted)
                 Spacer(Modifier.height(5.dp))
                 Text(page.title, fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 27.sp, color = c.ink)
                 Spacer(Modifier.height(5.dp))
-                Text("${page.minutes} min read${if (completed) " · Read" else ""}", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.inkMuted)
+                Text("${page.minutes} min read${if (completed) " · Read" else ""}", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
             }
             androidx.compose.material3.TextButton(onClick = onSave, modifier = Modifier.semantics { contentDescription = "${if (saved) "Remove saved read" else "Save read"}: ${page.title}" }) {
                 Text(if (saved) "Saved" else "Save", color = c.gold)
@@ -308,6 +319,6 @@ private fun SpineCard(page: Readable, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(10.dp))
-        Text("${page.minutes} MIN", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, letterSpacing = 1.sp, color = c.inkMuted)
+        Text("${page.minutes} MIN", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.sp), color = c.inkMuted)
     }
 }

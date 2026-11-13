@@ -78,7 +78,7 @@ internal fun JournalSpotlightReader(
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${pager.currentPage + 1} of ${entries.size}", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
-                    Text(if (entries.size > 1) "Swipe through your story" else "The beginning of your story", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
+                    Text(if (entries.size > 1) "Your story so far" else "The beginning of your story", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
                 IconButton(enabled = pager.currentPage < entries.lastIndex, onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(entries.lastIndex)) } }) {
                     Icon(OrbitaraIcons.ChevronRight, "Next entry", Modifier.size(19.dp), tint = if (pager.currentPage < entries.lastIndex) c.ink else c.hairline)

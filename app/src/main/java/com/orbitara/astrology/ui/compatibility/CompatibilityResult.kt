@@ -366,12 +366,13 @@ private fun HeartScore(
         ) {
             Text(
                 text = "$shown / 100",
+                // The score is set in the display serif, like every other headline number, and
+                // sized to sit inside the heart with room to spare.
                 style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 40.sp,
-                    lineHeight = 53.sp,
-                    letterSpacing = (-1.5).sp,
+                    lineHeight = 44.sp,
                 ),
                 color = ink,
             )
@@ -380,7 +381,7 @@ private fun HeartScore(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                 ),
                 color = love.roseDeep.takeIf { love.onRose == Color.White } ?: love.rose,
             )

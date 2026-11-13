@@ -12,6 +12,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -295,6 +306,72 @@ fun SkeletonLines(
                     .clip(RoundedCornerShape(6.dp))
                     .background(c.inkMuted.copy(alpha = 0.22f)),
             )
+        }
+    }
+}
+
+/**
+ * A choice set as words on the page, with one gold rule that slides under the chosen one.
+ *
+ * Used wherever the reader switches between two or three views of the same thing (Sun, Moon or
+ * Rising; the wheel or the North Indian chart). Type instead of a boxed segmented control, so
+ * the page keeps reading as print; each word still has a full-height touch target.
+ */
+@Composable
+fun TodayWordTabs(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: (Int) -> Boolean = { true },
+    description: (Int) -> String? = { null },
+) {
+    val c = rememberTodayColors()
+    val motion = LocalMotionPreferences.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth().height(48.dp).then(Modifier.selectableGroup()),
+    ) {
+        val segmentWidth = maxWidth / labels.size.coerceAtLeast(1)
+        val ruleOffset by androidx.compose.animation.core.animateDpAsState(
+            targetValue = segmentWidth * selectedIndex,
+            animationSpec = if (motion.reduceMotion) androidx.compose.animation.core.snap()
+                else androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 550f),
+            label = "word_tabs_rule",
+        )
+        TodayHairline(Modifier.align(Alignment.BottomCenter))
+        Box(
+            Modifier.align(Alignment.BottomStart).offset(x = ruleOffset)
+                .width(segmentWidth).height(1.6.dp).background(c.gold),
+        )
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
+            labels.forEachIndexed { index, label ->
+                val on = enabled(index)
+                val chosen = index == selectedIndex
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .then(description(index)?.let { text -> Modifier.semantics { contentDescription = text } } ?: Modifier)
+                        .selectable(
+                            selected = chosen,
+                            enabled = on,
+                            role = Role.RadioButton,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { if (!chosen) onSelect(index) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = com.orbitara.astrology.theme.OrbitaraTitle,
+                        color = when {
+                            !on -> c.inkMuted.copy(alpha = 0.45f)
+                            chosen -> c.ink
+                            else -> c.inkMuted
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

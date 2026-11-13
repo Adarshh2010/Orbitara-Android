@@ -316,7 +316,7 @@ fun GoogleSignInButton(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF1F1F1F),
-                fontSize = 18.sp,
+                fontSize = 16.sp,
             )
         }
     }

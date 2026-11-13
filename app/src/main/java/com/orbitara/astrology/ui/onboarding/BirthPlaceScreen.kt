@@ -458,7 +458,7 @@ fun BirthPlaceScreen(
                     )
                 }
             } else {
-                // ── NO PLACE SELECTED YET: THE MAP, THEN POPULAR CITIES ──
+                // ── NO PLACE SELECTED YET: THE MAP. The search field above is the one way in. ──
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -468,100 +468,6 @@ fun BirthPlaceScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     // The whole world until a city is chosen; the confirmed card then flies to it.
                     WorldMapPreview(isDark = OrbitaraTheme.colors.isDark)
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text(
-                        text = "POPULAR CITIES",
-                        style = OrbitaraEyebrow,
-                        color = LabelSecondary,
-                        fontSize = 12.sp,
-                        letterSpacing = 1.4.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Row 1 of popular cities
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            "New York, USA",
-                            "London, UK",
-                            "Toronto, Canada",
-                            "Sydney, Australia",
-                            "Los Angeles, USA",
-                            "Paris, France",
-                            "Berlin, Germany",
-                            "Dublin, Ireland"
-                        ).forEach { city ->
-                            CityChip(
-                                city = city,
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    suppressLookup = true
-                                    selectedPlace = city
-                                    searchQuery = city
-                                    isPlaceConfirmed = true
-                                    val exact = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
-                                        it.name.contains(city.split(",").first().trim(), ignoreCase = true)
-                                    }
-                                    coordinates = exact?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
-                                    keyboardController?.hide()
-                                }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Row 2 of popular international cities
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            "Chicago, USA",
-                            "Manchester, UK",
-                            "Melbourne, Australia",
-                            "Vancouver, Canada",
-                            "San Francisco, USA",
-                            "Amsterdam, Netherlands",
-                            "Madrid, Spain",
-                            "Auckland, New Zealand"
-                        ).forEach { city ->
-                            CityChip(
-                                city = city,
-                                onClick = {
-                                    haptic.play(HapticFeedbackType.Selection)
-                                    suppressLookup = true
-                                    selectedPlace = city
-                                    searchQuery = city
-                                    isPlaceConfirmed = true
-                                    val exact = com.orbitara.astrology.data.OFFLINE_CITIES_BACKUP.firstOrNull {
-                                        it.name.contains(city.split(",").first().trim(), ignoreCase = true)
-                                    }
-                                    coordinates = exact?.let { GeoCoordinates(it.latitude, it.longitude, it.timezoneOffset) }
-                                    keyboardController?.hide()
-                                }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Text(
-                        text = "Or type your birth city in the search bar above to select from global locations.",
-                        fontFamily = OrbitaraSansFamily,
-                        fontSize = 13.sp,
-                        color = LabelSecondary.copy(alpha = 0.8f),
-                        lineHeight = 18.sp,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
                     Spacer(modifier = Modifier.height(96.dp))
                 }
             }
@@ -579,9 +485,10 @@ fun BirthPlaceScreen(
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!canContinue) {
+                // Only once something is typed and not yet picked; an empty page needs no instruction.
+                if (!canContinue && searchQuery.isNotBlank()) {
                     Text(
-                        text = "Choose your birthplace from the search results to continue.",
+                        text = "Pick your city from the list.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary,
@@ -859,44 +766,6 @@ private fun SelectedPlaceCard(
     }
 }
 
-@Composable
-private fun CityChip(
-    city: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = OrbitaraTheme.colors.isDark
-    val chipShape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = modifier
-            .clip(chipShape)
-            .background(if (isDark) Color(0xFF141312) else CardBackgroundElevated)
-            .border(
-                0.8.dp,
-                if (isDark) StardustGold.copy(alpha = 0.28f) else SeparatorColor,
-                chipShape
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = OrbitaraIcons.MapPin,
-                contentDescription = null,
-                tint = AccentGold.copy(alpha = 0.7f),
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = city,
-                fontFamily = OrbitaraSansFamily,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = LabelPrimary
-            )
-        }
-    }
-}
 
 private const val DARK_MAP_STYLE_JSON = """
 [

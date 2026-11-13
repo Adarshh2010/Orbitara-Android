@@ -190,7 +190,7 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
                     Text(day.headline, style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink)
                     Spacer(Modifier.height(16.dp))
                 }
-                Text(day.text, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.inkSecondary)
+                Text(day.text, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.inkSecondary)
                 Spacer(Modifier.height(28.dp))
                 TodayHairline()
                 Spacer(Modifier.height(14.dp))

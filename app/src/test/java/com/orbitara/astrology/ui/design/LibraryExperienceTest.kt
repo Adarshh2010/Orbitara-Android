@@ -60,7 +60,7 @@ class LibraryExperienceTest {
         compose.onNodeWithTag("library_read:placement_venus_taurus").assertIsDisplayed()
         capture("search_saved")
         compose.onNodeWithContentDescription("Remove saved read: Venus in Taurus").performClick()
-        compose.onNodeWithText("Keep something for later. Tap Save beside any read and find it here.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nothing saved yet. Save a read and it waits here.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Show every read").performClick()
         compose.onNodeWithTag("library_search").performScrollTo().assertTextContains("Search the library")
     }

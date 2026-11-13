@@ -111,7 +111,7 @@ internal fun PlanetSheet(
                 if (locked) {
                     Text(
                         text = story.slides.firstOrNull()?.description.orEmpty(),
-                        style = TodayBody.copy(fontSize = 18.sp, lineHeight = 28.sp),
+                        style = com.orbitara.astrology.ui.home.today.TodayReading,
                         color = c.inkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -120,7 +120,7 @@ internal fun PlanetSheet(
                     Column {
                         Text(
                             text = story.slides.firstOrNull()?.description.orEmpty(),
-                            style = TodayBody.copy(fontSize = 18.sp, lineHeight = 28.sp),
+                            style = com.orbitara.astrology.ui.home.today.TodayReading,
                             color = c.ink,
                         )
 

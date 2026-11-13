@@ -149,7 +149,7 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
         Text(chapter.lead, fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 31.sp, color = c.textPrimary)
         if (chapter.summary.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            Text(chapter.summary, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
+            Text(chapter.summary, fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 28.sp, color = c.textPrimary)
         }
         chapter.notes.forEach { note ->
             Spacer(Modifier.height(12.dp))
@@ -178,14 +178,14 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
                             letterSpacing = 1.3.sp, color = c.accentGold, modifier = Modifier.semantics { heading() })
                         if (section.body.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
-                            Text(section.body, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
+                            Text(section.body, fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 28.sp, color = c.textPrimary)
                         }
                         section.bullets.forEach { bullet ->
                             Spacer(Modifier.height(6.dp))
                             Row {
-                                Text("—", fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.accentGold)
+                                Text("—", fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 25.sp, color = c.accentGold)
                                 Spacer(Modifier.width(10.dp))
-                                Text(bullet, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
+                                Text(bullet, fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 25.sp, color = c.textPrimary)
                             }
                         }
                     }

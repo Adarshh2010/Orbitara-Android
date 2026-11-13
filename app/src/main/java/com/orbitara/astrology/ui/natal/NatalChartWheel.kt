@@ -384,36 +384,12 @@ fun NatalChartExplorer(
 
 @Composable
 private fun ChartStyleToggle(style: String, onStyle: (String) -> Unit) {
-    val c = rememberTodayColors()
-    val shape = RoundedCornerShape(50)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.ink.copy(alpha = if (c.isDark) 0.05f else 0.04f))
-            .border(0.8.dp, c.hairline, shape)
-            .padding(3.dp),
-    ) {
-        listOf("wheel" to "Wheel", "kundali" to "North Indian").forEach { (key, label) ->
-            val on = key == style
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .background(if (on) OrbitaraTheme.colors.card else Color.Transparent)
-                    .then(if (on) Modifier.border(0.8.dp, c.gold.copy(alpha = 0.45f), shape) else Modifier)
-                    .clickable { onStyle(key) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = TodayBody.copy(fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                    color = if (on) c.ink else c.inkMuted,
-                )
-            }
-        }
-    }
+    // The same word tabs as Today's Sun, Moon and Rising: one idiom for "another view of this".
+    com.orbitara.astrology.ui.home.today.TodayWordTabs(
+        labels = listOf("Wheel", "North Indian"),
+        selectedIndex = if (style == "kundali") 1 else 0,
+        onSelect = { onStyle(if (it == 1) "kundali" else "wheel") },
+    )
 }
 
 /** A one-line key for the aspect colours, so the web in the middle means something. */

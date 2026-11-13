@@ -332,7 +332,7 @@ private fun DialogActionRow(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = actionWeight,
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     letterSpacing = (-0.2).sp,
                 ),
                 color = if (action.enabled) actionColor else actionColor.copy(alpha = 0.38f),
@@ -390,7 +390,7 @@ private fun DialogActionCell(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = actionWeight,
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     letterSpacing = (-0.2).sp,
                 ),
                 color = if (action.enabled) actionColor else actionColor.copy(alpha = 0.38f),
