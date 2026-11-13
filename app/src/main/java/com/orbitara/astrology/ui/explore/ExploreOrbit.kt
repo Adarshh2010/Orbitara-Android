@@ -125,7 +125,7 @@ internal fun TonightCard(
                     planets.isNullOrEmpty() -> {
                         Text(
                             text = unavailableReason ?: "The sky couldn't be worked out just now.",
-                            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 21.sp),
                             color = c.inkSecondary,
                         )
                         Spacer(Modifier.height(6.dp))
@@ -205,7 +205,7 @@ internal fun TonightCard(
             ) {
                 Text(
                     text = "FOR YOU",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+                    style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
                     color = c.ink,
                     modifier = Modifier.width(58.dp).padding(top = 4.dp),
                 )
@@ -229,7 +229,7 @@ internal fun TonightCard(
             ) {
                 Text(
                     text = shortDate(nextEvent.date).uppercase(),
-                    style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+                    style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
                     color = c.inkMuted,
                     modifier = Modifier.width(58.dp),
                 )
@@ -243,7 +243,7 @@ internal fun TonightCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = (live?.let { liveWhen(nextEvent, it.now) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }) + "  \u2192",
+                    text = (live?.let { liveWhen(nextEvent, it.now) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }),
                     style = TodayCaption.copy(fontSize = 12.sp),
                     color = c.inkMuted,
                 )
@@ -348,8 +348,8 @@ private fun DateBlock(date: LocalDate) {
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(date.format(month).uppercase(), style = TodayCaption.copy(fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
-        Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 20.sp, lineHeight = 22.sp), color = c.ink)
+        Text(date.format(month).uppercase(), style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
+        Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 21.sp, lineHeight = 23.sp), color = c.ink)
     }
 }
 
@@ -444,7 +444,7 @@ internal fun ExploreGroupSection(group: ExploreGroup) {
     Column {
         Text(
             text = group.title,
-            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 26.sp, lineHeight = 32.sp),
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
             color = c.ink,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
@@ -565,7 +565,7 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
             Spacer(Modifier.height(3.dp))
             Text(
                 text = "Pro",
-                style = TodayCaption.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = c.inkMuted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -636,7 +636,7 @@ internal fun SignsRow(
                         else -> sign.dateRange
                     },
                     style = TodayCaption.copy(
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         letterSpacing = if (mine) 1.4.sp else 0.sp,
                         fontWeight = if (mine) FontWeight.SemiBold else FontWeight.Normal,
                     ),
@@ -647,7 +647,7 @@ internal fun SignsRow(
                 if (mine && (moonHere || season)) {
                     Text(
                         text = if (moonHere) "\u263D Moon here now" else "\u2609 In season",
-                        style = TodayCaption.copy(fontSize = 10.sp),
+                        style = TodayCaption.copy(fontSize = 12.sp),
                         color = c.ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -667,7 +667,7 @@ internal fun ExploreLabel(text: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     Text(
         text = text,
-        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 27.sp),
         color = c.ink,
         modifier = modifier.padding(horizontal = 20.dp),
     )

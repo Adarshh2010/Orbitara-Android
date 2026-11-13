@@ -355,7 +355,7 @@ fun ExploreScreen(
             Spacer(Modifier.height(44.dp))
             LongReadsSection(sign = sign?.name, userProfile = userProfile)
 
-            Spacer(modifier = Modifier.height(130.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
+            Spacer(modifier = Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
         }
         }
 
@@ -499,6 +499,7 @@ fun ExploreScreen(
 
         if (showSkySheet) {
             androidx.compose.material3.ModalBottomSheet(
+                dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 onDismissRequest = { showSkySheet = false },
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = OrbitaraTheme.colors.canvas,
@@ -525,6 +526,7 @@ fun ExploreScreen(
 
         if (showEventsSheet) {
             androidx.compose.material3.ModalBottomSheet(
+                dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 onDismissRequest = { showEventsSheet = false },
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = OrbitaraTheme.colors.canvas,

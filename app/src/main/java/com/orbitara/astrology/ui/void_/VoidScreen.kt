@@ -367,7 +367,7 @@ private fun VoidInputPhase(
                 text = VoidCopy.INPUT_QUESTION,
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = if (isKeyboardOpen) 24.sp else 32.sp,
+                    fontSize = if (isKeyboardOpen) 24.sp else 30.sp,
                     fontWeight = FontWeight.Normal,
                     color = palette.textPrimary,
                     lineHeight = if (isKeyboardOpen) 30.sp else 38.sp,

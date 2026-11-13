@@ -814,7 +814,7 @@ private fun PalmCameraSheet(
         sheetState = sheetState,
         containerColor = colors.card,
         contentColor = colors.textPrimary,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.separatorOpaque) },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
     ) {
         Column(
             modifier = Modifier

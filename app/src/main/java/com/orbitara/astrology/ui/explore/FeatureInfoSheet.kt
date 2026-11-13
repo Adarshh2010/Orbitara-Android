@@ -208,15 +208,7 @@ fun FeatureInfoSheet(
         onDismissRequest = onDismiss,
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(c.inkMuted.copy(alpha = 0.35f))
-            )
-        }
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() }
     ) {
         Column(
             modifier = modifier

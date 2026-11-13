@@ -687,7 +687,7 @@ fun AskScreen(
                     .fillMaxWidth()
                     .entrance(0, entrance)
                     .animateContentSize(tween(260))
-                    .padding(start = 20.dp, end = 16.dp, top = if (inConversation) 6.dp else 10.dp),
+                    .padding(start = 24.dp, end = 20.dp, top = if (inConversation) 6.dp else 10.dp),
                 verticalAlignment = if (inConversation) Alignment.CenterVertically else Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -699,11 +699,13 @@ fun AskScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                     }
+                    // The astrologer's name, at section size: the page's one large line is the
+                    // hero under it, so the two never compete.
                     Text(
                         text = "Orbitara",
                         style = AskSerif.copy(
-                            fontSize = if (inConversation) 20.sp else 34.sp,
-                            lineHeight = if (inConversation) 24.sp else 38.sp,
+                            fontSize = if (inConversation) 21.sp else 24.sp,
+                            lineHeight = if (inConversation) 25.sp else 28.sp,
                             fontWeight = FontWeight.Medium,
                             letterSpacing = (-0.3).sp,
                         ),
@@ -729,7 +731,7 @@ fun AskScreen(
             }
             if (!inConversation) {
                 skyLine?.let {
-                    AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 20.dp, top = 6.dp, end = 20.dp))
+                    AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 24.dp, top = 6.dp, end = 24.dp))
                 }
             }
             Spacer(Modifier.height(if (inConversation) 6.dp else 12.dp))
@@ -758,7 +760,7 @@ fun AskScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (chatMessages.isEmpty() && askState == AskState.IDLE) {
@@ -1786,15 +1788,7 @@ private fun DailyQuestionDepletedSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(c.hairline),
-            )
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
     ) {
         DailyQuestionDepletedContent(

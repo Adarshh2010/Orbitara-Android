@@ -198,9 +198,7 @@ fun ShareStudio(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 12.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.hairline))
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight(.95f).navigationBarsPadding().imePadding().padding(horizontal = 24.dp),
@@ -350,9 +348,7 @@ fun InviteShareSheet(onDecline: (() -> Unit)? = null, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 12.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.hairline))
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
         InviteChoices(sign = sign, reward = reward, onChoose = { chosen = it }, onDismiss = decline)
     }

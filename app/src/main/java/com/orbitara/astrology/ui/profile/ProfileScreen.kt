@@ -986,16 +986,7 @@ icon = OrbitaraIcons.Gem,
         ModalBottomSheet(
             onDismissRequest = { showAvatarPickerSheet = false },
             containerColor = pSheet,
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 10.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(pHair)
-                )
-            }
+            dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() }
         ) {
             Column(
                 modifier = Modifier

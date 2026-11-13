@@ -17,6 +17,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -58,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.ExploreNews
@@ -171,11 +175,15 @@ internal object MainDockLayout {
 }
 
 /**
- * Space every tab leaves under its last line so the floating tab bar never covers it: the bar
- * plus one breath of paper. One number for all tabs, so each page ends at the same place.
+ * Space every tab leaves under its last line so the tab bar never covers it. The bar sits above
+ * the system navigation bar, so this is the bar, that inset (small with gestures, tall with three
+ * buttons) and one breath of paper. One number for all tabs: each page ends at the same place.
  */
 @Composable
-internal fun mainDockClearance() = MainDockLayout.barHeight(LocalDensity.current.fontScale) + 46.dp
+internal fun mainDockClearance(): Dp {
+    val systemBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    return MainDockLayout.barHeight(LocalDensity.current.fontScale) + systemBar + 32.dp
+}
 
 /** Extra space needed when system text is larger; normal-size layouts keep their rhythm. */
 @Composable

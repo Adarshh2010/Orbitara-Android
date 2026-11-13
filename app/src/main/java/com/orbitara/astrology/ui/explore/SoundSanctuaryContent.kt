@@ -241,7 +241,7 @@ internal fun SoundSanctuaryContent(
     }
     }
     panel?.let { shown ->
-        ModalBottomSheet(onDismissRequest = { panel = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ModalBottomSheet(dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = { panel = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = c.card, contentColor = c.textPrimary, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

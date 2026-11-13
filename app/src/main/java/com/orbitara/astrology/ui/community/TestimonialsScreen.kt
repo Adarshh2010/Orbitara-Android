@@ -242,7 +242,7 @@ fun TestimonialsScreen(
             ModalBottomSheet(
                 onDismissRequest = { showComparisonSheet = false },
                 containerColor = OrbitaraTheme.colors.canvas,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
+                dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
                 Box(modifier = Modifier.fillMaxHeight(0.9f)) {
@@ -271,7 +271,7 @@ fun TestimonialsSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.card,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Box(modifier = Modifier.fillMaxHeight(0.92f)) {

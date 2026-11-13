@@ -222,31 +222,11 @@ fun BirthPlaceScreen(
                 .padding(bottom = 96.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(modifier = Modifier.height(48.dp))
 
-            // Eyebrow
-            Text(
-                text = "PLACE OF ARRIVAL",
-                style = OrbitaraEyebrow,
-                color = AccentGold,
-                letterSpacing = 1.6.sp,
-                fontSize = 12.sp,
-            )
+            OnboardingHeader(headline = "Where were you born?", eyebrow = "Place of arrival")
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Primary Title
-            Text(
-                text = "Where were you born?",
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Normal,
-                color = LabelPrimary,
-                lineHeight = 36.sp,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             // ── TOP SEARCH BAR ──
             val searchShape = RoundedCornerShape(14.dp)

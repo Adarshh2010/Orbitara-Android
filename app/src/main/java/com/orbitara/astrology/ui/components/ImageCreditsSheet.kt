@@ -56,6 +56,7 @@ private val CREDITS = listOf(
 fun ImageCreditsSheet(onDismiss: () -> Unit) {
     val palette = OrbitaraTheme.colors
     ModalBottomSheet(
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = palette.surfaceElevated,

@@ -517,6 +517,7 @@ private fun TodayAtAGlance(
 
     selectedDriver?.let { driver ->
         androidx.compose.material3.ModalBottomSheet(
+            dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
             onDismissRequest = { selectedDriver = null },
             containerColor = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas,
         ) {

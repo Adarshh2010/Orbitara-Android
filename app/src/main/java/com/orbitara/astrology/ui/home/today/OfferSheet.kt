@@ -206,15 +206,7 @@ private fun OfferSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        dragHandle = {
-            Box(
-                Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(c.hairline),
-            )
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
         OfferContent(offer = offer, signName = signName, price = rememberOfferPrice(offer), onDismiss = onDismiss, onAccept = onAccept)
     }

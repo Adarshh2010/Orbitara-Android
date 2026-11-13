@@ -291,7 +291,7 @@ internal fun ReadMoreRow(
                 Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = ReadingTypography.Heading.copy(fontSize = if (featured) 26.sp else 22.sp, lineHeight = if (featured) 32.sp else 27.sp), color = c.ink, modifier = Modifier.weight(1f))
+                Text(title, style = ReadingTypography.Heading.copy(fontSize = if (featured) 24.sp else 21.sp, lineHeight = if (featured) 30.sp else 26.sp), color = c.ink, modifier = Modifier.weight(1f))
                 Icon(OrbitaraIcons.ChevronRight, null, Modifier.padding(start = 12.dp).size(18.dp), tint = c.gold)
             }
             if (description != null) {

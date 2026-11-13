@@ -49,16 +49,7 @@ fun MakeItMakeSenseSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = if (isDark) Color(0xFF0C0A15) else OrbitaraTheme.colors.cardElevated,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(if (isDark) AccentGold.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.2f))
-            )
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
         modifier = modifier
     ) {
         Column(

@@ -399,6 +399,7 @@ fun OrbitaraComparisonSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SystemDarkElevated,

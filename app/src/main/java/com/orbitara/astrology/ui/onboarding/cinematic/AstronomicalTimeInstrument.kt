@@ -324,7 +324,7 @@ fun AstronomicalTimeInstrument(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(260.dp)
+                    .size(236.dp)
                     .clip(CircleShape)
                     .background(if (isDark) Color(0xFF14151F) else palette.cardElevated)
                     .border(

@@ -92,7 +92,7 @@ fun ObservatorySignature(
 @Composable
 fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () -> Unit) {
     val c = OrbitaraTheme.colors
-    ModalBottomSheet(onDismissRequest = onDismiss,
+    ModalBottomSheet(dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.canvas, contentColor = c.textPrimary) {
         Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)

@@ -104,43 +104,15 @@ fun BirthTimeScreen(
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(58.dp))
+            Spacer(modifier = Modifier.height(48.dp))
 
-            // Eyebrow
-            Text(
-                text = "TIME OF ARRIVAL",
-                style = OrbitaraEyebrow,
-                color = AccentGold,
-                letterSpacing = 1.4.sp,
-                fontSize = 12.sp,
+            OnboardingHeader(
+                headline = "When did you take your first breath?",
+                eyebrow = "Time of arrival",
+                sub = "Your birth time sets your Rising sign and the twelve houses of your sky.",
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Primary Title
-            Text(
-                text = "When did you take your first breath?",
-                fontFamily = OrbitaraSerifFamily,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Normal,
-                color = LabelPrimary,
-                lineHeight = 30.sp,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Subtitle
-            Text(
-                text = "Your exact birth time calculates your Rising sign and the twelve houses of your sky.",
-                fontFamily = OrbitaraSansFamily,
-                fontSize = 13.sp,
-                color = LabelSecondary,
-                lineHeight = 18.sp,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // ── Tactile Analog Clock Picker ──
             AnimatedVisibility(
@@ -202,7 +174,7 @@ fun BirthTimeScreen(
                     if (!isTimeKnown) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "We will calibrate your chart to solar noon (12:00 PM) for precise planetary alignments.",
+                            text = "No problem. Your chart is read from noon for now. Add the time later and your houses settle to the minute.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentGold.copy(alpha = 0.85f),
                             lineHeight = 16.sp,

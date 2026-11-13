@@ -138,7 +138,7 @@ fun OrbitaraDropdown(
         ModalBottomSheet(
             onDismissRequest = { showSheet = false },
             containerColor = SystemDarkElevated,
-            dragHandle = { BottomSheetDefaults.DragHandle(color = LabelTertiary) },
+            dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                 Text(

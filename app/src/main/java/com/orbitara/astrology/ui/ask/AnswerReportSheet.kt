@@ -69,6 +69,7 @@ internal fun AnswerReportSheet(
     var state by rememberSaveable { mutableStateOf("idle") } // idle, sending, sent, failed
 
     ModalBottomSheet(
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.card,

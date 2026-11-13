@@ -150,16 +150,7 @@ internal fun AskNotSurePopup(
         // The content pads for the navigation bar itself; the sheet adding it too doubled the
         // gap at the bottom and left the sheet sitting above the screen edge.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .width(36.dp)
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(a.inkMuted.copy(alpha = 0.4f)),
-            )
-        },
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
         BeginCard(
             personName = personName,

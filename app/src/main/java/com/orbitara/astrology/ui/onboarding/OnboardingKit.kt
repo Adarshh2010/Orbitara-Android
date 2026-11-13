@@ -51,6 +51,7 @@ import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
@@ -108,23 +109,45 @@ internal fun OnboardingQuestion(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(84.dp))
-            Text(
-                headline,
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp),
-                color = c.ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 420.dp),
-            )
-            if (sub != null) {
-                Spacer(Modifier.height(14.dp))
-                Text(sub, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
-            }
+            OnboardingHeader(headline, sub = sub)
             Spacer(Modifier.height(40.dp))
             content()
             Spacer(Modifier.weight(1f))
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 18.dp)) { button() }
         }
         overlay()
+    }
+}
+
+/**
+ * The head of every onboarding step: an optional gold eyebrow, the serif question, and at most
+ * one short line under it. The birth time and birth place steps lay out their own pickers, so
+ * they use this directly; every step then asks its question in the same voice and size.
+ */
+@Composable
+internal fun OnboardingHeader(
+    headline: String,
+    modifier: Modifier = Modifier,
+    eyebrow: String? = null,
+    sub: String? = null,
+) {
+    val c = rememberTodayColors()
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (eyebrow != null) {
+            TodayEyebrow(eyebrow)
+            Spacer(Modifier.height(10.dp))
+        }
+        Text(
+            headline,
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp),
+            color = c.ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 420.dp),
+        )
+        if (sub != null) {
+            Spacer(Modifier.height(14.dp))
+            Text(sub, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
+        }
     }
 }
 

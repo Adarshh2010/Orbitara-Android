@@ -159,6 +159,7 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
     val palette = OrbitaraTheme.colors
     val pager = rememberPagerState(initialPage = startIndex) { days.size }
     ModalBottomSheet(
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = palette.card,

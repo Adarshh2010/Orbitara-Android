@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
@@ -115,6 +116,8 @@ fun MainScreen(
 
     // Tab taps keep each destination’s state and return path. Adjacent tabs move together.
     val reduceTabMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    // Opacity of the tab pages: 1 except for the moment a far tab jump dissolves.
+    val pagerFade = remember { androidx.compose.animation.core.Animatable(1f) }
     var tabSwitchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var tabSwitchRevision by remember { mutableStateOf(0) }
     fun goToDestination(target: MainDestination) {
@@ -129,11 +132,28 @@ fun MainScreen(
         isProgrammaticScroll = true
         tabSwitchJob = coroutineScope.launch {
             try {
-                if (!reduceTabMotion && kotlin.math.abs(pagerState.currentPage - target.ordinal) == 1) {
-                    pagerState.animateScrollToPage(target.ordinal, animationSpec = androidx.compose.animation.core.tween(240))
-                } else pagerState.scrollToPage(target.ordinal)
+                when {
+                    reduceTabMotion -> {
+                        pagerFade.snapTo(1f)
+                        pagerState.scrollToPage(target.ordinal)
+                    }
+                    kotlin.math.abs(pagerState.currentPage - target.ordinal) == 1 -> {
+                        pagerFade.snapTo(1f)
+                        pagerState.animateScrollToPage(target.ordinal, animationSpec = androidx.compose.animation.core.tween(240))
+                    }
+                    // A longer jump dissolves instead of cutting or sliding past the tabs between.
+                    else -> {
+                        pagerFade.animateTo(0f, androidx.compose.animation.core.tween(90))
+                        pagerState.scrollToPage(target.ordinal)
+                        pagerFade.animateTo(1f, androidx.compose.animation.core.tween(180))
+                    }
+                }
             } finally {
-                if (revision == tabSwitchRevision) isProgrammaticScroll = false
+                // A newer switch owns the fade when this one was cancelled by it.
+                if (revision == tabSwitchRevision) {
+                    isProgrammaticScroll = false
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { pagerFade.snapTo(1f) }
+                }
             }
         }
     }
@@ -158,6 +178,7 @@ fun MainScreen(
             isProgrammaticScroll = true
             coroutineScope.launch {
                 try {
+                    pagerFade.snapTo(1f)
                     // Back moves the way forward did: one tab over slides, a longer jump cuts.
                     if (!reduceTabMotion && kotlin.math.abs(pagerState.currentPage - targetIndex) == 1) {
                         pagerState.animateScrollToPage(targetIndex, animationSpec = androidx.compose.animation.core.tween(240))
@@ -170,6 +191,7 @@ fun MainScreen(
             isProgrammaticScroll = true
             coroutineScope.launch {
                 try {
+                    pagerFade.snapTo(1f)
                     pagerState.scrollToPage(0)
                 } finally {
                     isProgrammaticScroll = false
@@ -258,7 +280,7 @@ fun MainScreen(
                         stiffness = androidx.compose.animation.core.Spring.StiffnessHigh
                     )
                 ),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pagerFade.value }
             ) { page ->
                 val destination = destinations[page]
                 // Ask drafts, sheets and scroll positions must not restore into a new chat

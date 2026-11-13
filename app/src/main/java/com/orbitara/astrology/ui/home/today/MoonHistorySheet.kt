@@ -65,6 +65,7 @@ fun MoonHistorySheet(
     }
 
     ModalBottomSheet(
+        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = OrbitaraTheme.colors.canvas,
