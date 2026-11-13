@@ -188,12 +188,12 @@ class PremiumReadinessTest {
         compose.onNodeWithText("Mercury in Virgo").assertDoesNotExist()
     }
 
-    @Test fun dailySkyExplanationMakesTheSunSignScopeClear() {
+    @Test fun dailyReceiptLineStandsAloneWithoutAReadingNote() {
         compose.setContent { Theme {
-            com.orbitara.astrology.ui.home.today.ReceiptLine("Moon in Scorpio brings attention to shared plans", "Pisces")
+            com.orbitara.astrology.ui.home.today.ReceiptLine("Moon in Scorpio brings attention to shared plans")
         } }
         compose.onNodeWithText("Moon in Scorpio brings attention to shared plans").assertIsDisplayed()
-        compose.onNodeWithText("How to read this").performClick()
-        compose.onNodeWithText("shared by people with that Sun sign", substring = true).assertIsDisplayed()
+        // The ⓘ beside the sign explains the reading; the line itself carries no extra link.
+        compose.onNodeWithText("How to read this").assertDoesNotExist()
     }
 }

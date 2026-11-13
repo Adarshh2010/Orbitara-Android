@@ -152,7 +152,7 @@ fun HoroscopeCard(
 
         if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            ReceiptLine(text = reading.why, signName = signName)
+            ReceiptLine(text = reading.why)
         }
 
         val picks = picksFrom?.takeUnless { it.isGeneralGuidance } ?: reading
@@ -233,10 +233,8 @@ private fun DailyPicks(reading: CosmicOracleManager.DailyHoroscopeResult, date: 
  * orbit rather than an icon-font glyph, so it looks the same on every Android skin.
  */
 @Composable
-internal fun ReceiptLine(text: String, signName: String) {
+internal fun ReceiptLine(text: String) {
     val c = rememberTodayColors()
-    var expanded by rememberSaveable(text, signName) { mutableStateOf(false) }
-    Column {
     Row(verticalAlignment = Alignment.Top) {
         Canvas(
             modifier = Modifier
@@ -253,15 +251,6 @@ internal fun ReceiptLine(text: String, signName: String) {
             style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 21.sp),
             color = c.inkSecondary,
         )
-    }
-    androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Close the sky note" else "How to read this", style = TodayCaption, color = c.gold)
-    }
-    if (expanded) Text(
-        "Transits are the planets’ current positions. This daily reading interprets today’s sky from $signName and is shared by people with that Sun sign. Ask can use the personal chart details available for your question.",
-        style = com.orbitara.astrology.theme.ReadingTypography.Body,
-        color = c.inkSecondary,
-    )
     }
 }
 

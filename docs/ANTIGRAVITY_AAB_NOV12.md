@@ -61,7 +61,7 @@ Only with the owner's yes for emulators (or on a device the owner provides):
 - **App-wide:** no overscroll bounce; tab bar hides on full pages (Sound, Palm, Numerology,
   Compatibility, Journal entries, Profile pages) so the last line is never covered; sheets sit on
   the bottom edge; real italics for highlighted lines.
-- **Removed:** the old Home screen and its made-up Moon calendar (it was unreachable).
+- **Removed:** the old Home screen and its made-up Moon calendar (it was unreachable), and the "How to read this" link under the reading (the ⓘ beside the sign explains it).
 
 Crash matrix: `docs/ANTIGRAVITY_FINAL.md` section 2, only on the owner's yes for emulators.
 
