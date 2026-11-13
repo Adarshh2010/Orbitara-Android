@@ -44,7 +44,7 @@ These are backend readers; public Firestore access remains denied. Private Ask c
 - `subscriptions/{uid}`: latest known subscription state `{ uid, productId, period: "weekly"|"monthly"|"yearly", status: "active"|"trial"|"cancelled"|"expired"|"billing_issue", startedAtMs, expiresAtMs, willRenew, updatedAtMs }`
 - users/{uid}.manualGrants: `[{ id, grant, by, reason, at, expiresAt|null, revokedAt|null }]`
 - `manual_grants/{grantId}`: server-only mirror of each grant `{ id, uid, grant, by, reason, at, atMs, expiresAt, expiresAtMs, active, previous, revokedAt?, revokedBy?, expired? }`
-  (looked up by the revoke route; queried by the 10-minute expiry sweep `adminMaintenance`)
+  (looked up by the revoke route; queried by the 15-minute expiry sweep in `controlCenterScheduler`)
 - users/{uid} account status (server-only): `status: "blocked"|"deleted"` (absent = active), `blockedReason, blockedBy, blockedAtMs`,
   `deletedAt, deletedAtMs, hardDeleteAfter, hardDeleteAfterMs` (soft delete +30 days; purge via POST /data/purge-deleted-users)
 
@@ -58,7 +58,7 @@ These are backend readers; public Firestore access remains denied. Private Ask c
 ## Report records (A2)
 - `report_jobs/{jobId}`: `{ id, uid, type, status, createdAt, createdAtMs, updatedAtMs, startedAtMs, finishedAtMs, paid, generationMs, delivery, model, promptVersion, engineVersion,
   costUsd, attempts, error?, request (sanitized summary to allow retry, no birth PII beyond what the route already stored), logs: [{ atMs, level, message }] (≤50) }`
-  plus unique `attemptId`, `reportId` (`full:|preview:|writing:` + report id), `stuck`, `queuedAtMs`, `deliveredAtMs`. Job id = sha256(type|uid|reportId) so repeat attempts share one job. `retryRequested` is a legacy field, not an active queue. Stuck sweep: `adminMaintenance` every 10 min.
+  plus unique `attemptId`, `reportId` (`full:|preview:|writing:` + report id), `stuck`, `queuedAtMs`, `deliveredAtMs`. Job id = sha256(type|uid|reportId) so repeat attempts share one job. `retryRequested` is a legacy field, not an active queue. Stuck sweep: `controlCenterScheduler` every 15 min.
 
 ## Security (A2)
 - `admin_users/{email}`: `{ email, role, permissions?, active, addedBy, addedAt, lastLoginAt }`
@@ -74,4 +74,4 @@ These are backend readers; public Firestore access remains denied. Private Ask c
 - `paywall_experiment_stats/{expId}`: current flat counters `v_{variant}_reportedViews|reportedPurchasers`, `measurementVersion: 2`, `measurementStartedAtMs` (+ `seen/{uid}__reportedViews|reportedPurchasers` unique-user markers). Assignment/running state and prior view are checked transactionally. Client money is ignored. Older `v_{variant}_views|purchases|revenueUsd` fields remain unvalidated legacy app events and amounts, never verified receipt revenue.
 - Deliveries also carry `runId, status: "pending"|"sent"|"failed", error, sendCount, templateId, {flag}AtMs`; campaign counters are flat `s_targeted|sent|failed|delivered|opened|clicked|converted|skippedQuietHours|skippedFrequencyCap|noToken`
 - users/{uid} fields: `lastCampaignAtMs` (frequency cap), `lastOpenedCampaign: { id, atMs }` (conversion attribution); read: `fcmToken` (cleared when invalid), `tzOffsetMinutes` (quiet hours; minutes east of UTC; nobody writes it yet — the app's x-timezone-offset header is the natural source)
-- Scheduler: `controlCenterScheduler` (index.js, every 5 min) publishes due content and dispatches campaigns
+- Scheduler: `controlCenterScheduler` (index.js, every 15 min) publishes due content, dispatches campaigns and runs the stuck-job and grant-expiry sweep

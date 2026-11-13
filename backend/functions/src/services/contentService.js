@@ -4,7 +4,7 @@
  * Lifecycle: draft → scheduled → published → archived (unpublish returns to draft).
  * Every save and every lifecycle change writes a version snapshot, so "who changed the
  * live horoscope copy, and what did it say before" always has an answer.
- * Scheduled items are published by publishDueContent(), run every 5 minutes.
+ * Scheduled items are published by publishDueContent(), run every 15 minutes.
  */
 
 const crypto = require('node:crypto');

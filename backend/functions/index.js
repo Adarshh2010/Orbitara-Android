@@ -56,9 +56,9 @@ exports.api = onRequest({
   // Paid report writing runs several model calls in one request; the app waits 150 s.
   timeoutSeconds: 180,
   minInstances: 0,
-  // 80 instances x 80 concurrent requests is far above what 10k daily users need, and caps
-  // what a flood of requests can scale the bill to. Raise it with real traffic data.
-  maxInstances: 80,
+  // 20 instances x 80 concurrent requests is far above pre-launch traffic, and caps what a
+  // flood of requests can scale the bill to. Raise it with real traffic data.
+  maxInstances: 20,
   concurrency: 80,
   secrets: SECRETS,
 }, createApp());
@@ -74,24 +74,22 @@ exports.waitlist = onRequest({
   concurrency: 80,
 }, require('./src/waitlist').createWaitlistApp());
 
+// Cloud Scheduler bills every job past the first three per billing account, so the backend
+// keeps exactly three: this one, dailyCreditRenewal and controlCenterScheduler.
 exports.warmDailyHoroscopes = onSchedule({
   schedule: '0 0,6,12,18 * * *',
   timeZone: 'UTC',
   region: 'us-central1',
-  memory: '512MiB',
+  memory: '256MiB',
   timeoutSeconds: 300,
   secrets: SECRETS,
 }, async () => {
-  await warmSharedHoroscopes(buildHoroscopeDeps());
-});
-
-exports.pruneOldHoroscopes = onSchedule({
-  schedule: '0 3 * * *',
-  timeZone: 'UTC',
-  region: 'us-central1',
-  memory: '256MiB',
-}, async () => {
-  await pruneSharedHoroscopes(buildHoroscopeDeps());
+  const deps = buildHoroscopeDeps();
+  // Once a day, also delete readings past their retention (this was pruneOldHoroscopes).
+  if (new Date().getUTCHours() === 0) {
+    await pruneSharedHoroscopes(deps).catch((e) => console.error('pruneSharedHoroscopes failed:', e.message));
+  }
+  await warmSharedHoroscopes(deps);
 });
 
 /**
@@ -114,7 +112,7 @@ exports.dailyCreditRenewal = onSchedule({
   schedule: '0 1 * * *',
   timeZone: 'UTC',
   region: 'us-central1',
-  memory: '512MiB',
+  memory: '256MiB',
   timeoutSeconds: 300,
   secrets: SECRETS,
 }, async () => {
@@ -176,12 +174,15 @@ exports.dailyCreditRenewal = onSchedule({
 });
 
 /**
- * Control Center housekeeping every 10 minutes: report jobs stuck in "generating" for more
- * than 10 minutes are marked stuck, and manual entitlement grants past their expiry are
- * revoked. See src/admin/maintenance.js.
+ * Control Center tick every 15 minutes, one job so it stays inside the free Scheduler tier:
+ * 1. publishes content whose scheduled time has come, then plans and sends due push campaigns
+ *    (one-off and daily). See src/admin/scheduler.js.
+ * 2. housekeeping (was adminMaintenance): report jobs stuck in "generating" for more than
+ *    10 minutes are marked stuck, and manual grants past their expiry are revoked.
+ *    See src/admin/maintenance.js.
  */
-exports.adminMaintenance = onSchedule({
-  schedule: 'every 10 minutes',
+exports.controlCenterScheduler = onSchedule({
+  schedule: 'every 15 minutes',
   timeZone: 'UTC',
   region: 'us-central1',
   memory: '256MiB',
@@ -189,27 +190,16 @@ exports.adminMaintenance = onSchedule({
   secrets: SECRETS,
 }, async () => {
   // eslint-disable-next-line global-require
-  const { runAdminMaintenance } = require('./src/admin/maintenance');
-  const result = await runAdminMaintenance();
-  console.log(`adminMaintenance: stuckJobs=${result.stuckJobs}, expiredGrants=${result.expiredGrants}`
-    + (result.errors.length ? `, errors=${result.errors.join('; ')}` : ''));
-});
-
-/**
- * Control Center scheduler every 5 minutes: publishes content whose scheduled time has come,
- * then plans and sends due push campaigns (one-off and daily). See src/admin/scheduler.js.
- */
-exports.controlCenterScheduler = onSchedule({
-  schedule: 'every 5 minutes',
-  timeZone: 'UTC',
-  region: 'us-central1',
-  memory: '512MiB',
-  timeoutSeconds: 300,
-  secrets: SECRETS,
-}, async () => {
-  // eslint-disable-next-line global-require
   const { runControlCenterTick } = require('./src/admin/scheduler');
-  const result = await runControlCenterTick();
+  // eslint-disable-next-line global-require
+  const { runAdminMaintenance } = require('./src/admin/maintenance');
+  // Each half runs even if the other fails.
+  const result = await runControlCenterTick()
+    .catch((e) => ({ published: 0, planned: 0, drained: 0, errors: [e.message] }));
   console.log(`controlCenterScheduler: published=${result.published}, campaignsPlanned=${result.planned}, `
     + `campaignsDrained=${result.drained}` + (result.errors.length ? `, errors=${result.errors.join('; ')}` : ''));
+  const upkeep = await runAdminMaintenance()
+    .catch((e) => ({ stuckJobs: 0, expiredGrants: 0, errors: [e.message] }));
+  console.log(`adminMaintenance: stuckJobs=${upkeep.stuckJobs}, expiredGrants=${upkeep.expiredGrants}`
+    + (upkeep.errors.length ? `, errors=${upkeep.errors.join('; ')}` : ''));
 });

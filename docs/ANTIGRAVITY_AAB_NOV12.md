@@ -77,6 +77,16 @@ cd functions && npm ci && firebase deploy --only functions --project astrocat-22
 Includes: Ask answer style, daily horoscope prompt, answer reports rule, backend caching and
 burst limits (`docs/audit/backend-capacity-2026-11-12.md`).
 
+Lower running cost (13 Nov): the backend now has three scheduled jobs, not five (the Scheduler
+free tier). `adminMaintenance` moved into `controlCenterScheduler` (now every 15 min) and
+`pruneOldHoroscopes` moved into `warmDailyHoroscopes` (00:00 UTC run). The functions deploy will
+ask to delete **exactly those two**: answer Yes for them only, No for anything else. Then keep
+only the latest function images so Artifact Registry storage stays in the free tier:
+
+```
+firebase functions:artifacts:setpolicy --days 1 --project astrocat-22bb8
+```
+
 ## 5. Play Console
 
 - Upload the `.aab` to **internal testing** only, and only after the owner says "upload".

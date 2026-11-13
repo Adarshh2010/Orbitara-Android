@@ -1,5 +1,5 @@
 /**
- * The Control Center's 5-minute tick (index.js `controlCenterScheduler`): scheduled content
+ * The Control Center's 15-minute tick (index.js `controlCenterScheduler`): scheduled content
  * goes live, and due push campaigns are planned and sent. Each step is isolated so one
  * failing does not stop the other.
  */

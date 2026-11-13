@@ -636,7 +636,7 @@ function planRuns(d, nowMs) {
     }
   } else if (schedule.type === 'daily') {
     if (schedule.timezone === 'user') {
-      const from = Math.max(Number(d.dailyCursorMs) || (nowMs - 5 * 60000), nowMs - DAILY_CATCH_UP_MS);
+      const from = Math.max(Number(d.dailyCursorMs) || (nowMs - 15 * 60000), nowMs - DAILY_CATCH_UP_MS);
       for (const { offset, localDate } of dueOffsets(schedule.time, from, nowMs)) {
         const runId = `${localDate}@${offset}`;
         queue.push({ runId, where: ['tzOffsetMinutes', '==', offset] });

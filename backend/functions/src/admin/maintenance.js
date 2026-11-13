@@ -1,5 +1,5 @@
 /**
- * Control Center housekeeping, run every 10 minutes by the `adminMaintenance` scheduled
+ * Control Center housekeeping, run every 15 minutes inside the `controlCenterScheduler` scheduled
  * function (index.js): report jobs stuck in "generating" are marked failed/stuck, and
  * manual grants past their expiry are revoked. Each task runs even if the other fails.
  */
