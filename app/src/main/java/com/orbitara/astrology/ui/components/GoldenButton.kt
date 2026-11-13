@@ -1,5 +1,9 @@
 package com.orbitara.astrology.ui.components
 
+import com.orbitara.astrology.R
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -301,14 +305,11 @@ fun GoogleSignInButton(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Using a simple styled text for the Google G instead of a heavy drawable
-            Text(
-                text = "G",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF4285F4),
-                fontSize = 21.sp,
-                modifier = Modifier.padding(end = 12.dp)
+            // Google's own four-colour G, unaltered (Sign in with Google branding).
+            Image(
+                painter = painterResource(R.drawable.ic_google_g),
+                contentDescription = null,
+                modifier = Modifier.padding(end = 12.dp).size(20.dp),
             )
             Text(
                 text = "Continue with Google",
