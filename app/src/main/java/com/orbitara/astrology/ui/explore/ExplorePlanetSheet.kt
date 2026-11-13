@@ -93,7 +93,7 @@ internal fun PlanetSheet(
                             else -> null
                         }
                         if (status != null) Mark(status, strong = story.id in upNow)
-                        Text(story.name, style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 36.sp), color = c.ink)
+                        Text(story.name, style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.ink)
                         if (body != null && sign.isNotBlank()) {
                             // Degree only when the body has a real longitude; 0° would be invented.
                             val degree = if (body.withinSignDegreeLabel != null) " · ${WesternSky.degree(body)}°" else ""
@@ -110,7 +110,7 @@ internal fun PlanetSheet(
                 if (locked) {
                     Text(
                         text = story.slides.firstOrNull()?.description.orEmpty(),
-                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp),
+                        style = TodayBody.copy(fontSize = 18.sp, lineHeight = 28.sp),
                         color = c.inkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -119,7 +119,7 @@ internal fun PlanetSheet(
                     Column {
                         Text(
                             text = story.slides.firstOrNull()?.description.orEmpty(),
-                            style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp),
+                            style = TodayBody.copy(fontSize = 18.sp, lineHeight = 28.sp),
                             color = c.ink,
                         )
 

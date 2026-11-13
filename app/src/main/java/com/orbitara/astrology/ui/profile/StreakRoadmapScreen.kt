@@ -787,7 +787,7 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
                         ) {
                             Text(
                                 text = "$day",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = when {
                                     isActive -> AccentOrange
                                     isToday -> LabelPrimary
@@ -1164,7 +1164,7 @@ private fun MilestoneDialog(
     ) {
         Text(
             text = milestone.rewardLabel,
-            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             color = com.orbitara.astrology.ui.home.today.rememberTodayColors().gold,
         )
     }

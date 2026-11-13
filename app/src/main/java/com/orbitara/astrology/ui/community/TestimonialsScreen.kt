@@ -86,7 +86,7 @@ fun TestimonialsScreen(
                     text = "WHY ORBITARA",
                     style = OrbitaraEyebrow,
                     color = AccentGold.copy(alpha = 0.85f),
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.4.sp,
                     textAlign = TextAlign.Center,
                 )
@@ -120,7 +120,7 @@ fun TestimonialsScreen(
                         text = "WHY ORBITARA",
                         style = OrbitaraEyebrow,
                         color = AccentGold.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 1.4.sp
                     )
 
@@ -136,10 +136,10 @@ fun TestimonialsScreen(
             Text(
                 text = "Written for your chart,\nnot just your sign",
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Normal,
                 color = LabelPrimary,
-                lineHeight = 32.sp,
+                lineHeight = 30.sp,
                 textAlign = TextAlign.Center
             )
 
@@ -170,7 +170,7 @@ fun TestimonialsScreen(
                         Text(
                             text = "${i + 1}",
                             fontFamily = OrbitaraSerifFamily,
-                            fontSize = 22.sp,
+                            fontSize = 21.sp,
                             color = AccentGold,
                             modifier = Modifier.width(30.dp),
                         )
@@ -186,8 +186,8 @@ fun TestimonialsScreen(
                             Text(
                                 text = body,
                                 fontFamily = OrbitaraSansFamily,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp,
                                 color = LabelSecondary,
                             )
                         }
@@ -226,7 +226,7 @@ fun TestimonialsScreen(
                     text = "Why Orbitara understands you better than generic horoscopes",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(

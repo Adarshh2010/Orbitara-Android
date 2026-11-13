@@ -224,10 +224,10 @@ fun BirthTimePlaceScreen(
                 Text(
                     text = "Where were you born?",
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = 32.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Normal,
                     color = LabelPrimary,
-                    lineHeight = 38.sp,
+                    lineHeight = 36.sp,
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -265,7 +265,7 @@ fun BirthTimePlaceScreen(
                                 Text(
                                     text = stateCountry,
                                     fontFamily = OrbitaraSansFamily,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     color = LabelSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -392,7 +392,7 @@ fun BirthTimePlaceScreen(
                 Text(
                     text = "The sky over $cityNameOnly, the moment you arrived.",
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     color = Color(0xFFD4CDC3),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -586,7 +586,7 @@ private fun CelestialLocationRadarCard(
 
             // ── Layer 2: Subtle Cardinal Meridian Ticks ──
             val labelStyle = TextStyle(
-                fontSize = 8.sp,
+                fontSize = 12.sp,
                 fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
                 color = Color(0xFF6B728E).copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium
@@ -652,7 +652,7 @@ private fun CelestialLocationRadarCard(
             Text(
                 text = quadrantTag,
                 fontFamily = com.orbitara.astrology.theme.OrbitaraMonoFamily,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 color = AccentGold,
                 letterSpacing = 0.8.sp,
                 fontWeight = FontWeight.SemiBold

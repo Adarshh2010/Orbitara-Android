@@ -400,7 +400,7 @@ private fun EditBody(
     onKeep: () -> Unit,
     keepName: String?,
 ) {
-    val fieldStyle = TodayBody.copy(fontSize = 22.sp, lineHeight = 30.sp, fontFamily = OrbitaraSerifFamily)
+    val fieldStyle = TodayBody.copy(fontSize = 21.sp, lineHeight = 29.sp, fontFamily = OrbitaraSerifFamily)
 
     TodayEyebrow("Your person")
     Spacer(Modifier.height(14.dp))
@@ -513,7 +513,7 @@ private fun SavedBody(
     Spacer(Modifier.height(14.dp))
     Text(
         text = person.name,
-        style = SerifHeadline.copy(fontSize = 48.sp, lineHeight = 54.sp),
+        style = SerifHeadline.copy(fontSize = 44.sp, lineHeight = 50.sp),
         color = c.ink,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -572,7 +572,7 @@ private fun PlacementRow(c: TodayColors, label: String, sign: String) {
         Text(label, style = TodayBody, color = c.inkSecondary, modifier = Modifier.weight(1f))
         Text(
             sign,
-            style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp),
+            style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 27.sp),
             color = c.ink,
         )
     }
@@ -599,7 +599,7 @@ private fun ChangeConfirmDialog(
         ) {
             Text(
                 text = "Change your person?",
-                style = SerifHeadline.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                style = SerifHeadline.copy(fontSize = 24.sp, lineHeight = 30.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,
             )
@@ -893,9 +893,9 @@ private fun WheelColumn(
                 Text(
                     text = label,
                     style = if (distance == 0) {
-                        TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 26.sp)
+                        TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 25.sp)
                     } else {
-                        TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 22.sp)
+                        TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 23.sp)
                     },
                     color = c.ink,
                     maxLines = 1,

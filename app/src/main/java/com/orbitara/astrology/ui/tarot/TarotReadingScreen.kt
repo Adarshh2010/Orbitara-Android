@@ -220,7 +220,7 @@ fun TarotReadingScreen(
             if (spreadType != "daily" && question.isNotBlank()) {
                 Text(
                     text = "\u201C${question.trim()}\u201D",
-                    style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                    style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 27.sp),
                     color = c.inkSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp),
@@ -486,8 +486,8 @@ private fun CardFrontFace(
                 style = if (isCompact) {
                     MaterialTheme.typography.labelSmall.copy(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.4.sp
                     )
@@ -597,14 +597,14 @@ internal fun TarotQuestionStep(question: String, onQuestionChange: (String) -> U
         androidx.compose.foundation.text.BasicTextField(
             value = question,
             onValueChange = onQuestionChange,
-            textStyle = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp, color = c.ink),
+            textStyle = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp, color = c.ink),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(c.gold),
             maxLines = 4,
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
             decorationBox = { field ->
                 Box {
                     if (question.isEmpty()) {
-                        Text("Love, work, or a choice you're facing", style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp), color = c.inkMuted)
+                        Text("Love, work, or a choice you're facing", style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.inkMuted)
                     }
                     field()
                 }
@@ -646,7 +646,7 @@ internal fun TarotTogether(synthesis: String, onAsk: (() -> Unit)?, modifier: Mo
         Spacer(Modifier.height(10.dp))
         Text(
             synthesis,
-            style = androidx.compose.ui.text.TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 27.sp),
+            style = androidx.compose.ui.text.TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 29.sp),
             color = c.ink,
         )
         if (onAsk != null) {

@@ -302,7 +302,7 @@ private fun LivePlanetCard(
     ) {
         Text(
             text = glyphFor(planet.name),
-            fontSize = 22.sp,
+            fontSize = 21.sp,
             color = AccentTeal,
         )
         Spacer(modifier = Modifier.height(8.dp))

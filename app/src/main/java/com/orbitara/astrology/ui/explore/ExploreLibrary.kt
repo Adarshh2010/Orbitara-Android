@@ -110,7 +110,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
             }
             androidx.compose.foundation.lazy.LazyColumn(state = listState, modifier = Modifier.testTag("library_list"), contentPadding = PaddingValues(bottom = 40.dp)) {
                 item(key = "intro") {
-                    Text("A little more to discover.", fontFamily = OrbitaraSerifFamily, fontSize = 32.sp, lineHeight = 38.sp, color = c.ink, modifier = Modifier.padding(horizontal = 24.dp))
+                    Text("A little more to discover.", fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 36.sp, color = c.ink, modifier = Modifier.padding(horizontal = 24.dp))
                     Text("${Readables.ids().size} reads. Your chart, real-life questions, and a place to begin.", style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp), color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
@@ -190,11 +190,11 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                             items(LibraryCatalog.paths, key = { it.id }) { route ->
                                 val done = route.ids.count { it in progress.completed }
                                 Column(Modifier.width(260.dp).testTag("library_path:${route.id}").border(1.dp, c.hairline, RoundedCornerShape(8.dp)).pressable { pathId = route.id }.padding(18.dp)) {
-                                    Text(route.title, fontFamily = OrbitaraSerifFamily, fontSize = 23.sp, lineHeight = 28.sp, color = c.ink)
+                                    Text(route.title, fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp, color = c.ink)
                                     Spacer(Modifier.height(8.dp))
                                     Text(route.description, style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp), color = c.inkSecondary)
                                     Spacer(Modifier.height(14.dp))
-                                    Text("$done of ${route.ids.size} read", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.gold)
+                                    Text("$done of ${route.ids.size} read", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.gold)
                                 }
                             }
                         }
@@ -206,7 +206,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                         Text(route.description, style = OrbitaraRitual, color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp))
                         androidx.compose.material3.TextButton(onClick = { pathId = null }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Back to every read", color = c.gold) }
                     }
-                    Text("${matches.size} ${if (matches.size == 1) "read" else "reads"}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                    Text("${matches.size} ${if (matches.size == 1) "read" else "reads"}", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.inkMuted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
                 if (matches.isEmpty()) item(key = "empty") {
                     Text(if (shelf == LibraryCatalog.Shelf.SAVED) "Keep something for later. Tap Save beside any read and find it here." else "No reads match these filters. Try another subject or a shorter search.", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary, modifier = Modifier.padding(24.dp))
@@ -224,7 +224,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
 @Composable
 private fun LibraryHeading(text: String) {
     val c = rememberTodayColors()
-    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = 25.sp, lineHeight = 31.sp, color = c.ink, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
+    Text(text, fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 30.sp, color = c.ink, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp))
 }
 
 @Composable
@@ -244,9 +244,9 @@ private fun LibraryRow(page: Readable, reason: String, saved: Boolean, completed
             Column(Modifier.weight(1f).testTag("library_read:${page.id}").pressable(role = Role.Button, onClick = onOpen).padding(vertical = 16.dp)) {
                 Text(reason, style = OrbitaraEyebrow, color = c.inkMuted)
                 Spacer(Modifier.height(5.dp))
-                Text(page.title, fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 28.sp, color = c.ink)
+                Text(page.title, fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 27.sp, color = c.ink)
                 Spacer(Modifier.height(5.dp))
-                Text("${page.minutes} min read${if (completed) " · Read" else ""}", fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.inkMuted)
+                Text("${page.minutes} min read${if (completed) " · Read" else ""}", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.inkMuted)
             }
             androidx.compose.material3.TextButton(onClick = onSave, modifier = Modifier.semantics { contentDescription = "${if (saved) "Remove saved read" else "Save read"}: ${page.title}" }) {
                 Text(if (saved) "Saved" else "Save", color = c.gold)
@@ -301,13 +301,13 @@ private fun SpineCard(page: Readable, onOpen: () -> Unit) {
         Text(
             page.title,
             fontFamily = OrbitaraSerifFamily,
-            fontSize = 17.sp,
-            lineHeight = 21.sp,
+            fontSize = 18.sp,
+            lineHeight = 22.sp,
             color = c.ink,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(10.dp))
-        Text("${page.minutes} MIN", fontFamily = OrbitaraMonoFamily, fontSize = 10.sp, letterSpacing = 1.sp, color = c.inkMuted)
+        Text("${page.minutes} MIN", fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, letterSpacing = 1.sp, color = c.inkMuted)
     }
 }

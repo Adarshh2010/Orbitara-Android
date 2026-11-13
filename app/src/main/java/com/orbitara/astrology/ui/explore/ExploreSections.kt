@@ -103,10 +103,10 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 @Composable
 internal fun ExploreHeader(dateLine: String, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
-    Column(modifier.padding(horizontal = 20.dp)) {
+    Column(modifier.padding(horizontal = 24.dp)) {
         Text(
             text = dateLine.uppercase(),
-            style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
             color = c.inkMuted,
         )
         Spacer(Modifier.height(6.dp))
@@ -124,7 +124,7 @@ internal fun Mark(text: String, strong: Boolean = false) {
     val c = rememberTodayColors()
     Text(
         text = text.uppercase(),
-        style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+        style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
         color = if (strong) c.ink else c.inkMuted,
     )
 }
@@ -198,7 +198,7 @@ internal fun SkyNowCard(
                     ) {
                         Text(
                             text = if (showAll) "Show fewer" else "Outer planets and nodes",
-                            style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                            style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                             color = c.inkSecondary,
                             modifier = Modifier.weight(1f),
                         )
@@ -246,7 +246,7 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = WesternSky.symbol(p.name),
-                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 22.sp),
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 21.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(30.dp),
@@ -329,13 +329,13 @@ internal fun ExploreToolPage(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink, modifier = Modifier.weight(1f))
+                Text(title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink, modifier = Modifier.weight(1f))
                 TodaySecondaryPill(text = "Done", onClick = onClose)
             }
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { content() }
-            Spacer(Modifier.height(120.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
+            Spacer(Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
         }
     }
 }

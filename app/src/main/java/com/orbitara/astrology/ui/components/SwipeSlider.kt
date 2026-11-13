@@ -225,7 +225,7 @@ fun SwipeToUnlockSlider(
                 text = text,
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = OrbitaraSansFamily,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.3.sp,
                     brush = shimmerBrush

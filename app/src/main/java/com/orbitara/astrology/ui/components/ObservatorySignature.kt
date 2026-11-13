@@ -56,7 +56,7 @@ fun ObservatorySignature(
                     Text("The mathematics behind the reading", fontFamily = OrbitaraNoteFamily,
                         fontSize = 15.sp, lineHeight = 21.sp, color = c.textSecondary)
                     Text("NASA/JPL orbital data · real-time calculations", fontFamily = OrbitaraSansFamily,
-                        fontSize = 10.sp, lineHeight = 16.sp, color = c.textSecondary,
+                        fontSize = 12.sp, lineHeight = 19.sp, color = c.textSecondary,
                         modifier = Modifier.padding(top = 3.dp))
                 }
                 Text("↗", fontFamily = OrbitaraSansFamily, fontSize = 18.sp, color = c.textSecondary,
@@ -75,7 +75,7 @@ fun ObservatorySignature(
                     fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp, color = c.textPrimary)
             }
             Text("NASA/JPL ORBITAL DATA  \u00B7  VEDIC + WESTERN", fontFamily = OrbitaraSansFamily,
-                fontSize = 10.sp, lineHeight = 16.sp, letterSpacing = 2.sp, color = c.textSecondary,
+                fontSize = 12.sp, lineHeight = 19.sp, letterSpacing = 2.sp, color = c.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 10.dp))
             Canvas(Modifier.fillMaxWidth().height(2.dp)) {
@@ -97,7 +97,7 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
         containerColor = c.canvas, contentColor = c.textPrimary) {
         Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)
             .navigationBarsPadding().padding(bottom = 32.dp)) {
-            Text("THE METHOD", fontFamily = OrbitaraSansFamily, fontSize = 11.sp,
+            Text("THE METHOD", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
                 letterSpacing = 2.sp, color = c.textSecondary)
             Text("The mathematics\nof your sky.", style = ReadingTypography.Title,
                 color = c.textPrimary, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).semantics { heading() })
@@ -113,7 +113,7 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
             MethodChapter("01", "The orbital data", "Published JPL/Standish orbital elements describe planetary motion. Our live-sky engine uses those elements with astronomical formulae for the Sun and Moon.")
             MethodChapter("02", "The calculation", "Keplerian motion, geocentric positions and the Lahiri conversion give the sky its structure. The local engine uses approximate series; an ephemeris-sourced chart carries its own calculation source. Tropical and sidereal views are labelled separately.")
             MethodChapter("03", "The personal reading", "Your birth details place your chart within that sky. Orbitara interprets the supplied placements in the language of your question. The mathematics determines the positions; the reading is astrology.")
-            Text("AVAILABLE OFFLINE", fontFamily = OrbitaraSansFamily, fontSize = 10.sp,
+            Text("AVAILABLE OFFLINE", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
                 letterSpacing = 1.6.sp, color = c.textSecondary, modifier = Modifier.padding(top = 12.dp))
             Text("Live positions, a saved birth chart and saved readings. Resolving a new birth place and writing a new answer can require a connection.",
                 style = ReadingTypography.Caption, color = c.textSecondary, modifier = Modifier.padding(top = 8.dp))
@@ -128,8 +128,8 @@ private fun MethodChapter(number: String, title: String, body: String) {
     val c = OrbitaraTheme.colors
     Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
     Row(Modifier.padding(top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(number, fontFamily = OrbitaraSansFamily, fontSize = 11.sp, color = c.accentGold)
-        Text(title, style = ReadingTypography.Heading.copy(fontSize = 26.sp), color = c.textPrimary,
+        Text(number, fontFamily = OrbitaraSansFamily, fontSize = 12.sp, color = c.accentGold)
+        Text(title, style = ReadingTypography.Heading.copy(fontSize = 24.sp), color = c.textPrimary,
             modifier = Modifier.padding(start = 14.dp).semantics { heading() })
     }
     Text(body, style = ReadingTypography.Body.copy(fontSize = 18.sp, lineHeight = 28.sp),

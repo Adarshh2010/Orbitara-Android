@@ -106,7 +106,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
                     Box(
                         Modifier.heightIn(min = 48.dp).pressable(onClick = onClose).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+                    ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
                 }
                 if (id == READABLE_INDEX) {
                     com.orbitara.astrology.ui.explore.LibraryPage(onClose = onClose, embedded = true)
@@ -123,7 +123,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
 @Composable
 private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
-    val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 28.sp)
+    val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp)
     val (library, progress) = rememberLibraryProgress()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     androidx.compose.runtime.LaunchedEffect(library, readable.id) { library.open(readable.id) }
@@ -149,7 +149,7 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
 
         if (lead != null) {
             Spacer(Modifier.height(22.dp))
-            Text(lead, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.ink)
+            Text(lead, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.ink)
         }
 
         readable.quote?.let { quote ->
@@ -179,7 +179,7 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
             Spacer(Modifier.height(30.dp))
             TodayEyebrow("A question to keep")
             Spacer(Modifier.height(10.dp))
-            Text(prompt, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 30.sp), color = c.ink)
+            Text(prompt, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
         }
         if (readable.sources.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
@@ -216,7 +216,7 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
         Spacer(Modifier.height(20.dp))
         Text(
             "Every long read",
-            style = TodayCaption.copy(fontSize = 14.sp),
+            style = TodayCaption.copy(fontSize = 15.sp),
             color = c.gold,
             modifier = Modifier.heightIn(min = 48.dp).pressable { onOpen(READABLE_INDEX) }.padding(vertical = 14.dp),
         )
@@ -233,7 +233,7 @@ private fun ReadableRow(readable: Readable, onOpen: (String) -> Unit) {
     ) {
         Text(
             readable.title,
-            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal),
+            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal),
             color = c.ink,
             modifier = Modifier.weight(1f),
         )
@@ -250,7 +250,7 @@ fun ReadableLink(id: String?, modifier: Modifier = Modifier, lead: String? = nul
     var open by remember(id) { mutableStateOf(false) }
     Text(
         text = "${label ?: "The story of ${readable.shortName}"} · ${readable.minutes} min read",
-        style = TodayCaption.copy(fontSize = 14.sp),
+        style = TodayCaption.copy(fontSize = 15.sp),
         color = c.gold,
         modifier = modifier.heightIn(min = 44.dp).pressable { open = true }.padding(vertical = 12.dp),
     )

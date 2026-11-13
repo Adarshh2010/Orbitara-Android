@@ -297,7 +297,7 @@ internal fun OfferContent(
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Not now", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
+                Text("Not now", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted)
             }
         }
     }

@@ -205,7 +205,7 @@ fun CinematicLaunchScreen(
                     text = "Orbitara",
                     style = androidx.compose.ui.text.TextStyle(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 32.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Normal,
                         letterSpacing = 1.8.sp,
                         color = textColor
@@ -218,7 +218,7 @@ fun CinematicLaunchScreen(
                 Text(
                     text = "THE DEFINITIVE ASTROLOGY SUPER-APP",
                     style = androidx.compose.ui.text.TextStyle(
-                        fontSize = 8.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 2.2.sp,
                         color = goldAccent.copy(alpha = 0.75f)
@@ -319,13 +319,13 @@ fun CinematicLaunchScreen(
                             ) {
                                 Text(
                                     text = "•",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = goldAccent
                                 )
                                 Text(
                                     text = "DO YOU KNOW?",
                                     style = androidx.compose.ui.text.TextStyle(
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 1.8.sp,
                                         color = goldAccent
@@ -344,13 +344,13 @@ fun CinematicLaunchScreen(
                             ) {
                                 Text(
                                     text = "Shuffle",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = goldAccent
                                 )
                                 Text(
                                     text = "•",
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     color = goldAccent
                                 )
                             }
@@ -369,8 +369,8 @@ fun CinematicLaunchScreen(
                                 text = ASTROLOGY_FACTS[idx % ASTROLOGY_FACTS.size],
                                 style = androidx.compose.ui.text.TextStyle(
                                     fontFamily = OrbitaraSerifFamily,
-                                    fontSize = 13.5.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
                                     letterSpacing = 0.3.sp,
                                     color = textColor.copy(alpha = 0.92f)
                                 ),
@@ -418,14 +418,14 @@ fun CinematicLaunchScreen(
                     Text(
                         text = "Tap anywhere to continue",
                         style = androidx.compose.ui.text.TextStyle(
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             letterSpacing = 0.5.sp,
                             color = subtitleColor.copy(alpha = 0.7f)
                         )
                     )
                     Text(
                         text = "→",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = goldAccent.copy(alpha = 0.7f)
                     )
                 }

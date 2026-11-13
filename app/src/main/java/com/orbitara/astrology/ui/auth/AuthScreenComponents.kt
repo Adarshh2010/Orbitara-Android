@@ -201,8 +201,8 @@ private fun AuthHero(
         Text(
             text = title,
             style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 38.sp,
-                lineHeight = 42.sp,
+                fontSize = 40.sp,
+                lineHeight = 44.sp,
             ),
             color = LabelPrimary,
             fontWeight = FontWeight.Bold,

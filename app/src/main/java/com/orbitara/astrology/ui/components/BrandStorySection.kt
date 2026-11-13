@@ -147,7 +147,7 @@ private fun SectionEyebrow(text: String) {
             style = MaterialTheme.typography.labelSmall,
             color = AccentGold,
             fontWeight = FontWeight.Medium,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             letterSpacing = 1.6.sp,
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -256,8 +256,8 @@ private fun TrustMetricChip(
             text = metric.detail,
             style = MaterialTheme.typography.labelSmall,
             color = LabelTertiary,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
             textAlign = TextAlign.Start,
         )
     }

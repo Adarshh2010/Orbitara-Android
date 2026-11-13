@@ -694,7 +694,7 @@ fun AskScreen(
                     if (!inConversation) {
                         Text(
                             text = "${sign.symbol}\uFE0E ${sign.name.uppercase()} SUN",
-                            style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                            style = OrbitaraEyebrow.copy(fontSize = 12.sp),
                             color = a.gold,
                         )
                         Spacer(Modifier.height(4.dp))
@@ -935,7 +935,7 @@ fun AskScreen(
                         ) {
                             Text(
                                 text = suggestion,
-                                style = AskSans.copy(fontSize = 14.5.sp),
+                                style = AskSans.copy(fontSize = 15.sp),
                                 color = a.ink,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 2,
@@ -1254,7 +1254,7 @@ private fun QuestionMeter() {
         }
         Text(
             text = label,
-            style = AskSans.copy(fontSize = 11.5.sp),
+            style = AskSans.copy(fontSize = 12.sp),
             color = a.inkMuted,
         )
     }
@@ -1271,7 +1271,7 @@ private fun FeatureNudgeLine(line: String, action: String, onAction: () -> Unit,
                 Text(line, style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 21.sp), color = a.inkSecondary)
                 Text(
                     action,
-                    style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                     color = a.gold,
                     modifier = Modifier.heightIn(min = 36.dp).pressable(haptic = HapticFeedbackType.Light, onClick = onAction)
                         .padding(top = 8.dp),
@@ -1306,7 +1306,7 @@ private fun ReportBridgeLine(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     offer.eyebrow,
-                    style = AskSans.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
+                    style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
                     color = a.gold,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
@@ -1320,14 +1320,14 @@ private fun ReportBridgeLine(
             }
             Text(
                 offer.line,
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 19.sp, lineHeight = 26.sp),
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 18.sp, lineHeight = 25.sp),
                 color = a.ink,
                 modifier = Modifier.padding(top = 2.dp, end = 12.dp),
             )
             offer.receipt?.let {
                 Text(
                     it,
-                    style = OrbitaraTechnical.copy(fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.6.sp),
+                    style = OrbitaraTechnical.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
                     color = a.inkSecondary,
                     modifier = Modifier.padding(top = 10.dp),
                 )
@@ -1337,22 +1337,10 @@ private fun ReportBridgeLine(
                     .pressable(haptic = HapticFeedbackType.Light, onClick = onAction),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(offer.action, style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = a.gold)
-                Spacer(Modifier.width(6.dp))
-                Icon(OrbitaraIcons.ArrowRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(14.dp))
+                Text(offer.action, style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = a.gold)
             }
         }
         com.orbitara.astrology.ui.home.today.TodayHairline()
-    }
-}
-
-private fun greetingForNow(): String {
-    val h = java.time.LocalTime.now().hour
-    return when (h) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        in 17..21 -> "Good evening"
-        else -> "Still up"
     }
 }
 
@@ -1378,10 +1366,10 @@ private fun AskEmptyHero(
             },
     ) {
         Spacer(Modifier.height(10.dp))
-        val greeting = greetingForNow()
+        // The page's title, in the astrologer's voice. Home already says hello; this one asks.
         Text(
-            text = if (firstName.isNotBlank()) "$greeting, $firstName." else "$greeting.",
-            style = AskSerif.copy(fontSize = 34.sp, lineHeight = 40.sp),
+            text = if (firstName.isNotBlank()) "Go on, $firstName. Ask it." else "Go on. Ask it.",
+            style = AskSerif.copy(fontSize = 40.sp, lineHeight = 44.sp),
             color = a.ink,
         )
         Spacer(Modifier.height(10.dp))
@@ -1408,26 +1396,24 @@ private fun AskEmptyHero(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "SOUNDS LIKE YOU",
-                            style = AskSans.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
+                            style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
                             color = a.gold,
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
                             t.receipt,
-                            style = OrbitaraTechnical.copy(fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.6.sp),
+                            style = OrbitaraTechnical.copy(fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.6.sp),
                             color = a.inkMuted,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         t.line,
-                        style = AskSerif.copy(fontSize = 22.sp, lineHeight = 29.sp, fontStyle = FontStyle.Italic),
+                        style = AskSerif.copy(fontSize = 21.sp, lineHeight = 28.sp, fontStyle = FontStyle.Italic),
                         color = a.ink,
                     )
                     Row(Modifier.padding(top = 8.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ask why", style = AskSans.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium), color = a.gold)
-                        Spacer(Modifier.width(6.dp))
-                        Icon(OrbitaraIcons.ArrowRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(14.dp))
+                        Text("Ask why", style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = a.gold)
                     }
                 }
             }
@@ -1470,7 +1456,7 @@ private fun AskPersonPrompt(
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(
             text = "Someone specific?",
-            style = AskSerif.copy(fontSize = 32.sp, lineHeight = 38.sp),
+            style = AskSerif.copy(fontSize = 30.sp, lineHeight = 36.sp),
             color = a.ink,
         )
         Spacer(Modifier.height(8.dp))
@@ -1484,12 +1470,12 @@ private fun AskPersonPrompt(
 
         if (soloQuestions.isNotEmpty()) {
             Spacer(Modifier.height(30.dp))
-            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic), color = a.inkMuted)
+            Text(text = "Or, just you", style = AskSerif.copy(fontSize = 18.sp, lineHeight = 23.sp, fontStyle = FontStyle.Italic), color = a.inkMuted)
             Spacer(Modifier.height(4.dp))
             soloQuestions.forEach { q ->
                 Text(
                     text = q,
-                    style = AskSerif.copy(fontSize = 19.sp, lineHeight = 25.sp),
+                    style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp),
                     color = a.ink,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1642,7 +1628,7 @@ private fun AskComposer(
                                 }
                                 Text(
                                     text = "${seconds}s",
-                                    style = AskSans.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                                    style = AskSans.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                                     color = a.gold,
                                 )
                             }
@@ -1676,7 +1662,7 @@ private fun AskComposer(
         if (caption != null) {
             Text(
                 text = caption,
-                style = AskSans.copy(fontSize = 11.5.sp),
+                style = AskSans.copy(fontSize = 12.sp),
                 color = if (captionIsWarning) Color(0xFFC85050) else a.inkMuted,
                 modifier = Modifier.align(Alignment.End).padding(top = 6.dp, end = 14.dp),
             )
@@ -1892,7 +1878,7 @@ internal fun DailyQuestionDepletedContent(
         val context = androidx.compose.ui.platform.LocalContext.current
         Text(
             text = "Or invite a friend: ${com.orbitara.astrology.data.ReferralManager.rewardQuestions} free questions each",
-            style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp, fontFeatureSettings = "lnum"),
+            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp, fontFeatureSettings = "lnum"),
             color = c.gold,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -1910,7 +1896,7 @@ internal fun DailyQuestionDepletedContent(
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Not now", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted)
+            Text("Not now", style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted)
         }
     }
 }

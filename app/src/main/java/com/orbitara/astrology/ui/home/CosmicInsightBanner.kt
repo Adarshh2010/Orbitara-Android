@@ -302,7 +302,7 @@ fun CosmicInsightBanner(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = AccentGold,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 1.1.sp
                     )
                 }
@@ -334,7 +334,7 @@ fun CosmicInsightBanner(
                         text = "${currentIndex + 1}/${TIER_1_INSIGHT_PROMPTS.size}",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary,
-                        fontSize = 10.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -355,8 +355,8 @@ fun CosmicInsightBanner(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = palette.textPrimary,
-                    fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -397,7 +397,7 @@ fun CosmicInsightBanner(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -384,7 +384,7 @@ private fun SavingsBadge(
         Text(
             text = label.uppercase(),
             style = OrbitaraEyebrow,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             letterSpacing = 1.1.sp,
             color = if (emphasised) palette.onAccent else palette.accent,
             fontWeight = FontWeight.Bold,
@@ -628,7 +628,7 @@ private fun BenefitRow(benefit: Benefit, palette: PaywallPalette) {
                 text = benefit.label.uppercase(),
                 style = OrbitaraEyebrow,
                 color = PaywallTokens.TextPrimary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.2.sp,
             )
             Spacer(modifier = Modifier.height(2.dp))

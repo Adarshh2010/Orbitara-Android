@@ -215,7 +215,7 @@ private fun DailyEnergyBar(metric: DailyEnergyMetric, fillDelayMs: Int) {
                 text = metric.ruler,
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(metric.color.copy(alpha = 0.12f))

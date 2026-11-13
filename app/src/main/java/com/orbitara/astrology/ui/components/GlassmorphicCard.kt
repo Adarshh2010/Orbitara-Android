@@ -246,7 +246,7 @@ fun IosListRow(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OrbitaraTheme.colors.accentGold,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                         }
                     }

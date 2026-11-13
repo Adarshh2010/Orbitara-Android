@@ -87,7 +87,7 @@ fun YourPersonCard(
         Column(Modifier.weight(1f)) {
             Text(
                 text = if (person != null) "You & ${person.name}" else "Someone on your mind?",
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 24.sp),
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 25.sp),
                 color = c.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -157,7 +157,7 @@ fun SignSeal(sign: String?, size: Dp, modifier: Modifier = Modifier, empty: Bool
     ) {
         Text(
             text = glyph + "︎",
-            style = TextStyle(fontSize = (size.value * 0.44f).sp, textAlign = TextAlign.Center),
+            style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily, fontSize = (size.value * 0.44f).sp, textAlign = TextAlign.Center),
             color = c.gold,
         )
     }

@@ -286,8 +286,8 @@ fun FeaturePausedState(
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 28.sp,
-                    lineHeight = 34.sp,
+                    fontSize = 30.sp,
+                    lineHeight = 36.sp,
                 ),
                 color = c.ink,
                 textAlign = TextAlign.Center,

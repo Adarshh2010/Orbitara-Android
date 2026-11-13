@@ -88,12 +88,12 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.revenuecat.purchases.models.StoreProduct
 
-private val Headline = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 32.sp, lineHeight = 37.sp, fontWeight = FontWeight.SemiBold)
-private val Sub = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.5.sp, lineHeight = 22.sp)
+private val Headline = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
+private val Sub = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 23.sp)
 private val RowTitle = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
 private val RowDetail = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, lineHeight = 18.sp)
-private val Price = TextStyle(fontFamily = OrbitaraDisplaySansFamily, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, fontFeatureSettings = "tnum")
-private val Fine = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 12.5.sp, lineHeight = 18.sp)
+private val Price = TextStyle(fontFamily = OrbitaraDisplaySansFamily, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, fontFeatureSettings = "tnum")
+private val Fine = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, lineHeight = 19.sp)
 
 /**
  * The question-buying page: one-time packs for people who want more than the free tier but
@@ -397,7 +397,7 @@ private fun PackRow(
     ) {
         Text(
             text = "${pack.questions}",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 36.sp, fontFeatureSettings = "lnum"),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 32.sp, fontFeatureSettings = "lnum"),
             color = ink,
             modifier = Modifier.widthIn(min = 52.dp),
         )
@@ -448,7 +448,7 @@ private fun ProCrossSell(enabled: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = "Asking most days? Pro gives you ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
-            style = RowDetail.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            style = RowDetail.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
             color = c.gold,
             modifier = Modifier.weight(1f),
         )

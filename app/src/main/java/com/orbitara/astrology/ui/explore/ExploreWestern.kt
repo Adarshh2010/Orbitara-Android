@@ -150,7 +150,7 @@ internal fun BigThreeRow(
             // Named, because the Vedic kundali places most people about one sign earlier.
             Text(
                 text = com.orbitara.astrology.data.reports.NatalSigns.SYSTEM_WESTERN,
-                style = TodayCaption.copy(fontSize = 11.sp),
+                style = TodayCaption.copy(fontSize = 12.sp),
                 color = c.inkMuted,
             )
         }
@@ -187,13 +187,13 @@ private fun Placement(label: String, value: String, modifier: Modifier, muted: B
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label.uppercase(),
-            style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
             color = c.inkMuted,
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = value,
-            style = if (muted) TodayCaption.copy(fontSize = 13.sp) else com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 20.sp, lineHeight = 24.sp),
+            style = if (muted) TodayCaption.copy(fontSize = 13.sp) else com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 25.sp),
             color = if (muted) c.inkMuted else c.ink,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

@@ -53,7 +53,7 @@ internal fun ReportFreePageTag(modifier: Modifier = Modifier) {
     ) {
         Text(
             text = "Free to read",
-            style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
             color = tc.gold,
         )
     }

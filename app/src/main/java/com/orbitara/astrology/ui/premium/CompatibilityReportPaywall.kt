@@ -525,8 +525,8 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                     Text(
                         text = if (hasPartner) "$actualUserName & $actualPartnerName" else "Compatibility report",
                         style = MaterialTheme.typography.serifDisplayMedium.copy(
-                            fontSize = 20.sp,
-                            lineHeight = 24.sp
+                            fontSize = 21.sp,
+                            lineHeight = 25.sp
                         ),
                         color = tc.ink,
                         maxLines = 1,
@@ -572,7 +572,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = if (selected) tc.primaryInk else tc.inkSecondary
                                 )
                             )
@@ -655,7 +655,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                 ) {
                     Text(
                         text = missingLine,
-                        style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                        style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 21.sp, lineHeight = 27.sp),
                         color = tc.ink,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
@@ -848,7 +848,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 ) {
                                     Text(
                                         text = "$pageNum / $pagesShown",
-                                        style = TodayCaption.copy(fontSize = 11.sp),
+                                        style = TodayCaption.copy(fontSize = 12.sp),
                                         color = tc.inkSecondary
                                     )
                                 }
@@ -870,7 +870,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                             color = tc.inkSecondary,
                             letterSpacing = 0.4.sp,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1039,7 +1039,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                                 } else {
                                     Icon(imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Download, contentDescription = null, tint = tc.primaryInk, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (savedUri != null) "Open PDF" else "Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(if (savedUri != null) "Open PDF" else "Download PDF", color = tc.primaryInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 }
                             }
 
@@ -1057,7 +1057,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                             ) {
                                 Icon(imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Share, contentDescription = null, tint = tc.ink, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share", color = tc.ink, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                Text("Share", color = tc.ink, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                             }
                         }
                     }

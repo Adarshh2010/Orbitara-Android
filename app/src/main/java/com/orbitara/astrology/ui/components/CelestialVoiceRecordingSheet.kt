@@ -226,30 +226,30 @@ fun CelestialVoiceRecordingSheet(
                     when (s) {
                         is VoiceStage.Heard -> Text(
                             "“${s.text}”",
-                            style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
                             color = c.ink, textAlign = TextAlign.Center,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                         VoiceStage.Closed -> Unit
                         is VoiceStage.Failed -> Text(
                             s.error.message,
-                            style = TodayBody.copy(fontSize = 17.sp, lineHeight = 25.sp),
+                            style = TodayBody.copy(fontSize = 18.sp, lineHeight = 26.sp),
                             color = c.inkSecondary, textAlign = TextAlign.Center,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                         else -> if (partial.isNotBlank()) {
                             Text(
                                 partial,
-                                style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp),
                                 color = c.ink, textAlign = TextAlign.Center,
                             )
                         } else {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Ask anything, out loud.", style = OrbitaraRitual.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink, textAlign = TextAlign.Center)
+                                Text("Ask anything, out loud.", style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink, textAlign = TextAlign.Center)
                                 // One question the reader could say, as iOS shows it: no label, in italic.
                                 example?.let {
                                     Spacer(Modifier.height(10.dp))
-                                    Text("“$it”", style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 25.sp), color = c.inkMuted, textAlign = TextAlign.Center)
+                                    Text("“$it”", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp), color = c.inkMuted, textAlign = TextAlign.Center)
                                 }
                             }
                         }
@@ -288,7 +288,7 @@ fun CelestialVoiceRecordingSheet(
                     if (onEdit != null) {
                         Text(
                             "Edit before sending",
-                            style = TodayCaption.copy(fontSize = 14.sp),
+                            style = TodayCaption.copy(fontSize = 15.sp),
                             color = c.inkSecondary,
                             modifier = Modifier
                                 .padding(top = 6.dp)

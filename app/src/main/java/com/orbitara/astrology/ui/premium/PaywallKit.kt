@@ -217,7 +217,7 @@ fun PaywallFeatureList(features: List<PaywallFeature>, modifier: Modifier = Modi
                 ) {
                     Text(
                         text = f.glyph,
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 19.sp, lineHeight = 20.sp),
+                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 19.sp),
                         color = c.gold,
                     )
                 }
@@ -225,7 +225,7 @@ fun PaywallFeatureList(features: List<PaywallFeature>, modifier: Modifier = Modi
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = f.title,
-                        style = TodayBody.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+                        style = TodayBody.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
                         color = c.ink,
                     )
                     Text(
@@ -304,7 +304,7 @@ fun PaywallPlanCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        style = TodayBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+                        style = TodayBody.copy(fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold),
                         color = c.ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -312,7 +312,7 @@ fun PaywallPlanCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = saving,
-                            style = TodayCaption.copy(fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold),
+                            style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold),
                             color = c.gold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
@@ -326,7 +326,7 @@ fun PaywallPlanCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = detail,
-                        style = TodayCaption.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+                        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                         color = c.inkMuted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -338,7 +338,7 @@ fun PaywallPlanCard(
                 if (price != null) {
                     Text(
                         text = price,
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 24.sp),
+                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 25.sp),
                         color = c.ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -364,7 +364,7 @@ fun PaywallPlanCard(
         if (ribbon != null) {
             Text(
                 text = ribbon.uppercase(),
-                style = OrbitaraEyebrow.copy(fontSize = 9.5.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
+                style = OrbitaraEyebrow.copy(fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
                 color = c.primaryInk,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -408,7 +408,7 @@ fun PaywallCtaButton(
         } else {
             Text(
                 text = text,
-                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.5.sp, letterSpacing = 0.2.sp),
+                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, letterSpacing = 0.2.sp),
                 color = c.primaryInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -471,7 +471,7 @@ fun PaywallAssurances(items: List<String>, modifier: Modifier = Modifier) {
             if (i > 0) {
                 Box(modifier = Modifier.padding(horizontal = 8.dp).size(3.dp).clip(CircleShape).background(c.inkMuted.copy(alpha = 0.5f)))
             }
-            Text(text = s, style = TodayCaption.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium), color = c.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = s, style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = c.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

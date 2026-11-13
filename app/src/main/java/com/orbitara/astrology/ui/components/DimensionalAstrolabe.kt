@@ -691,7 +691,7 @@ fun DimensionalAstrolabe(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (inspectorMode == 0) "CELESTIAL PLACEMENTS" else "ASTROLOGICAL HOUSES",
+                text = if (inspectorMode == 0) "PLANET PLACEMENTS" else "ASTROLOGICAL HOUSES",
                 style = OrbitaraEyebrow,
                 color = LabelTertiary,
                 fontSize = 10.sp,

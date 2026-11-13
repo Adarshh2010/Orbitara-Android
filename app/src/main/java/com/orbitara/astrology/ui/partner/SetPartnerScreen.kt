@@ -110,7 +110,7 @@ fun SetPartnerScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = LabelPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     textAlign = TextAlign.Center
                 )
 
@@ -125,8 +125,8 @@ fun SetPartnerScreen(
                     color = LabelSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 28.dp),
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
@@ -236,7 +236,7 @@ fun SetPartnerScreen(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFFF453A),
-                            fontSize = 12.5.sp
+                            fontSize = 13.sp
                         )
                     }
                 }

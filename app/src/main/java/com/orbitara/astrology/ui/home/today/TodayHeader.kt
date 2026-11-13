@@ -71,7 +71,7 @@ fun TodayLargeHeader(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = greeting,
-                style = OrbitaraHeroHeadline.copy(fontSize = 27.sp, lineHeight = 32.sp),
+                style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
                 color = c.ink,
                 modifier = Modifier.semantics { heading() },
             )
@@ -98,7 +98,7 @@ fun TodayCompactBar(progress: Float, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = "Today",
-            style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            style = TodayBody.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
             color = c.ink,
         )
         TodayHairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = progress })

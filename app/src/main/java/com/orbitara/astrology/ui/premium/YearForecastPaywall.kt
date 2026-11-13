@@ -343,8 +343,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     Text(
                         text = "Your 2027",
                         style = MaterialTheme.typography.serifDisplayMedium.copy(
-                            fontSize = 22.sp,
-                            lineHeight = 26.sp
+                            fontSize = 21.sp,
+                            lineHeight = 25.sp
                         ),
                         color = tc.ink,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -409,7 +409,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                     ) {
                         Text(
                             text = if (noDate) "Add your birth date" else "Your 2027 couldn't be worked out",
-                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                            style = MaterialTheme.typography.serifDisplayMedium.copy(fontSize = 21.sp, lineHeight = 27.sp),
                             color = tc.ink,
                             textAlign = TextAlign.Center
                         )
@@ -566,7 +566,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             ) {
                                 Text(
                                     text = "$pageNum / $totalPages",
-                                    style = TodayCaption.copy(fontSize = 11.sp),
+                                    style = TodayCaption.copy(fontSize = 12.sp),
                                     color = tc.inkSecondary
                                 )
                             }

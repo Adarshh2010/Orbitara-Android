@@ -106,7 +106,7 @@ fun BigThreeIntro(
                 Box(
                     Modifier.heightIn(min = 48.dp).pressable(onClick = onDone).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+                ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
                 val (point, sign, reading) = pages[index]
@@ -137,7 +137,7 @@ fun BigThreeIntro(
                 if (last && onReadMore != null) {
                     Text(
                         "Read more about you",
-                        style = TodayCaption.copy(fontSize = 14.sp),
+                        style = TodayCaption.copy(fontSize = 15.sp),
                         color = c.gold,
                         modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)
                             .pressable(onClick = onReadMore).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -162,7 +162,7 @@ private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignR
         Spacer(Modifier.height(6.dp))
         Text(sign, style = androidx.compose.material3.MaterialTheme.typography.serifHero, color = c.ink)
         Spacer(Modifier.height(10.dp))
-        Text(reading.line, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 29.sp), color = c.ink)
+        Text(reading.line, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.ink)
         Spacer(Modifier.height(16.dp))
         Text(
             reading.body,

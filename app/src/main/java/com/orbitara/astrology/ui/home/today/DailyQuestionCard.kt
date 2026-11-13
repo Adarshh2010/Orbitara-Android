@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,7 +26,6 @@ import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import androidx.compose.ui.text.TextStyle
 import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 /**
  * Ask about today: the day's question, two more, and a way to ask your own.
@@ -67,7 +65,7 @@ fun DailyQuestionCard(
         if (featured != null) {
             Text(
                 text = "“${featured.question}”",
-                style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 36.sp),
+                style = OrbitaraRitual.copy(fontSize = 30.sp, lineHeight = 39.sp),
                 color = c.ink,
             )
             Spacer(Modifier.height(10.dp))
@@ -113,15 +111,9 @@ fun DailyQuestionCard(
         ) {
             Text(
                 text = "Or ask your own",
-                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 24.sp),
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = c.gold,
                 modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = OrbitaraIcons.ArrowRight,
-                contentDescription = null,
-                tint = c.gold,
-                modifier = Modifier.size(18.dp),
             )
         }
     }

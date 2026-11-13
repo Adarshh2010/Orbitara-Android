@@ -170,6 +170,13 @@ internal object MainDockLayout {
     fun occupiedHeight(fontScale: Float) = barHeight(fontScale) + VerticalPadding * 2
 }
 
+/**
+ * Space every tab leaves under its last line so the floating tab bar never covers it: the bar
+ * plus one breath of paper. One number for all tabs, so each page ends at the same place.
+ */
+@Composable
+internal fun mainDockClearance() = MainDockLayout.barHeight(LocalDensity.current.fontScale) + 46.dp
+
 /** Extra space needed when system text is larger; normal-size layouts keep their rhythm. */
 @Composable
 internal fun mainDockExtraHeight() = MainDockLayout.barHeight(LocalDensity.current.fontScale) - MainDockLayout.BarHeight

@@ -665,7 +665,7 @@ fun IosLargeTitleHeader(
                 text = eyebrow.uppercase(),
                 style = OrbitaraEyebrow,
                 color = AccentGold,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.2.sp,
                 modifier = Modifier.padding(bottom = 2.dp)
             )
@@ -681,7 +681,7 @@ fun IosLargeTitleHeader(
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp,
+                    fontSize = 30.sp,
                     letterSpacing = (-0.5).sp
                 ),
                 color = AccentIvory,

@@ -113,7 +113,7 @@ fun DailyEpigramCard(
                         color = accentGoldColor,
                         letterSpacing = 1.6.sp,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
 
@@ -126,7 +126,7 @@ fun DailyEpigramCard(
                         text = "Day ${epigram.dayOfYear}",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
@@ -145,7 +145,7 @@ fun DailyEpigramCard(
                     text = "FOCUS • ${epigram.focusArea.uppercase()}",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDark) AccentGold else Color(0xFF7A5F20),
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -159,8 +159,8 @@ fun DailyEpigramCard(
                 text = "“${epigram.quote}”",
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = 20.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 21.sp,
+                    lineHeight = 29.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = LabelPrimary
@@ -194,7 +194,7 @@ fun DailyEpigramCard(
                             text = "GROUNDING ACTION",
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelSecondary,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -235,7 +235,7 @@ fun DailyEpigramCard(
                     text = "SEND THIS TO SOMEONE",
                     style = OrbitaraEyebrow,
                     color = if (isDark) StardustGold else Color(0xFF7A5F20),
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.5.sp,
                     fontWeight = FontWeight.Bold
                 )

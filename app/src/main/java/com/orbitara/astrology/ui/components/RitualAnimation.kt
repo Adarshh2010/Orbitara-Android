@@ -131,7 +131,7 @@ fun RitualAnimation(
 
             // Title
             Text(
-                text = "Consulting the Cosmos",
+                text = "Reading the sky",
                 style = MaterialTheme.typography.titleMedium,
                 color = LabelPrimary,
                 fontWeight = FontWeight.SemiBold,

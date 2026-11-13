@@ -209,11 +209,11 @@ private fun BeginCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "ASK", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+                Text(text = "ASK", style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "What's on your mind?",
-                    style = AskSerif.copy(fontSize = 26.sp, lineHeight = 31.sp),
+                    style = AskSerif.copy(fontSize = 24.sp, lineHeight = 29.sp),
                     color = a.ink,
                 )
             }
@@ -294,14 +294,14 @@ private fun BeginCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "New questions",
-                style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 color = a.inkSecondary,
                 modifier = Modifier.pressable(haptic = HapticFeedbackType.Selection) { shuffleSeed++ }.padding(vertical = 8.dp, horizontal = 6.dp),
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = "See all $totalQuestions",
-                style = AskSans.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold),
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = a.gold,
                 modifier = Modifier
                     .pressable { onMore(selected) }
@@ -339,12 +339,12 @@ private fun TopicDoors(
                     Row(verticalAlignment = Alignment.Top) {
                         Text(
                             text = topic.label,
-                            style = AskSerif.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
+                            style = AskSerif.copy(fontSize = 21.sp, lineHeight = 27.sp, fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal),
                             color = ink,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         if (topic.isPro && !isPremium) {
-                            Text("PRO", style = OrbitaraEyebrow.copy(fontSize = 7.sp), color = a.gold, modifier = Modifier.padding(start = 3.dp, top = 2.dp))
+                            Text("PRO", style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold, modifier = Modifier.padding(start = 3.dp, top = 2.dp))
                         }
                     }
                     Spacer(Modifier.height(6.dp))
@@ -481,7 +481,7 @@ internal fun AskQuestionLibrary(
                 ) {
                     Text(
                         text = "THE QUESTION LIBRARY",
-                        style = OrbitaraEyebrow.copy(fontSize = 10.sp),
+                        style = OrbitaraEyebrow.copy(fontSize = 12.sp),
                         color = a.gold,
                         modifier = Modifier.weight(1f),
                     )
@@ -489,7 +489,7 @@ internal fun AskQuestionLibrary(
                 }
                 Text(
                     text = "What do you want to know?",
-                    style = AskSerif.copy(fontSize = 34.sp, lineHeight = 40.sp),
+                    style = AskSerif.copy(fontSize = 30.sp, lineHeight = 35.sp),
                     color = a.ink,
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp),
                 )
@@ -510,7 +510,7 @@ internal fun AskQuestionLibrary(
                             item(key = "none") {
                                 Text(
                                     text = "Nothing matches yet. Close this and ask it in your own words: Orbitara answers anything.",
-                                    style = AskSans.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    style = AskSans.copy(fontSize = 15.sp, lineHeight = 21.sp),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 12.dp),
                                 )
@@ -520,7 +520,7 @@ internal fun AskQuestionLibrary(
                             Column {
                                 Text(
                                     text = topic.label.uppercase(),
-                                    style = OrbitaraEyebrow.copy(fontSize = 9.sp),
+                                    style = OrbitaraEyebrow.copy(fontSize = 12.sp),
                                     color = a.inkMuted,
                                     modifier = Modifier.padding(top = 10.dp),
                                 )
@@ -546,7 +546,7 @@ internal fun AskQuestionLibrary(
                             item(key = "intro_${topic.name}") {
                                 Text(
                                     text = lookOf(topic).tagline + ".",
-                                    style = AskSerif.copy(fontSize = 17.sp, fontStyle = FontStyle.Italic),
+                                    style = AskSerif.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
                                 )
@@ -714,7 +714,7 @@ private fun LibraryTabs(
                     )
                     if (topic.isPro) {
                         Spacer(Modifier.width(3.dp))
-                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold)
                     }
                 }
                 Spacer(Modifier.height(8.dp))

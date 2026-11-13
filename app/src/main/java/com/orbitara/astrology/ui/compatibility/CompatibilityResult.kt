@@ -269,7 +269,7 @@ internal fun CompatibilityResultPane(
             style = TextStyle(
                 fontFamily = OrbitaraSansFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
             ),
             color = c.inkSecondary,
             modifier = Modifier
@@ -369,8 +369,8 @@ private fun HeartScore(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 36.sp,
-                    lineHeight = 48.sp,
+                    fontSize = 40.sp,
+                    lineHeight = 53.sp,
                     letterSpacing = (-1.5).sp,
                 ),
                 color = ink,
@@ -380,7 +380,7 @@ private fun HeartScore(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                 ),
                 color = love.roseDeep.takeIf { love.onRose == Color.White } ?: love.rose,
             )
@@ -443,7 +443,7 @@ private fun PersonChip(
         ) {
             Text(
                 text = glyph.ifBlank { name.take(1).uppercase() },
-                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Normal),
+                style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily, fontSize = 24.sp, fontWeight = FontWeight.Normal),
                 color = love.rose,
             )
         }
@@ -508,7 +508,7 @@ private fun SoftFacetBar(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                 ),
                 color = c.inkSecondary,
             )

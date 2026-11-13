@@ -57,9 +57,9 @@ internal fun MoonInRealLife(sky: LocalMoonSky, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     val meaning = moonMeaning(sky)
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(text = "IN REAL LIFE", style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = c.gold)
+        Text(text = "IN REAL LIFE", style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = c.gold)
         Spacer(Modifier.height(6.dp))
-        Text(text = meaning.realLife, style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.ink)
+        Text(text = meaning.realLife, style = TodayCaption.copy(fontSize = 15.sp, lineHeight = 21.sp), color = c.ink)
         Spacer(Modifier.height(10.dp))
         Row {
             Spacer(

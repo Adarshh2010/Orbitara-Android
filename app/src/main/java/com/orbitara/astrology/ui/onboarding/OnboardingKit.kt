@@ -110,7 +110,7 @@ internal fun OnboardingQuestion(
             Spacer(Modifier.height(84.dp))
             Text(
                 headline,
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-0.4).sp),
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 420.dp),
@@ -220,7 +220,7 @@ internal fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit, mod
             .padding(horizontal = 22.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text, style = TodayBody.copy(fontSize = 17.sp), color = if (selected) c.primaryInk else c.ink)
+        Text(text, style = TodayBody.copy(fontSize = 18.sp), color = if (selected) c.primaryInk else c.ink)
     }
 }
 

@@ -114,7 +114,7 @@ fun HoroscopeCard(
         ) {
             Text(
                 "$signName, today",
-                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = c.inkSecondary,
                 modifier = Modifier.weight(1f),
             )
@@ -136,7 +136,7 @@ fun HoroscopeCard(
         val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
         Text(
             text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 46.sp, lineHeight = 50.sp, letterSpacing = (-0.6).sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp),
             color = c.ink,
         )
         Spacer(Modifier.height(20.dp))
@@ -180,7 +180,7 @@ fun HoroscopeCard(
         Spacer(Modifier.height(18.dp))
         Text(
             text = if (expanded) "Show less" else "More for today",
-            style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
             color = c.gold,
             modifier = Modifier.heightIn(min = 48.dp)
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
@@ -216,11 +216,11 @@ private fun DailyPicks(reading: CosmicOracleManager.DailyHoroscopeResult, date: 
                     .then(if (pick.label == "Wear" || pick.label == "Carry") Modifier.pressable(role = Role.Button) { whyLabel = pick.label } else Modifier)
                     .padding(vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(pick.label, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp),
                     color = c.gold, modifier = Modifier.weight(0.32f))
-                Text(pick.value.replaceFirstChar { it.uppercase() }, style = TodayBody,
+                Text(pick.value.replaceFirstChar { it.uppercase() }, style = com.orbitara.astrology.theme.OrbitaraTitle,
                     color = c.ink, modifier = Modifier.weight(0.68f))
             }
         }
@@ -272,12 +272,12 @@ internal fun DoTodayItem(text: String, key: String) {
     Column(Modifier.fillMaxWidth()) {
         Text(
             text,
-            style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+            style = TodayBody.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
             color = if (done) c.inkMuted else c.ink,
         )
         Text(
             if (done) "Done, in your journal" else "Mark done",
-            style = TodayCaption.copy(fontSize = 14.sp),
+            style = TodayCaption.copy(fontSize = 15.sp),
             color = if (done) c.inkMuted else c.gold,
             modifier = Modifier
                 .heightIn(min = 40.dp)
@@ -365,7 +365,7 @@ private fun ReadingDetails(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(stat.label, style = TodayBody, color = c.inkSecondary)
-                    Text(stat.value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp), color = c.ink)
+                    Text(stat.value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp), color = c.ink)
                 }
             }
         }
@@ -510,7 +510,7 @@ private fun TodayAtAGlance(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+                Text(label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
             }
         }
     }
@@ -530,7 +530,7 @@ private fun TodayAtAGlance(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${driver.areaLabel} · ${driver.scorePercent}%",
-                    style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                    style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
                     color = c.ink,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -539,7 +539,7 @@ private fun TodayAtAGlance(
 
                 Text(
                     text = "THE TRANSIT BEHIND THIS",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                    style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.3.sp),
                     color = c.gold,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -555,7 +555,7 @@ private fun TodayAtAGlance(
 
                 Text(
                     text = "ONE THING TO DO TODAY",
-                    style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.3.sp),
+                    style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.3.sp),
                     color = c.gold,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -590,7 +590,7 @@ private fun TendencyLine(label: String, items: List<String>) {
             append("   ")
             append(list.joinToString("  ·  ") { it.replace(" ", "\u00A0") })
         },
-        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 17.sp, lineHeight = 25.sp),
+        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 26.sp),
         color = c.ink,
     )
 }
@@ -659,11 +659,11 @@ private fun BasisInfoButton(
             Spacer(Modifier.height(16.dp))
             Text("How today's reading is made", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
             Spacer(Modifier.height(4.dp))
-            Text(DataInfos.dailyHoroscope.body, style = TodayCaption.copy(fontSize = 14.sp, lineHeight = 21.sp), color = c.inkMuted)
+            Text(DataInfos.dailyHoroscope.body, style = TodayCaption.copy(fontSize = 15.sp, lineHeight = 22.sp), color = c.inkMuted)
             Spacer(Modifier.height(18.dp))
             Text(
                 "Sun, Moon and Rising, the full guide",
-                style = TodayCaption.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                 color = c.gold,
                 modifier = Modifier.heightIn(min = 44.dp).pressable(onClick = { showGuide = true }).padding(vertical = 12.dp),
             )

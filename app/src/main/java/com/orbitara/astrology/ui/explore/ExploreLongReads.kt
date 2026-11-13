@@ -83,7 +83,7 @@ internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier, user
             }
             Text(
                 "Explore the library",
-                style = TodayCaption.copy(fontSize = 14.sp),
+                style = TodayCaption.copy(fontSize = 15.sp),
                 color = c.gold,
                 modifier = Modifier.heightIn(min = 48.dp).pressable { open = READABLE_INDEX }.padding(vertical = 14.dp),
             )

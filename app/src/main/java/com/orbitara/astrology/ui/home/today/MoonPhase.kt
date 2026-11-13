@@ -276,7 +276,7 @@ fun MoonCard(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "Tonight, ${if (phase.first().lowercaseChar() in "aeiou") "an" else "a"} ${phase.lowercase()}.",
-                    style = OrbitaraHeroHeadline.copy(fontSize = 27.sp, lineHeight = 32.sp),
+                    style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
                     color = c.ink,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -293,7 +293,7 @@ fun MoonCard(
         Spacer(Modifier.height(14.dp))
         Text(
             text = "What it means for you",
-            style = TodayCaption.copy(fontSize = 14.sp),
+            style = TodayCaption.copy(fontSize = 15.sp),
             color = c.gold,
             modifier = Modifier
                 .heightIn(min = 44.dp)
@@ -348,9 +348,9 @@ private fun LunarCycleTrack(ageDays: Double, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("New", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-            Text("Full", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
-            Text("New", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+            Text("New", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+            Text("Full", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+            Text("New", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
         }
     }
 }
@@ -362,7 +362,7 @@ private fun RiseSetCell(label: String, time: LocalTime?, modifier: Modifier = Mo
         time?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) ?: "—"
     }
     Column(modifier) {
-        Text(label.uppercase(), style = TodayCaption.copy(fontSize = 10.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
+        Text(label.uppercase(), style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
         Spacer(Modifier.height(4.dp))
         Text(formatted, style = TodayBody.copy(fontWeight = FontWeight.Medium), color = c.ink)
     }

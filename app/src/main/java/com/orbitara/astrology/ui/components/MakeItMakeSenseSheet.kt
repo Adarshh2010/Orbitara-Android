@@ -78,7 +78,7 @@ fun MakeItMakeSenseSheet(
                         text = "• ASTRONOMY DECODED",
                         style = OrbitaraEyebrow,
                         color = AccentGold,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 1.6.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -112,7 +112,7 @@ fun MakeItMakeSenseSheet(
                 text = "Every placement translated into plain human psychology. No obscure jargon.",
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
             )
 
@@ -350,8 +350,8 @@ private fun DecodedCard(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp
+                fontSize = 13.sp,
+                lineHeight = 19.sp
             )
 
             if (!userPlacementText.isNullOrBlank()) {
@@ -364,7 +364,7 @@ private fun DecodedCard(
                         text = userPlacementText,
                         style = MaterialTheme.typography.labelSmall,
                         color = AccentGold,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )

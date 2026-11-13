@@ -230,7 +230,7 @@ fun BirthPlaceScreen(
                 style = OrbitaraEyebrow,
                 color = AccentGold,
                 letterSpacing = 1.6.sp,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -239,10 +239,10 @@ fun BirthPlaceScreen(
             Text(
                 text = "Where were you born?",
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 32.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.Normal,
                 color = LabelPrimary,
-                lineHeight = 38.sp,
+                lineHeight = 36.sp,
                 textAlign = TextAlign.Center,
             )
 
@@ -494,7 +494,7 @@ fun BirthPlaceScreen(
                         text = "POPULAR CITIES",
                         style = OrbitaraEyebrow,
                         color = LabelSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 1.4.sp,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
@@ -664,7 +664,7 @@ private fun SelectedPlaceCard(
                     text = "BIRTHPLACE",
                     style = OrbitaraEyebrow,
                     color = AccentGold,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.4.sp
                 )
 
@@ -697,7 +697,7 @@ private fun SelectedPlaceCard(
                 Text(
                     text = stateCountry,
                     fontFamily = OrbitaraSansFamily,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     color = LabelSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -808,7 +808,7 @@ private fun SelectedPlaceCard(
                         Text(
                             text = "LATITUDE",
                             style = OrbitaraEyebrow,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             color = AccentGold.copy(alpha = 0.85f),
                             letterSpacing = 1.2.sp
                         )
@@ -833,7 +833,7 @@ private fun SelectedPlaceCard(
                         Text(
                             text = "LONGITUDE",
                             style = OrbitaraEyebrow,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             color = AccentGold.copy(alpha = 0.85f),
                             letterSpacing = 1.2.sp
                         )
@@ -859,7 +859,7 @@ private fun SelectedPlaceCard(
                             Text(
                                 text = "TIME ZONE",
                                 style = OrbitaraEyebrow,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 color = AccentGold.copy(alpha = 0.85f),
                                 letterSpacing = 1.2.sp
                             )

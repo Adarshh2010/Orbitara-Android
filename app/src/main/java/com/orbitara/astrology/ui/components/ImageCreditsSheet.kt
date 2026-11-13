@@ -74,7 +74,7 @@ fun ImageCreditsSheet(onDismiss: () -> Unit) {
                 Text(
                     text = "Image credits",
                     fontFamily = OrbitaraSerifFamily,
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     color = palette.textPrimary,
                     fontWeight = FontWeight.Normal,
                     modifier = Modifier.weight(1f),
@@ -105,7 +105,7 @@ fun ImageCreditsSheet(onDismiss: () -> Unit) {
                     Text(
                         text = credit.title,
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 17.sp,
+                        fontSize = 18.sp,
                         color = palette.textPrimary,
                         fontWeight = FontWeight.Normal,
                     )

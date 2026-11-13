@@ -217,7 +217,7 @@ fun PaywallComparisonTable(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
+                    fontSize = 18.sp
                 ),
                 color = palette.textPrimary,
                 modifier = Modifier.weight(1.4f)
@@ -318,8 +318,8 @@ fun PaywallComparisonTable(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color = palette.textPrimary,
-                        fontSize = 12.5.sp,
-                        lineHeight = 16.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -352,7 +352,7 @@ fun PaywallComparisonTable(
                             text = item.freeTier,
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.textMuted,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
@@ -382,7 +382,7 @@ fun PaywallComparisonTable(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.textPrimary,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
@@ -399,8 +399,8 @@ fun PaywallComparisonTable(
             text = "14 days free on Annual, 7 on Monthly. Cancel any time. No email, no retention call.",
             style = MaterialTheme.typography.labelSmall,
             color = palette.textSecondary,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )

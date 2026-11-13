@@ -151,7 +151,7 @@ fun BirthDetailsScreen(
                 )
                 dateProblem?.let {
                     Spacer(Modifier.height(16.dp))
-                    Text(it, style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
+                    Text(it, style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary, textAlign = TextAlign.Center)
                 }
             }
             else -> OnboardingQuestion(

@@ -91,7 +91,7 @@ fun BigThreeRevealView(
                     })
                 Column(fade.fillMaxWidth()) {
                     Spacer(Modifier.height(14.dp))
-                    Text("Your Big Three", fontFamily = OrbitaraSerifFamily, fontSize = 36.sp, lineHeight = 40.sp,
+                    Text("Your Big Three", fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 44.sp,
                         color = c.textPrimary, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).semantics { heading() })
                     Spacer(Modifier.height(8.dp))
@@ -123,7 +123,7 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
     var expanded by rememberSaveable(chapter.point) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Text("${listOf("I", "II", "III")[index.coerceIn(0, 2)]}   ${chapter.point.label.uppercase()}",
-            fontFamily = OrbitaraSansFamily, fontSize = 11.sp, letterSpacing = 1.6.sp, color = c.accentGold,
+            fontFamily = OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 1.6.sp, color = c.accentGold,
             modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(4.dp))
         Text(chapter.role, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
@@ -132,7 +132,7 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Text(chapter.sign, fontFamily = OrbitaraSerifFamily, fontSize = 44.sp, lineHeight = 48.sp, color = c.textPrimary)
                 chapter.secondaryName?.let {
-                    Text("  ·  $it", fontFamily = OrbitaraSerifFamily, fontSize = 22.sp, lineHeight = 30.sp,
+                    Text("  ·  $it", fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 29.sp,
                         color = c.textSecondary, modifier = Modifier.padding(bottom = 5.dp))
                 }
                 Spacer(Modifier.weight(1f))
@@ -141,22 +141,22 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
                 }
             }
         } else {
-            Text("Not yet known", fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 40.sp, color = c.textSecondary)
+            Text("Not yet known", fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, color = c.textSecondary)
         }
         Spacer(Modifier.height(4.dp))
-        Text(chapter.mechanism, fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 21.sp, color = c.textSecondary)
+        Text(chapter.mechanism, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
         Spacer(Modifier.height(16.dp))
-        Text(chapter.lead, fontFamily = OrbitaraSerifFamily, fontSize = 23.sp, lineHeight = 30.sp, color = c.textPrimary)
+        Text(chapter.lead, fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 31.sp, color = c.textPrimary)
         if (chapter.summary.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            Text(chapter.summary, fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 27.sp, color = c.textPrimary)
+            Text(chapter.summary, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
         }
         chapter.notes.forEach { note ->
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 4.dp).width(2.dp).height(14.dp).background(c.accentGold))
                 Spacer(Modifier.width(10.dp))
-                Text(note, fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 21.sp, color = c.textSecondary)
+                Text(note, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
             }
         }
         if (chapter.hasDetails) {
@@ -174,18 +174,18 @@ private fun BigThreeChapter(chapter: BigThreeReading.Chapter, index: Int) {
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                     chapter.details.forEach { section ->
                         Spacer(Modifier.height(16.dp))
-                        Text(section.heading.uppercase(), fontFamily = OrbitaraSansFamily, fontSize = 11.sp,
+                        Text(section.heading.uppercase(), fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
                             letterSpacing = 1.3.sp, color = c.accentGold, modifier = Modifier.semantics { heading() })
                         if (section.body.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
-                            Text(section.body, fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 27.sp, color = c.textPrimary)
+                            Text(section.body, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
                         }
                         section.bullets.forEach { bullet ->
                             Spacer(Modifier.height(6.dp))
                             Row {
-                                Text("—", fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 27.sp, color = c.accentGold)
+                                Text("—", fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.accentGold)
                                 Spacer(Modifier.width(10.dp))
-                                Text(bullet, fontFamily = OrbitaraSansFamily, fontSize = 17.sp, lineHeight = 27.sp, color = c.textPrimary)
+                                Text(bullet, fontFamily = OrbitaraSansFamily, fontSize = 18.sp, lineHeight = 29.sp, color = c.textPrimary)
                             }
                         }
                     }

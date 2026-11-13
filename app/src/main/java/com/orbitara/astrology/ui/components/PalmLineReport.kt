@@ -94,7 +94,7 @@ internal fun PalmLineReport(
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         TodayEyebrow("Your palm, traced")
-        Text("A closer look at the lines that make your hand your own", style = ReadingTypography.Heading.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink)
+        Text("A closer look at the lines that make your hand your own", style = ReadingTypography.Heading.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink)
         if (photo != null) {
             PalmPhotoWithTraces(photo, tracesById, selected, showLines, reducedMotion, c.isDark)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,7 +132,7 @@ internal fun PalmLineReport(
                     Text(label, style = TodayCaption, color = if (active) OrbitaraTheme.colors.canvas else c.ink)
                     if (!isPro && index >= 0 && !com.orbitara.astrology.data.PalmReadingAccess.canRead(PalmAreas[index].id, isPro)) {
                         Spacer(Modifier.width(6.dp))
-                        Text("PRO", style = TodayCaption.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), color = c.gold)
+                        Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = c.gold)
                     }
                 }
             }
@@ -309,7 +309,7 @@ private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, 
                 Text(area.label, style = TodayCaption, color = c.inkSecondary)
             }
             Text(if (strength != null) "${(strength * progress).toInt()}%" else "—",
-                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, fontFeatureSettings = "tnum"), color = if (strength != null) color else c.inkMuted)
+                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp, fontFeatureSettings = "tnum"), color = if (strength != null) color else c.inkMuted)
         }
         Spacer(Modifier.height(7.dp))
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.ink.copy(alpha = 0.08f))) {
@@ -323,7 +323,7 @@ private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, 
                 strength == null -> "Too faint to interpret, photo clarity ${metric.clarity}%"
                 else -> "Seen in your photo with ${metric.clarity}% clarity"
             },
-            style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted,
+            style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted,
         )
     }
 }
@@ -338,8 +338,8 @@ private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(area.label, style = ReadingTypography.Heading.copy(fontSize = 25.sp, lineHeight = 32.sp), color = c.ink, modifier = Modifier.weight(1f))
-            Text("PRO", style = TodayCaption.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.gold)
+            Text(area.label, style = ReadingTypography.Heading.copy(fontSize = 24.sp, lineHeight = 31.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = c.gold)
         }
         Text(if (area.id == "life") "You’ve read about your heart and mind. Next comes the way you meet change, find your pace, and begin again."
             else "The raised areas beneath your fingers add another perspective on ambition, expression and what draws your effort. Continue with the mounts in your full reading.",

@@ -131,7 +131,7 @@ fun PlanetPlacementSheet(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = houseOverview.title,
-                style = OrbitaraHeroHeadline.copy(fontSize = 22.sp, lineHeight = 27.sp),
+                style = OrbitaraHeroHeadline.copy(fontSize = 21.sp, lineHeight = 26.sp),
                 color = c.ink
             )
             Spacer(modifier = Modifier.height(8.dp))

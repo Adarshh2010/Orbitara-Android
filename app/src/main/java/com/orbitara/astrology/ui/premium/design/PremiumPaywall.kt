@@ -264,30 +264,30 @@ fun PremiumPaywall(
                                 text = "PRIVATE BY DESIGN",
                                 style = OrbitaraEyebrow,
                                 color = AccentGold,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = "•",
                                 color = LabelTertiary,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                             Text(
                                 text = "STORE-SECURED",
                                 style = OrbitaraEyebrow,
                                 color = LabelSecondary,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                             Text(
                                 text = "•",
                                 color = LabelTertiary,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                             Text(
                                 text = "LIVE LOCAL PRICING",
                                 style = OrbitaraEyebrow,
                                 color = AccentBlue,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                         }
                     }
@@ -424,7 +424,7 @@ private fun PaywallHeader(
                 text = "ORBITARA PRO",
                 style = OrbitaraEyebrow,
                 color = palette.accent,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 letterSpacing = 1.4.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -509,7 +509,7 @@ private fun PaywallFooter(
                 text = "Cancel anytime · Risk-free",
                 style = MaterialTheme.typography.labelSmall,
                 color = PaywallTokens.TextTertiary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
             )
         }
 

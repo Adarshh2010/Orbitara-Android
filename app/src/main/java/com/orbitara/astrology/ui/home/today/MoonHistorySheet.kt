@@ -86,7 +86,7 @@ fun MoonHistorySheet(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "The last 7 nights",
-                        style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 34.sp),
+                        style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
                         color = c.ink,
                     )
                 }

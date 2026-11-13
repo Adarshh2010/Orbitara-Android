@@ -398,7 +398,7 @@ internal fun AskCategoryRail(
                     )
                     if (category == "Intimacy" && !isPremium) {
                         Spacer(Modifier.width(3.dp))
-                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 8.sp), color = a.gold)
+                        Text(text = "PRO", style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -483,7 +483,7 @@ internal fun ThinkingRitual(
         ) { label ->
             Text(
                 text = "$label…",
-                style = AskSerif.copy(fontSize = 19.sp, lineHeight = 25.sp, fontStyle = FontStyle.Italic),
+                style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
                 color = a.inkSecondary,
             )
         }
@@ -583,7 +583,7 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = text,
-                style = AskSans.copy(fontSize = 15.5.sp, lineHeight = 22.sp),
+                style = AskSans.copy(fontSize = 16.sp, lineHeight = 23.sp),
                 color = a.userInk,
             )
         }
@@ -668,8 +668,8 @@ internal fun AskAnswerBeat(
                         Text(
                             text = split.first,
                             style = com.orbitara.astrology.theme.ReadingTypography.forText(split.first, AskSerif.copy(
-                                fontSize = 22.sp,
-                                lineHeight = 30.sp,
+                                fontSize = 21.sp,
+                                lineHeight = 29.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = (-0.1).sp,
                             )),
@@ -757,7 +757,7 @@ private fun ActionChip(label: String, icon: @Composable () -> Unit, onClick: () 
     ) {
         icon()
         Spacer(Modifier.width(6.dp))
-        Text(text = label, style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium), color = a.inkSecondary)
+        Text(text = label, style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = a.inkSecondary)
     }
 }
 
@@ -789,7 +789,7 @@ internal fun AskFollowUpDeck(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OrbitMark(size = 12.dp, color = a.gold)
             Spacer(Modifier.width(8.dp))
-            Text(text = eyebrow, style = OrbitaraEyebrow.copy(fontSize = 10.sp), color = a.gold)
+            Text(text = eyebrow, style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold)
         }
         Spacer(Modifier.height(10.dp))
         Column(
@@ -820,7 +820,7 @@ internal fun AskFollowUpDeck(
                     ) {
                         Text(
                             text = q,
-                            style = AskSerif.copy(fontSize = 17.5.sp, lineHeight = 23.sp),
+                            style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp),
                             color = a.ink,
                             modifier = Modifier.weight(1f),
                         )
@@ -867,7 +867,7 @@ internal fun BoxScope.AskRewardToast(message: String?, modifier: Modifier = Modi
         ) {
             Text(
                 text = message.orEmpty(),
-                style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = a.ink,
                 textAlign = TextAlign.Center,
             )

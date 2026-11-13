@@ -96,7 +96,7 @@ fun NotificationsAskScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Turn on notifications", style = TodayBody.copy(fontSize = 17.sp), color = c.ink, modifier = Modifier.weight(1f))
+            Text("Turn on notifications", style = TodayBody.copy(fontSize = 18.sp), color = c.ink, modifier = Modifier.weight(1f))
             Switch(
                 checked = on,
                 onCheckedChange = { checked -> if (checked) turnOn() },

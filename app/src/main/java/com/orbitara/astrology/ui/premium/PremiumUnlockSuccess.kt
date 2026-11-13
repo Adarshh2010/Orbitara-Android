@@ -160,8 +160,8 @@ fun PremiumUnlockSuccess(
         Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 22.dp, end = 18.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("ORBITARA", style = TextStyle(fontFamily = CinzelFamily, fontSize = 11.sp, letterSpacing = 2.6.sp), color = accent)
-                    Text("PURCHASE COMPLETE", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.sp, letterSpacing = 2.0.sp), color = colors.inkMuted)
+                    Text("ORBITARA", style = TextStyle(fontFamily = CinzelFamily, fontSize = 12.sp, letterSpacing = 2.6.sp), color = accent)
+                    Text("PURCHASE COMPLETE", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 2.0.sp), color = colors.inkMuted)
                 }
                 Text("Done", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.inkSecondary, modifier = Modifier.clip(RoundedCornerShape(16.dp)).pressable(haptic = HapticFeedbackType.Light) { onDismiss() }.padding(horizontal = 12.dp, vertical = 8.dp))
             }
@@ -170,9 +170,9 @@ fun PremiumUnlockSuccess(
                     ConfirmationMark(accent, progress.value, settle.value, Modifier.size(156.dp).semantics { contentDescription = "Purchase complete" })
                     Spacer(Modifier.height(24.dp))
                     Column(modifier = Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * 8.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(product.eyebrow.uppercase(), style = TextStyle(fontFamily = CinzelFamily, fontSize = 11.sp, letterSpacing = 2.2.sp), color = accent, textAlign = TextAlign.Center)
+                        Text(product.eyebrow.uppercase(), style = com.orbitara.astrology.theme.OrbitaraEyebrow, color = accent, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(12.dp))
-                        Text(product.headline, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 35.sp, lineHeight = 39.sp, fontWeight = FontWeight.Medium), color = colors.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                        Text(product.headline, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, fontWeight = FontWeight.Medium), color = colors.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                         Spacer(Modifier.height(28.dp))
                         ReadyCard(product.lines, panel, accent, colors.ink, colors.inkSecondary, settle.value)
                     }
@@ -191,15 +191,15 @@ fun PremiumUnlockSuccess(
 @Composable
 private fun ReadyCard(lines: List<String>, panel: Color, accent: Color, ink: Color, secondary: Color, reveal: Float) {
     Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(panel).border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 17.dp)) {
-        Text("WHAT'S READY", style = TextStyle(fontFamily = CinzelFamily, fontSize = 10.sp, letterSpacing = 1.8.sp), color = accent)
+        Text("WHAT'S READY", style = com.orbitara.astrology.theme.OrbitaraEyebrow, color = accent)
         lines.forEachIndexed { index, line ->
             val local = (reveal * (1f + lines.size * 0.15f) - index * 0.15f).coerceIn(0f, 1f)
             Row(modifier = Modifier.fillMaxWidth().padding(top = 15.dp).graphicsLayer { alpha = 0.35f + 0.65f * local }, verticalAlignment = Alignment.Top) {
                 Box(modifier = Modifier.size(22.dp).border(1.dp, accent.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 10.sp, fontWeight = FontWeight.SemiBold), color = accent)
+                    Text("${index + 1}", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = accent)
                 }
                 Spacer(Modifier.size(11.dp))
-                Text(line, style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 19.sp), color = if (index == 0) ink else secondary, modifier = Modifier.weight(1f))
+                Text(line, style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 20.sp), color = if (index == 0) ink else secondary, modifier = Modifier.weight(1f))
             }
         }
     }

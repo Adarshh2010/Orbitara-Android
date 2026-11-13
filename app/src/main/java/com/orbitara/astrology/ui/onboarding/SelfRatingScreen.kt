@@ -297,7 +297,7 @@ fun SelfRatingScreen(
                 text = "Where is your life right now?",
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
-                    fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-0.4).sp,
+                    fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp,
                 ),
                 color = LabelPrimary,
                 textAlign = TextAlign.Center,
@@ -649,8 +649,8 @@ private fun RatingInsightCard(
                 text = data.title,
                 fontFamily = OrbitaraSerifFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 26.sp,
-                lineHeight = 31.sp,
+                fontSize = 24.sp,
+                lineHeight = 29.sp,
                 color = LabelPrimary,
             )
 

@@ -242,7 +242,7 @@ fun StoryPage(
                 ) {
                     Text(
                         text = story.symbol,
-                        fontSize = 20.sp,
+                        fontSize = 21.sp,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
@@ -269,7 +269,7 @@ fun StoryPage(
                                 Text(
                                     text = "PRO",
                                     color = Color.Black,
-                                    fontSize = 8.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp
                                 )

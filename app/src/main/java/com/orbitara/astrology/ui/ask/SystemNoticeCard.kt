@@ -106,7 +106,7 @@ fun SystemNoticeCard(
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = title,
-                style = AskSerif.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+                style = AskSerif.copy(fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
                 color = a.ink,
             )
         }
@@ -114,7 +114,7 @@ fun SystemNoticeCard(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = displayText,
-            style = AskSans.copy(fontSize = 14.5.sp, lineHeight = 21.sp),
+            style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
             color = a.inkSecondary,
         )
 
@@ -123,7 +123,7 @@ fun SystemNoticeCard(
             Text(
                 // Show questions remaining, not raw credits.
                 text = "$balance questions remaining",
-                style = AskSans.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = a.gold,
             )
         }

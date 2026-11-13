@@ -158,14 +158,14 @@ fun OrbitaraComparisonContent(
                         text = "Calculated",
                         style = OrbitaraNumeric,
                         color = AccentGold,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Not looked up",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
-                        fontSize = 9.sp
+                        fontSize = 12.sp
                     )
                 }
                 Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
@@ -174,14 +174,14 @@ fun OrbitaraComparisonContent(
                         text = "JPL",
                         style = OrbitaraNumeric,
                         color = LabelPrimary,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Orbital elements",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
-                        fontSize = 9.sp
+                        fontSize = 12.sp
                     )
                 }
                 Box(modifier = Modifier.height(20.dp).width(0.5.dp).background(SeparatorColor))
@@ -190,14 +190,14 @@ fun OrbitaraComparisonContent(
                         text = "Yours",
                         style = OrbitaraNumeric,
                         color = AccentGold,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Delete it any time",
                         style = MaterialTheme.typography.labelSmall,
                         color = LabelSecondary,
-                        fontSize = 9.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -234,7 +234,7 @@ fun OrbitaraComparisonContent(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) LabelPrimary else LabelSecondary,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -273,7 +273,7 @@ fun OrbitaraComparisonContent(
                         text = dim.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = LabelTertiary,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
 
@@ -307,7 +307,7 @@ fun OrbitaraComparisonContent(
                                 text = "THE ORBITARA STANDARD",
                                 style = OrbitaraEyebrow,
                                 color = AccentGold,
-                                fontSize = 9.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(3.dp))
@@ -352,7 +352,7 @@ fun OrbitaraComparisonContent(
                                 text = "OTHER APPS",
                                 style = OrbitaraEyebrow,
                                 color = LabelTertiary,
-                                fontSize = 9.sp
+                                fontSize = 12.sp
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
@@ -371,7 +371,7 @@ fun OrbitaraComparisonContent(
                     text = "Verified Citation: ${dim.technicalCitation}",
                     style = OrbitaraTechnical,
                     color = LabelTertiary,
-                    fontSize = 9.sp
+                    fontSize = 12.sp
                 )
             }
         }

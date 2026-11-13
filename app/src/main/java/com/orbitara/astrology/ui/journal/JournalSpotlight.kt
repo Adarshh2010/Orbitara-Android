@@ -51,7 +51,7 @@ internal fun JournalSpotlightReader(
                 IconButton(onClick = onClose) { Icon(OrbitaraIcons.Close, "Close Spotlight", Modifier.size(20.dp), tint = c.ink) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     TodayEyebrow("SPOTLIGHT", color = c.gold)
-                    Text("Your words deserve a little light.", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                    Text("Your words deserve a little light.", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Text("More", style = TodayCaption, color = c.gold) }
@@ -77,15 +77,15 @@ internal fun JournalSpotlightReader(
                     Icon(OrbitaraIcons.ChevronLeft, "Previous entry", Modifier.size(19.dp), tint = if (pager.currentPage > 0) c.ink else c.hairline)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${pager.currentPage + 1} of ${entries.size}", style = TodayCaption.copy(fontSize = 11.sp), color = c.gold)
-                    Text(if (entries.size > 1) "Swipe through your story" else "The beginning of your story", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                    Text("${pager.currentPage + 1} of ${entries.size}", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
+                    Text(if (entries.size > 1) "Swipe through your story" else "The beginning of your story", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
                 IconButton(enabled = pager.currentPage < entries.lastIndex, onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(entries.lastIndex)) } }) {
                     Icon(OrbitaraIcons.ChevronRight, "Next entry", Modifier.size(19.dp), tint = if (pager.currentPage < entries.lastIndex) c.ink else c.hairline)
                 }
             }
             JournalPrimaryAction("Make a share card", OrbitaraIcons.Share, onClick = { shareEntry = current }, modifier = Modifier.padding(horizontal = 26.dp))
-            Text("Choose the words you want to share.", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary,
+            Text("Choose the words you want to share.", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 13.dp))
         }
         // Render the preview in this dialog's window so it stays above the reader.
@@ -105,7 +105,7 @@ internal fun JournalReaderPage(entry: JournalEntry, justSaved: Boolean, modifier
             Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     TodayEyebrow(entry.date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")), color = accent)
-                    Text(entry.date.format(DateTimeFormatter.ofPattern("EEEE, h:mm a")), style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                    Text(entry.date.format(DateTimeFormatter.ofPattern("EEEE, h:mm a")), style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
                 JournalMoodLabel(entry, accent)
             }
@@ -114,7 +114,7 @@ internal fun JournalReaderPage(entry: JournalEntry, justSaved: Boolean, modifier
                 if (justSaved) {
                     Row(Modifier.background(accent.copy(alpha = .1f), CircleShape).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(OrbitaraIcons.Check, null, Modifier.size(12.dp), tint = accent)
-                        Text("A moment, kept.", style = TodayCaption.copy(fontSize = 11.sp), color = c.ink)
+                        Text("A moment, kept.", style = TodayCaption.copy(fontSize = 12.sp), color = c.ink)
                     }
                     Spacer(Modifier.height(22.dp))
                 }
@@ -132,7 +132,7 @@ internal fun JournalReaderPage(entry: JournalEntry, justSaved: Boolean, modifier
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(OrbitaraIcons.Edit, null, Modifier.size(13.dp), tint = accent)
                 Spacer(Modifier.width(7.dp))
-                Text(if (entry.id.startsWith("ask:")) "A reading you wanted to keep" else "Written by you. For you.", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                Text(if (entry.id.startsWith("ask:")) "A reading you wanted to keep" else "Written by you. For you.", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
             }
         }
     }

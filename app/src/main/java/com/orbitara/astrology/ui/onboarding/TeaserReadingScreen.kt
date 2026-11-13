@@ -221,7 +221,7 @@ fun TeaserReadingScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = SuccessGreen,
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                     )
                                 }
                             }

@@ -376,7 +376,7 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
                                 )
                                 Text(
                                     text = fact,
-                                    style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                                    style = TodayBody.copy(fontSize = 15.sp, lineHeight = 21.sp),
                                     color = tc.ink,
                                 )
                             }

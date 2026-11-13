@@ -77,7 +77,7 @@ internal fun SoundSanctuaryContent(
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClose) { Icon(if (rtl) OrbitaraIcons.ChevronRight else OrbitaraIcons.ChevronLeft, "Back", tint = c.textPrimary, modifier = Modifier.size(21.dp)) }
             Text("Sound Sanctuary", fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold,
-                fontSize = 17.sp, color = c.textPrimary, modifier = Modifier.weight(1f))
+                fontSize = 18.sp, color = c.textPrimary, modifier = Modifier.weight(1f))
             IconButton({ panel = SanctuaryPanel.Guide }) {
                 Icon(OrbitaraIcons.Info, "Listening guide", tint = c.textSecondary, modifier = Modifier.size(21.dp))
             }
@@ -98,16 +98,16 @@ internal fun SoundSanctuaryContent(
                             Text(ToneTitles[index], fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 36.sp,
                                 color = c.textPrimary)
                             Spacer(Modifier.height(5.dp))
-                            Text("${SanctuaryTones[index].hz} Hz", fontFamily = OrbitaraMonoFamily, fontSize = 14.sp, color = c.accentGold)
+                            Text("${SanctuaryTones[index].hz} Hz", fontFamily = OrbitaraMonoFamily, fontSize = 15.sp, color = c.accentGold)
                         } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(ToneTitles[index], fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 38.sp,
+                            Text(ToneTitles[index], fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 34.sp,
                                 color = c.textPrimary, modifier = Modifier.weight(1f))
                             Text("${SanctuaryTones[index].hz} Hz", fontFamily = OrbitaraMonoFamily,
-                                fontSize = 14.sp, color = c.accentGold)
+                                fontSize = 15.sp, color = c.accentGold)
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(SanctuaryTones[index].oneLine, fontFamily = OrbitaraSansFamily, fontSize = 14.sp,
-                            lineHeight = 21.sp, color = c.textSecondary)
+                        Text(SanctuaryTones[index].oneLine, fontFamily = OrbitaraSansFamily, fontSize = 15.sp,
+                            lineHeight = 22.sp, color = c.textSecondary)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -156,25 +156,25 @@ internal fun SoundSanctuaryContent(
                     Text(status, fontFamily = OrbitaraSansFamily, fontSize = 12.sp, color = c.textSecondary,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Spacer(Modifier.height(6.dp))
-                    Text(clock, fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.textSecondary)
+                    Text(clock, fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.textSecondary)
                 } else Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(status, fontFamily = OrbitaraSansFamily, fontSize = 12.sp, color = c.textSecondary,
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                     Text(clock,
-                        fontFamily = OrbitaraMonoFamily, fontSize = 11.sp, color = c.textSecondary)
+                        fontFamily = OrbitaraMonoFamily, fontSize = 12.sp, color = c.textSecondary)
                 }
                 // A single line follows the breathing exercise. It is not a simulated audio spectrum.
                 if (playing) BreathingTrace(breath, true, Modifier.fillMaxWidth().height(32.dp))
                 else Spacer(Modifier.height(32.dp))
                 Spacer(Modifier.height(18.dp))
                 if (largeText) Column(Modifier.fillMaxWidth()) {
-                    Text("Choose a tone", fontFamily = OrbitaraSansFamily, fontSize = 19.sp,
+                    Text("Choose a tone", fontFamily = OrbitaraSansFamily, fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold, color = c.textPrimary)
                     TextButton({ panel = SanctuaryPanel.Needs }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                         Text("Find a tone", fontFamily = OrbitaraSansFamily, fontSize = 13.sp, color = c.accentGold)
                     }
                 } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Choose a tone", fontFamily = OrbitaraSansFamily, fontSize = 19.sp,
+                    Text("Choose a tone", fontFamily = OrbitaraSansFamily, fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold, color = c.textPrimary, modifier = Modifier.weight(1f))
                     TextButton({ panel = SanctuaryPanel.Needs }, contentPadding = PaddingValues(horizontal = 0.dp),
                         modifier = Modifier.heightIn(min = 48.dp)) {
@@ -191,7 +191,7 @@ internal fun SoundSanctuaryContent(
                             .selectable(active, role = Role.RadioButton, onClick = { onSelect(index) })
                             .semantics { if (requiresPro) stateDescription = "Requires Pro" }
                             .padding(start = 16.dp, end = 6.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${item.hz}", fontFamily = OrbitaraMonoFamily, fontSize = 14.sp,
+                            Text("${item.hz}", fontFamily = OrbitaraMonoFamily, fontSize = 15.sp,
                                 color = if (active) c.accentGold else c.textSecondary, modifier = Modifier.widthIn(min = 48.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,7 +201,7 @@ internal fun SoundSanctuaryContent(
                                     // Pro sits with the name, the same on every locked row.
                                     if (requiresPro) {
                                         Spacer(Modifier.width(8.dp))
-                                        Text("PRO", fontFamily = OrbitaraSansFamily, fontSize = 9.sp, lineHeight = 12.sp,
+                                        Text("PRO", fontFamily = OrbitaraSansFamily, fontSize = 12.sp, lineHeight = 16.sp,
                                             fontWeight = FontWeight.SemiBold, letterSpacing = .8.sp, color = c.accentGold,
                                             modifier = Modifier.border(.8.dp, c.accentGold.copy(alpha = .5f), RoundedCornerShape(4.dp))
                                                 .padding(horizontal = 5.dp, vertical = 1.dp))
@@ -231,7 +231,7 @@ internal fun SoundSanctuaryContent(
                     .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(OrbitaraIcons.Headphones, null, tint = c.textSecondary, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(12.dp))
-                    Text("About your listening session", fontFamily = OrbitaraSansFamily, fontSize = 14.sp,
+                    Text("About your listening session", fontFamily = OrbitaraSansFamily, fontSize = 15.sp,
                         color = c.textSecondary, modifier = Modifier.weight(1f))
                     Icon(if (rtl) OrbitaraIcons.ChevronLeft else OrbitaraIcons.ChevronRight, null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
                 }
@@ -258,8 +258,8 @@ internal fun SoundSanctuaryContent(
                 Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
                 when (shown) {
                     SanctuaryPanel.Timer -> {
-                        Text("The tone stops when your time is up.", fontFamily = OrbitaraSansFamily, fontSize = 14.sp,
-                            lineHeight = 21.sp, color = c.textSecondary)
+                        Text("The tone stops when your time is up.", fontFamily = OrbitaraSansFamily, fontSize = 15.sp,
+                            lineHeight = 22.sp, color = c.textSecondary)
                         Spacer(Modifier.height(14.dp))
                         Column(Modifier.selectableGroup()) {
                             SanctuaryTimers.forEach { minutes ->
@@ -271,7 +271,7 @@ internal fun SoundSanctuaryContent(
                     }
                     SanctuaryPanel.Volume -> {
                         Text("Start low and find a comfortable level.", fontFamily = OrbitaraSansFamily,
-                            fontSize = 14.sp, lineHeight = 21.sp, color = c.textSecondary)
+                            fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
                         Spacer(Modifier.height(20.dp))
                         Slider(volume, onVolume, modifier = Modifier.semantics { contentDescription = "Sound volume" },
                             colors = SliderDefaults.colors(thumbColor = c.textPrimary, activeTrackColor = c.textPrimary,
@@ -299,7 +299,7 @@ internal fun SoundSanctuaryContent(
                         GuideSection("Where it comes from", tone.story)
                         GuideSection(tone.evidence.label, tone.evidenceNote)
                         Text("Cover: NASA Earth Observatory / ocean surface, Red Sea.", fontFamily = OrbitaraSansFamily,
-                            fontSize = 10.sp, lineHeight = 16.sp, color = c.textSecondary)
+                            fontSize = 12.sp, lineHeight = 19.sp, color = c.textSecondary)
                     }
                 }
                 }
@@ -324,7 +324,7 @@ private fun GuideSection(title: String, body: String) {
     val c = OrbitaraTheme.colors
     Text(title, fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 23.sp, color = c.textPrimary)
     Spacer(Modifier.height(8.dp))
-    Text(body, fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 23.sp, color = c.textSecondary)
+    Text(body, fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 25.sp, color = c.textSecondary)
     Spacer(Modifier.height(24.dp))
 }
 

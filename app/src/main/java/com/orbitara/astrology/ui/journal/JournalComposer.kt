@@ -129,9 +129,9 @@ internal fun JournalComposer(
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     TodayEyebrow(if (original == null) "A PAGE OF YOU" else "YOUR WORDS", color = c.gold)
-                    Text((original?.date?.toLocalDate() ?: LocalDate.now()).format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                    Text((original?.date?.toLocalDate() ?: LocalDate.now()).format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
-                Text(if (busy) "Saving" else "Save", style = TodayBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                Text(if (busy) "Saving" else "Save", style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                     color = if (text.isNotBlank() && !busy) c.gold else c.inkSecondary,
                     modifier = Modifier.heightIn(min = 48.dp).pressable(enabled = text.isNotBlank() && !busy, onClick = { save() }).padding(horizontal = 15.dp).wrapContentHeight())
             }
@@ -139,22 +139,22 @@ internal fun JournalComposer(
             // One scrollable writing page leaves room for the keyboard, long prompts and large type.
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("TAKE A BREATH. BEGIN ANYWHERE.", style = TodayCaption.copy(fontSize = 9.sp, letterSpacing = 1.3.sp), color = c.gold, modifier = Modifier.weight(1f))
+                    Text("TAKE A BREATH. BEGIN ANYWHERE.", style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.3.sp), color = c.gold, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(14.dp))
-                Text(if (question.isBlank()) "What's on your mind?" else question, style = JournalDisplay.copy(fontSize = 31.sp, lineHeight = 35.sp), color = c.ink)
+                Text(if (question.isBlank()) "What's on your mind?" else question, style = JournalDisplay.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.ink)
                 if (original == null && text.isBlank()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Another prompt", style = TodayCaption.copy(fontSize = 11.sp), color = c.gold,
+                        Text("Another prompt", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold,
                             modifier = Modifier.heightIn(min = 44.dp).pressable(enabled = !busy) {
                                 val offset = JournalPrompts.all.indexOf(question)
                                 question = JournalPrompts.all[Math.floorMod(offset + 1, JournalPrompts.all.size)]
                             }.wrapContentHeight())
-                        Text("Write freely", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkSecondary,
+                        Text("Write freely", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary,
                             modifier = Modifier.padding(start = 22.dp).heightIn(min = 44.dp).pressable(enabled = !busy) { question = "" }.wrapContentHeight())
                     }
                 } else Spacer(Modifier.height(20.dp))
-                Text("How does it feel to be you today?", style = TodayCaption.copy(fontSize = 11.sp), color = c.inkSecondary)
+                Text("How does it feel to be you today?", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 Spacer(Modifier.height(10.dp))
                 JournalMoodPicker(mood, enabled = !busy, onSelect = { mood = it })
                 Spacer(Modifier.height(22.dp))
@@ -180,8 +180,8 @@ internal fun JournalComposer(
             Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (draftSaved) OrbitaraIcons.Check else OrbitaraIcons.Lock, null, Modifier.size(12.dp), tint = c.gold)
                 Spacer(Modifier.width(6.dp))
-                Text(if (draftSaved && text.isNotBlank()) "Private draft saved" else if (text.isBlank()) "Just for you" else "Saving your words", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary, modifier = Modifier.weight(1f))
-                Text("$words ${if (words == 1) "word" else "words"}", style = TodayCaption.copy(fontSize = 10.sp), color = c.inkSecondary)
+                Text(if (draftSaved && text.isNotBlank()) "Private draft saved" else if (text.isBlank()) "Just for you" else "Saving your words", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.weight(1f))
+                Text("$words ${if (words == 1) "word" else "words"}", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
             }
         }
     }

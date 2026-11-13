@@ -176,7 +176,7 @@ fun NotificationSettingsSheet(
                                             text = "Notifications Disabled in System",
                                             color = AccentGold,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp
+                                            fontSize = 15.sp
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -224,7 +224,7 @@ fun NotificationSettingsSheet(
                                             text = "Your time zone",
                                             color = LabelPrimary,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp
+                                            fontSize = 15.sp
                                         )
                                         Text(
                                             text = "$localZoneId ($localUtcOffset)",
@@ -241,7 +241,7 @@ fun NotificationSettingsSheet(
                                         Text(
                                             text = "Synchronized",
                                             color = AccentGold,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -627,7 +627,7 @@ fun NotificationSettingsSheet(
                                         text = "Quiet while you sleep",
                                         color = LabelPrimary,
                                         fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp
+                                        fontSize = 15.sp
                                     )
                                     Text(
                                         text = "Silent from 10:00 PM to 07:30 AM local time",
@@ -675,7 +675,7 @@ private fun CategoryToggleRow(
                 text = title,
                 color = LabelPrimary,
                 fontWeight = FontWeight.Medium,
-                fontSize = 14.sp
+                fontSize = 15.sp
             )
             Text(
                 text = desc,

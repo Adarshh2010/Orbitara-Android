@@ -146,12 +146,12 @@ internal fun AnswerReportSheet(
                     .padding(14.dp),
             ) {
                 if (note.isEmpty()) {
-                    Text("Anything else we should know? (optional)", style = AskSans.copy(fontSize = 14.sp), color = colors.textMuted)
+                    Text("Anything else we should know? (optional)", style = AskSans.copy(fontSize = 15.sp), color = colors.textMuted)
                 }
                 BasicTextField(
                     value = note,
                     onValueChange = { if (it.length <= 500) note = it },
-                    textStyle = AskSans.copy(fontSize = 14.sp, lineHeight = 20.sp, color = colors.textPrimary),
+                    textStyle = AskSans.copy(fontSize = 15.sp, lineHeight = 21.sp, color = colors.textPrimary),
                     cursorBrush = SolidColor(a.gold),
                     modifier = Modifier.fillMaxWidth(),
                 )

@@ -236,7 +236,7 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Astrology that shows its work.",
-                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 27.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = enter.value },
@@ -314,8 +314,8 @@ fun WelcomeScreen(
                             text = STORY[i].line,
                             style = TextStyle(
                                 fontFamily = OrbitaraSerifFamily,
-                                fontSize = 32.sp,
-                                lineHeight = 38.sp,
+                                fontSize = 30.sp,
+                                lineHeight = 36.sp,
                                 letterSpacing = (-0.3).sp,
                             ),
                             color = c.ink,
@@ -324,7 +324,7 @@ fun WelcomeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = STORY[i].fact,
-                            style = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+                            style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 22.sp),
                             color = c.inkSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 8.dp),
@@ -344,14 +344,14 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "About a minute · your birth date, time and place",
-                style = TextStyle(fontSize = 12.sp, letterSpacing = 0.2.sp),
+                style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 0.2.sp),
                 color = c.inkMuted,
                 textAlign = TextAlign.Center,
             )
             TextButton(onClick = onLoginClick) {
                 Text(
                     text = "I already have an account",
-                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 15.sp, fontWeight = FontWeight.Medium),
                     color = c.inkSecondary,
                 )
             }
@@ -365,12 +365,12 @@ private fun MarginNote(label: String, value: String, alignEnd: Boolean) {
     Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
         Text(
             text = label.uppercase(),
-            style = TextStyle(fontSize = 9.5.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
             color = c.gold,
         )
         Text(
             text = value,
-            style = TextStyle(fontSize = 11.sp, letterSpacing = 0.8.sp),
+            style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 0.8.sp),
             color = c.inkSecondary,
         )
     }

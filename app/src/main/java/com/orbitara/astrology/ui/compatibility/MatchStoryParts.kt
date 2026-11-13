@@ -64,7 +64,7 @@ internal fun CouplePlates(story: MatchStory.Story) {
         PlateWithName(story.userSign, story.you, Modifier.weight(1f))
         Text(
             "&",
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 34.sp),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontStyle = FontStyle.Italic, fontSize = 30.sp),
             color = c.gold,
             modifier = Modifier.padding(horizontal = 6.dp).padding(bottom = 22.dp),
         )
@@ -81,7 +81,7 @@ private fun PlateWithName(sign: String, name: String, modifier: Modifier) {
         }
         Spacer(Modifier.height(4.dp))
         Text(name, style = OrbitaraRitual.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(sign.uppercase(), style = TodayCaption.copy(fontSize = 11.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
+        Text(sign.uppercase(), style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp), color = c.inkMuted)
     }
 }
 
@@ -96,7 +96,7 @@ internal fun StoryFacts(rows: List<Pair<String, String>>) {
                 Text(label, style = TodayCaption.copy(fontSize = 13.sp), color = c.inkMuted, modifier = Modifier.width(112.dp))
                 Text(
                     value,
-                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 17.sp, lineHeight = 22.sp),
+                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 23.sp),
                     color = c.ink,
                     modifier = Modifier.weight(1f),
                 )
@@ -114,7 +114,7 @@ internal fun PullQuote(text: String) {
         Spacer(Modifier.height(16.dp))
         Text(
             text,
-            style = OrbitaraRitual.copy(fontSize = 23.sp, lineHeight = 30.sp),
+            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 31.sp),
             color = c.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 340.dp),
@@ -138,7 +138,7 @@ internal fun ScoreBlock(block: MatchStory.Block.Score) {
             Box(Modifier.fillMaxWidth(block.score.coerceIn(0, 100) / 100f).height(3.dp).clip(CircleShape).background(love.rose))
         }
         Spacer(Modifier.height(12.dp))
-        Text(block.text, style = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 17.sp, lineHeight = 28.sp), color = c.ink)
+        Text(block.text, style = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp), color = c.ink)
     }
 }
 
@@ -171,7 +171,7 @@ internal fun RestOfStoryCard(
         Spacer(Modifier.height(10.dp))
         Text(
             headline,
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.3).sp),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.3).sp),
             color = c.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 360.dp),
@@ -207,7 +207,7 @@ internal fun RestOfStoryCard(
             // The excerpt stops mid-sentence, the way a book's sample page does. No fade.
             Text(
                 excerpt,
-                style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp),
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp),
                 color = c.ink,
                 modifier = Modifier.fillMaxWidth(),
             )

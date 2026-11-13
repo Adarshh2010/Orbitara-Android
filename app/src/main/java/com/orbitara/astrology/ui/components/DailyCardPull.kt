@@ -37,7 +37,7 @@ fun DailyCardPull(
     )
 
     val loadingTexts = listOf(
-        "Consulting the stars...",
+        "Reading the sky…",
         "Checking today's planetary conjunction...",
         "Analyzing Jupiter's alignment...",
         "Reading the lunar nodes...",

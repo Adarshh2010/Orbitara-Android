@@ -56,18 +56,18 @@ internal fun MatchFacetReader(facet: CompatibilityFacet, story: MatchStory.Story
             onClose = onClose,
             cover = { _ ->
                 Spacer(Modifier.height(18.dp))
-                Text(title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 38.sp, lineHeight = 43.sp, letterSpacing = (-0.4).sp),
+                Text(title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp),
                     color = c.ink, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("${facet.score}", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 52.sp, lineHeight = 56.sp), color = love.rose)
-                    Text("%", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 20.sp), color = love.rose, modifier = Modifier.padding(bottom = 10.dp, start = 2.dp))
+                    Text("%", style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 21.sp), color = love.rose, modifier = Modifier.padding(bottom = 10.dp, start = 2.dp))
                 }
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(love.track)) {
                     Box(Modifier.fillMaxWidth(facet.score.coerceIn(0, 100) / 100f).height(4.dp).background(love.rose))
                 }
                 Spacer(Modifier.height(22.dp))
-                Text(facet.note, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 30.sp), color = c.ink)
+                Text(facet.note, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
                 prose?.let {
                     Spacer(Modifier.height(16.dp))
                     Text(it.forScore(facet.score), style = ReadingTypography.Body, color = c.ink)
@@ -79,7 +79,7 @@ internal fun MatchFacetReader(facet: CompatibilityFacet, story: MatchStory.Story
                     Spacer(Modifier.height(18.dp))
                 }
                 Text(
-                    "Back to our match", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary,
+                    "Back to our match", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary,
                     modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).pressable(onClick = onClose).padding(14.dp),
                 )
             },

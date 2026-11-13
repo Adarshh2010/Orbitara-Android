@@ -86,7 +86,7 @@ fun CosmicThinkingIndicator(modifier: Modifier = Modifier) {
                 text = thinkingPhrases[index],
                 style = MaterialTheme.typography.bodySmall,
                 color = LabelSecondary,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 letterSpacing = 0.15.sp,
             )
         }

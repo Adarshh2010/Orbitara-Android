@@ -104,7 +104,7 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
             FoldedReportCard(you = story.you, them = story.them, cta = cta, note = null, onUnlock = onReport, teaser = true, firstChapter = story.chapters.size + 1)
             Spacer(Modifier.height(10.dp))
             Text(
-                "Back to our match", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary,
+                "Back to our match", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary,
                 modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).pressable(onClick = onClose).padding(14.dp),
             )
         },
@@ -167,7 +167,7 @@ internal fun StoryBook(
             }
             Box {
                 androidx.compose.material3.TextButton(onClick = { contents = true }) {
-                    Text("Chapters", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)
+                    Text("Chapters", style = TodayCaption.copy(fontSize = 15.sp), color = c.gold)
                 }
                 DropdownMenu(expanded = contents, onDismissRequest = { contents = false }) {
                     DropdownMenuItem(text = { Text("The beginning") }, onClick = { contents = false; scope.launch { list.scrollToItem(0) } })
@@ -219,7 +219,7 @@ internal fun StoryBook(
                         Spacer(Modifier.height(28.dp))
                         Text(
                             next,
-                            style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                            style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 25.sp),
                             color = c.gold,
                             modifier = Modifier.fillMaxWidth().pressable(scaleTo = 0.99f) { scope.launch { list.animateScrollToItem(index + 2) } }.padding(vertical = 10.dp),
                         )
@@ -248,7 +248,7 @@ internal fun StoryCoverText(eyebrow: String, title: String, lead: String) {
     Spacer(Modifier.height(8.dp))
     Text(
         title,
-        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp),
+        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 44.sp, lineHeight = 50.sp, letterSpacing = (-0.6).sp),
         color = c.ink,
         modifier = Modifier.semantics { heading() },
     )
@@ -264,8 +264,8 @@ internal fun StoryCoverText(eyebrow: String, title: String, lead: String) {
 internal fun StoryStartRow(first: String?, onClick: () -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth().pressable(scaleTo = 0.99f, onClick = onClick).padding(vertical = 12.dp)) {
-        Text("Start reading", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)
-        if (first != null) Text(first, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 19.sp), color = c.ink)
+        Text("Start reading", style = TodayCaption.copy(fontSize = 15.sp), color = c.gold)
+        if (first != null) Text(first, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp), color = c.ink)
     }
 }
 
@@ -275,7 +275,7 @@ private fun StoryBlock(block: MatchStory.Block, body: TextStyle) {
     when (block) {
         is MatchStory.Block.Lead -> {
             Spacer(Modifier.height(14.dp))
-            Text(block.text, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.inkSecondary)
+            Text(block.text, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.inkSecondary)
         }
         is MatchStory.Block.Para -> {
             readingParagraphs(block.text).forEach { paragraph ->

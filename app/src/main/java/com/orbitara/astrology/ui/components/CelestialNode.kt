@@ -87,7 +87,7 @@ fun CelestialNode(
             ) {
                 Text(
                     text = "\u211E",
-                    fontSize = 8.sp,
+                    fontSize = 12.sp,
                     color = gold,
                     fontWeight = FontWeight.Bold,
                     fontFamily = OrbitaraSansFamily

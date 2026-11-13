@@ -307,7 +307,7 @@ fun GoogleSignInButton(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF4285F4),
-                fontSize = 20.sp,
+                fontSize = 21.sp,
                 modifier = Modifier.padding(end = 12.dp)
             )
             Text(
@@ -315,7 +315,7 @@ fun GoogleSignInButton(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF1F1F1F),
-                fontSize = 17.sp,
+                fontSize = 18.sp,
             )
         }
     }

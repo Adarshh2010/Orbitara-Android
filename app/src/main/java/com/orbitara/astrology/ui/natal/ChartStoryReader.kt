@@ -86,7 +86,7 @@ internal fun ChartStoryContent(story: ChartStory.Story, ownsReport: Boolean, onR
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "Back to my chart", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkSecondary,
+                "Back to my chart", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary,
                 modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).pressable(onClick = onClose).padding(14.dp),
             )
         },

@@ -272,7 +272,7 @@ fun VoidScreen(
                     text = "Sky: ESO/B. Tafreshi (CC BY 4.0)",
                     style = TextStyle(
                         fontFamily = OrbitaraSansFamily,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = palette.textMuted.copy(alpha = 0.5f),
                     ),
                     modifier = Modifier
@@ -483,7 +483,7 @@ private fun VoidInputPhase(
                     text = "Inspired by pixelthoughts.co",
                     style = TextStyle(
                         fontFamily = OrbitaraSansFamily,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Normal,
                         fontStyle = FontStyle.Normal,
                         color = palette.textMuted,
@@ -628,10 +628,10 @@ private fun VoidImmersivePhase(
                     text = msg,
                     style = TextStyle(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 26.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Normal,
                         color = palette.textPrimary,
-                        lineHeight = 34.sp,
+                        lineHeight = 31.sp,
                         textAlign = TextAlign.Center,
                     ),
                     modifier = Modifier.fillMaxWidth(),
@@ -683,10 +683,10 @@ private fun VoidCompletePhase(
             text = VoidCopy.COMPLETE_HEADLINE,
             style = TextStyle(
                 fontFamily = OrbitaraSerifFamily,
-                fontSize = 32.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.Normal,
                 color = palette.textPrimary,
-                lineHeight = 40.sp,
+                lineHeight = 38.sp,
                 textAlign = TextAlign.Center,
             ),
         )

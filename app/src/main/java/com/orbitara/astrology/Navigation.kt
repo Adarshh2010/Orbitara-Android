@@ -123,7 +123,7 @@ fun MainNavigation() {
                 .background(com.orbitara.astrology.theme.SystemDarkBackground),
             contentAlignment = Alignment.Center
         ) {
-            com.orbitara.astrology.ui.components.CosmicEarthLoader(label = "Connecting to the cosmos\u2026")
+            com.orbitara.astrology.ui.components.CosmicEarthLoader(label = "Reading the sky\u2026")
         }
     } else {
         NavDisplay(

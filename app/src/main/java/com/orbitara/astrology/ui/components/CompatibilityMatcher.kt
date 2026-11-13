@@ -665,7 +665,7 @@ private fun MatcherInput(
                     text = "${savedReports.size} saved",
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -870,7 +870,7 @@ private fun SavedReportCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = scoreExplainer(report.overall, report.aspect),
-                style = TodayCaption.copy(fontSize = 11.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal, lineHeight = 15.sp),
+                style = TodayCaption.copy(fontSize = 12.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal, lineHeight = 16.sp),
                 color = c.gold.copy(alpha = 0.9f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -893,7 +893,7 @@ private fun SavedReportCard(
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     letterSpacing = (-0.2).sp,
                 ),
                 color = c.inkMuted,

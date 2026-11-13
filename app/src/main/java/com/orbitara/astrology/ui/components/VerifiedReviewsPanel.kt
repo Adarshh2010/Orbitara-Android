@@ -148,7 +148,7 @@ private fun ReviewCard(review: VerifiedReview) {
                     text = review.sourceLabel(),
                     style = MaterialTheme.typography.labelSmall,
                     color = LabelTertiary,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                 )
             }
         }

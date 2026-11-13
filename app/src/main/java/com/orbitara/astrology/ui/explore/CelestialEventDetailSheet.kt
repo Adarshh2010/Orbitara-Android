@@ -217,7 +217,7 @@ internal fun RetrogradeGuideSection(guide: com.orbitara.astrology.data.Retrograd
         Spacer(modifier = Modifier.height(28.dp))
         TodayEyebrow(text = "For you")
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = forYou, style = OrbitaraRitual.copy(fontSize = 20.sp, lineHeight = 27.sp), color = c.ink)
+        Text(text = forYou, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.ink)
     }
     Spacer(modifier = Modifier.height(28.dp))
     TodayEyebrow(text = "What ${guide.planet} looks after", color = c.inkMuted)

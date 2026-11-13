@@ -112,7 +112,7 @@ fun BirthTimeScreen(
                 style = OrbitaraEyebrow,
                 color = AccentGold,
                 letterSpacing = 1.4.sp,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -134,9 +134,9 @@ fun BirthTimeScreen(
             Text(
                 text = "Your exact birth time calculates your Rising sign and the twelve houses of your sky.",
                 fontFamily = OrbitaraSansFamily,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 color = LabelSecondary,
-                lineHeight = 17.sp,
+                lineHeight = 18.sp,
                 textAlign = TextAlign.Center,
             )
 

@@ -122,7 +122,7 @@ fun OnRecordStrip(today: LocalDate, modifier: Modifier = Modifier, signName: Str
                 ) {
                     Text(
                         date.format(DayInitial).uppercase(),
-                        style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 9.sp),
+                        style = com.orbitara.astrology.theme.OrbitaraEyebrow.copy(fontSize = 12.sp),
                         color = if (isYesterday) c.gold else c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -186,10 +186,10 @@ private fun OnRecordSheet(days: List<TimelineDay>, startIndex: Int, onDismiss: (
                 Text(date.format(LongDate), style = TodayCaption, color = c.inkSecondary)
                 Spacer(Modifier.height(22.dp))
                 if (day.headline.isNotBlank()) {
-                    Text(day.headline, style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 38.sp), color = c.ink)
+                    Text(day.headline, style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink)
                     Spacer(Modifier.height(16.dp))
                 }
-                Text(day.text, style = TodayBody.copy(fontSize = 17.sp, lineHeight = 27.sp), color = c.inkSecondary)
+                Text(day.text, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.inkSecondary)
                 Spacer(Modifier.height(28.dp))
                 TodayHairline()
                 Spacer(Modifier.height(14.dp))

@@ -56,7 +56,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 
-private val ProBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 14.sp, lineHeight = 20.sp)
+private val ProBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 21.sp)
 private val ProSmall = ProBody.copy(fontSize = 12.sp, lineHeight = 17.sp)
 private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
 
@@ -88,7 +88,7 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
             tint = colors.gold, modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(item.title, style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp), color = colors.ink)
+        Text(item.title, style = ProLabel.copy(fontSize = 18.sp, lineHeight = 23.sp), color = colors.ink)
     }
 }
 
@@ -138,9 +138,9 @@ internal fun ProPaywallContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Orbitara", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp), color = colors.ink)
+                    Text("Orbitara", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp), color = colors.ink)
                     Spacer(Modifier.width(9.dp))
-                    Text("PRO", style = ProSmall.copy(fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
+                    Text("PRO", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold),
                         color = colors.gold, modifier = Modifier.border(1.dp, colors.gold.copy(alpha = 0.45f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp))
                 }
                 TextButton(onClick = onClose, enabled = closeEnabled, contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -174,12 +174,12 @@ internal fun ProPaywallContent(
                                     withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = colors.gold)) { append(lines[1]) }
                                 }
                             },
-                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 42.sp, lineHeight = 45.sp, letterSpacing = (-0.7).sp),
+                            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 44.sp, lineHeight = 47.sp, letterSpacing = (-0.7).sp),
                             color = colors.ink, modifier = Modifier.semantics { heading() },
                         )
                     }
                     Spacer(Modifier.height(30.dp))
-                    Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 26.sp, lineHeight = 31.sp), color = colors.ink)
+                    Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
                     Spacer(Modifier.height(34.dp))
@@ -212,16 +212,16 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(option.saving?.let { "SAVE $it%" } ?: " ", style = ProSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(option.saving?.let { "SAVE $it%" } ?: " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
             color = colors.ink, textAlign = TextAlign.Center)
-        Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 10.5.sp), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // The store's own price over the plan's days, in the reader's currency.
         option.perDay?.let {
             Spacer(Modifier.height(4.dp))
-            Text("$it a day", style = ProSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$it a day", style = ProSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -256,7 +256,7 @@ private fun ProPurchaseFooter(
                 }
                 option.trial?.takeIf { option.price != null }?.let { trial ->
                     Text("Your $trial starts today. ${option.price} after it ends, unless you cancel before.",
-                        style = ProSmall.copy(fontSize = 11.sp), color = colors.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
+                        style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
             AnimatedVisibility(!message.isNullOrBlank(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -298,7 +298,7 @@ private fun ProPurchaseFooter(
                         }
                     }
                 },
-                style = ProSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                style = ProSmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
                 color = colors.inkMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),

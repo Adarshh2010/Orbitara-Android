@@ -119,7 +119,7 @@ fun VastuInsightsScreen(
                         text = data.directionIcon,
                         style = MaterialTheme.typography.displayLarge,
                         color = AccentIvory,
-                        fontSize = 48.sp
+                        fontSize = 44.sp
                     )
                 }
                 Spacer(modifier = Modifier.height(32.dp))

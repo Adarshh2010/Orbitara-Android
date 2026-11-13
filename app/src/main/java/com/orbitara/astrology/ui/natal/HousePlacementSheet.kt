@@ -78,7 +78,7 @@ fun HousePlacementSheet(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = overview.title,
-            style = OrbitaraHeroHeadline.copy(fontSize = 28.sp, lineHeight = 33.sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 35.sp),
             color = c.ink
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -116,7 +116,7 @@ fun HousePlacementSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (planet.rasiName.isNotBlank()) "${planet.name} in ${planet.rasiName}" else planet.name,
-                                style = OrbitaraHeroHeadline.copy(fontSize = 22.sp, lineHeight = 27.sp),
+                                style = OrbitaraHeroHeadline.copy(fontSize = 21.sp, lineHeight = 26.sp),
                                 color = c.ink
                             )
                             val meta = listOfNotNull(

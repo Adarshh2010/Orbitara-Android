@@ -251,7 +251,7 @@ fun OrbitaraSectionHeader(
                 style = OrbitaraEyebrow,
                 color = palette.textSecondary,
                 letterSpacing = 1.4.sp,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -330,7 +330,7 @@ fun OrbitaraEditorialCard(
                     text = provenanceTag.uppercase(),
                     style = OrbitaraEyebrow,
                     color = palette.accentGold,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     letterSpacing = 1.2.sp
                 )
             }
@@ -340,10 +340,10 @@ fun OrbitaraEditorialCard(
         Text(
             text = headline,
             fontFamily = OrbitaraSerifFamily,
-            fontSize = 22.sp,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Medium,
             color = palette.textPrimary,
-            lineHeight = 29.sp
+            lineHeight = 28.sp
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -351,10 +351,10 @@ fun OrbitaraEditorialCard(
         Text(
             text = bodyText,
             fontFamily = OrbitaraSansFamily,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.Normal,
             color = palette.textSecondary,
-            lineHeight = 21.sp
+            lineHeight = 22.sp
         )
     }
 }
@@ -467,7 +467,7 @@ fun OrbitaraReadingReceipt(
                         text = "READING PROVENANCE",
                         style = OrbitaraEyebrow,
                         color = palette.accentGold,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         letterSpacing = 1.sp
                     )
                 }
@@ -477,7 +477,7 @@ fun OrbitaraReadingReceipt(
                         text = if (expanded) "Hide" else "Show coordinates",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textMuted,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
@@ -521,7 +521,7 @@ fun OrbitaraReadingReceipt(
                         text = "Calculated via $calculationSource. Sub-arcsecond precision.",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textMuted,
-                        fontSize = 10.sp
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -558,11 +558,11 @@ fun OrbitaraEmptyState(
         Text(
             text = title,
             fontFamily = OrbitaraSerifFamily,
-            fontSize = 22.sp,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Medium,
             color = palette.textPrimary,
             textAlign = TextAlign.Center,
-            lineHeight = 28.sp
+            lineHeight = 27.sp
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -570,10 +570,10 @@ fun OrbitaraEmptyState(
         Text(
             text = description,
             fontFamily = OrbitaraSansFamily,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             color = palette.textSecondary,
             textAlign = TextAlign.Center,
-            lineHeight = 20.sp
+            lineHeight = 21.sp
         )
 
         if (actionText != null && onActionClick != null) {

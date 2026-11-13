@@ -440,8 +440,8 @@ fun CelestialAppearanceDialog(
                                 text = mode.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
                             )
                         }
                         if (isSelected) {

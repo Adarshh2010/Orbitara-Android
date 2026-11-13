@@ -147,7 +147,7 @@ fun OrbitaraBrandHeader(
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelSecondary,
                 letterSpacing = 2.sp,
-                fontSize = 9.sp
+                fontSize = 12.sp
             )
         }
     }

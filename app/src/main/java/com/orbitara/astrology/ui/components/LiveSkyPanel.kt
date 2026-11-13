@@ -256,7 +256,7 @@ private fun LivePlanetRow(planet: PlanetaryTransitEngine.LivePlanet) {
                     style = MaterialTheme.typography.labelSmall,
                     color = AccentGold,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                 )
             }
         } else if (abs(planet.speedDegPerDay) < 0.02) {
@@ -266,7 +266,7 @@ private fun LivePlanetRow(planet: PlanetaryTransitEngine.LivePlanet) {
                 text = "stationary",
                 style = MaterialTheme.typography.labelSmall,
                 color = LabelTertiary,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
             )
         }
     }

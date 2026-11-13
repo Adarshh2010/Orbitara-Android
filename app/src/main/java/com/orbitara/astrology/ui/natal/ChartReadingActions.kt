@@ -46,8 +46,8 @@ internal fun ChartReadingActions(
                 .pressable(onClick = onReadMore).padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Read more about you", style = ReadingTypography.Heading.copy(fontSize = 22.sp, lineHeight = 27.sp), color = c.ink)
-                    Text("Free reading, $minutes min", style = TodayCaption.copy(fontSize = 11.sp), color = c.gold)
+                    Text("Read more about you", style = ReadingTypography.Heading.copy(fontSize = 21.sp, lineHeight = 26.sp), color = c.ink)
+                    Text("Free reading, $minutes min", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
                 }
                 Icon(OrbitaraIcons.ChevronRight, null, Modifier.padding(start = 8.dp).size(18.dp), tint = c.gold)
             }
