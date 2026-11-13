@@ -29,13 +29,13 @@ private fun basisNote(basis: String, sign: String): Pair<String, List<Pair<Strin
             "What it is" to "The sign the Moon was in when you were born. The Moon is the fastest mover in the sky, so it tells apart people born only days apart.",
             "What it shows" to "Your inner weather. What you need to feel safe, how you react before you think, what home means to you. The you that only close people see.",
             "How often it changes" to "Every two to two and a half days. On some birthdays it changed sign during the day, which is why your birth time matters for it.",
-            "Reading today by it" to "Best for moods, love and family: how today will feel, more than what it holds.",
+            "Reading today by it" to "Best for moods, love and family: how today will feel, more than what it holds. What to wear, try and do stays the same whichever sign you read by.",
         )
         "RISING" -> "Your Rising sign, $sign" to listOf(
             "What it is" to "The sign coming up over the eastern horizon at the minute and place you were born, also called the Ascendant. It also sets where the twelve houses of your chart begin.",
             "What it shows" to "How you meet the world: first impressions, your manner and style, how a new room reads you. The front door to the rest of your chart.",
             "How often it changes" to "Roughly every two hours, so it needs an accurate birth time. Two people born on the same day in the same city can rise in different signs.",
-            "Reading today by it" to "Many astrologers read the day by the rising sign, because it lines today's sky up with your houses: the parts of life it actually touches.",
+            "Reading today by it" to "Many astrologers read the day by the rising sign, because it lines today's sky up with your houses: the parts of life it actually touches. What to wear, try and do stays the same whichever sign you read by.",
         )
         else -> error("Unsupported reading basis")
     }

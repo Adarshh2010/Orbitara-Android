@@ -98,6 +98,8 @@ service cloud.firestore {
       // are reviewed in the Firebase console and erased with the account.
       match /answer_reports/{reportId} {
         allow create: if isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.get('status', 'active') != 'deleted'
           && request.resource.data.keys().hasOnly(['reason', 'note', 'answer', 'question', 'messageId', 'appVersion', 'createdAt'])
           && request.resource.data.reason in ['harmful', 'wrong', 'not_me', 'other']
           && request.resource.data.answer is string && request.resource.data.answer.size() <= 8000
