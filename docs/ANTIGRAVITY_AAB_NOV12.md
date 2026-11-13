@@ -62,6 +62,7 @@ Only with the owner's yes for emulators (or on a device the owner provides):
   Compatibility, Journal entries, Profile pages) so the last line is never covered; sheets sit on
   the bottom edge; real italics for highlighted lines.
 - **Removed:** the old Home screen and its made-up Moon calendar (it was unreachable), and the "How to read this" link under the reading (the ⓘ beside the sign explains it).
+- **Notifications:** no buttons any more (no "Open Today", "Read it", "Snooze 1h"). Tapping the notification opens the right page, the same as before.
 
 Crash matrix: `docs/ANTIGRAVITY_FINAL.md` section 2, only on the owner's yes for emulators.
 
