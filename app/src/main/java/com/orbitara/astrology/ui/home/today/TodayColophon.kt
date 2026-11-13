@@ -54,3 +54,20 @@ internal fun TodayColophon(
         )
     }
 }
+
+/**
+ * How the other tabs end: the same mark as Today's colophon, with at most one quiet line.
+ * Every tab now stops on purpose, at the same distance above the tab bar, instead of running
+ * out into empty canvas.
+ */
+@Composable
+internal fun PageEndMark(modifier: Modifier = Modifier, line: String? = null) {
+    val c = rememberTodayColors()
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        OrbitaraMark(size = 22.dp, strokeColor = c.inkMuted.copy(alpha = 0.55f))
+        if (line != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(line, style = TodayCaption, color = c.inkMuted, textAlign = TextAlign.Center)
+        }
+    }
+}

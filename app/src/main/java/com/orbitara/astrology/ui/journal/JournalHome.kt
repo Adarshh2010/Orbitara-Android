@@ -141,6 +141,9 @@ internal fun JournalHomeContent(
                             JournalEntryRow(entry, { onRead(entry) }, { onOptions(entry) })
                         } else item("spotlight") { JournalSpotlightCarousel(entries, onRead, onShare) }
                     }
+                    item("page_end") {
+                        com.orbitara.astrology.ui.home.today.PageEndMark(Modifier.padding(top = 56.dp))
+                    }
                 }
             }
         }

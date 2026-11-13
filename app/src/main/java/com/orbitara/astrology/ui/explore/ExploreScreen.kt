@@ -355,6 +355,8 @@ fun ExploreScreen(
             Spacer(Modifier.height(44.dp))
             LongReadsSection(sign = sign?.name, userProfile = userProfile)
 
+            Spacer(Modifier.height(56.dp))
+            com.orbitara.astrology.ui.home.today.PageEndMark()
             Spacer(modifier = Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
         }
         }

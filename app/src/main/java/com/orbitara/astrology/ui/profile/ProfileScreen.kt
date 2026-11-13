@@ -866,6 +866,10 @@ icon = OrbitaraIcons.Gem,
                     ImageCreditsSheet(onDismiss = { showImageCredits = false })
                 }
 
+                Spacer(modifier = Modifier.height(40.dp))
+                com.orbitara.astrology.ui.home.today.PageEndMark(
+                    line = "Orbitara ${com.orbitara.astrology.BuildConfig.VERSION_NAME}",
+                )
                 // Clears the floating tab bar and the system navigation bar.
                 Spacer(modifier = Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
             }
