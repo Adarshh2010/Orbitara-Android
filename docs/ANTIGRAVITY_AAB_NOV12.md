@@ -87,6 +87,10 @@ only the latest function images so Artifact Registry storage stays in the free t
 firebase functions:artifacts:setpolicy --days 1 --project astrocat-22bb8
 ```
 
+Scale (13 Nov): `api` may now grow to 200 instances. In Google Cloud → IAM & Admin → Quotas, check
+the Cloud Run max-instances quota for us-central1 and report it; do not request a change without
+the owner. Details: `docs/audit/backend-cost-and-scale-2026-11-13.md`.
+
 ## 5. Play Console
 
 - Upload the `.aab` to **internal testing** only, and only after the owner says "upload".
