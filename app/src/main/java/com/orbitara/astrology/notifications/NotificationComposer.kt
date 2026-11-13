@@ -119,24 +119,6 @@ object NotificationComposer {
             }
         }
 
-        // Interactive Quick Actions: Explore & Snooze
-        builder.addAction(
-            0,
-            "Open Insight",
-            pendingContentIntent
-        )
-        val snoozePendingIntent = NotificationActionReceiver.createSnoozePendingIntent(
-            context = context,
-            notificationId = notificationId,
-            slotType = notification.templateId
-        )
-        builder.addAction(
-            0,
-            "Snooze 1h",
-            snoozePendingIntent
-        )
-
-
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return false
 

@@ -34,32 +34,30 @@ import kotlin.math.floor
 enum class LoopBeat(
     val category: NotificationCategory,
     val channel: String,
-    /** The button label: says what the tap does, in the reader's terms. */
-    val action: String,
 ) {
-    GLANCE(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY, "Read it"),
-    CARD(NotificationCategory.TAROT, NotificationChannels.CHANNEL_REMINDERS, "Turn it over"),
-    SKY(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL, "See what shifts"),
-    PERSON(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS, "Ask about you two"),
-    ASK_THREAD(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY, "Pick it up"),
-    STREAK(NotificationCategory.STREAK, NotificationChannels.CHANNEL_REMINDERS, "Keep it alive"),
-    JOURNAL(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS, "Write one line"),
-    WEEK_AHEAD(NotificationCategory.WEEKLY, NotificationChannels.CHANNEL_DAILY, "See the week"),
-    WIN_BACK(NotificationCategory.REENGAGEMENT, NotificationChannels.CHANNEL_DAILY, "Catch up"),
+    GLANCE(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY),
+    CARD(NotificationCategory.TAROT, NotificationChannels.CHANNEL_REMINDERS),
+    SKY(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL),
+    PERSON(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS),
+    ASK_THREAD(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY),
+    STREAK(NotificationCategory.STREAK, NotificationChannels.CHANNEL_REMINDERS),
+    JOURNAL(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS),
+    WEEK_AHEAD(NotificationCategory.WEEKLY, NotificationChannels.CHANNEL_DAILY),
+    WIN_BACK(NotificationCategory.REENGAGEMENT, NotificationChannels.CHANNEL_DAILY),
     /** A real-life question; the tap opens Ask and sends it. */
-    ASK_HOOK(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY, "Ask it"),
+    ASK_HOOK(NotificationCategory.ASK, NotificationChannels.CHANNEL_DAILY),
     /** Compatibility: opens the matcher, which is free to run. */
-    MATCH(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS, "See your match"),
+    MATCH(NotificationCategory.RELATIONSHIP, NotificationChannels.CHANNEL_RELATIONSHIPS),
     /** Today's colour and number, and the planet behind them. */
-    LUCKY(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY, "See why"),
+    LUCKY(NotificationCategory.HOROSCOPE, NotificationChannels.CHANNEL_DAILY),
     /** The one small thing Today suggests, in full on the lock screen. */
-    PRACTICE(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS, "Open Today"),
+    PRACTICE(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_REMINDERS),
     /** One real-life moment from the reader's own Sun, Moon or Rising; opens that page. */
-    SELF(NotificationCategory.NATAL, NotificationChannels.CHANNEL_DAILY, "Read about you"),
+    SELF(NotificationCategory.NATAL, NotificationChannels.CHANNEL_DAILY),
     /** Only on a genuinely tense sky (Moon or Mars against Saturn or Mars). */
-    TENSE(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL, "Go gently"),
+    TENSE(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL),
     /** The day's long read: the weekday's planet, or the reader's sign on Sunday. */
-    READ(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_DAILY, "Read the story"),
+    READ(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_DAILY),
 }
 
 /**
@@ -610,7 +608,6 @@ object DailyLoop {
             .setGroup("orbitara_daily_loop")
             .setCategory(if (item.beat == LoopBeat.STREAK) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_RECOMMENDATION)
             .setPriority(if (item.beat == LoopBeat.STREAK || item.beat == LoopBeat.SKY) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-            .addAction(0, item.beat.action, openPi)
             // A notification about today is wrong tomorrow; it removes itself.
             .setTimeoutAfter(msUntilEndOfDay())
 
