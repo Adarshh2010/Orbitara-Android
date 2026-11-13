@@ -48,3 +48,10 @@ git push origin main
 - Ask: the empty page opens on "Go on, {first name}. Ask it."
 - Profile: the birth chart wheel is drawn on the page with no white card; side margins are 24 dp.
 - Every tab ends the same distance above the tab bar (`mainDockClearance()`).
+- Tabs: a jump of more than one tab (Home to Profile) fades through; neighbours still slide.
+- Bottom sheets: every sheet shows the same short grab handle. Open a few (the reading "i" sheet, Moon history, an offer, Ask ideas) and check nothing sits too close to the top edge.
+- Onboarding: birth time and birth place use the same large headline as the other steps. On a small phone (360 x 640) check "I don't know my exact birth time" is reachable above Continue. The place step has no city chips.
+- Word tabs: Sun/Moon/Rising on Today, Wheel/North Indian on the birth chart and the Library filters. Check font scale 1.3 and 2.0 (three words must not clip).
+- Every tab ends on the Orbitara mark. With three-button navigation the mark and the last line must sit clear above the tab bar.
+- Compatibility result: "93 / 100" and "chart alignment" sit inside the heart without touching its outline.
+- Numerology, the planet sheet and On record read in the serif reading face.
