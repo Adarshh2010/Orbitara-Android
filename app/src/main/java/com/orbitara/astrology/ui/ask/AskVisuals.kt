@@ -545,7 +545,7 @@ internal fun thinkingSteps(question: String, hasChart: Boolean): List<String> {
     val timing = has("when", "kab", "how long", "which month", "this year", "next year", "soon", "will i", "will my", "kya mera", "kya meri")
 
     return buildList {
-        add(if (hasChart) "Opening your astrology data" else "Reading your Sun sign")
+        add(if (hasChart) "Opening your chart" else "Reading your Sun sign")
         if (hasChart) add("Reading your birth chart")
         addAll(topic)
         add("Reading your Sun sign")

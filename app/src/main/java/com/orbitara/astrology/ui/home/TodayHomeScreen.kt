@@ -398,12 +398,12 @@ fun HomeScreen(
                         Spacer(Modifier.height(28.dp))
                         com.orbitara.astrology.ui.home.today.TodayHairline()
                         Spacer(Modifier.height(18.dp))
-                        Text("A tense sky today", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 22.sp), color = colors.ink)
+                        Text("A tense sky today", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp), color = colors.ink)
                         Spacer(Modifier.height(4.dp))
                         Text(tension, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = colors.inkSecondary)
                         Text(
                             "Take three quiet minutes in Orba",
-                            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp),
+                            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 15.sp),
                             color = colors.gold,
                             modifier = Modifier.heightIn(min = 44.dp).pressable(onClick = onNavigateToVoid).padding(vertical = 10.dp),
                         )
@@ -449,9 +449,15 @@ fun HomeScreen(
                             onAsk = ask,
                         )
                     }
+                    // The page closes like a printed one instead of running out into blank canvas.
+                    Spacer(Modifier.height(64.dp))
+                    com.orbitara.astrology.ui.home.today.TodayColophon(
+                        firstName = firstName.orEmpty(),
+                        moonAgeDays = moonSky?.ageDays,
+                    )
                 }
                 // Clearance for the floating tab bar.
-                Spacer(Modifier.height(140.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
+                Spacer(Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
             }
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))

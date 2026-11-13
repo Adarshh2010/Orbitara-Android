@@ -480,19 +480,21 @@ fun ExploreScreen(
 
         AnimatedVisibility(
             visible = showSoulMetrics,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
             modifier = Modifier.fillMaxSize(),
         ) {
-            SoulMetricsScreen(
-                userProfile = userProfile,
-                onBack = { showSoulMetrics = false },
-                onAskQuestion = {
-                    showSoulMetrics = false
-                    SubscriptionManager.autoSubmitQuestion.value = it
-                    onNavigateToAsk()
-                }
-            )
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showSoulMetrics = false }) {
+                SoulMetricsScreen(
+                    userProfile = userProfile,
+                    onBack = { showSoulMetrics = false },
+                    onAskQuestion = {
+                        showSoulMetrics = false
+                        SubscriptionManager.autoSubmitQuestion.value = it
+                        onNavigateToAsk()
+                    }
+                )
+            }
         }
 
         if (showSkySheet) {
@@ -547,44 +549,54 @@ fun ExploreScreen(
 
         AnimatedVisibility(
             visible = showPalmistry && palmistryOn,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
-            ExploreToolPage(title = "Palm reading", onClose = { showPalmistry = false }) {
-                PalmistryScanner(
-                    userProfile = userProfile,
-                    onNavigateToAsk = {
-                        showPalmistry = false
-                        onNavigateToAsk()
-                    },
-                )
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showPalmistry = false }) {
+                ExploreToolPage(title = "Palm reading", onClose = { showPalmistry = false }) {
+                    PalmistryScanner(
+                        userProfile = userProfile,
+                        onNavigateToAsk = {
+                            showPalmistry = false
+                            onNavigateToAsk()
+                        },
+                    )
+                }
             }
         }
 
         AnimatedVisibility(
             visible = showCompatibility && compatibilityOn,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
-            ExploreToolPage(title = "Compatibility", onClose = { showCompatibility = false }) {
-                CompatibilityMatcher(
-                    userProfile = userProfile,
-                    onNavigateToAsk = {
-                        showCompatibility = false
-                        onNavigateToAsk()
-                    },
-                )
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showCompatibility = false }) {
+                ExploreToolPage(title = "Compatibility", onClose = { showCompatibility = false }) {
+                    CompatibilityMatcher(
+                        userProfile = userProfile,
+                        onNavigateToAsk = {
+                            showCompatibility = false
+                            onNavigateToAsk()
+                        },
+                    )
+                }
             }
         }
 
         AnimatedVisibility(
             visible = showSoundSanctuary && soundOn,
-            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
-            SoundSanctuaryScreen(
-                onBack = { showSoundSanctuary = false }
-            )
+            // The paywall is its own full-screen page with its own Back; this page waits under it.
+            com.orbitara.astrology.ui.components.PredictiveBackPage(
+                onBack = { showSoundSanctuary = false },
+                enabled = !SubscriptionManager.showPaywallDialog.value,
+            ) {
+                SoundSanctuaryScreen(
+                    onBack = { showSoundSanctuary = false }
+                )
+            }
         }
     }
 }
@@ -601,7 +613,7 @@ private fun ProBadge() {
             text = "PRO",
             style = OrbitaraEyebrow,
             color = AccentGold,
-            fontSize = 10.sp
+            fontSize = 12.sp
         )
     }
 }

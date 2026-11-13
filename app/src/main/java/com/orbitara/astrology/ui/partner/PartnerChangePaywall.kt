@@ -200,7 +200,7 @@ fun PartnerChangePaywall(
 
                 when {
                     price != null -> TodayPrimaryPill(
-                        text = if (processing) "One moment..." else "One more change: $price",
+                        text = if (processing) "One moment…" else "One more change: $price",
                         onClick = {
                             if (!processing) {
                                 message = null
@@ -211,7 +211,7 @@ fun PartnerChangePaywall(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     !offeringsLoaded -> Text(
-                        text = "Checking the store...",
+                        text = "Checking the store…",
                         style = TodayCaption,
                         color = c.inkMuted,
                         textAlign = TextAlign.Center,

@@ -158,7 +158,10 @@ fun MainScreen(
             isProgrammaticScroll = true
             coroutineScope.launch {
                 try {
-                    pagerState.scrollToPage(targetIndex)
+                    // Back moves the way forward did: one tab over slides, a longer jump cuts.
+                    if (!reduceTabMotion && kotlin.math.abs(pagerState.currentPage - targetIndex) == 1) {
+                        pagerState.animateScrollToPage(targetIndex, animationSpec = androidx.compose.animation.core.tween(240))
+                    } else pagerState.scrollToPage(targetIndex)
                 } finally {
                     isProgrammaticScroll = false
                 }
@@ -313,8 +316,10 @@ fun MainScreen(
             // open or a full-screen page inside a tab is showing.
             androidx.compose.animation.AnimatedVisibility(
                 visible = !isKeyboardOpen && !TabBarVisibility.hidden,
-                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(com.orbitara.astrology.theme.CosmicMotion.Standard, easing = com.orbitara.astrology.theme.CosmicMotion.EmphasizedDecelerate)) { it } +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.orbitara.astrology.theme.CosmicMotion.Quick)),
+                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(com.orbitara.astrology.theme.CosmicMotion.Quick, easing = com.orbitara.astrology.theme.CosmicMotion.EmphasizedAccelerate)) { it } +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.orbitara.astrology.theme.CosmicMotion.Instant)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 val current = destinations[pagerState.currentPage]

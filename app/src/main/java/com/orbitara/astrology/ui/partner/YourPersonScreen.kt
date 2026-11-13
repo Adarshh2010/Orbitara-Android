@@ -481,7 +481,7 @@ private fun EditBody(
     Spacer(Modifier.height(36.dp))
     TodayPrimaryPill(
         text = when {
-            saving -> "Saving..."
+            saving -> "Saving…"
             isChange -> "Save"
             else -> "Keep them close"
         },

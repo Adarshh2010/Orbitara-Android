@@ -462,7 +462,7 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 24.dp)
                         .entrance(0, entrance),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -521,7 +521,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(22.dp))
                     ProfileBigThree(
                         placements = chips,
-                        modifier = Modifier.padding(horizontal = 20.dp).entrance(1, entrance),
+                        modifier = Modifier.padding(horizontal = 24.dp).entrance(1, entrance),
                         onAsk = { question ->
                             haptic.play(HapticFeedbackType.Light)
                             // Filled in, not sent: the reader decides whether to spend a question.
@@ -558,11 +558,9 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .entrance(3, entrance)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(profileCardColor())
-                            .border(0.6.dp, tc.hairline, RoundedCornerShape(12.dp)),
+                            // Drawn straight on the paper, like the welcome wheel: no boxed card.
+                            .padding(horizontal = 12.dp)
+                            .entrance(3, entrance),
                     ) {
                         when {
                             chart != null -> {
@@ -869,7 +867,7 @@ icon = OrbitaraIcons.Gem,
                 }
 
                 // Clears the floating tab bar and the system navigation bar.
-                Spacer(modifier = Modifier.height(112.dp + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
+                Spacer(modifier = Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
             }
             }
             // A flat strip under the system navigation bar; the floating tab bar needs no fade.
@@ -1002,7 +1000,7 @@ icon = OrbitaraIcons.Gem,
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 24.dp)
                     .padding(bottom = 36.dp)
             ) {
                 Row(
@@ -1097,7 +1095,7 @@ icon = OrbitaraIcons.Gem,
                             Text(
                                 text = avatar.title,
                                 style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = if (isSelected) pGold else pInk2,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center
@@ -1314,30 +1312,36 @@ icon = OrbitaraIcons.Gem,
 
         AnimatedVisibility(
             visible = showCompatibilityOverlay,
-            enter = slideInVertically(initialOffsetY = { it / 8 }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it / 8 }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
             // ExploreToolPage blocks touches to the page underneath on its own.
-            ExploreToolPage(title = "Compatibility", onClose = {
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = {
                 showCompatibilityOverlay = false
                 reopenCompatibilityReading = null
             }) {
-                CompatibilityMatcher(
-                    userProfile = effectiveUserProfile,
-                    onNavigateToAsk = {
-                        showCompatibilityOverlay = false
-                        onNavigateToAsk()
-                    },
-                    initialSaved = reopenCompatibilityReading,
-                )
+                ExploreToolPage(title = "Compatibility", onClose = {
+                    showCompatibilityOverlay = false
+                    reopenCompatibilityReading = null
+                }) {
+                    CompatibilityMatcher(
+                        userProfile = effectiveUserProfile,
+                        onNavigateToAsk = {
+                            showCompatibilityOverlay = false
+                            onNavigateToAsk()
+                        },
+                        initialSaved = reopenCompatibilityReading,
+                    )
+                }
             }
         }
 
         AnimatedVisibility(
             visible = showSavedCompatibilityOverlay,
-            enter = slideInVertically(initialOffsetY = { it / 8 }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it / 8 }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showSavedCompatibilityOverlay = false }) {
             SavedCompatibilityScreen(
                 userProfile = effectiveUserProfile,
                 onClose = { showSavedCompatibilityOverlay = false },
@@ -1352,26 +1356,29 @@ icon = OrbitaraIcons.Gem,
                     showCompatibilityOverlay = true
                 },
             )
+            }
         }
 
         AnimatedVisibility(
             visible = showJournalOverlay,
-            enter = slideInVertically(initialOffsetY = { it / 8 }) + fadeIn(),
-            exit = slideOutVertically(targetOffsetY = { it / 8 }) + fadeOut(),
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(OrbitaraTheme.colors.canvas)
-                    .blockTouchesBelow()
-            ) {
-                JournalScreen(
-                    onNavigateBack = { showJournalOverlay = false },
-                    onNavigateToAsk = {
-                        showJournalOverlay = false
-                        onNavigateToAsk()
-                    },
-                )
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showJournalOverlay = false }) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(OrbitaraTheme.colors.canvas)
+                        .blockTouchesBelow()
+                ) {
+                    JournalScreen(
+                        onNavigateBack = { showJournalOverlay = false },
+                        onNavigateToAsk = {
+                            showJournalOverlay = false
+                            onNavigateToAsk()
+                        },
+                    )
+                }
             }
         }
 
@@ -1558,7 +1565,7 @@ private fun ChartCastingPlaceholder(phase: NatalChartPhase) {
         ) { label ->
             Text(
                 text = "$label…",
-                style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = pInk2,
             )
         }
@@ -1971,7 +1978,7 @@ private fun SignRowItem(
                     text = signName,
                     style = androidx.compose.ui.text.TextStyle(
                         fontFamily = OrbitaraSerifFamily,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = goldColor
                     )
@@ -2028,7 +2035,7 @@ private fun profilePageColor(): Color = OrbitaraTheme.colors.canvas
 
 /** The name, set in the serif like every other page title. */
 private val ProfileLargeTitle: androidx.compose.ui.text.TextStyle
-    get() = OrbitaraHeroHeadline.copy(fontSize = 36.sp, lineHeight = 41.sp)
+    get() = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 46.sp)
 
 /** The page background: flat canvas. The engraving at the foot is drawn over it. */
 @Composable
@@ -2294,7 +2301,7 @@ private fun SavedCompatibilityScreen(
                 }
                 Text(
                     text = "Compatibility readings",
-                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 27.sp),
                     color = c.ink,
                     modifier = Modifier
                         .weight(1f)
@@ -2336,7 +2343,7 @@ private fun SavedCompatibilityScreen(
                 ) {
                     Text(
                         text = "No saved readings yet",
-                        style = OrbitaraRitual.copy(fontSize = 20.sp),
+                        style = OrbitaraRitual.copy(fontSize = 21.sp),
                         color = c.ink,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -2432,7 +2439,7 @@ private fun SavedCompatibilityReportRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${report.userName.ifBlank { "You" }} & ${report.partnerName.ifBlank { "Partner" }}",
-                    style = TodayBody.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                    style = TodayBody.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
                     color = c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2459,7 +2466,7 @@ private fun SavedCompatibilityReportRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "${report.overall}",
-                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 28.sp),
+                    style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 30.sp),
                     color = c.gold,
                 )
             }
@@ -2489,14 +2496,14 @@ private fun ProfileMembershipCard(isPro: Boolean, signName: String?, modifier: M
         .padding(horizontal = 8.dp, vertical = 14.dp)) {
         com.orbitara.astrology.ui.home.today.TodayHairline()
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Orbitara Pro", style = ReadingTypography.Heading.copy(fontSize = 27.sp, lineHeight = 33.sp),
+            Text("Orbitara Pro", style = ReadingTypography.Heading.copy(fontSize = 30.sp, lineHeight = 37.sp),
                 color = c.ink, modifier = Modifier.weight(1f))
             if (isPro) Text("Active", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
             else Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.inkSecondary)
         }
         Text(if (isPro) "Your membership, all in one place."
             else "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions each day. Deep Readings. Your complete birth chart.",
-            style = TodayBody.copy(fontSize = 14.sp, lineHeight = 22.sp), color = c.inkSecondary,
+            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
         Text(if (isPro) "Manage plan" else "Explore Pro", style = TodayCaption.copy(fontSize = 13.sp), color = c.gold,
             modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight())
@@ -2534,7 +2541,7 @@ private fun ProfileBigThree(placements: List<Pair<String, String>>, modifier: Mo
             ) {
                 TodayEyebrow(label, color = c.inkMuted)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(sign, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sign, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 25.sp), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

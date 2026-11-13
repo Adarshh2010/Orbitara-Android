@@ -1,0 +1,50 @@
+# Antigravity: motion and Today ending (13 Nov 2026)
+
+## Rules
+- Never print, log or commit `.env`, `local.properties`, keystores or service accounts.
+- Never force-push. Emulators only, never the owner's phone.
+- Report only what you ran and saw.
+
+## 0. Files in this change
+- `app/src/main/java/com/orbitara/astrology/ui/components/PageMotion.kt` (new): `PageMotion.enter/exit` and `PredictiveBackPage`.
+- `app/src/main/java/com/orbitara/astrology/ui/home/today/TodayColophon.kt` (new): the end of Today.
+- `app/src/main/java/com/orbitara/astrology/ui/home/TodayHomeScreen.kt`: colophon added after the questions; dock clearance 140 → 128 dp.
+- `app/src/main/java/com/orbitara/astrology/ui/explore/ExploreScreen.kt`: Metrics, Palm, Compatibility and Sound pages use PageMotion and PredictiveBackPage.
+- `app/src/main/java/com/orbitara/astrology/ui/explore/SoulMetricsScreen.kt`, `SoundSanctuaryScreen.kt`: their own BackHandler removed (the wrapper owns Back now).
+- `app/src/main/java/com/orbitara/astrology/ui/profile/ProfileScreen.kt`: Compatibility, Saved compatibility and Journal pages, same treatment.
+- `app/src/main/java/com/orbitara/astrology/ui/main/MainScreen.kt`: tab bar slides on CosmicMotion timing; Back to an adjacent tab now slides like going forward.
+
+## 1. Build and tests (JDK 21)
+```
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+```
+Fix only real compile errors and list each with file and line.
+
+## 2. Check on emulators (API 34 and 36 with gesture navigation, plus API 28 with 3-button)
+**Predictive back:** in Explore open Compatibility, Palm, Sound and Metrics; in Profile open Compatibility, Saved readings and Journal. On each, start a back swipe from the left edge and hold: the page shrinks slightly, moves right and rounds its corners. Release: the page closes. Drag back and release: it settles to full size and stays open.
+- Sound with the paywall open: Back closes the paywall first, not Sound.
+- Compatibility showing a result: Back returns to the form first (its own handler), then a second Back closes the page.
+- 3-button navigation and API 28: Back closes the page normally.
+- Settings → Accessibility → Remove animations: pages only cross-fade; Back still works.
+
+**Opening pages:** they fade up a short distance and settle; they no longer rise the full screen height.
+
+**Tabs:** go Home → Ask → Journal, then Back twice. Each Back slides one tab, as going forward did.
+
+**Today:** scroll to the very end. Under the questions: the Orbitara mark, "That's your day, {first name}." and a line such as "Full Moon in 3 days · A new reading tomorrow". Nothing is cut off by the tab bar. Check light, dark and font scale 2.0.
+
+Screenshots to send back: the Today ending (light and dark), and a mid-gesture predictive back on Compatibility. A screen recording of opening and closing Sound is ideal.
+
+## 3. Commit
+Already committed to `main` on 13 Nov together with the type-scale pass (see `git log`); nothing to add.
+The device checks in step 2 are still to be run. Push only when they pass:
+```
+git push origin main
+```
+
+## 4. Also changed on 13 Nov (check on the same emulators)
+- One type scale app-wide (12, 13, 15, 16, 18, 21, 24, 30, 40, 44 sp). Look for clipped or wrapped labels in chips, badges and buttons, especially at font scale 1.3 and 2.0.
+- Today: Sun / Moon / Rising is three serif words over a sliding gold rule.
+- Ask: the empty page opens on "Go on, {first name}. Ask it."
+- Profile: the birth chart wheel is drawn on the page with no white card; side margins are 24 dp.
+- Every tab ends the same distance above the tab bar (`mainDockClearance()`).

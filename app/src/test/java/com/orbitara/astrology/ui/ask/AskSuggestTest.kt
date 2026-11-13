@@ -34,7 +34,7 @@ class AskSuggestTest {
         assertTrue(thinkingSteps("When will I meet the love of my life?", hasChart = true).any { it.contains("dasha") })
         assertEquals(listOf("Looking at today's sky"), thinkingSteps("hi", hasChart = true))
         val love = thinkingSteps("Does Rahul love me?", hasChart = true)
-        assertEquals("Opening your astrology data", love.first())
+        assertEquals("Opening your chart", love.first())
         assertTrue(love.contains("Reading your Venus"))
         assertTrue(love.contains("Reading your Sun sign"))
         assertTrue("no writing line", love.none { it.contains("Writing") })

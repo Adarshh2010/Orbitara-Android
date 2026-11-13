@@ -38,10 +38,10 @@ fun DailyCardPull(
 
     val loadingTexts = listOf(
         "Reading the sky…",
-        "Checking today's planetary conjunction...",
-        "Analyzing Jupiter's alignment...",
-        "Reading the lunar nodes...",
-        "Shuffling the deck..."
+        "Checking today's planetary conjunction…",
+        "Reading where Jupiter sits…",
+        "Reading the lunar nodes…",
+        "Shuffling the deck…"
     )
     var loadingTextIndex by remember { mutableIntStateOf(0) }
 

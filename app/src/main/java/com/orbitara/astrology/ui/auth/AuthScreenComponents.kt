@@ -156,7 +156,7 @@ fun PremiumAuthScaffold(
             Spacer(modifier = Modifier.height(10.dp))
 
             GoldenButton(
-                text = if (isLoading) "Please wait..." else primaryActionText,
+                text = if (isLoading) "One moment…" else primaryActionText,
                 enabled = !isLoading,
                 onClick = onPrimaryAction,
             )

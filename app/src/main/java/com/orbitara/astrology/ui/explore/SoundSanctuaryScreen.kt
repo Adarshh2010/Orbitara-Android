@@ -216,8 +216,8 @@ fun SoundSanctuaryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val breath by animateFloatAsState(
         if (motion.reduceMotion || !playing) .5f else if (phase < 2) 1f else 0f,
         animationSpec = tween(motion.duration(SanctuaryBreathSeconds * 1000), easing = LinearEasing), label = "sanctuary_breath")
-    // The paywall is the app's own full-screen page above the tab bar, with its own Back.
-    androidx.activity.compose.BackHandler(enabled = !SubscriptionManager.showPaywallDialog.value) { onBack() }
+    // Back, including the predictive back gesture, is handled by the PredictiveBackPage around
+    // this screen in ExploreScreen; it stands down while the paywall is open above.
     SoundSanctuaryContent(selected, timer, elapsed, playing, finished, phase, { breath }, volume, premium,
         onClose = onBack,
         onSelect = { index ->

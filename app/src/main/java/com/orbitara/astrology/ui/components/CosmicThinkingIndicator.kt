@@ -132,7 +132,7 @@ fun AuthenticMoonLoader(size: Dp = 40.dp) {
 
     Image(
         painter = painterResource(id = R.drawable.planet_moon),
-        contentDescription = "Loading...",
+        contentDescription = "Loading",
         modifier = Modifier
             .size(size)
             .clip(CircleShape)

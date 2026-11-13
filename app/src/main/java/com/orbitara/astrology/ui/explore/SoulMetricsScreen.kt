@@ -46,7 +46,8 @@ fun SoulMetricsScreen(
     onAskQuestion: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    // Back, including the predictive back gesture, is handled by the PredictiveBackPage around
+    // this screen in ExploreScreen.
 
     val c = rememberTodayColors()
     val palette = OrbitaraTheme.colors
@@ -117,8 +118,8 @@ fun SoulMetricsScreen(
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 38.sp,
-                    lineHeight = 44.sp,
+                    fontSize = 40.sp,
+                    lineHeight = 46.sp,
                 ),
                 color = c.ink,
             )
@@ -140,14 +141,14 @@ fun SoulMetricsScreen(
                 val together = reading.together(userProfile.name)
                 if (together != null) {
                     TodayHairline()
-                    Text("How the three fit together", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 36.sp), color = c.ink, modifier = Modifier.padding(top = 28.dp, bottom = 14.dp))
+                    Text("How the three fit together", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink, modifier = Modifier.padding(top = 28.dp, bottom = 14.dp))
                     Text(together, style = TodayBody.copy(fontSize = 18.sp, lineHeight = 29.sp), color = c.ink)
                     Spacer(Modifier.height(28.dp))
                 }
             } else if (results.isNotEmpty()) {
                 TodayHairline()
                 Spacer(Modifier.height(24.dp))
-                Text("There’s another side to each number", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 36.sp), color = c.ink)
+                Text("There’s another side to each number", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink)
                 Spacer(Modifier.height(12.dp))
                 Text("Read the turning point in each chapter, a small idea to try, and how your three numbers fit together.", style = TodayBody, color = c.inkSecondary)
                 Spacer(Modifier.height(18.dp))
@@ -243,8 +244,8 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
                 style = TextStyle(
                     fontFamily = OrbitaraSerifFamily,
                     fontWeight = FontWeight.Normal,
-                    fontSize = 22.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 21.sp,
+                    lineHeight = 27.sp,
                 ),
                 color = c.inkSecondary,
                 modifier = Modifier
