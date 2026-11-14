@@ -893,6 +893,32 @@ fun AskScreen(
                                         readingKey = msg.id.toString(),
                                         modifier = Modifier.padding(top = 12.dp),
                                     )
+                                    // The newest answer can be read again as a Deep Reading: the same
+                                    // question, the fuller consultation. Pro readers get it at once;
+                                    // free readers see what Pro adds. Only under the latest answer and
+                                    // only while that answer was not already a deep one.
+                                    val isNewest = index == chatMessages.lastIndex && askState == AskState.IDLE
+                                    val askedQuestion = chatMessages.take(index).lastOrNull { it.sender == "user" }?.text.orEmpty()
+                                    if (isNewest && askedQuestion.isNotBlank() && !sentDeep) {
+                                        Text(
+                                            text = "Read this deeper",
+                                            style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                            color = a.gold,
+                                            modifier = Modifier
+                                                .padding(start = 16.dp, top = 4.dp)
+                                                .heightIn(min = 48.dp)
+                                                .pressable(haptic = HapticFeedbackType.Light) {
+                                                    AnalyticsManager.logFeatureUsed("ask_read_deeper")
+                                                    if (isPremium) {
+                                                        SubscriptionManager.setDeepAnalysisEnabled(true)
+                                                        submitQuestion(askedQuestion)
+                                                    } else {
+                                                        SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Deep Reading"))
+                                                    }
+                                                }
+                                                .padding(vertical = 14.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
