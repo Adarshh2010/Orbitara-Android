@@ -62,6 +62,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -735,11 +737,17 @@ internal fun AskAnswerActions(
         )
         Spacer(Modifier.width(2.dp))
         listen()
-        ActionChip(
-            label = "Report",
-            icon = { Icon(OrbitaraIcons.AlertCircle, null, tint = a.inkMuted, modifier = Modifier.size(14.dp)) },
-            onClick = { reporting = true },
-        )
+        // No "Report" chip beside Save and Share. Google Play requires an in-app way to flag a
+        // generated answer, so it stays, as one quiet mark at the end of the row.
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .pressable(haptic = HapticFeedbackType.Light, onClick = { reporting = true })
+                .semantics { contentDescription = "Report this answer" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(OrbitaraIcons.AlertCircle, null, tint = a.inkMuted.copy(alpha = 0.6f), modifier = Modifier.size(15.dp))
+        }
     }
 }
 

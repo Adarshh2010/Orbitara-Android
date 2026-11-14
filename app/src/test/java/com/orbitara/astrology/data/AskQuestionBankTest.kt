@@ -23,13 +23,13 @@ class AskQuestionBankTest {
     }
 
     @Test
-    fun everyDoorHoldsTwelveToSixteenShortFirstPersonQuestions() {
+    fun everyDoorHoldsTwelveToTwentyShortFirstPersonQuestions() {
         // First person, said or implied ("Is it time to quit?").
         val firstPerson = Regex("\\b(I|I'm|me|my|myself)\\b|^Is it time\\b")
         AskQuestionBank.topics.forEach { topic ->
             listOf(null, "Rahul Mehta").forEach { person ->
                 val qs = AskQuestionBank.questions(topic, person)
-                assertTrue("${topic.name}: ${qs.size}", qs.size in 12..16)
+                assertTrue("${topic.name}: ${qs.size}", qs.size in 12..20)
                 assertEquals(qs.size, qs.distinct().size)
                 qs.forEach { q ->
                     assertTrue(q, q.split(" ").size <= 9)
@@ -56,6 +56,23 @@ class AskQuestionBankTest {
                 assertEquals(FeaturedQuestions.languages.size, q.editions.size)
                 assertTrue(q.id, q.editions.all { it.isNotBlank() })
             }
+        }
+    }
+
+    @Test
+    fun intimacyIsItsOwnAdultOnlyTabWithShortPlainQuestions() {
+        assertEquals(listOf("Growth", "Love", "Career", "Family"), AskQuestionBank.askTabsFor(adult = false))
+        assertEquals("Intimacy", AskQuestionBank.askTabsFor(adult = true).last())
+        assertFalse(AskQuestionBank.isAdult(17)); assertFalse(AskQuestionBank.isAdult(null)); assertTrue(AskQuestionBank.isAdult(18))
+        val qs = AskQuestionBank.intimacy
+        assertTrue("${qs.size}", qs.size in 20..30)
+        assertEquals(qs.size, qs.distinct().size)
+        val explicit = Regex("\\b(sex|sexual|orgasm|nude|naked|porn|horny|kink)\\b", RegexOption.IGNORE_CASE)
+        qs.forEach { q ->
+            assertTrue(q, q.split(" ").size <= 9)
+            assertTrue(q, q.endsWith("?"))
+            assertFalse(q, explicit.containsMatchIn(q))
+            assertFalse(q, AskQuestionBank.isAboutSpecificPerson(q))
         }
     }
 }

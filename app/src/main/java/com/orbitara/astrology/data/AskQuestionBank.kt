@@ -63,6 +63,10 @@ object AskQuestionBank {
         "Is the version of me I want close?",
         "What changes if I stop overthinking?",
         "Am I on the right path?",
+        "Am I falling behind everyone my age?",
+        "Do I come across as boring?",
+        "Am I as confident as I look?",
+        "Why do I never feel good enough?",
     )
 
     /** Love questions about the reader's own love life. Safe to ask with nobody added. */
@@ -83,6 +87,10 @@ object AskQuestionBank {
         "What do people fall for in me?",
         "Where will I meet them?",
         "Will I find love this year?",
+        "Am I hard to love?",
+        "Do I seem too desperate when I like someone?",
+        "Am I attractive enough for who I want?",
+        "Why do they lose interest in me?",
     )
 
     /** Love questions about "your person". [NAME] becomes their first name. */
@@ -101,6 +109,10 @@ object AskQuestionBank {
         "Why do $NAME and I keep fighting?",
         "Is it time for me to let $NAME go?",
         "Will $NAME's family accept me?",
+        "Is $NAME losing interest in me?",
+        "Am I good enough for $NAME?",
+        "Does $NAME compare me to someone else?",
+        "Is $NAME embarrassed to be seen with me?",
     )
 
     private val work = listOf(
@@ -120,6 +132,10 @@ object AskQuestionBank {
         "Will my side project ever pay off?",
         "When does my money finally stop being tight?",
         "Will I ever be rich?",
+        "Am I actually good at my job?",
+        "Do my colleagues respect me?",
+        "Am I too old to start again?",
+        "Is everyone else earning more than me?",
     )
 
     private val social = listOf(
@@ -137,7 +153,59 @@ object AskQuestionBank {
         "Am I too much for people?",
         "Will I find my people this year?",
         "Who in my life is draining me?",
+        "Do my friends actually like me?",
+        "Am I the boring one in my group?",
+        "Do people talk about me behind my back?",
+        "Am I a disappointment to my family?",
     )
+
+    /**
+     * Intimacy (Pro, adults only): the things people feel unsure about up close and rarely say.
+     * Not one of the four doors: it has its own tab and its own page in Explore. The wording stays
+     * plain and never graphic, so the list is fit for both app stores; the answers follow the
+     * same rule on the server.
+     */
+    const val INTIMACY_TAB = "Intimacy"
+
+    val intimacy: List<String> = listOf(
+        "Am I a good kisser?",
+        "Do my hugs feel safe to people?",
+        "Am I good in bed?",
+        "Do people find me attractive up close?",
+        "Why do I feel shy about my body?",
+        "Am I boring when things get physical?",
+        "Why can't I ask for what I want?",
+        "Do I give more than I get?",
+        "What kind of lover am I?",
+        "Why does closeness make me nervous?",
+        "Is my lack of experience obvious?",
+        "Why do I compare myself to their exes?",
+        "Am I wanted, or just convenient?",
+        "What makes me hard to resist?",
+        "Why do I overthink in intimate moments?",
+        "Will my desire come back?",
+        "Do I come across as cold?",
+        "Am I too needy when I like someone?",
+        "Does my touch say what I feel?",
+        "What do I need to feel desired?",
+        "Am I holding back when it matters?",
+        "Why do I lose interest once it's easy?",
+        "Why do I pull away after getting close?",
+        "Do people remember being close to me?",
+        "Am I more attractive than I believe?",
+        "Why do I feel awkward being wanted?",
+        "Is my confidence real, or an act?",
+        "What do I secretly want and never say?",
+    )
+
+    /** A fresh shuffle of the intimacy questions, at most [count]. */
+    fun intimacyShuffled(count: Int = Int.MAX_VALUE): List<String> = intimacy.shuffled().take(count)
+
+    /** The Ask tabs for this reader: the four doors, and Intimacy for adults only. */
+    fun askTabsFor(adult: Boolean): List<String> = if (adult) askTabs + INTIMACY_TAB else askTabs
+
+    /** Intimacy is offered from 18. An unknown age is treated as under 18. */
+    fun isAdult(age: Int?): Boolean = (age ?: 0) >= 18
 
     /**
      * Every question in the bank, for the suggestions shown while typing. Pro-only topics only

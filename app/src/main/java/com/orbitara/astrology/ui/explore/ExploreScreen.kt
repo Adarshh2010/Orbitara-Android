@@ -88,6 +88,13 @@ fun ExploreScreen(
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
     var showCompatibility by remember { mutableStateOf(false) }
+    var showIntimacy by remember { mutableStateOf(false) }
+    // Intimacy is offered to adults only.
+    val isAdult = remember(userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+        val now = java.time.LocalDate.now()
+        com.orbitara.astrology.data.AskQuestionBank.isAdult(com.orbitara.astrology.data.moments.MomentEngine.ageOn(
+            now.year, now.monthValue, now.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay))
+    }
     // A tool switched off while open closes, so its back handler does not linger.
     LaunchedEffect(palmistryOn, soundOn, compatibilityOn) {
         if (!palmistryOn) showPalmistry = false
@@ -283,9 +290,7 @@ fun ExploreScreen(
                 onClick = {
                     haptic.play(HapticFeedbackType.Medium)
                     if (isPremium) {
-                        SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
-                        SubscriptionManager.autoCategory.value = "Love"
-                        onNavigateToAsk()
+                        showIntimacy = true
                     } else {
                         SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy Inquiry"))
                     }
@@ -311,7 +316,8 @@ fun ExploreScreen(
                     title = "Love and connection",
                     features = listOfNotNull(
                         if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Your chart and theirs", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, isNew = isNew(News.COMPATIBILITY), onClick = { seen(News.COMPATIBILITY); showCompatibility = true }) else null,
-                        intimacyTool,
+                        // Adults only: under 18 the tile is not there.
+                        if (isAdult) intimacyTool else null,
                     ),
                 ),
                 ExploreGroup(
@@ -431,9 +437,10 @@ fun ExploreScreen(
                     "sound_sanctuary" -> { { if (soundOn) showSoundSanctuary = true } }
                     "intimacy" -> {
                         {
-                            SubscriptionManager.autoSubmitQuestion.value = "What is my biggest vulnerability in intimacy?"
-                            SubscriptionManager.autoCategory.value = "Love"
-                            onNavigateToAsk()
+                            if (isAdult) {
+                                if (isPremium) showIntimacy = true
+                                else SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
+                            }
                         }
                     }
                     "palmistry" -> {
@@ -458,7 +465,7 @@ fun ExploreScreen(
         com.orbitara.astrology.ui.main.HideTabBarWhile(
             "explore",
             activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary || showPalmistry ||
-                showCompatibility || activeStoryIndex != null,
+                showCompatibility || showIntimacy || activeStoryIndex != null,
         )
         androidx.activity.compose.BackHandler(
             enabled = activeFeatureDetail != null || showSoulMetrics || showSoundSanctuary ||
@@ -565,6 +572,23 @@ fun ExploreScreen(
                             onNavigateToAsk()
                         },
                     )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showIntimacy && isPremium && isAdult,
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+        ) {
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = { showIntimacy = false }) {
+                ExploreToolPage(title = "Intimacy", onClose = { showIntimacy = false }) {
+                    IntimacyQuestions(onAsk = { question ->
+                        showIntimacy = false
+                        SubscriptionManager.autoSubmitQuestion.value = question
+                        SubscriptionManager.autoCategory.value = com.orbitara.astrology.data.AskQuestionBank.INTIMACY_TAB
+                        onNavigateToAsk()
+                    })
                 }
             }
         }

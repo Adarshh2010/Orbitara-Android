@@ -264,6 +264,13 @@ fun HomeScreen(
             age = com.orbitara.astrology.data.moments.MomentEngine.ageOn(today.year, today.monthValue, today.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay),
         )
     }
+    // A different question leads every time Home opens: a new order whenever this page is
+    // created (a tab switch recreates it) and whenever the app returns to the foreground.
+    var questionShuffle by remember { mutableStateOf(kotlin.random.Random.nextInt()) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        questionShuffle = kotlin.random.Random.nextInt()
+    }
+    val shuffledQuestions = remember(questions, questionShuffle) { questions.shuffled(kotlin.random.Random(questionShuffle)) }
     val ask: (String) -> Unit = { question ->
         if (question.isNotBlank()) SubscriptionManager.prefillQuestion.value = question.take(300)
         onAskQuestion()
@@ -445,7 +452,7 @@ fun HomeScreen(
                     SectionBreak()
                     StaggeredReveal(index = 3) {
                         DailyQuestionCard(
-                            questions = questions,
+                            questions = shuffledQuestions,
                             onAsk = ask,
                         )
                     }

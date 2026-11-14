@@ -226,10 +226,19 @@ fun AskScreen(
 
     val questionLanguage = UserManager.getSelectedLanguage(context)
     val questionDay = java.time.LocalDate.now().dayOfYear
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionDay) {
+    // Intimacy is offered to adults only; under 18 the tab, its questions and its page do not exist.
+    val isAdult = remember(userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+        val now = java.time.LocalDate.now()
+        AskQuestionBank.isAdult(com.orbitara.astrology.data.moments.MomentEngine.ageOn(
+            now.year, now.monthValue, now.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay))
+    }
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionDay, isPremium) {
         if (chatMessages.isEmpty()) {
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
-            if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
+            if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true)) {
+                // Five at a time, a new five on every visit.
+                if (isPremium && isAdult) AskQuestionBank.intimacyShuffled(5) else emptyList()
+            } else if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
                 com.orbitara.astrology.data.FeaturedQuestions.discovery(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionDay, 6)
@@ -419,6 +428,8 @@ fun AskScreen(
             if (isLocked) {
                     viewModel.setCategory("Astrology") // fallback, shouldn't happen with unlocked UI but keep safe
                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate(autoCategory))
+            } else if (autoCategory == "Intimacy" && !isAdult) {
+                // Under 18 there is no Intimacy; nothing to open.
             } else if (autoCategory == "Intimacy" && !isPremium) {
                 SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
             } else if (autoCategory == "Love") {
@@ -654,6 +665,7 @@ fun AskScreen(
             openLove(null)
             return
         }
+        if (category == "Intimacy" && !isAdult) return
         if (category == "Intimacy" && !isPremium) {
             SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
             return
@@ -736,7 +748,7 @@ fun AskScreen(
             }
             Spacer(Modifier.height(if (inConversation) 6.dp else 12.dp))
             if (!inConversation) AskCategoryRail(
-                categories = AskQuestionBank.askTabs,
+                categories = AskQuestionBank.askTabsFor(isAdult),
                 selected = selectedCategory,
                 isPremium = isPremium,
                 personFirstName = AskQuestionBank.firstName(yourPerson?.name),
@@ -776,7 +788,7 @@ fun AskScreen(
                                 firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty(),
                                 // Three, the same all day. More read as a menu; the rest are
                                 // behind the composer's ideas button.
-                                openers = suggestedFollowUps.take(3),
+                                openers = suggestedFollowUps.take(if (selectedCategory == AskQuestionBank.INTIMACY_TAB) 5 else 3),
                                 onOpener = { submitQuestion(it) },
                                 trait = remember(westernChart) {
                                     westernChart?.let { com.orbitara.astrology.data.RelatableTraits.forDay(it) }
