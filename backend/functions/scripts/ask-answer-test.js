@@ -295,6 +295,17 @@ function finish(q, status, ms, text, extra) {
       process.stdout.write('x');
     }
   }
+  // Authenticity checks: every degree an answer cites must be in the supplied chart, and the
+  // answer should show the chart being read (an exact detail, a dated look back, a first person line).
+  const chartDegrees = new Set([...(CHART + CHART_NO_TIME).matchAll(/(\d{1,2})°/g)].map((m) => m[1]));
+  for (const r of results) {
+    if (!r.answer) continue;
+    const cited = [...r.answer.matchAll(/(\d{1,2})\s?°/g)].map((m) => m[1]);
+    r.wrongDegrees = cited.filter((d) => !chartDegrees.has(d));
+    r.exactDetail = cited.length > 0 || /Anuradha|Purva Bhadrapada|\b\d+(?:st|nd|rd|th) lord\b/i.test(r.answer);
+    r.lookBack = /\b[Ss]ince (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* 20\d\d|20\d\d se\b/.test(r.answer);
+    r.firstPerson = /\bI (?:went|would|looked|notice|see|read|checked)\b|\bI'd\b|\bWhat I\b|\bMujhe\b|\bMaine\b/.test(r.answer);
+  }
   const hedged = results.filter((r) => r.hedges && r.hedges.length);
   const summary = {
     label: LABEL, model: MODEL, questions: results.length, spentUsd: Number(spent.toFixed(4)),
@@ -307,6 +318,10 @@ function finish(q, status, ms, text, extra) {
     bannedWordAnswers: results.filter((r) => r.banned && r.banned.length).map((r) => `${r.id}:${r.banned.join('/')}`),
     followUpsNot4: results.filter((r) => r.followUps && r.followUps.length !== 4).map((r) => r.id),
     wrongLanguage: results.filter((r) => r.language && !r.language.ok).map((r) => `${r.id}:${r.language.want}->${r.language.answer}/${r.language.followUps}`),
+    wrongDegrees: results.filter((r) => r.wrongDegrees && r.wrongDegrees.length).map((r) => `${r.id}:${r.wrongDegrees.join('/')}`),
+    exactDetail: `${results.filter((r) => r.exactDetail).length}/${results.length}`,
+    lookBack: `${results.filter((r) => r.lookBack).length}/${results.length}`,
+    firstPerson: `${results.filter((r) => r.firstPerson).length}/${results.length}`,
     avgWords: Math.round(results.reduce((a, r) => a + (r.words || 0), 0) / Math.max(1, results.length)),
   };
   fs.writeFileSync(OUT, JSON.stringify({ summary, results }, null, 2));
