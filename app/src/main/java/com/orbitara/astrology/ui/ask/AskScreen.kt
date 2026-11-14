@@ -237,7 +237,8 @@ fun AskScreen(
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
             if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true)) {
                 // Five at a time, a new five on every visit.
-                if (isPremium && isAdult) AskQuestionBank.intimacyShuffled(5) else emptyList()
+                // Readable by every adult; asking one is part of Pro (see submitQuestion).
+                if (isAdult) AskQuestionBank.intimacyShuffled(5) else emptyList()
             } else if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
@@ -270,6 +271,11 @@ fun AskScreen(
 
     fun submitQuestion(questionText: String) {
         if (questionText.trim().isEmpty() || askState != AskState.IDLE) return
+        // Intimacy answers are part of Pro, whether the question was tapped or typed.
+        if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true) && !isPremium) {
+            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
+            return
+        }
         // Read before sending: the switch turns itself off as the question goes out.
         sentDeep = isPremium && SubscriptionManager.isDeepAnalysisActive
 
@@ -666,10 +672,8 @@ fun AskScreen(
             return
         }
         if (category == "Intimacy" && !isAdult) return
-        if (category == "Intimacy" && !isPremium) {
-            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
-            return
-        }
+        // Free readers may open the Intimacy tab and read its questions; the paywall comes when
+        // they ask one.
         viewModel.setCategory(category)
     }
 

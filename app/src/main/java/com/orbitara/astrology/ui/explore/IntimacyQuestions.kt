@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +33,8 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 
 /**
- * The Intimacy page (Pro, adults): the questions people feel unsure about up close.
+ * The Intimacy page (adults): the questions people feel unsure about up close. Anyone 18 or
+ * over can read them; asking one is part of Pro, which the caller decides in [onAsk].
  *
  * Five at a time, a different five on every visit, set like the questions on Today: serif
  * lines between hairlines, no boxes. "All questions" opens the rest in place. Every question
@@ -83,4 +85,37 @@ private fun QuestionLine(question: String, onAsk: (String) -> Unit) {
             .padding(vertical = 16.dp),
     )
     TodayHairline()
+}
+
+/**
+ * What a reader under 18 sees in place of the Intimacy page: the shape of a page, blurred, with
+ * "18+" over it. The lines behind are placeholders, never the real questions, so nothing is
+ * readable on phones that cannot blur.
+ */
+@Composable
+internal fun IntimacyAgeGate() {
+    val c = rememberTodayColors()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 420.dp)) {
+        Column(Modifier.fillMaxWidth().blur(14.dp).semantics { contentDescription = "" }) {
+            repeat(6) {
+                Spacer(Modifier.height(18.dp))
+                com.orbitara.astrology.ui.home.today.SkeletonLines(lines = 1, lastLineFraction = if (it % 2 == 0) 0.8f else 0.6f, lineHeight = 18)
+                Spacer(Modifier.height(18.dp))
+                TodayHairline()
+            }
+        }
+        Column(
+            Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxWidth(),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        ) {
+            Text("18+", style = com.orbitara.astrology.theme.OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 48.sp), color = c.ink)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Intimacy opens on your 18th birthday.",
+                style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp),
+                color = c.inkSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
 }
