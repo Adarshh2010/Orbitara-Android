@@ -242,6 +242,8 @@ async function ask(q) {
   const { system, query } = ai.buildOracleSystemPrompt({
     prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English', q.category),
     taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English',
+    // EARLIER="text": hand every question an earlier reading, to check the verdict holds.
+    earlierReading: process.env.EARLIER ? { atMs: Date.now() - 3 * 86400000, text: process.env.EARLIER } : null,
   });
   const messages = [{ role: 'system', content: system }, { role: 'user', content: query }];
   // The production cap for this question's script (pricing.askMaxOutputTokens), unless overridden.

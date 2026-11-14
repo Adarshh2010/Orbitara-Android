@@ -115,3 +115,64 @@ test('cost estimates stay separate from confirmed charges and a failed log write
   await assert.doesNotReject(() => recordAsk({ uid: 'reader', question: 'Q' }));
   app.fake.db.runTransaction = original;
 });
+
+test('reading memory: the same question from the same reader is handed its earlier reading; a new question or new birth details is not', async (t) => {
+  const seen = [];
+  let n = 0;
+  const app = await boot(account('reader'), {
+    generate: async (args) => {
+      seen.push(args.earlierReading || null);
+      n += 1;
+      return `Yes, the promotion comes in November 2026. Answer ${n}.\n[[ORBITARA_META]]\n{"followUps":["a?","b?","c?","d?"]}`;
+    },
+  });
+  t.after(() => app.close());
+  const chart = 'Verified User Profile:\nDOB: 14/03/1998 | Time: 06:40 | Place: New Delhi, India\nAscendant: Aquarius';
+  const ask = (prompt, systemOverride = chart) => app.call('POST', '/ask', {
+    token: 'uid:reader', body: { prompt, systemOverride, metered: true, requestId: crypto.randomUUID(), language: 'English' },
+  });
+
+  assert.equal((await ask('Will I get a promotion this year?')).status, 200);
+  assert.equal(seen[0], null, 'nothing on record the first time');
+
+  // Asked again in other words: same key, so the earlier answer comes back as memory.
+  assert.equal((await ask('will i get a PROMOTION this year')).status, 200);
+  assert.ok(seen[1] && seen[1].text.startsWith('Yes, the promotion comes in November 2026. Answer 1.'));
+  assert.equal(seen[1].text.includes('ORBITARA_META'), false, 'only the visible answer is remembered');
+
+  // A different question has no memory.
+  assert.equal((await ask('When will I buy my own house?')).status, 200);
+  assert.equal(seen[2], null);
+
+  // Corrected birth time: the old reading no longer applies.
+  assert.equal((await ask('Will I get a promotion this year?', chart.replace('06:40', '09:15'))).status, 200);
+  assert.equal(seen[3], null);
+
+  // Another reader never sees it.
+  const { findEarlierReading, questionKey, chartKey } = require('../../services/askLogService');
+  assert.equal(await findEarlierReading({ uid: 'someone-else', question: 'Will I get a promotion this year?', context: chart }), null);
+  // Older than three weeks is not reused.
+  assert.equal(await findEarlierReading({ uid: 'reader', question: 'Will I get a promotion this year?', context: chart }, Date.now() + 22 * 86400000), null);
+
+  // Keys: filler words, case, order and punctuation do not matter; the subject does.
+  assert.equal(questionKey('Will I get a promotion this year?'), questionKey('this year, will I get a promotion'));
+  assert.notEqual(questionKey('Will I get a promotion this year?'), questionKey('Will I get a raise this year?'));
+  assert.equal(questionKey('hi'), '');
+  assert.equal(chartKey('Birth date: 1998-03-14\nBirth time: 06:40\nBirth place: Delhi'), chartKey('x\nBirth date: 1998-03-14\nBirth time: 06:40\nBirth place: Delhi\ny'));
+  assert.notEqual(chartKey(chart), chartKey(chart.replace('06:40', '09:15')));
+  // The log holds only hashes of the question and birth line, never the context.
+  const stored = app.fake.read(app.fake.paths().filter((p) => p.startsWith('ask_logs/'))[0]);
+  assert.match(stored.questionKey, /^[0-9a-f]{32}$/);
+  assert.equal(JSON.stringify(stored).includes('New Delhi'), false);
+});
+
+test('the earlier reading reaches the Ask prompt with the rule to keep its verdict', () => {
+  const { buildOracleSystemPrompt } = require('../../services/aiService');
+  const earlierReading = { atMs: Date.UTC(2026, 10, 1), text: 'Yes, the promotion comes in November 2026.' };
+  const withMemory = buildOracleSystemPrompt({ prompt: 'Will I get a promotion this year?', earlierReading }).system;
+  assert.match(withMemory, /Your earlier reading for this same question, given on 2026-11-01/);
+  assert.match(withMemory, /Yes, the promotion comes in November 2026\./);
+  assert.match(withMemory, /Give the same verdict and the same window/);
+  assert.doesNotMatch(buildOracleSystemPrompt({ prompt: 'Will I get a promotion this year?' }).system, /Your earlier reading/);
+  assert.doesNotMatch(buildOracleSystemPrompt({ prompt: 'x', taskType: 'horoscope', systemOverride: 'h', earlierReading }).system, /Your earlier reading/);
+});

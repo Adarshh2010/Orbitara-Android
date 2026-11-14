@@ -466,7 +466,7 @@ const CHAT_BUDGET_MS = 40_000;
 /** A fallback is only worth starting with at least this much of the budget left. */
 const MIN_ATTEMPT_MS = 6_000;
 
-async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null }) {
+async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null, earlierReading = null }) {
   const modelToUse = await applyModelFlag(modelOverride || resolveModel(taskType, isPremium), uid, depth);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
   const isChat = taskType === 'chat';
@@ -477,7 +477,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     ? pricing.askMaxOutputTokens(responseClass, answerScript(resolveAnswerLanguage(answerLanguage, prompt), prompt), answerGuard.questionKind(prompt))
     : ceilingTokens;
   const { system: finalSystemOverride, query: queryText } = buildOracleSystemPrompt({
-    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract, answerLanguage,
+    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract, answerLanguage, earlierReading,
   });
   // Telemetry: the feature for calls that do not come from a recognisable route (the
   // horoscope cron, the compatibility report), and the category for /ask.
@@ -779,7 +779,7 @@ function buildLanguageRule(language) {
   return `LANGUAGE (the reader's setting; it outranks the language the question is typed in): write the whole visible answer and every followUp in ${language}. ${language}: ${note} Localise planet and sign names naturally for this language, overriding any earlier English-name-first rule; Hinglish may keep its usual English terms. Keep the requested reading depth and length in this language; do not condense an interpretive reading into a short summary merely because it is translated. Use the verified profile or explicit self-description for gendered address. When neither supplies gender, choose natural neutral constructions rather than guessing; in Arabic prefer formulations such as "يمكنك" and "من المفيد". Do not show slash alternatives such as "sunta/sunti"; rephrase naturally. Keep JSON keys and the metadata marker unchanged.`;
 }
 
-function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, answerLanguage = null }) {
+function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, answerLanguage = null, earlierReading = null }) {
   const profileContext = buildServerProfileContext(userProfile || {});
 
   /**
@@ -867,12 +867,19 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
         .join('\n') + '\n\n'
     : '';
 
+  // The same question from the same reader: the reading they were given before, so the
+  // verdict and the window stay the same (askLogService.findEarlierReading).
+  const earlierBlock = taskType === 'chat' && earlierReading && earlierReading.text
+    ? `[Your earlier reading for this same question, given on ${new Date(earlierReading.atMs).toISOString().slice(0, 10)}]:\n${String(earlierReading.text).slice(0, 700)}\n`
+      + 'This is your own reading and the reader remembers it. Give the same verdict and the same window, in fresh words, and add what has moved since then. Change it only if the reader states a new fact in this message, and then say what changed it.\n\n'
+    : '';
+
   const isHoroscope = taskType === 'horoscope';
   const replyLanguage = taskType === 'chat' ? resolveAnswerLanguage(answerLanguage, prompt) : null;
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.

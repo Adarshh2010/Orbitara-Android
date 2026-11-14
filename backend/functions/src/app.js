@@ -962,6 +962,9 @@ function createApp() {
         deep: deepAllowed,
         dailyCount,
       });
+      // The reading this reader already has for the same question, so the verdict holds.
+      const earlierReading = isFreeSystemCall ? null
+        : await askLogService.findEarlierReading({ uid, question: prompt, context: clientContext });
       const { result: responseText, usage } = await aiService.withUsage(async () => {
         // Answer and suggestions share one generation, with the complete answer in view.
         const rawResponse = await aiService.generateOracleResponse({
@@ -977,6 +980,7 @@ function createApp() {
           userProfile: account.profile || {},
           uid, // new_ai_model flag bucketing (aiService.applyModelFlag)
           answerLanguage,
+          earlierReading,
         });
         return isFreeSystemCall ? rawResponse : aiService.normalizeAskFollowUps(rawResponse, prompt, history);
       });
@@ -1006,7 +1010,7 @@ function createApp() {
       account = await accountState(uid, tzOffset).catch(() => account);
       if (!isFreeSystemCall) await askLogService.recordAsk({
         uid, requestId, question: prompt, answer: responseText, usage, startedAtMs: askStartedAtMs,
-        isPremium: account.isPremium, charged, depth: deepAllowed ? 'deep' : 'standard', language: answerLanguage, category,
+        isPremium: account.isPremium, charged, depth: deepAllowed ? 'deep' : 'standard', language: answerLanguage, category, context: clientContext,
       });
       return res.json({ responseText, modelTier: routing.tier, account });
     } catch (error) {
