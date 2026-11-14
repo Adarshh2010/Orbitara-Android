@@ -432,6 +432,8 @@ internal object FeaturePlates {
     val numerology = R.drawable.engraving_unicorn to R.drawable.engraving_unicorn_ink
     val yearAhead = R.drawable.engraving_phoenix to R.drawable.engraving_phoenix_ink
     val intimacy = R.drawable.engraving_dove to R.drawable.engraving_dove_ink
+    /** The Swan: the bird that keeps one mate. */
+    val yourPerson = R.drawable.engraving_cygnus to R.drawable.engraving_cygnus_ink
     val orba = R.drawable.engraving_dolphin to R.drawable.engraving_dolphin_ink
     val sound = R.drawable.engraving_lyra to R.drawable.engraving_lyra_ink
     val journal = R.drawable.engraving_pegasus to R.drawable.engraving_pegasus_ink
@@ -544,7 +546,18 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
                         scaleY = b
                     },
             )
-            NewDot(visible = f.isNew, color = c.gold, ring = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp))
+            NewDot(visible = f.isNew && !f.isPro, color = c.gold, ring = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas, modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp))
+            // Pro is marked where "new" is, in the same small gold caps as Ask's Intimacy tab.
+            // Under the caption it floated a line below the others and unbalanced the row.
+            if (f.isPro) {
+                Text(
+                    text = "PRO",
+                    style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold),
+                    color = c.gold,
+                    maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(
@@ -567,15 +580,6 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
                 minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (f.isPro) {
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = "Pro",
-                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = c.inkMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

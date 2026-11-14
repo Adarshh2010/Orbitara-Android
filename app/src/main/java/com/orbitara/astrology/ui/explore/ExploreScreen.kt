@@ -317,6 +317,11 @@ fun ExploreScreen(
                     features = listOfNotNull(
                         if (sign != null && compatibilityOn) ExploreFeature("Compatibility", "Your chart and theirs", FeaturePlates.compatibility.first, FeaturePlates.compatibility.second, isNew = isNew(News.COMPATIBILITY), onClick = { seen(News.COMPATIBILITY); showCompatibility = true }) else null,
                         intimacyTool,
+                        // The one person they keep asking about: added once, read with them every day.
+                        ExploreFeature(
+                            "Your person", "The two of you, day by day", FeaturePlates.yourPerson.first, FeaturePlates.yourPerson.second,
+                            onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("explore") },
+                        ),
                     ),
                 ),
                 ExploreGroup(

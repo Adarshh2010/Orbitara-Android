@@ -61,3 +61,6 @@ git push origin main
 - Today: the Moon sweeps to tonight's phase when it scrolls into view, not while the page opens.
 - Today: when the reading's reason names the Moon's sign, the line under the reading ends with how long it lasts, such as "In Virgo until 4:12 PM tomorrow, then Libra." Otherwise the Moon section carries it: "18% lit, in Capricorn until 4:12 PM tomorrow." It must never appear twice on the page.
 - Explore: the For you line ends with the same window, such as "Until 4:12 PM tomorrow."
+- Ask, under an answer: Save, Share and Copy are plain words (no pills), then one line "Was this reading useful?  Yes, it helped  Not this time", then one "Keep going" block whose first row is "Read this deeper" in gold. Everything shares the answer's left edge. Check font scale 1.3 and 2.0 (the words may wrap to a second line, never clip), and that the flag at the end of the word row still opens the report sheet.
+- Ask: two paragraphs inside one answer have a clear gap between them.
+- Explore, Love and connection: three tiles (Compatibility, Intimacy, Your person). Intimacy carries a small gold PRO at the top right of its figure; nothing hangs under its caption. Your person opens the Your person page.

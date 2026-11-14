@@ -169,6 +169,44 @@ class DesignRenders {
         }
     }
 
+    /**
+     * What sits under an Ask answer, in the order AskScreen stacks it: the question, a live answer
+     * from the 14 Nov check, its actions, the feedback line, the Deep Reading link and the next
+     * questions. Assembled from the screen's own pieces; the whole screen never goes idle in a test.
+     */
+    @Test @Config(qualifiers = "w412dp-h1100dp-xhdpi")
+    fun askConversation() {
+        val answer = "Yes, your ex comes back, but the return is brief and does not settle into a lasting reconciliation. Rahu at 20° Leo in your 7th house keeps an old bond active, while Mercury–Venus–Ketu runs from February to May 2027, bringing a return or renewed contact around March to May.\n\nSince July 2024, Venus antardasha has kept relationship matters prominent. What I notice is the pull to reopen the conversation; the deeper question is whether the old reasons for the breakup have actually changed."
+        for (dark in listOf(false, true)) {
+            captureRoboImage(out("ask_conversation_${if (dark) "dark" else "light"}")) {
+                Themed(dark) {
+                    // The same gutters and spacing as the screen's list.
+                    Column(
+                        Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(start = 24.dp, end = 24.dp, top = 44.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp),
+                    ) {
+                        com.orbitara.astrology.ui.ask.AskUserLine(text = "Will my ex come back? We broke up three months ago.")
+                        // One list item on the screen: the answer with its actions and feedback.
+                        Column(Modifier.fillMaxWidth()) {
+                        com.orbitara.astrology.ui.ask.AskAnswerBeat(id = "a1", text = answer, typing = false, isFirstBeat = true, onTypingDone = {})
+                        Spacer(Modifier.height(14.dp))
+                        com.orbitara.astrology.ui.ask.AskAnswerActions(
+                            text = answer, onShare = {}, saved = false, saving = false, onSave = {}, listen = {},
+                        )
+                        com.orbitara.astrology.ui.components.ReadingFeedback(
+                            kind = com.orbitara.astrology.data.AnalyticsManager.ReadingKind.Ask,
+                            readingKey = "a1",
+                            modifier = Modifier.padding(start = 4.dp),
+                            onFeedback = {},
+                        )
+                        }
+                        com.orbitara.astrology.ui.ask.AskFollowUpDeck(questions = listOf("What happens between us when contact returns in March to May 2027?", "Will we meet in person after my ex reaches out?", "Should I reply if my ex messages me first?", "Does this brief return lead to a final goodbye?"), onPick = {}, lead = "Read this deeper")
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun observatoryPhoneScreens() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()

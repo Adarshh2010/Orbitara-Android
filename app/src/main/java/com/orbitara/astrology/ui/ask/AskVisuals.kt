@@ -677,7 +677,7 @@ internal fun AskAnswerBeat(
                             )),
                             color = a.ink,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(18.dp))
                         AnswerText(text = split.second, style = bodyStyle, ink = a.ink, mark = a.gold)
                     }
                 } else {
@@ -715,30 +715,31 @@ internal fun AskAnswerActions(
             copied = false
         }
     }
+    // Words, not pills: a row of bordered chips under every answer was louder than the answer.
+    // They sit on the reading's own left edge so the page keeps one margin.
     FlowRow(
-        modifier = modifier.padding(start = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.padding(start = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        ActionChip(
-            label = if (saved) "Saved to Journal" else if (saving) "Saving…" else "Save",
-            icon = { Icon(OrbitaraIcons.Book, null, tint = a.gold, modifier = Modifier.size(15.dp)) },
+        ActionWord(
+            label = if (saved) "Saved" else if (saving) "Saving…" else "Save",
+            description = if (saved) "Saved to your journal" else "Save to your journal",
             onClick = onSave,
             enabled = !saved && !saving,
         )
-        ActionChip(label = "Share card", icon = { Icon(OrbitaraIcons.Share, null, tint = a.gold, modifier = Modifier.size(15.dp)) }, onClick = onShare)
-        ActionChip(
+        ActionWord(label = "Share", description = "Share as a card", onClick = onShare)
+        ActionWord(
             label = if (copied) "Copied" else "Copy",
-            icon = { Icon(OrbitaraIcons.Copy, null, tint = a.gold, modifier = Modifier.size(14.dp)) },
+            description = "Copy this answer",
             onClick = {
                 clipboard.setText(AnnotatedString(text))
                 copied = true
             },
         )
-        Spacer(Modifier.width(2.dp))
         listen()
-        // No "Report" chip beside Save and Share. Google Play requires an in-app way to flag a
-        // generated answer, so it stays, as one quiet mark at the end of the row.
+        // Google Play requires an in-app way to flag a generated answer, so it stays, as one
+        // quiet mark at the end of the row.
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -752,20 +753,20 @@ internal fun AskAnswerActions(
 }
 
 @Composable
-private fun ActionChip(label: String, icon: @Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true) {
+private fun ActionWord(label: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     val a = rememberAskPalette()
-    Row(
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .border(0.8.dp, a.hairline, RoundedCornerShape(50))
-            .pressable(haptic = HapticFeedbackType.Light, enabled = enabled, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .pressable(haptic = HapticFeedbackType.Light, enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        icon()
-        Spacer(Modifier.width(6.dp))
-        Text(text = label, style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = a.inkSecondary)
+        Text(
+            text = label,
+            style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = if (enabled) a.inkSecondary else a.inkMuted,
+        )
     }
 }
 
@@ -786,13 +787,19 @@ internal fun AskFollowUpDeck(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
     eyebrow: String = "KEEP GOING",
-    indent: androidx.compose.ui.unit.Dp = 16.dp,
+    indent: androidx.compose.ui.unit.Dp = 4.dp,
     initialDelayMs: Long = 140L,
+    /**
+     * A first row that is not a new question: the same question read again as a Deep Reading.
+     * It leads the list in gold, so the way further into this answer comes before the ways out.
+     */
+    lead: String? = null,
+    onLead: () -> Unit = {},
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
     val shown = questions.filter { it.isNotBlank() }.take(3)
-    if (shown.isEmpty()) return
+    if (shown.isEmpty() && lead == null) return
     Column(modifier = modifier.fillMaxWidth().padding(start = indent)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OrbitMark(size = 12.dp, color = a.gold)
@@ -807,6 +814,27 @@ internal fun AskFollowUpDeck(
                 .background(a.surface)
                 .border(0.8.dp, a.hairline, RoundedCornerShape(20.dp)),
         ) {
+            if (lead != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.985f, onClick = onLead)
+                        .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = lead,
+                        style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+                        color = a.gold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Icon(OrbitaraIcons.ArrowUpRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(16.dp))
+                }
+                if (shown.isNotEmpty()) {
+                    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.8.dp).background(a.hairline))
+                }
+            }
             shown.forEachIndexed { index, q ->
                 val appear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
                 LaunchedEffect(q) {
@@ -930,7 +958,9 @@ internal fun AnswerText(
     mark: androidx.compose.ui.graphics.Color,
 ) {
     val blocks = remember(text) { answerBlocks(text) }
-    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+    // 18dp, not 10: the reading face trims its own leading, so 10 read as no break at all and
+    // two paragraphs ran together as one block.
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
         blocks.forEach { block ->
             if (block.bullet) {
                 Row(Modifier.fillMaxWidth()) {

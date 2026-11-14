@@ -1,11 +1,15 @@
 package com.orbitara.astrology.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.orbitara.astrology.theme.pressable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,16 +31,28 @@ internal fun ReadingFeedback(
 ) {
     val c = rememberTodayColors()
     var sent by rememberSaveable(kind.name, readingKey) { mutableStateOf(false) }
-    Column(modifier) {
-        Text(if (sent) "Thank you for telling us" else "Was this reading useful?",
-            style = ReadingTypography.Caption, color = c.inkSecondary)
-        if (!sent) FlowRow(horizontalArrangement = Arrangement.Start) {
-            TextButton(onClick = { if (!sent) { sent = true; onFeedback(true) } }) {
-                Text("Yes, it helped", style = ReadingTypography.Caption, color = c.gold)
-            }
-            TextButton(onClick = { if (!sent) { sent = true; onFeedback(false) } }) {
-                Text("Not this time", style = ReadingTypography.Caption, color = c.inkSecondary)
-            }
+    // One line, in words: the question and its two answers, with no button chrome.
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        FeedbackWord(if (sent) "Thank you for telling us" else "Was this reading useful?", c.inkSecondary)
+        if (!sent) {
+            FeedbackWord("Yes, it helped", c.gold) { sent = true; onFeedback(true) }
+            FeedbackWord("Not this time", c.inkSecondary) { sent = true; onFeedback(false) }
         }
+    }
+}
+
+@Composable
+private fun FeedbackWord(text: String, color: androidx.compose.ui.graphics.Color, onClick: (() -> Unit)? = null) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .then(if (onClick != null) Modifier.pressable(role = Role.Button, onClick = onClick) else Modifier),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text, style = ReadingTypography.Caption, color = color)
     }
 }
