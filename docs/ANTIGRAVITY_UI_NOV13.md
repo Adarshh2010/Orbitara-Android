@@ -64,3 +64,5 @@ git push origin main
 - Ask, under an answer: Save, Share and Copy are plain words (no pills), then one line "Was this reading useful?  Yes, it helped  Not this time", then one "Keep going" block whose first row is "Read this deeper" in gold. Everything shares the answer's left edge. Check font scale 1.3 and 2.0 (the words may wrap to a second line, never clip), and that the flag at the end of the word row still opens the report sheet.
 - Ask: two paragraphs inside one answer have a clear gap between them.
 - Explore, Love and connection: three tiles (Compatibility, Intimacy, Your person). Intimacy carries a small gold PRO at the top right of its figure; nothing hangs under its caption. Your person opens the Your person page.
+- Ask, out of questions: the notice reads "Pro gives you 10 questions every day, and Deep Readings." with Get Pro and Add questions; no "0 questions remaining" line.
+- Intimacy under 18: "18+" over soft blurred bars with no visible box or hard edge behind them. On a phone below Android 12 (no blur) the bars are plain; nothing readable either way.

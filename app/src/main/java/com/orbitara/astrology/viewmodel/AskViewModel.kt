@@ -128,7 +128,8 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         }
         return AskFailureNotice(
             kind = SystemNoticeKind.OUT_OF_CREDITS,
-            text = "You've used all your questions.",
+            // The title already says they are out; this line says what Pro changes.
+            text = "Pro gives you ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day, and Deep Readings.",
             balance = 0,
         )
     }

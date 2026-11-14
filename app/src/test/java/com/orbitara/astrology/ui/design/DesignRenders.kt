@@ -207,6 +207,49 @@ class DesignRenders {
         }
     }
 
+    /** Pages written on 14 Nov that had not been drawn: Intimacy, its 18+ notice, and Ask's limit notices. */
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun intimacyAndLimits() {
+        for (dark in listOf(false, true)) {
+            val suffix = if (dark) "dark" else "light"
+            captureRoboImage(out("intimacy_$suffix")) {
+                Themed(dark) {
+                    com.orbitara.astrology.ui.explore.ExploreToolPage(title = "Intimacy", onClose = {}) {
+                        com.orbitara.astrology.ui.explore.IntimacyQuestions(onAsk = {})
+                    }
+                }
+            }
+            captureRoboImage(out("intimacy_age_gate_$suffix")) {
+                Themed(dark) {
+                    com.orbitara.astrology.ui.explore.ExploreToolPage(title = "Intimacy", onClose = {}) {
+                        com.orbitara.astrology.ui.explore.IntimacyAgeGate()
+                    }
+                }
+            }
+            captureRoboImage(out("ask_limits_$suffix")) {
+                Themed(dark) {
+                    Column(
+                        Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(start = 24.dp, end = 24.dp, top = 44.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp),
+                    ) {
+                        com.orbitara.astrology.ui.ask.SystemNoticeCard(
+                            kind = com.orbitara.astrology.viewmodel.SystemNoticeKind.OUT_OF_CREDITS,
+                            text = "Pro gives you ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day, and Deep Readings.", balance = 0, onGetPro = {}, onTopUp = {}, onRetry = null,
+                        )
+                        com.orbitara.astrology.ui.ask.SystemNoticeCard(
+                            kind = com.orbitara.astrology.viewmodel.SystemNoticeKind.PRO_DAILY_CAP,
+                            text = "You've used today's Pro questions.", balance = 0, onGetPro = {}, onTopUp = {}, onRetry = null,
+                        )
+                        com.orbitara.astrology.ui.ask.SystemNoticeCard(
+                            kind = com.orbitara.astrology.viewmodel.SystemNoticeKind.REQUEST_FAILED,
+                            text = "Your astrologer couldn't answer just now. Please ask again.", balance = 0, onGetPro = {}, onTopUp = {}, onRetry = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun observatoryPhoneScreens() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()

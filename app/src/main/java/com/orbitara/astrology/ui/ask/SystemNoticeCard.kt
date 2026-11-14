@@ -118,7 +118,9 @@ fun SystemNoticeCard(
             color = a.inkSecondary,
         )
 
-        if (kind == SystemNoticeKind.OUT_OF_CREDITS) {
+        // Only when there is something left to count: "0 questions remaining" under "You're
+        // out of questions" said the same thing a third time.
+        if (kind == SystemNoticeKind.OUT_OF_CREDITS && balance > 0) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 // Show questions remaining, not raw credits.
@@ -144,7 +146,7 @@ fun SystemNoticeCard(
                     modifier = Modifier.weight(1f),
                 )
                 NoticeAction(
-                    label = "Add Questions",
+                    label = "Add questions",
                     filled = false,
                     onClick = onTopUp,
                     modifier = Modifier.weight(1f),

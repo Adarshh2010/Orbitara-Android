@@ -95,13 +95,19 @@ private fun QuestionLine(question: String, onAsk: (String) -> Unit) {
 @Composable
 internal fun IntimacyAgeGate() {
     val c = rememberTodayColors()
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 420.dp)) {
-        Column(Modifier.fillMaxWidth().blur(14.dp).semantics { contentDescription = "" }) {
-            repeat(6) {
-                Spacer(Modifier.height(18.dp))
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(min = 560.dp)) {
+        // Bars only, and a blur with no edge: with hairlines and a clipped blur the notice sat
+        // on a visible pale rectangle with a hard bottom line.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .blur(14.dp, edgeTreatment = androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                .semantics { contentDescription = "" },
+        ) {
+            repeat(8) {
+                Spacer(Modifier.height(26.dp))
                 com.orbitara.astrology.ui.home.today.SkeletonLines(lines = 1, lastLineFraction = if (it % 2 == 0) 0.8f else 0.6f, lineHeight = 18)
-                Spacer(Modifier.height(18.dp))
-                TodayHairline()
+                Spacer(Modifier.height(26.dp))
             }
         }
         Column(
