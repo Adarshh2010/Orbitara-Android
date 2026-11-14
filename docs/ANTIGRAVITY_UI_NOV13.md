@@ -66,3 +66,4 @@ git push origin main
 - Explore, Love and connection: three tiles (Compatibility, Intimacy, Your person). Intimacy carries a small gold PRO at the top right of its figure; nothing hangs under its caption. Your person opens the Your person page.
 - Ask, out of questions: the notice reads "Pro gives you 10 questions every day, and Deep Readings." with Get Pro and Add questions; no "0 questions remaining" line.
 - Intimacy under 18: "18+" over soft blurred bars with no visible box or hard edge behind them. On a phone below Android 12 (no blur) the bars are plain; nothing readable either way.
+- Today, Your person: the line under "Someone on your mind?" (or under "You & {name}") wraps to a second line and is never cut off with "…".

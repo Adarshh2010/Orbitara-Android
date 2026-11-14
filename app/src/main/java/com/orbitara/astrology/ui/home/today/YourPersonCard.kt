@@ -96,7 +96,8 @@ fun YourPersonCard(
                 text = if (person != null && theirSign != null) "$yourSign and $theirSign · ask about you two" else "Add their birthday; love answers read you both",
                 style = TodayCaption,
                 color = c.inkSecondary,
-                maxLines = 1,
+                // Two lines when it needs them: on one line it was cut off with "…" on most phones.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
