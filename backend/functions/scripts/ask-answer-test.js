@@ -3,7 +3,7 @@
 // prompt text), 25 real questions, the production Ask model. Scores every answer against the
 // Oct 2026 voice with the production guard (answerGuard.js): refusals and disclaimers, hedge
 // stacks (more than one soft word, "ho sakta hai", "shayad"...), length against the question
-// kind (yes/no and timing 80 to 130 words, open 140 to 220), plus banned words and follow-ups.
+// kind (yes/no and timing 50 to 90 words, open 90 to 140), plus banned words and follow-ups.
 //
 // Usage: OPENROUTER_API_KEY=... [ASK_MODEL=openai/gpt-6-luna] [BUDGET_USD=0.06] [ONLY=L1,LG2]
 //        node scripts/ask-answer-test.js <repoRoot> <outFile.json> [label]
@@ -128,7 +128,7 @@ Jupiter and Saturn sign changes in the next ten years:
 Jupiter enters Leo Oct 2027; Virgo Nov 2028
 Saturn enters Aries Jun 2027`;
 
-const context = (chart, lang) => [chart, LOVE_RULE, PERSONALISATION, languageBlock(lang), BRIEF, META, PERSONA].join('\n\n');
+const context = (chart, lang, category = 'Astrology') => [chart.replace('Category: Astrology', `Category: ${category}`), LOVE_RULE, PERSONALISATION, languageBlock(lang), BRIEF, META, PERSONA].join('\n\n');
 
 const QUESTIONS = [
   { id: 'L1', topic: 'love, other person', text: 'Does Rahul actually love me or is he just passing time?' },
@@ -221,7 +221,7 @@ async function viaPipeline(q, chart) {
   const deep = process.env.DEPTH === 'deep';
   const t0 = Date.now();
   const { result, usage } = await ai.withUsage(() => ai.generateOracleResponse({
-    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English'),
+    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English', q.category),
     isPremium: true, modelOverride: deep ? pricing.DEEP_MODEL : pricing.STANDARD_MODEL,
     depth: deep ? 'deep' : 'standard', taskType: 'chat', followUpContract: true, answerLanguage: q.lang || 'English',
   }));
@@ -240,7 +240,7 @@ async function ask(q) {
     return finish(q, r.status, r.ms, r.text, { models: r.models, costUsd: Number(r.cost.toFixed(5)) });
   }
   const { system, query } = ai.buildOracleSystemPrompt({
-    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English'),
+    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English', q.category),
     taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English',
   });
   const messages = [{ role: 'system', content: system }, { role: 'user', content: query }];

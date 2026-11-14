@@ -216,8 +216,8 @@ function questionKind(question) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  short: { target: [80, 130], trimAt: 155 },
-  open: { target: [140, 220], trimAt: 255 },
+  short: { target: [50, 90], trimAt: 110 },
+  open: { target: [90, 140], trimAt: 165 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
   feeling: { target: [80, 150], trimAt: 175 },
   deep: { target: [220, 340], trimAt: 380 },

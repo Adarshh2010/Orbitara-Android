@@ -76,8 +76,8 @@ test('deep and standard readings keep their own length rules', () => {
   assert.match(deep, /full consultation with a senior astrologer/);
   assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /a yes\/no or timing question 3 to 6 sentences, about 80 to 130 words; a why, how, what, which or who question 140 to 220 words/);
-  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 3 to 6 sentences, about 80 to 130 words\. A why, how, what, which or who question: 140 to 220 words\. A month-by-month or range question/);
+  assert.match(std, /a yes\/no or timing question 3 to 5 sentences, about 50 to 90 words; a why, how, what, which or who question 90 to 140 words/);
+  assert.match(std, /LENGTH FITS THE QUESTION\. A yes\/no or timing question: 3 to 5 sentences, about 50 to 90 words\. A why, how, what, which or who question: 90 to 140 words\. A month-by-month or range question/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 
@@ -253,7 +253,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /1\. THE ANSWER, EARLY\./);
-    assert.match(context, /80 to 130 words/);
+    assert.match(context, /50 to 90 words/);
     assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
@@ -291,7 +291,7 @@ test('the current app prompt (OrbitaraPrompt.kt, CosmicOracleManager.kt) passes 
   assert.equal(aiService.upgradeLegacyContext(current).context, current);
   // And the app asks for the same voice the server enforces.
   assert.match(craft, /1\. THE ANSWER, EARLY\./);
-  assert.match(craft, /about 80 to 130 words/);
+  assert.match(craft, /about 50 to 90 words/);
   assert.match(craft, /Timing comes from this topic\./);
   assert.match(craft, /Never refuse, deflect or disclaim/);
   assert.match(craft, /never "ho sakta hai" or "shayad"/);
@@ -371,9 +371,9 @@ test('older installed clients receive the v4 lengths without changing their char
   const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
   const { context } = aiService.upgradeLegacyContext(legacy);
   assert.match(context, /Sun in Pisces/);
-  assert.match(context, /80 to 130 words/);
+  assert.match(context, /50 to 90 words/);
   assert.match(context, /220 to 340 words in total/);
-  assert.match(context, /One continuous reading, 140 to 220 words/);
+  assert.match(context, /One continuous reading, 90 to 140 words/);
   assert.doesNotMatch(context, /60 to 110|180 to 320|90 to 170/);
 });
 
@@ -401,8 +401,8 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
   for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /80 to 130 words/, /220 to 340 words in total/,
-    /One continuous reading, 140 to 220 words/, /Sun in Pisces/]) {
+  for (const kept of [/2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /50 to 90 words/, /220 to 340 words in total/,
+    /One continuous reading, 90 to 140 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
 });
