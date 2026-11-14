@@ -69,7 +69,8 @@ object SkyToday {
 
     /** "until 4:12 PM tomorrow", "until 9:40 tonight", "until Thursday, 6:05 AM". */
     fun untilPhrase(leaves: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(leaves.zone)): String {
-        val time = leaves.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+        // A no-break space keeps "2:55 PM" on one line when the sentence wraps.
+        val time = leaves.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)).replace(' ', '\u00A0')
         val days = ChronoUnit.DAYS.between(now.toLocalDate(), leaves.toLocalDate())
         return when {
             days == 0L && leaves.hour >= 18 -> "until $time tonight"

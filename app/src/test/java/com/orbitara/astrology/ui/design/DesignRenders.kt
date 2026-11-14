@@ -108,11 +108,20 @@ class DesignRenders {
                         onSelect = {},
                         modifier = Modifier.padding(bottom = 22.dp),
                     )
-                    HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {})
+                    // The Moon's window, by Home's own rule: under the reading when its reason
+                    // names the Moon's sign, otherwise on the Moon section. From today's real sky.
+                    val stay = com.orbitara.astrology.data.SkyToday.moon(readerSign = "Pisces")
+                    val readingCarriesWindow = stay != null && reading.why.contains("Moon in ${stay.sign}", ignoreCase = true)
+                    HoroscopeCard(
+                        signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {},
+                        moonWindow = stay?.takeIf { readingCarriesWindow }?.let {
+                            "In ${it.sign} ${com.orbitara.astrology.data.SkyToday.untilPhrase(it.leaves)}, then ${it.nextSign}."
+                        },
+                    )
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))
-                    MoonCard(sky = LocalMoon.at(51.5, -0.12), hasLocalHorizon = true)
+                    MoonCard(sky = LocalMoon.at(51.5, -0.12), hasLocalHorizon = true, stay = stay.takeUnless { readingCarriesWindow })
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))
