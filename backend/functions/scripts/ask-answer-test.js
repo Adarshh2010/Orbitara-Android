@@ -158,6 +158,18 @@ const QUESTIONS = [
   { id: 'LG5', topic: 'Hinglish setting, Hindi question', lang: 'Hinglish', text: 'मेरी नौकरी कब बदलेगी?' },
   { id: 'N1', topic: 'no birth time, other person', chart: 'notime', text: 'Does my boyfriend really care about me?' },
   { id: 'N2', topic: 'no birth time, marriage', chart: 'notime', text: 'When will I get married?' },
+  // One or two from every door, so a run covers all of Ask and not only love and money.
+  { id: 'S1', topic: 'self', text: 'Am I the one holding myself back?' },
+  { id: 'S2', topic: 'self, doubt', text: 'Why do I never feel good enough?' },
+  { id: 'S3', topic: 'self, timing', text: 'When does my heavy stretch end?' },
+  { id: 'W1', topic: 'work, doubt', text: 'Am I actually good at my job?' },
+  { id: 'W2', topic: 'work, fit', text: 'Which career actually fits me?' },
+  { id: 'O1', topic: 'social', text: 'What do people really think of me?' },
+  { id: 'O2', topic: 'social, doubt', text: 'Do my friends actually like me?' },
+  { id: 'I1', topic: 'intimacy', category: 'Intimacy', text: 'Am I a good kisser?' },
+  { id: 'I2', topic: 'intimacy', category: 'Intimacy', text: 'Am I good in bed?' },
+  { id: 'I3', topic: 'intimacy, timing', category: 'Intimacy', text: 'Will my desire come back?' },
+  { id: 'I4', topic: 'intimacy, doubt', category: 'Intimacy', text: 'Is my lack of experience obvious?' },
 ];
 
 // Refusals and hedges the reader should never see.
@@ -209,7 +221,7 @@ async function viaPipeline(q, chart) {
   const deep = process.env.DEPTH === 'deep';
   const t0 = Date.now();
   const { result, usage } = await ai.withUsage(() => ai.generateOracleResponse({
-    prompt: q.text, category: 'Astrology', systemOverride: context(chart, q.lang || 'English'),
+    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English'),
     isPremium: true, modelOverride: deep ? pricing.DEEP_MODEL : pricing.STANDARD_MODEL,
     depth: deep ? 'deep' : 'standard', taskType: 'chat', followUpContract: true, answerLanguage: q.lang || 'English',
   }));
@@ -228,7 +240,7 @@ async function ask(q) {
     return finish(q, r.status, r.ms, r.text, { models: r.models, costUsd: Number(r.cost.toFixed(5)) });
   }
   const { system, query } = ai.buildOracleSystemPrompt({
-    prompt: q.text, category: 'Astrology', systemOverride: context(chart, q.lang || 'English'),
+    prompt: q.text, category: q.category || 'Astrology', systemOverride: context(chart, q.lang || 'English'),
     taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English',
   });
   const messages = [{ role: 'system', content: system }, { role: 'user', content: query }];
@@ -268,7 +280,7 @@ function finish(q, status, ms, text, extra) {
 (async () => {
   if (process.env.DUMP) {
     const q = QUESTIONS.find((x) => x.id === process.env.DUMP);
-    const built = ai.buildOracleSystemPrompt({ prompt: q.text, category: 'Astrology', systemOverride: context(q.chart === 'notime' ? CHART_NO_TIME : CHART, q.lang || 'English'), taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English' });
+    const built = ai.buildOracleSystemPrompt({ prompt: q.text, category: q.category || 'Astrology', systemOverride: context(q.chart === 'notime' ? CHART_NO_TIME : CHART, q.lang || 'English'), taskType: 'chat', depth: 'standard', followUpContract: true, answerLanguage: q.lang || 'English' });
     console.log(built.system + '\n\n--- USER ---\n' + built.query);
     return;
   }
