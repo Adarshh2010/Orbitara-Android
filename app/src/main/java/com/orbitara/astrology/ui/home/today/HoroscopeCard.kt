@@ -91,6 +91,11 @@ fun HoroscopeCard(
      * stay the same when the reader switches between Sun, Moon and Rising. Null: this reading.
      */
     picksFrom: CosmicOracleManager.DailyHoroscopeResult? = null,
+    /**
+     * How long the Moon behind this reading stays where it is ("In Virgo until 4:12 PM tomorrow,
+     * then Libra."), when the reading rests on the Moon. It follows the reason on the same line.
+     */
+    moonWindow: String? = null,
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -152,7 +157,7 @@ fun HoroscopeCard(
 
         if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            ReceiptLine(text = reading.why)
+            ReceiptLine(text = listOfNotNull(reading.why.trim(), moonWindow).joinToString(" "))
         }
 
         val picks = picksFrom?.takeUnless { it.isGeneralGuidance } ?: reading

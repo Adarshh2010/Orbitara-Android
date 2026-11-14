@@ -39,6 +39,7 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.profile.StreakRoadmapScreen
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.revealOnView
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -238,6 +239,15 @@ fun HomeScreen(
         }
     }
 
+    // How long the Moon keeps its sign, to the minute, so the page says how long today's theme
+    // lasts. Read again as the hour turns; it only shows when it agrees with the Moon above.
+    val moonStay = remember(dateKey, localNow.hour, moonSky?.moonSignWestern) {
+        com.orbitara.astrology.data.SkyToday.moon(readerSign = sign.name)
+            ?.takeIf { stay -> moonSky?.moonSignWestern.let { it.isNullOrBlank() || it == stay.sign } }
+    }
+    val readingCarriesWindow = moonStay != null && reading?.isGeneralGuidance == false &&
+        reading?.why.orEmpty().contains("Moon in ${moonStay.sign}", ignoreCase = true)
+
     // ── Pull to refresh ──
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) {
@@ -381,6 +391,7 @@ fun HomeScreen(
                             date = today,
                             reading = reading,
                             picksFrom = dayPicks,
+                            moonWindow = moonStay?.takeIf { readingCarriesWindow }?.let(::moonWindowLine),
                             onShareStory = { showDayCard = true },
                             onShare = {
                                 reading?.let { r ->
@@ -441,27 +452,31 @@ fun HomeScreen(
                         signName = sign.name,
                     )
                     SectionBreak()
-                    StaggeredReveal(index = 2) {
-                        MoonCard(
-                            sky = moonSky,
-                            hasLocalHorizon = hasLocalHorizon,
-                            onOpenHistory = { showMoonHistory = true },
-                            onAskImpact = ask,
-                        )
-                    }
+                    // Below the fold, sections arrive as the thumb brings them up, not while
+                    // the page is still opening above them.
+                    MoonCard(
+                        sky = moonSky,
+                        hasLocalHorizon = hasLocalHorizon,
+                        modifier = Modifier.revealOnView(),
+                        onOpenHistory = { showMoonHistory = true },
+                        onAskImpact = ask,
+                        // Said once on the page: here, unless the reading above already carries it.
+                        stay = moonStay.takeUnless { readingCarriesWindow },
+                    )
                     SectionBreak()
-                    StaggeredReveal(index = 3) {
-                        DailyQuestionCard(
-                            questions = shuffledQuestions,
-                            onAsk = ask,
-                        )
-                    }
+                    DailyQuestionCard(
+                        questions = shuffledQuestions,
+                        onAsk = ask,
+                        modifier = Modifier.revealOnView(),
+                    )
                     // The page closes like a printed one instead of running out into blank canvas.
                     Spacer(Modifier.height(64.dp))
-                    com.orbitara.astrology.ui.home.today.TodayColophon(
-                        firstName = firstName.orEmpty(),
-                        moonAgeDays = moonSky?.ageDays,
-                    )
+                    Box(Modifier.revealOnView()) {
+                        com.orbitara.astrology.ui.home.today.TodayColophon(
+                            firstName = firstName.orEmpty(),
+                            moonAgeDays = moonSky?.ageDays,
+                        )
+                    }
                 }
                 // Clearance for the floating tab bar.
                 Spacer(Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
@@ -524,6 +539,10 @@ fun HomeScreen(
         )
     }
 }
+
+/** "In Virgo until 4:12 PM tomorrow, then Libra." */
+private fun moonWindowLine(stay: com.orbitara.astrology.data.SkyToday.MoonStay): String =
+    "In ${stay.sign} ${com.orbitara.astrology.data.SkyToday.untilPhrase(stay.leaves)}, then ${stay.nextSign}."
 
 /** Space, a hairline, space: the only thing between sections on Today. */
 @Composable

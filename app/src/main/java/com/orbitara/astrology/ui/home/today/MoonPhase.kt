@@ -57,6 +57,7 @@ import com.orbitara.astrology.R
 import com.orbitara.astrology.data.LocalMoonSky
 import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberOnScreen
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -97,13 +98,16 @@ fun MoonPhaseDisc(
     val moon: ImageBitmap = ImageBitmap.imageResource(R.drawable.real_moon_hd)
     val target = illuminatedFraction.coerceIn(0f, 1f)
 
-    val fraction = remember { Animatable(if (motion.reduceMotion) target else 0f) }
-    LaunchedEffect(target, motion.reduceMotion) {
+    // The sweep waits for the disc to be on screen: on Today it sits below the fold, and it
+    // used to play out before anyone had scrolled down to it.
+    val onScreen = rememberOnScreen()
+    val fraction = remember { Animatable(if (motion.reduceMotion || onScreen.seen) target else 0f) }
+    LaunchedEffect(target, motion.reduceMotion, onScreen.seen) {
         if (motion.reduceMotion) fraction.snapTo(target)
-        else fraction.animateTo(target, tween(1700, easing = EaseSettle))
+        else if (onScreen.seen) fraction.animateTo(target, tween(1700, easing = EaseSettle))
     }
 
-    Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
+    Canvas(modifier = modifier.size(size).then(onScreen.modifier).clearAndSetSemantics { }) {
         val r = this.size.minDimension / 2f
         val center = this.center
 
@@ -181,12 +185,13 @@ fun EngravedMoonDisc(
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
     val target = illuminatedFraction.coerceIn(0f, 1f)
-    val fraction = remember { Animatable(if (motion.reduceMotion) target else 0f) }
-    LaunchedEffect(target, motion.reduceMotion) {
+    val onScreen = rememberOnScreen()
+    val fraction = remember { Animatable(if (motion.reduceMotion || onScreen.seen) target else 0f) }
+    LaunchedEffect(target, motion.reduceMotion, onScreen.seen) {
         if (motion.reduceMotion) fraction.snapTo(target)
-        else fraction.animateTo(target, tween(1700, easing = EaseSettle))
+        else if (onScreen.seen) fraction.animateTo(target, tween(1700, easing = EaseSettle))
     }
-    Canvas(modifier = modifier.size(size).clearAndSetSemantics { }) {
+    Canvas(modifier = modifier.size(size).then(onScreen.modifier).clearAndSetSemantics { }) {
         val r = this.size.minDimension / 2f - 6.dp.toPx()
         val center = this.center
         val shadow = phaseShadowPath(center, r, fraction.value)
@@ -228,6 +233,8 @@ fun MoonCard(
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
     onAskImpact: (String) -> Unit = {},
+    /** The minute the Moon leaves its sign; null leaves the line as phase, sign and rise. */
+    stay: com.orbitara.astrology.data.SkyToday.MoonStay? = null,
 ) {
     val c = rememberTodayColors()
     // Open on the canvas like the reading above it; the whole section is still one tap target.
@@ -263,11 +270,16 @@ fun MoonCard(
         // The cycle, its meaning and the last seven nights are a tap away, not stacked here.
         val rise = if (hasLocalHorizon) sky.moonrise?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else null
         val phase = sky.phaseName.lowercase().replaceFirstChar { it.uppercase() }
+        // "in Capricorn until 4:12 PM tomorrow": the sign with the minute it ends.
+        val inSign = sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { moonSign ->
+            "in $moonSign" + (stay?.takeIf { it.sign == moonSign }
+                ?.let { " " + com.orbitara.astrology.data.SkyToday.untilPhrase(it.leaves) } ?: "")
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.semantics(mergeDescendants = true) {
                 contentDescription = "Tonight's moon: $phase, ${sky.illuminatedPercent} percent lit" +
-                    (if (sky.moonSignWestern.isNotBlank()) ", in ${sky.moonSignWestern}" else "") +
+                    (inSign?.let { ", $it" } ?: "") +
                     (rise?.let { ", rises at $it" } ?: "")
             },
         ) {
@@ -283,7 +295,7 @@ fun MoonCard(
                 Text(
                     text = listOfNotNull(
                         "${sky.illuminatedPercent}% lit",
-                        sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { "in $it" },
+                        inSign,
                     ).joinToString(", ") + (rise?.let { ". Rises at $it." } ?: "."),
                     style = TodayReading.copy(fontSize = 16.sp, lineHeight = 23.sp),
                     color = c.inkSecondary,

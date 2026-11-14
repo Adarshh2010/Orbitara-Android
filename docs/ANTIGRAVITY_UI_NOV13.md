@@ -55,3 +55,9 @@ git push origin main
 - Every tab ends on the Orbitara mark. With three-button navigation the mark and the last line must sit clear above the tab bar.
 - Compatibility result: "93 / 100" and "chart alignment" sit inside the heart without touching its outline.
 - Numerology, the planet sheet and On record read in the serif reading face.
+
+## 5. Added on 14 Nov after the Co-Star / CHANI / The Pattern comparison (not yet seen on a device)
+- Today, Explore and Profile: sections below the first screen fade up as they are scrolled to, once per visit. Scroll slowly and with a fast fling; nothing may stay blank, and coming back to the tab must not replay it. With "Remove animations" on, nothing moves.
+- Today: the Moon sweeps to tonight's phase when it scrolls into view, not while the page opens.
+- Today: when the reading's reason names the Moon's sign, the line under the reading ends with how long it lasts, such as "In Virgo until 4:12 PM tomorrow, then Libra." Otherwise the Moon section carries it: "18% lit, in Capricorn until 4:12 PM tomorrow." It must never appear twice on the page.
+- Explore: the For you line ends with the same window, such as "Until 4:12 PM tomorrow."

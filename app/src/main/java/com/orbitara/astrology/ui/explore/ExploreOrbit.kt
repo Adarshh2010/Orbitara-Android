@@ -193,7 +193,15 @@ internal fun TonightCard(
         // three days as the Moon moves, so the page has something new to say.
         val moonSignNow = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
             ?: planets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) }
-        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }
+        // With the minute it ends, so the line reads as something running, not a fixed fact.
+        val moonStay = remember(moonSignNow) {
+            com.orbitara.astrology.data.SkyToday.moon()?.takeIf { it.sign == moonSignNow }
+        }
+        val forYou = moonSignNow?.let { forYouLine("Moon", it, userSign) }?.let { line ->
+            moonStay?.let { stay ->
+                "$line ${com.orbitara.astrology.data.SkyToday.untilPhrase(stay.leaves).replaceFirstChar(Char::uppercase)}."
+            } ?: line
+        }
         if (forYou != null) {
             TodayHairline()
             Row(

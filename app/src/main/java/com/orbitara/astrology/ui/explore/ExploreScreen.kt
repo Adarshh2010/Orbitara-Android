@@ -46,6 +46,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.entrance
+import com.orbitara.astrology.utils.revealOnView
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -337,30 +338,35 @@ fun ExploreScreen(
                 ),
             )
             // A group whose every feature is switched off is left out rather than shown empty.
+            // Each group arrives as it is scrolled to, the way the page was opened at the top.
             groups.filter { it.features.isNotEmpty() }.forEach { group ->
                 Spacer(Modifier.height(40.dp))
-                ExploreGroupSection(group)
+                androidx.compose.runtime.key(group.title) {
+                    Column(Modifier.revealOnView()) { ExploreGroupSection(group) }
+                }
             }
 
             // ── The twelve signs ──
             Spacer(Modifier.height(44.dp))
-            ExploreLabel("The twelve signs")
-            Spacer(Modifier.height(22.dp))
-            SignsRow(
-                signs = zodiacSigns,
-                userSignName = sign?.name,
-                onOpen = { selectedZodiacIndex = it },
-                moonSign = live.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
-                    ?: livePlanets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) },
-                sunSign = livePlanets?.firstOrNull { it.name.equals("Sun", ignoreCase = true) }?.let { WesternSky.sign(it) },
-            )
+            Column(Modifier.revealOnView()) {
+                ExploreLabel("The twelve signs")
+                Spacer(Modifier.height(22.dp))
+                SignsRow(
+                    signs = zodiacSigns,
+                    userSignName = sign?.name,
+                    onOpen = { selectedZodiacIndex = it },
+                    moonSign = live.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+                        ?: livePlanets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) },
+                    sunSign = livePlanets?.firstOrNull { it.name.equals("Sun", ignoreCase = true) }?.let { WesternSky.sign(it) },
+                )
+            }
 
             // ── Long reads: the stories behind the sky, three new ones a day ──
             Spacer(Modifier.height(44.dp))
-            LongReadsSection(sign = sign?.name, userProfile = userProfile)
+            LongReadsSection(sign = sign?.name, modifier = Modifier.revealOnView(), userProfile = userProfile)
 
             Spacer(Modifier.height(56.dp))
-            com.orbitara.astrology.ui.home.today.PageEndMark()
+            com.orbitara.astrology.ui.home.today.PageEndMark(Modifier.revealOnView())
             Spacer(modifier = Modifier.height(com.orbitara.astrology.ui.main.mainDockClearance()))
         }
         }

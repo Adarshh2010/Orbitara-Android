@@ -7,9 +7,13 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -213,3 +217,69 @@ fun rememberEntranceDriftPx(drift: Dp = EntranceMotion.Drift): Float {
     val density = LocalDensity.current
     return remember(density, drift) { with(density) { drift.toPx() } }
 }
+
+/**
+ * Whether an element has been on screen yet.
+ *
+ * A page is composed whole, so anything below the fold used to play its entrance while nobody
+ * could see it: the Moon swept to tonight's phase and the lower sections faded up behind the
+ * tab bar. Put [modifier] on the element and start its motion when [seen] turns true, and it
+ * plays as the reader's thumb brings it into view instead.
+ *
+ * Saved with the page, so coming back to a tab that was already read does not replay it.
+ */
+@androidx.compose.runtime.Stable
+class OnScreen internal constructor(
+    private val state: androidx.compose.runtime.MutableState<Boolean>,
+    private val minVisiblePx: Float,
+) {
+    val seen: Boolean get() = state.value
+
+    val modifier: Modifier = Modifier.onGloballyPositioned { coordinates ->
+        if (state.value) return@onGloballyPositioned
+        val visible = coordinates.boundsInWindow()
+        // A sliver is enough: waiting for the whole element leaves a blank band while it scrolls in.
+        if (visible.width > 0f && visible.height >= minOf(minVisiblePx, coordinates.size.height.toFloat())) {
+            state.value = true
+        }
+    }
+}
+
+@Composable
+fun rememberOnScreen(): OnScreen {
+    val state = rememberSaveable { mutableStateOf(false) }
+    val minVisiblePx = with(LocalDensity.current) { 24.dp.toPx() }
+    return remember(state, minVisiblePx) { OnScreen(state, minVisiblePx) }
+}
+
+/**
+ * Fade and drift this element into place the first time it scrolls into view.
+ *
+ * The below-the-fold partner of [entrance]: same drift, same curve, but started by the scroll
+ * rather than by the screen opening, so a long page keeps arriving under the thumb. Once, and
+ * never again for that visit. Nothing moves under reduce-motion or on a Low-tier device.
+ */
+@Composable
+fun Modifier.revealOnView(drift: Dp = EntranceMotion.Drift): Modifier {
+    val motion = LocalMotionPreferences.current
+    val tier = LocalDeviceTier.current
+    if (motion.reduceMotion || tier == DeviceCapabilityTier.Low) return this
+
+    val onScreen = rememberOnScreen()
+    val progress = remember { Animatable(if (onScreen.seen) 1f else 0f) }
+    LaunchedEffect(onScreen.seen) {
+        if (onScreen.seen && progress.value < 1f) {
+            progress.animateTo(1f, tween(durationMillis = RevealOnViewMs, easing = EntranceMotion.Easing))
+        }
+    }
+    return this
+        .then(onScreen.modifier)
+        .graphicsLayer {
+            val fraction = progress.value
+            alpha = fraction
+            translationY = (1f - fraction) * drift.toPx()
+        }
+}
+
+/** Shorter than a screen's entrance: on a fast scroll the section must be there when the eye is. */
+private const val RevealOnViewMs = 380

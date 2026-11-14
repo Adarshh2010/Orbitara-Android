@@ -89,6 +89,7 @@ import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.entrance
+import com.orbitara.astrology.utils.revealOnView
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -650,7 +651,8 @@ fun ProfileScreen(
                 }
                 val yourPerson by com.orbitara.astrology.data.partner.YourPerson.current
                 Spacer(modifier = Modifier.height(32.dp))
-                Column(modifier = Modifier.entrance(4, entrance)) {
+                // Below the fold: arrives when scrolled to, not while the page opens above it.
+                Column(modifier = Modifier.revealOnView()) {
                     ProfileGroup(title = "Account") {
                         ProfileRow(
                             title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
@@ -868,6 +870,7 @@ icon = OrbitaraIcons.Gem,
 
                 Spacer(modifier = Modifier.height(40.dp))
                 com.orbitara.astrology.ui.home.today.PageEndMark(
+                    modifier = Modifier.revealOnView(),
                     line = "Orbitara ${com.orbitara.astrology.BuildConfig.VERSION_NAME}",
                 )
                 // Clears the floating tab bar and the system navigation bar.
