@@ -347,17 +347,13 @@ private fun angleFor(longitude: Double): Float = (PI + longitude * PI / 180.0).t
 
 @Composable
 private fun DateBlock(date: LocalDate) {
+    // Open type, no box: the month in small caps over the day, like the date on Explore's own
+    // "next in the sky" line. A bordered tile per row made the list read as a calendar widget.
     val c = rememberTodayColors()
     val month = remember { DateTimeFormatter.ofPattern("MMM", Locale.getDefault()) }
-    Column(
-        modifier = Modifier
-            .width(44.dp)
-            .border(0.8.dp, c.hairline.copy(alpha = if (c.isDark) 0.9f else 1f), RoundedCornerShape(10.dp))
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(modifier = Modifier.width(46.dp)) {
         Text(date.format(month).uppercase(), style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium), color = c.inkMuted)
-        Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 21.sp, lineHeight = 23.sp), color = c.ink)
+        Text(date.dayOfMonth.toString(), style = OrbitaraHeroHeadline.copy(fontSize = 24.sp, lineHeight = 28.sp, fontFeatureSettings = "lnum"), color = c.ink)
     }
 }
 
@@ -388,12 +384,13 @@ internal fun EventsList(
                     .fillMaxWidth()
                     .pressable(role = Role.Button, onClick = { onOpen(e) })
                     .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 DateBlock(e.date)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(e.title, style = TodayBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium), color = c.ink)
+                    Text(e.title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 27.sp), color = c.ink)
+                    Spacer(Modifier.height(2.dp))
                     if (e.subtitle.isNotBlank()) {
                         Text(e.subtitle, style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }

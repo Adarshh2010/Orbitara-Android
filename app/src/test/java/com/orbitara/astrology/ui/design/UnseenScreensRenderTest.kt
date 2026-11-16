@@ -91,4 +91,54 @@ class UnseenScreensRenderTest {
         } }
         capture("sign_page_light")
     }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun buyQuestions() {
+        compose.setContent { Theme(false) { com.orbitara.astrology.ui.premium.BuyCreditsScreen(onDismiss = {}) } }
+        capture("buy_questions_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun afterBuyingPro() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.premium.PremiumUnlockSuccess(
+                product = com.orbitara.astrology.ui.premium.UnlockedProduct.Pro(), onPrimaryAction = {}, onDismiss = {},
+            )
+        } }
+        capture("after_pro_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun afterBuyingQuestions() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.premium.PremiumUnlockSuccess(
+                product = com.orbitara.astrology.ui.premium.UnlockedProduct.Credits(granted = 12, balance = 12), onPrimaryAction = {}, onDismiss = {},
+            )
+        } }
+        capture("after_questions_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun comingUpInTheSky() {
+        val events = CosmicEventsRepository.allEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date }.take(8)
+        compose.setContent { Theme(false) {
+            Column(Modifier.padding(top = 44.dp)) {
+                com.orbitara.astrology.ui.explore.ExploreLabel("Coming up in the sky")
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.padding(horizontal = 20.dp)) {
+                    com.orbitara.astrology.ui.explore.EventsList(events = events, isUnread = { false }, onOpen = {})
+                }
+            }
+        } }
+        capture("sky_events_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun noBirthDate() {
+        compose.setContent { Theme(false) { com.orbitara.astrology.ui.home.MissingBirthDateRecovery() } }
+        capture("no_birth_date_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun moonHistory() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.home.today.MoonHistorySheet(latitude = 51.5, longitude = -0.12, onDismiss = {}, onAskImpact = {})
+        } }
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage(
+            File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "moon_history_light.png").path)
+    }
 }
