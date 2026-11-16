@@ -56,8 +56,11 @@ sealed class PaywallContext {
      */
     data object Relationship : PaywallContext()
 
-    /** The user opened Pro from a chart blueprint or a locked house interpretation. */
-    data class DestinyBlueprint(val house: Int? = null) : PaywallContext()
+    /**
+     * The user opened Pro from a chart blueprint or a locked house interpretation, or at the end
+     * of onboarding, where [focus] carries what they said is on their mind (see [ReaderFocus]).
+     */
+    data class DestinyBlueprint(val house: Int? = null, val focus: String = "") : PaywallContext()
 }
 
 object SubscriptionManager {

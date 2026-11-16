@@ -119,7 +119,12 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         )
     }
     ProPaywallContent(
-        headline = remoteCopy?.headline?.takeIf(String::isNotBlank) ?: copy.first,
+        // The onboarding paywall answers what the reader just said is on their mind, ahead of any
+        // remote copy written for every reader.
+        headline = (activeContext as? PaywallContext.DestinyBlueprint)?.focus
+            ?.let(com.orbitara.astrology.data.ReaderFocus::primary)
+            ?.let(com.orbitara.astrology.data.ReaderFocus::paywallHeadline)
+            ?: remoteCopy?.headline?.takeIf(String::isNotBlank) ?: copy.first,
         subtitle = remoteCopy?.subtitle?.takeIf(String::isNotBlank) ?: copy.second,
         benefits = proBenefits(activeContext), options = options, selected = selected,
         loaded = loaded || billing == null, busy = busy,
@@ -179,5 +184,5 @@ private fun trialSummary(product: StoreProduct?): String? {
 internal fun proRenewalDisclosure(option: ProPlanOption): String {
     val price = option.price ?: return "Prices load from your store account."
     val start = option.trial?.let { "$it, then $price." } ?: "$price."
-    return "$start Renews automatically. Cancel anytime."
+    return "$start Renews automatically. No surprise charges. Cancel anytime."
 }

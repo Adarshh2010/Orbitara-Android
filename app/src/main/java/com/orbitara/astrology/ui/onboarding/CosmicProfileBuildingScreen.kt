@@ -92,6 +92,7 @@ fun CosmicProfileBuildingScreen(
         ChartReveal.facts(profile, geo?.latitude, geo?.longitude, geo?.timezoneOffset, chart, RevealFrame, locale, use24Hour)
     }
     val reading = remember(facts) { BigThreeReading.from(facts) }
+    val focusLine = remember(profile, chart, facts) { ReaderFocus.line(profile.coreFocus, chart, facts.birthDate) }
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
     val timeline = remember(profile, attempt) { RevealTimeline(knownTime = facts.knownTime, startSkipped = revealed) }
@@ -132,6 +133,7 @@ fun CosmicProfileBuildingScreen(
             BigThreeRevealView(
                 reading = reading,
                 facts = facts,
+                focusLine = focusLine,
                 onComplete = onNext,
                 contentAlpha = { if (flowing) window(handoff.value, .35f, .65f) else handoff.value },
                 anchorsAlpha = { if (flowing) (if (handoff.value >= 1f) 1f else 0f) else handoff.value },

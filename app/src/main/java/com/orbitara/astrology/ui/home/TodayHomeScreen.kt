@@ -374,6 +374,24 @@ fun HomeScreen(
                 ) {
                     // Control Center announcement; renders nothing when there is none.
                     ControlCenterAnnouncement(modifier = Modifier.padding(bottom = 28.dp))
+                    // Your person, on the main page rather than in a sub-screen: straight under the
+                    // reading for a reader who came for love and has not added anyone yet, otherwise
+                    // further down the page.
+                    val person by com.orbitara.astrology.data.partner.YourPerson.current
+                    LaunchedEffect(Unit) { com.orbitara.astrology.data.partner.YourPerson.load(context) }
+                    val personFirst = person == null &&
+                        com.orbitara.astrology.data.ReaderFocus.primary(userProfile.coreFocus) == com.orbitara.astrology.data.ReaderFocus.Topic.Love
+                    val personCard: @Composable () -> Unit = {
+                        Spacer(Modifier.height(24.dp))
+                        com.orbitara.astrology.ui.home.today.YourPersonCard(
+                            yourSign = sign.name,
+                            yourName = firstName,
+                            person = person,
+                            onAsk = { who -> ask("How are things between me and $who right now?") },
+                            onAdd = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     com.orbitara.astrology.ui.home.today.ReadingSignChoice(
                         selected = effectiveBasis,
                         available = readingSigns.keys,
@@ -410,6 +428,7 @@ fun HomeScreen(
                     com.orbitara.astrology.ui.components.ObservatorySignature(
                         calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
                     )
+                    if (personFirst) personCard()
                     // A tense sky: one quiet line and a way to put it down, only on days that are.
                     val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
                     if (tension != null) {
@@ -428,18 +447,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                     }
 
-                    // Your person, on the main page rather than in a sub-screen.
-                    val person by com.orbitara.astrology.data.partner.YourPerson.current
-                    LaunchedEffect(Unit) { com.orbitara.astrology.data.partner.YourPerson.load(context) }
-                    Spacer(Modifier.height(24.dp))
-                    com.orbitara.astrology.ui.home.today.YourPersonCard(
-                        yourSign = sign.name,
-                        yourName = firstName,
-                        person = person,
-                        onAsk = { who -> ask("How are things between me and $who right now?") },
-                        onAdd = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    if (!personFirst) personCard()
 
                     com.orbitara.astrology.ui.home.today.AddWidgetLink(
                         kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,

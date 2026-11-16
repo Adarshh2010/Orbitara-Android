@@ -377,7 +377,7 @@ fun OnboardingScreen(
                                 )
                                 currentPage = PAGE_LIFE_RATING
                             },
-                            paywallContext = PaywallContext.DestinyBlueprint(),
+                            paywallContext = PaywallContext.DestinyBlueprint(focus = coreFocus),
                         )
                     }
                 }

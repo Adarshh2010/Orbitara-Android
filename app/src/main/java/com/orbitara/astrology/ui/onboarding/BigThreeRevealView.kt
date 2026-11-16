@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.BigThreeReading
 import com.orbitara.astrology.data.ChartRevealFacts
+import com.orbitara.astrology.data.ReaderFocus
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
@@ -47,7 +48,8 @@ private val EmblemSize = 104.dp
  *
  * Every sign and degree is the cast chart's ([ChartRevealFacts]); every sentence comes from
  * [BigThreeReading], which sources Orbitara's own interpretation libraries. Each chapter opens
- * into its longer read in place and closes again with "Show less".
+ * into its longer read in place and closes again with "Show less". After the three, [focusLine]
+ * reads one placement for what the reader said is on their mind, before anything is sold.
  *
  * During the hand-off from the film, [contentAlpha] fades the page in while the film's ring
  * flies into the emblem; [anchorsAlpha] keeps the emblem and the rule hidden until it lands, so
@@ -58,6 +60,7 @@ fun BigThreeRevealView(
     reading: BigThreeReading,
     facts: ChartRevealFacts,
     onComplete: () -> Unit,
+    focusLine: ReaderFocus.Line? = null,
     modifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
     anchorsAlpha: () -> Float = { 1f },
@@ -105,6 +108,10 @@ fun BigThreeRevealView(
                         }
                         BigThreeChapter(chapter, index)
                     }
+                    focusLine?.let { line ->
+                        Box(Modifier.padding(horizontal = 24.dp, vertical = 28.dp).fillMaxWidth().height(.7.dp).background(c.separator))
+                        FocusPlacement(line)
+                    }
                     Spacer(Modifier.height(28.dp))
                     Spacer(Modifier.height(24.dp))
                 }
@@ -113,6 +120,23 @@ fun BigThreeRevealView(
                 TodayPrimaryPill("Continue", onComplete, Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+/** One placement for the reader's chosen topic, in the chapters' own type. */
+@Composable
+private fun FocusPlacement(line: ReaderFocus.Line) {
+    val c = OrbitaraTheme.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Text("ON YOUR MIND · ${line.topic.label.uppercase()}",
+            fontFamily = OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 1.6.sp, color = c.accentGold,
+            modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(12.dp))
+        Text(line.placement, fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 40.sp, color = c.textPrimary)
+        Spacer(Modifier.height(16.dp))
+        Text(line.lead, fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 31.sp, color = c.textPrimary)
+        Spacer(Modifier.height(10.dp))
+        Text(line.body, fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 28.sp, color = c.textPrimary)
     }
 }
 
