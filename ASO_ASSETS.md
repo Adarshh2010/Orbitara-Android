@@ -93,7 +93,7 @@ No ads, ever. Orbitara does not sell personal information. Delete your account a
 HOW READINGS ARE WRITTEN
 The chart is astronomy. The readings are written by software from your chart, so there is no human astrologer on the other side, and Orbitara never pretends there is.
 
-Questions: support@orbitara.app
+Questions: support@myorbitara.app
 ```
 
 ## 6. Screenshot captions
@@ -144,7 +144,7 @@ Your 2027 is here: twelve months mapped from your own birth chart, with every re
 
 ## 11. Before you publish
 
-- Confirm `support@orbitara.app` receives mail. A dead support address is a policy problem.
+- Confirm `support@myorbitara.app` receives mail. A dead support address is a policy problem.
 - Apple's guideline 4.3(b) names astrology and fortune telling as saturated categories and
   rejects apps that look like the rest. The review notes should point at what is different:
   questions answered from the reader's own chart, the real chart wheel, Your 2027, and the
