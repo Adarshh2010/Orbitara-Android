@@ -335,7 +335,7 @@ fun TodayWordTabs(
         val ruleOffset by androidx.compose.animation.core.animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
             animationSpec = if (motion.reduceMotion) androidx.compose.animation.core.snap()
-                else androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 550f),
+                else androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 550f),
             label = "word_tabs_rule",
         )
         TodayHairline(Modifier.align(Alignment.BottomCenter))

@@ -128,7 +128,7 @@ fun CelestialThemeSwitch(
     val animatedProgress by animateFloatAsState(
         targetValue = if (isDragging) dragProgress else targetProgress,
         animationSpec = spring(
-            dampingRatio = 0.78f,
+            dampingRatio = 1f,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "themeProgress"

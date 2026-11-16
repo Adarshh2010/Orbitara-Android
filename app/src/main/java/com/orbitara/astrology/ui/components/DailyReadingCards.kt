@@ -169,7 +169,7 @@ private fun ReadingCard(section: ReadingSection, appearDelayMs: Long) {
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(section.label) {
         delay(appearDelayMs)
-        entrance.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+        entrance.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow))
     }
 
     Box(
@@ -234,7 +234,7 @@ private fun LockedReadingCard(
     val entrance = remember { Animatable(0f) }
     LaunchedEffect(lockedCharacters) {
         delay(appearDelayMs)
-        entrance.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+        entrance.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow))
     }
 
     val label = "Unlock Pro to see your full daily reading."

@@ -105,7 +105,7 @@ fun HoroscopeCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
-                animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = 220f),
+                animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = 220f),
             ),
     ) {
         // The row is as tall as the eyebrow type, not the 48dp info target, so "Today" sits a

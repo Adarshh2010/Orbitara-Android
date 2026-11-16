@@ -174,7 +174,7 @@ fun CelestialVoiceRecordingSheet(
 
     val level by animateFloatAsState(
         targetValue = if (stage == VoiceStage.Listening) rms else 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
         label = "voice_level",
     )
 

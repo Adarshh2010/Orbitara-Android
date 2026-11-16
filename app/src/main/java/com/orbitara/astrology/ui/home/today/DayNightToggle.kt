@@ -52,7 +52,7 @@ fun DayNightToggle(
     val motion = LocalMotionPreferences.current
     val progress by animateFloatAsState(
         targetValue = if (isDark) 1f else 0f,
-        animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 420f),
+        animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = 420f),
         label = "day_night",
     )
 

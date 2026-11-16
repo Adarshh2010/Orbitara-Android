@@ -172,7 +172,7 @@ fun OrbitaraRefreshIndicator(
     val smoothPullProgress by animateFloatAsState(
         targetValue = if (isRefreshing) 1f else distanceFraction.coerceIn(0f, 1.3f),
         animationSpec = spring(
-            dampingRatio = 0.82f,
+            dampingRatio = 1f,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "smoothPullProgress"
@@ -185,7 +185,7 @@ fun OrbitaraRefreshIndicator(
     )
     val currentScale by animateFloatAsState(
         targetValue = if (isRefreshing) 1f else (0.60f + smoothPullProgress * 0.40f).coerceIn(0.60f, 1.05f),
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
         label = "pullScale"
     )
     val outerRotation = if (isRefreshing) spinningOuterRotation else (smoothPullProgress * 240f)
@@ -196,7 +196,7 @@ fun OrbitaraRefreshIndicator(
     val animatedTopPadding by animateDpAsState(
         targetValue = if (isRefreshing) 26.dp else (10.dp + (smoothPullProgress * 20f).dp).coerceAtMost(42.dp),
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "animatedTopPadding"

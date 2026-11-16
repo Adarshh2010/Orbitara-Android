@@ -52,15 +52,15 @@ object OrbitaraMotion {
 
     /** No overshoot. For things that should simply arrive. */
     fun <T> soft(): SpringSpec<T> =
-        spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessLow)
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)
 
     /** A hint of life. For controls answering a touch. */
     fun <T> responsive(): SpringSpec<T> =
-        spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
 
     /** Very low stiffness: celestial bodies have mass, and move like it. */
     fun <T> celestial(): SpringSpec<T> =
-        spring(dampingRatio = 0.9f, stiffness = 26f)
+        spring(dampingRatio = 1f, stiffness = 26f)
 }
 
 /**

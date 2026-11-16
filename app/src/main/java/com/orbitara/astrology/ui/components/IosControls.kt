@@ -266,7 +266,7 @@ fun IosSwitch(
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 22.dp else 2.dp,
         animationSpec = spring(
-            dampingRatio = 0.82f,
+            dampingRatio = 1f,
             stiffness = 500f
         ),
         label = "ios_switch_thumb"

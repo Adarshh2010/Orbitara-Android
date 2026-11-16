@@ -2,27 +2,48 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.orbitara.astrology.theme.OrbitaraTheme
 
 /**
- * A sheet's scrolling body never grows past [fraction] of the screen. The sheet then stays
- * anchored to the bottom edge with a strip of the page showing above it, and a long body
+ * A sheet's scrolling body never grows tall enough to make the sheet full-screen. The sheet then
+ * stays anchored to the bottom edge with a strip of the page showing above it, and a long body
  * scrolls inside the sheet instead of stretching it to full height, where scrolling and the
  * sheet's own drag fight and the sheet bounces. Size the body, never the sheet: a height set on
  * the sheet itself lays it out from the top and leaves a gap above the navigation bar.
+ *
+ * The ceiling is worked out from the real window, not from a share of "screen height" alone.
+ * That figure includes the status and navigation bars on some Android versions and leaves them
+ * out on others, so 92% of it plus the grab handle and the navigation bar added up to more than
+ * the window on phones with three-button navigation or edge-to-edge windows: the sheet went
+ * full-screen there, and bounced, while it behaved on the phone it was tuned on. The bars, the
+ * handle and the body's own bottom padding are now taken off first, on every device.
  */
 @Composable
-fun Modifier.sheetMaxHeight(fraction: Float = 0.92f): Modifier =
-    heightIn(max = LocalConfiguration.current.screenHeightDp.dp * fraction)
+fun Modifier.sheetMaxHeight(fraction: Float = 0.92f): Modifier {
+    val density = LocalDensity.current
+    val windowPx = LocalWindowInfo.current.containerSize.height
+    val window = if (windowPx > 0) with(density) { windowPx.toDp() } else LocalConfiguration.current.screenHeightDp.dp
+    val bars = WindowInsets.systemBars.asPaddingValues().let { it.calculateTopPadding() + it.calculateBottomPadding() }
+    val ceiling = window - bars - SheetChrome
+    return heightIn(max = minOf(window * fraction, ceiling).coerceAtLeast(240.dp))
+}
+
+/** The grab handle (48dp), a body's usual bottom padding (28dp) and the strip of page left showing above. */
+private val SheetChrome = 104.dp
 
 /**
  * The one grab handle every sheet shows: a short muted bar. Sheets used to draw their own, in

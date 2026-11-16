@@ -380,7 +380,7 @@ internal fun AskCategoryRail(
             val isSelected = category.equals(selected, ignoreCase = true)
             val ruleWidth by animateDpAsState(
                 targetValue = if (isSelected) 22.dp else 0.dp,
-                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
                 label = "rail_rule",
             )
             Column(
@@ -566,7 +566,7 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
     val motion = LocalMotionPreferences.current
     val appear = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
     LaunchedEffect(Unit) {
-        appear.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+        appear.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f))
     }
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Box(
@@ -839,7 +839,7 @@ internal fun AskFollowUpDeck(
                 val appear = remember(q) { Animatable(if (motion.reduceMotion) 1f else 0f) }
                 LaunchedEffect(q) {
                     delay(initialDelayMs + index * 90L)
-                    appear.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 320f))
+                    appear.animateTo(1f, spring(dampingRatio = 1f, stiffness = 320f))
                 }
                 Column(
                     modifier = Modifier.graphicsLayer {
@@ -886,7 +886,7 @@ internal fun BoxScope.AskRewardToast(message: String?, modifier: Modifier = Modi
     val a = rememberAskPalette()
     AnimatedVisibility(
         visible = message != null,
-        enter = slideInVertically(spring(dampingRatio = 0.75f, stiffness = 380f)) { -it } + fadeIn(),
+        enter = slideInVertically(spring(dampingRatio = 1f, stiffness = 380f)) { -it } + fadeIn(),
         exit = slideOutVertically(tween(260)) { -it } + fadeOut(tween(220)),
         modifier = modifier.align(Alignment.TopCenter),
     ) {

@@ -100,12 +100,12 @@ fun BottomNavBar(
 
     val barHeight by animateDpAsState(
         targetValue = if (collapsed) MainDockLayout.CollapsedHeight else MainDockLayout.barHeight(fontScale),
-        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow),
         label = "tabs_height",
     )
     val position by animateFloatAsState(
         targetValue = selectedDestination.ordinal.toFloat(),
-        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 480f),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = 480f),
         label = "tabs_ribbon",
     )
 
@@ -205,7 +205,7 @@ private fun TabItem(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.9f else 1f,
-        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium),
         label = "tab_press",
     )
     val tint by animateColorAsState(if (isSelected) colors.textPrimary else colors.textMuted, tween(200), label = "tab_tint")

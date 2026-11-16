@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -69,12 +72,20 @@ internal fun PlanetSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
     ) {
-        HorizontalPager(state = pager, pageSpacing = 24.dp, verticalAlignment = Alignment.Top) { page ->
+        // A fixed height, and each page scrolls inside it: planets have pages of different
+        // lengths, and letting the sheet take each page's height resized it on every swipe,
+        // which read as a bounce (the same fault On record had).
+        HorizontalPager(
+            state = pager,
+            pageSpacing = 24.dp,
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f),
+        ) { page ->
             val story = stories[page]
             val body = planets.firstOrNull { it.name.equals(story.id, ignoreCase = true) }
             val locked = story.isPremium && !isPremium
             val sign = body?.let { WesternSky.sign(it) } ?: ""
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(story.backgroundImageRes),

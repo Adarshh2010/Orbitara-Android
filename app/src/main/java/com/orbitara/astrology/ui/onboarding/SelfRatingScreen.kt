@@ -267,7 +267,7 @@ fun SelfRatingScreen(
         animationSpec = if (motion.reduceMotion) {
             spring(stiffness = Spring.StiffnessHigh)
         } else {
-            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+            spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
         },
         label = "self_rating_settle",
     )

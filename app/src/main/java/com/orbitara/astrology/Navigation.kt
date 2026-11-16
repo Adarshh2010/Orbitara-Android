@@ -137,7 +137,7 @@ fun MainNavigation() {
             else (androidx.compose.animation.slideInHorizontally(
                 initialOffsetX = { it },
                 animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.86f,
+                    dampingRatio = 1f,
                     stiffness = 380f
                 )
             ) + androidx.compose.animation.fadeIn(
@@ -146,7 +146,7 @@ fun MainNavigation() {
                 androidx.compose.animation.slideOutHorizontally(
                     targetOffsetX = { -it / 4 },
                     animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.86f,
+                        dampingRatio = 1f,
                         stiffness = 380f
                     )
                 ) + androidx.compose.animation.fadeOut(
@@ -159,7 +159,7 @@ fun MainNavigation() {
             else (androidx.compose.animation.slideInHorizontally(
                 initialOffsetX = { -it / 4 },
                 animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.86f,
+                    dampingRatio = 1f,
                     stiffness = 380f
                 )
             ) + androidx.compose.animation.fadeIn(
@@ -168,7 +168,7 @@ fun MainNavigation() {
                 androidx.compose.animation.slideOutHorizontally(
                     targetOffsetX = { it },
                     animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.86f,
+                        dampingRatio = 1f,
                         stiffness = 380f
                     )
                 ) + androidx.compose.animation.fadeOut(

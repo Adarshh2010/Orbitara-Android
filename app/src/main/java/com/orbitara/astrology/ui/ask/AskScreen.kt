@@ -1268,7 +1268,7 @@ private fun QuestionMeter() {
     val bump = remember { Animatable(1f) }
     LaunchedEffect(number) {
         bump.snapTo(1.2f)
-        bump.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 380f))
+        bump.animateTo(1f, spring(dampingRatio = 1f, stiffness = 380f))
     }
     Row(
         modifier = Modifier.padding(top = 8.dp, end = 4.dp),

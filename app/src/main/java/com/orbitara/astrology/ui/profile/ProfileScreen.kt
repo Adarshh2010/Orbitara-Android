@@ -2220,7 +2220,7 @@ private fun ProfileSwitch(checked: Boolean) {
     val c = rememberTodayColors()
     val t by androidx.compose.animation.core.animateFloatAsState(
         if (checked) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 600f),
+        androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 600f),
         label = "profileSwitch",
     )
     val track = androidx.compose.ui.graphics.lerp(

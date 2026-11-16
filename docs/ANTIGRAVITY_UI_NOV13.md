@@ -75,3 +75,10 @@ git push origin main
 - After a purchase (Pro, questions, a report): the page is the Orbitara mark, a gold eyebrow, a large serif headline, ticked lines between two hairlines and one black button. Buy a test product on the emulator and check each kind; the button must still take the reader to the right place and Done must close it.
 - Explore, Coming up in the sky: dates are open type (month over day, no box) and titles are serif.
 - Today with no birth date on the profile: "Your reading starts with your birthday", left-aligned, no icon.
+
+## 7. No bounce anywhere (16 Nov, not yet seen on a device)
+The owner reported pages and sheets bouncing, on more than one device. Three causes were removed; check each on a small phone with three-button navigation, a large phone with gesture navigation, and Android 15 or later:
+- Every spring in the app now settles without overshoot (page slides between screens, tab bar, word tabs, the day/night switch, Ask rows, pull to refresh, More for today opening). Open and close any full page: it must arrive and stop, with no sliver of the page behind showing at the edge and no settle-back.
+- Bottom sheets: open each long one (a planet from Explore's All planets, On record, Moon history, a sky event, the reading "i" sheet). The sheet must stop short of the status bar with a strip of the page above it, scroll inside itself, and never jump or bounce when the list is flung.
+- Planet sheet: swipe between planets. The sheet keeps one height; it must not grow or shrink per planet.
+`NoBounceAuditTest` fails the build if an under-damped spring or a back/bounce/elastic curve is added again.
