@@ -30,6 +30,7 @@ import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
@@ -161,18 +162,23 @@ fun ZodiacDetailSheet(
 
                 Spacer(modifier = Modifier.height(24.dp))
                 DetailSection("Personality")
-                Text(text = sign.personality, style = TodayBody, color = c.ink)
+                // Sentences are set in the reading face, like every other reading in the app.
+                Text(text = sign.personality, style = TodayReading, color = c.ink)
 
                 Spacer(modifier = Modifier.height(24.dp))
                 DetailSection("Life theme")
-                Text(text = sign.lifeTheme, style = TodayBody, color = c.ink)
+                Text(
+                    text = sign.lifeTheme.trim().let { if (it.endsWith('.')) it else "$it." },
+                    style = TodayReading,
+                    color = c.ink,
+                )
 
                 if (sign.careers.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(24.dp))
                     DetailSection("Often drawn to")
                     Text(
                         text = sign.careers.joinToString(" · "),
-                        style = TodayBody,
+                        style = TodayReading,
                         color = c.ink,
                     )
                 }
@@ -182,7 +188,7 @@ fun ZodiacDetailSheet(
                     DetailSection("Born under ${sign.name}")
                     Text(
                         text = sign.famousPeople.joinToString(" · "),
-                        style = TodayBody,
+                        style = TodayReading,
                         color = c.ink,
                     )
                 }

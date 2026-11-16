@@ -275,9 +275,10 @@ internal fun DoTodayItem(text: String, key: String) {
     val haptic = com.orbitara.astrology.utils.rememberHapticFeedback()
     var done by remember(key) { mutableStateOf(com.orbitara.astrology.data.DailyPractice.isDone(context, key)) }
     Column(Modifier.fillMaxWidth()) {
+        // A sentence to read, so it is set in the reading face like the rest of the page.
         Text(
             text,
-            style = TodayBody.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
+            style = TodayReading,
             color = if (done) c.inkMuted else c.ink,
         )
         Text(
@@ -318,7 +319,7 @@ private fun ReadingDetails(
         val practice = remember { com.orbitara.astrology.data.DailyPractice.forToday(context) }
         Spacer(Modifier.height(20.dp))
         TodayEyebrow("One thing to do")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         if (reading.todo.isNotBlank()) DoTodayItem(text = reading.todo, key = "reading")
         else DoTodayItem(text = practice, key = "practice")
 
@@ -368,6 +369,7 @@ private fun ReadingDetails(
                         .then(if (why != null) Modifier.pressable(role = Role.Button) { luckyWhy = why } else Modifier)
                         .padding(vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stat.label, style = TodayBody, color = c.inkSecondary)
                     Text(stat.value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp), color = c.ink)
@@ -375,9 +377,18 @@ private fun ReadingDetails(
             }
         }
 
+        // A quiet word, not a second pill: "Share today's card" above is the card's one button.
         if (onShare != null) {
-            Spacer(Modifier.height(22.dp))
-            TodaySecondaryPill(text = "Share today's reading", onClick = onShare)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Share today's reading",
+                style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = c.inkSecondary,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .pressable(role = Role.Button, onClick = onShare)
+                    .padding(vertical = 14.dp),
+            )
         }
     }
 }

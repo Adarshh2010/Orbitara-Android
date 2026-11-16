@@ -1,0 +1,94 @@
+package com.orbitara.astrology.ui.design
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.orbitara.astrology.data.*
+import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.MotionPreferences
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Pictures of screens that are reached by a tap and so were never in [DesignRenders]: the
+ * reading opened to "More for today", the Your person page, the streak page and a sign's page.
+ * Written only when run with -Proborazzi.test.record=true.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class, qualifiers = "w412dp-h1500dp-xhdpi")
+class UnseenScreensRenderTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val profile = UserProfile(name = "Marsh Rivera", birthYear = "1996", birthMonth = 3, birthDay = 8,
+        birthTime = "06:40", birthPlace = "London, UK", zodiacSign = zodiacSigns.first { it.name == "Pisces" })
+
+    private val reading = CosmicOracleManager.DailyHoroscopeResult(
+        text = "Someone is waiting on an answer you have already decided. Give it before lunch and the rest of the day gets lighter.",
+        loveScore = 0.8f, mindScore = 0.7f, careerScore = 0.6f,
+        why = "The Moon in Virgo lights up close relationships.",
+        todo = "Call one friend you have not spoken to in a while.",
+        mood = "Focused", luckyColor = "Blue", luckyNumber = 6,
+        focus = "Close relationships",
+        headline = "Send the message you wrote first",
+        embrace = listOf("Listen to a friend", "Offer help", "Be patient"),
+        release = listOf("Impulsive spending", "Overthinking small issues", "Ignoring advice"),
+    )
+
+    @Composable private fun Theme(dark: Boolean, content: @Composable () -> Unit) {
+        ThemePreferences.isDarkState.value = dark
+        CompositionLocalProvider(
+            LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
+            LocalMotionPreferences provides MotionPreferences(reduceMotion = true, lowPowerDevice = false),
+        ) {
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme(), typography = CosmicTypography) {
+                Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) { content() }
+            }
+        }
+    }
+
+    private fun capture(name: String) = compose.onRoot().captureRoboImage(
+        File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "$name.png").path)
+
+    @Test fun todayMoreForToday() {
+        compose.setContent { Theme(false) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 44.dp)) {
+                com.orbitara.astrology.ui.home.today.HoroscopeCard(signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {})
+            }
+        } }
+        compose.onNodeWithText("More for today").performClick()
+        capture("today_more_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun yourPerson() {
+        compose.setContent { Theme(false) { com.orbitara.astrology.ui.partner.YourPersonScreen(profile, {}) } }
+        capture("your_person_light")
+    }
+
+    @Test fun streak() {
+        compose.setContent { Theme(false) { com.orbitara.astrology.ui.profile.StreakRoadmapScreen(onClose = {}) } }
+        capture("streak_light")
+    }
+
+    @Test fun signPage() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.components.ZodiacDetailSheet(sign = zodiacSigns.first { it.name == "Pisces" }, isUserSign = true, onDismiss = {})
+        } }
+        capture("sign_page_light")
+    }
+}

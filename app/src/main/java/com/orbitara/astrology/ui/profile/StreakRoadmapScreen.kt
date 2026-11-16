@@ -2,38 +2,27 @@ package com.orbitara.astrology.ui.profile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.PaywallContext
@@ -43,10 +32,13 @@ import com.orbitara.astrology.data.StreakMilestone
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.ui.components.GoldenButton
-import com.orbitara.astrology.ui.components.LiquidGlassCard
 import com.orbitara.astrology.ui.components.ShimmerTextBlock
-import com.orbitara.astrology.ui.components.iosPressable
+import com.orbitara.astrology.ui.home.today.PageEndMark
+import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodayReading
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.ReviewPrompter
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -170,7 +162,7 @@ fun StreakRoadmapScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(OrbitaraTheme.colors.canvas)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -185,32 +177,24 @@ fun StreakRoadmapScreen(
             },
         )
 
+        // One page in Today's own language: open type on the canvas, hairlines between
+        // sections, gold words for actions. It was a stack of bordered cards, icon tiles,
+        // stat boxes and teal chips, the one screen in the app that looked like a different app.
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CosmicSpacing.Medium.dp),
+                .padding(horizontal = 24.dp),
         ) {
             StreakHero(
                 currentStreak = currentStreak,
                 nextDay = nextMilestone.day,
                 previousDay = previousDay,
-                longestStreak = streakState.longestStreak,
-                rewardName = nextMilestone.rewardLabel,
             )
 
-            if (currentStreak > 0) {
-                com.orbitara.astrology.ui.components.ShareMomentCard(
-                    title = "A little proud? You should be.",
-                    body = "Celebrate your ritual. Invite a friend to start one with you.",
-                    action = "Celebrate my streak", onClick = { showShareStudio = true },
-                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-                )
-            }
-
             if (streakState.recoverableStreak > 0) {
-                Spacer(modifier = Modifier.height(16.dp))
-                RecoveryCard(
+                Spacer(modifier = Modifier.height(28.dp))
+                StreakRecovery(
                     lostStreak = streakState.recoverableStreak,
                     isPremium = SubscriptionManager.isPremiumUser.value,
                     errorMessage = restoreError,
@@ -237,24 +221,30 @@ fun StreakRoadmapScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            StreakStatsRow(
-                longestStreak = streakState.longestStreak,
-                questions = SubscriptionManager.questionsRemaining.intValue,
-                daysThisMonth = streakState.monthActiveDays.size,
+            Spacer(modifier = Modifier.height(28.dp))
+            val remaining = (nextMilestone.day - currentStreak).coerceAtLeast(0)
+            val questionsLeft = SubscriptionManager.questionsRemaining.intValue
+            StreakLedger(
+                rows = listOf(
+                    "Next reward" to when (remaining) {
+                        0 -> "${nextMilestone.rewardLabel}, ready to claim"
+                        1 -> "${nextMilestone.rewardLabel} tomorrow"
+                        else -> "${nextMilestone.rewardLabel} in $remaining days"
+                    },
+                    "Best" to if (streakState.longestStreak == 1) "1 day" else "${streakState.longestStreak} days",
+                    "Questions" to "$questionsLeft left",
+                ),
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-            NextRewardCard(milestone = nextMilestone, currentStreak = currentStreak)
+            Spacer(modifier = Modifier.height(36.dp))
+            StreakMonth(activeDays = streakState.monthActiveDays)
 
-            Spacer(modifier = Modifier.height(16.dp))
-            MonthProgressCard(activeDays = streakState.monthActiveDays)
-
-            Spacer(modifier = Modifier.height(16.dp))
-            StreakProtectionCard(
+            StreakSectionBreak()
+            StreakProtection(
                 freezesAvailable = streakState.freezesAvailable,
                 freezesJustUsed = streakState.freezesJustUsed,
                 vacationUntil = streakState.vacationUntil,
+                isPremium = SubscriptionManager.isPremiumUser.value,
                 onStartVacation = { days ->
                     haptic.play(HapticFeedbackType.Success)
                     StreakManager.startVacation(context, days)
@@ -263,16 +253,17 @@ fun StreakRoadmapScreen(
                     haptic.play(HapticFeedbackType.Light)
                     StreakManager.endVacation(context)
                 },
+                onSeePro = {
+                    haptic.play(HapticFeedbackType.Medium)
+                    SubscriptionManager.showPaywall(PaywallContext.Generic)
+                },
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-            PremiumPerkCard(isPremium = SubscriptionManager.isPremiumUser.value)
-
-            Spacer(modifier = Modifier.height(28.dp))
+            StreakSectionBreak()
             val claimMilestone: (StreakMilestone) -> Unit = { milestone ->
                 haptic.play(HapticFeedbackType.Success)
                 // The credit amount is not passed in: StreakManager looks it up from
-                // the same table this card rendered, so what was advertised is what
+                // the same table this page rendered, so what was advertised is what
                 // gets granted.
                 // The day-30 reading opens once the server confirms the reward, not before:
                 // a refused claim used to show the reading and "Almost" together.
@@ -302,7 +293,7 @@ fun StreakRoadmapScreen(
                     onDismiss = { openedMilestone = null },
                 )
             }
-            MilestoneTimeline(
+            StreakMilestones(
                 milestones = milestones,
                 currentStreak = currentStreak,
                 unlockedMilestones = streakState.unlockedMilestones,
@@ -317,7 +308,9 @@ fun StreakRoadmapScreen(
                 },
             )
 
-            Spacer(modifier = Modifier.height(120.dp))
+            Spacer(modifier = Modifier.height(56.dp))
+            PageEndMark()
+            Spacer(modifier = Modifier.height(40.dp))
         }
     }
 
@@ -329,394 +322,186 @@ fun StreakRoadmapScreen(
         )
     }
 }
+
+/** Space, a hairline, space: the same break Today puts between its sections. */
+@Composable
+private fun StreakSectionBreak() {
+    Spacer(modifier = Modifier.height(36.dp))
+    TodayHairline()
+    Spacer(modifier = Modifier.height(30.dp))
+}
+
+/** A gold word that does something: the page's only kind of secondary action. */
+@Composable
+private fun StreakLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, description: String = text) {
+    val c = rememberTodayColors()
+    Text(
+        text = text,
+        style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+        color = c.gold,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .pressable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(vertical = 14.dp),
+    )
+}
+
 @Composable
 private fun StreakTopBar(onClose: () -> Unit, onShare: () -> Unit) {
+    val c = rememberTodayColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 8.dp, end = 24.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClose) {
-            Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = LabelPrimary)
+            Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.ink)
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "DAILY RITUAL",
-                style = OrbitaraEyebrow,
-                color = AccentOrange,
-            )
-            Text(
-                text = "Your streak",
-                style = MaterialTheme.typography.titleLarge,
-                color = LabelPrimary,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        IconButton(onClick = onShare) {
-            Icon(OrbitaraIcons.Share, contentDescription = "Share streak", tint = AccentOrange)
-        }
+        Spacer(modifier = Modifier.weight(1f))
+        StreakLink(text = "Share", onClick = onShare, description = "Share your streak")
     }
 }
 
 /**
- * Hero: a flame inside a ring that fills between the last milestone and the next.
+ * Hero: the flame, the count as a sentence, and a rule that fills between the last milestone
+ * and the next.
  *
- * The ring is deliberately segment-relative rather than absolute — at day 42 of a
- * 50-day target an absolute ring looks nearly full and stops motivating, while the
- * segment ring shows real movement every single day.
+ * The rule is deliberately segment-relative rather than absolute: at day 42 of a 50-day
+ * target an absolute one looks nearly full and stops motivating, while the segment shows
+ * real movement every single day.
  */
 @Composable
 private fun StreakHero(
     currentStreak: Int,
     nextDay: Int,
     previousDay: Int,
-    longestStreak: Int = 0,
-    rewardName: String = "",
 ) {
+    val c = rememberTodayColors()
+    val canvasColor = OrbitaraTheme.colors.canvas
     val span = (nextDay - previousDay).coerceAtLeast(1)
     val done = (currentStreak - previousDay).coerceIn(0, span)
-    val target = done.toFloat() / span.toFloat()
-
     val progress by animateFloatAsState(
-        targetValue = target,
-        // 420ms, down from 1400. A progress bar the user is actively looking at, filling to a value
-        // they already know — a second and a half of travel adds no information and delays the one
-        // number the screen exists to show. Pulled onto the shared scale; see CosmicMotion.
+        targetValue = done.toFloat() / span.toFloat(),
         animationSpec = tween(CosmicMotion.Deliberate, easing = FastOutSlowInEasing),
         label = "heroProgress",
     )
 
-    // Burning, not floating: the flame stretches and leans from a fixed base in two
-    // out-of-phase rhythms, so height and brightness never peak together. The base never moves.
-    val flame = rememberInfiniteTransition(label = "flame")
-    val flameStretch by flame.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(640, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "flameStretch",
-    )
-    val flameAlpha by flame.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1030, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "flameAlpha",
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(208.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            val trackColor = SystemDarkGrouped
-            Canvas(modifier = Modifier.size(208.dp)) {
-                val stroke = 12.dp.toPx()
-                val inset = stroke / 2f
-                val arcSize = androidx.compose.ui.geometry.Size(
-                    size.width - stroke,
-                    size.height - stroke,
-                )
-                drawArc(
-                    color = trackColor,
-                    startAngle = 130f,
-                    sweepAngle = 280f,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
-                )
-                if (progress > 0f) {
-                    drawArc(
-                        color = AccentGold,
-                        startAngle = 130f,
-                        sweepAngle = 280f * progress,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
-                    )
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // Burns in place: anchored at its base, no tilt drift.
-                com.orbitara.astrology.ui.components.CosmicStreakFlame(
-                    size = 54.dp,
-                    isActive = currentStreak > 0,
-                    emberCount = 6,
-                    modifier = Modifier.graphicsLayer {
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.95f)
-                        scaleY = flameStretch
-                        scaleX = 1f + (flameStretch - 1f) * 0.3f
-                        alpha = flameAlpha
-                    },
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "$currentStreak",
-                    fontSize = 68.sp,
-                    lineHeight = 72.sp,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = if (currentStreak == 1) "DAY" else "DAYS",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LabelSecondary,
-                    letterSpacing = 3.sp,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Days in a row you opened your reading",
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-            color = LabelSecondary,
-            textAlign = TextAlign.Center,
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        // The flame keeps its fire: it burns in place and needs nothing drawn around it.
+        com.orbitara.astrology.ui.components.CosmicStreakFlame(
+            size = 44.dp,
+            isActive = currentStreak > 0,
+            emberCount = 6,
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        val remaining = (nextDay - currentStreak).coerceAtLeast(0)
-        val bestText = if (longestStreak > currentStreak) " · Best: $longestStreak days" else " · Your personal best"
-        val rewardNotice = if (rewardName.isNotBlank()) {
-            when {
-                remaining == 0 -> "Next reward: $rewardName · Ready to claim below"
-                remaining == 1 -> "Next reward: $rewardName in 1 day"
-                else -> "Next reward: $rewardName in $remaining days"
-            }
-        } else {
-            when {
-                remaining == 0 -> "Milestone reached. Claim your reward below."
-                remaining == 1 -> "1 day to your next reward"
-                else -> "$remaining days to your next reward"
-            }
-        }
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "$rewardNotice$bestText",
-            style = MaterialTheme.typography.bodySmall,
-            color = LabelTertiary,
-            textAlign = TextAlign.Center,
+            text = when (currentStreak) {
+                0 -> "Your streak starts today"
+                1 -> "1 day in a row"
+                else -> "$currentStreak days in a row"
+            },
+            // Lining figures: the serif's old-style "1" reads as a capital I at this size.
+            style = OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp, fontFeatureSettings = "lnum"),
+            color = c.ink,
         )
+        Spacer(modifier = Modifier.height(26.dp))
+        Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+            val y = size.height / 2f
+            val stroke = 1.2.dp.toPx()
+            drawLine(c.inkMuted.copy(alpha = 0.28f), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
+            drawLine(c.gold, Offset(0f, y), Offset(size.width * progress, y), stroke * 1.6f, StrokeCap.Round)
+            // Today: an open ring on the line, cut out of the page behind it.
+            val here = Offset((size.width * progress).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx()), y)
+            drawCircle(canvasColor, radius = 5.dp.toPx(), center = here)
+            drawCircle(c.gold, radius = 4.5.dp.toPx(), center = here, style = Stroke(width = 1.4.dp.toPx()))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (previousDay == 0) "Start" else "Day $previousDay", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+            Text("Day $nextDay", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+        }
     }
 }
+
 /**
  * Shown only on the day a break is noticed, because that is the only day
  * [StreakManager.restoreStreak] will honour the offer. Premium restores free.
  */
 @Composable
-private fun RecoveryCard(
+private fun StreakRecovery(
     lostStreak: Int,
     isPremium: Boolean,
     errorMessage: String?,
     onRestore: () -> Unit,
     onUpgrade: () -> Unit,
 ) {
-    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), borderAlpha = 0.22f) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(AccentOrange.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = OrbitaraIcons.History,
-                        contentDescription = null,
-                        tint = AccentOrange,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Streak recovery",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Your $lostStreak-day streak can be restored today.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = if (isPremium) {
-                    "Your subscription covers this. Restore it at no cost, today only."
-                } else {
-                    "Bring back your $lostStreak-day streak for ${StreakManager.RESTORE_COST} questions. Available today only."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                lineHeight = 20.sp,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            GoldenButton(
-                text = if (isPremium) "Restore Free" else "Restore for ${StreakManager.RESTORE_COST} Questions",
-                onClick = onRestore,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (errorMessage != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AccentOrange,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                TextButton(
-                    onClick = onUpgrade,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "Go Pro and restore it free",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = AccentGold,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+    val c = rememberTodayColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TodayHairline()
+        Spacer(modifier = Modifier.height(22.dp))
+        Text(
+            text = "Your $lostStreak-day streak can come back",
+            style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = c.ink,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = if (isPremium) {
+                "Pro covers this. Restore it at no cost, today only."
+            } else {
+                "Bring it back for ${StreakManager.RESTORE_COST} questions, today only."
+            },
+            style = TodayReading,
+            color = c.inkSecondary,
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        TodayPrimaryPill(
+            text = if (isPremium) "Restore free" else "Restore for ${StreakManager.RESTORE_COST} questions",
+            onClick = onRestore,
+        )
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(text = errorMessage, style = TodayCaption, color = c.inkSecondary)
+            StreakLink(text = "Go Pro and restore it free", onClick = onUpgrade)
         }
     }
 }
 
+/** The figures as a ledger, set like Wear and Carry on Today: a gold label, the value in serif. */
 @Composable
-private fun StreakStatsRow(longestStreak: Int, questions: Int, daysThisMonth: Int) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        StatTile(
-            icon = OrbitaraIcons.Trophy,
-            tint = AccentGold,
-            value = "$longestStreak",
-            label = "BEST",
-            modifier = Modifier.weight(1f),
-        )
-        StatTile(
-            icon = OrbitaraIcons.Message,
-            tint = AccentPurple,
-            value = "$questions",
-            label = "QUESTIONS",
-            modifier = Modifier.weight(1f),
-        )
-        StatTile(
-            icon = OrbitaraIcons.Calendar,
-            tint = AccentTeal,
-            value = "$daysThisMonth",
-            label = "THIS MONTH",
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun StatTile(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-            .background(CardBackgroundSubtle)
-            .border(1.dp, SeparatorColor.copy(alpha = 0.5f), RoundedCornerShape(CosmicRadius.Medium.dp))
-            .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            color = LabelPrimary,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = LabelTertiary,
-            letterSpacing = 0.8.sp,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun NextRewardCard(milestone: StreakMilestone, currentStreak: Int) {
-    val remaining = (milestone.day - currentStreak).coerceAtLeast(0)
-    LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+private fun StreakLedger(rows: List<Pair<String, String>>) {
+    val c = rememberTodayColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TodayHairline()
+        rows.forEach { (label, value) ->
+            Row(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AccentGold.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 12.dp)
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (milestone.perk != null) OrbitaraIcons.Gift
-                    else OrbitaraIcons.Coins,
-                    contentDescription = null,
-                    tint = AccentGold,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "NEXT REWARD",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    letterSpacing = 1.4.sp,
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = milestone.rewardLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = if (remaining == 0) {
-                        "${milestone.title}, ready to claim"
-                    } else {
-                        "${milestone.title} on day ${milestone.day}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                )
+                Text(label, style = OrbitaraRitual.copy(fontSize = 18.sp), color = c.gold, modifier = Modifier.weight(0.38f))
+                Text(value, style = OrbitaraTitle.copy(fontFeatureSettings = "lnum"), color = c.ink, modifier = Modifier.weight(0.62f))
             }
         }
+        TodayHairline()
     }
 }
+
 /**
- * Calendar grid of the current month. Active days come from [StreakManager], which
- * records them on every launch, so the grid is a record of real opens rather than a
- * back-calculation from the streak count (which would wrongly fill in missed days).
+ * The current month as plain numerals. Active days come from [StreakManager], which records
+ * them on every launch, so this is a record of real opens rather than a back-calculation from
+ * the streak count (which would wrongly fill in missed days). A day that was opened is in ink
+ * with a gold dot under it; today wears a gold ring.
  */
 @Composable
-private fun MonthProgressCard(activeDays: Set<Int>) {
+private fun StreakMonth(activeDays: Set<Int>) {
+    val c = rememberTodayColors()
     val today = remember { LocalDate.now() }
     val daysInMonth = remember(today) { today.lengthOfMonth() }
     val currentStreak = StreakManager.streakState.collectAsState().value.currentStreak
@@ -730,86 +515,72 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
         today.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
     }
 
-    LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = monthName.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    letterSpacing = 1.4.sp,
-                )
-                Text(
-                    text = "${effectiveActiveDays.size} of $daysInMonth days",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AccentTeal,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(monthName, style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
+            Text(
+                "${effectiveActiveDays.size} of $daysInMonth days",
+                style = TodayCaption,
+                color = c.inkSecondary,
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(14.dp))
 
-            // 7 per row keeps the grid reading as a calendar week.
-            val rows = (daysInMonth + 6) / 7
-            for (row in 0 until rows) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (col in 0 until 7) {
-                        val day = row * 7 + col + 1
-                        if (day > daysInMonth) {
-                            Spacer(modifier = Modifier.weight(1f))
-                            continue
-                        }
-                        val isActive = effectiveActiveDays.contains(day)
-                        val isToday = day == today.dayOfMonth
+        // 7 per row keeps the grid reading as a calendar week.
+        val rows = (daysInMonth + 6) / 7
+        for (row in 0 until rows) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                for (col in 0 until 7) {
+                    val day = row * 7 + col + 1
+                    if (day > daysInMonth) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        continue
+                    }
+                    val isActive = effectiveActiveDays.contains(day)
+                    val isToday = day == today.dayOfMonth
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 4.dp)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "$monthName $day" + (if (isToday) ", today" else "") + if (isActive) ", opened" else ""
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(
-                                    if (isActive) AccentOrange.copy(alpha = 0.22f)
-                                    else SystemDarkGrouped.copy(alpha = 0.5f),
-                                )
-                                .then(
-                                    if (isToday) Modifier.border(
-                                        1.5.dp,
-                                        AccentOrange,
-                                        RoundedCornerShape(9.dp),
-                                    ) else Modifier,
-                                ),
+                                .size(34.dp)
+                                .then(if (isToday) Modifier.border(1.dp, c.gold, CircleShape) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "$day",
-                                fontSize = 12.sp,
-                                color = when {
-                                    isActive -> AccentOrange
-                                    isToday -> LabelPrimary
-                                    else -> LabelQuaternary
-                                },
-                                fontWeight = if (isActive || isToday) FontWeight.Bold else FontWeight.Normal,
+                                style = OrbitaraTitle.copy(fontSize = 18.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
+                                color = if (isActive) c.ink else c.inkMuted.copy(alpha = 0.45f),
                             )
                         }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .background(if (isActive) c.gold else Color.Transparent, CircleShape),
+                        )
                     }
                 }
-                if (row < rows - 1) Spacer(modifier = Modifier.height(6.dp))
             }
         }
     }
 }
 
 /**
- * Earned freezes and the vacation hold — the protection that acts *before* a break.
- *
- * Deliberately above [PremiumPerkCard], because this is the mechanic that keeps a streak
- * alive and that one only describes buying it back afterwards. Showing the paid recovery
- * first framed the streak as something you insure rather than something you keep.
+ * Earned freezes and the vacation hold: the protection that acts *before* a break, with what
+ * Pro adds after one said in a single line under it. Keeping comes first on purpose; leading
+ * with the paid recovery framed the streak as something you insure rather than something you keep.
  *
  * The banked count is stated as "n of 3" rather than a bare number so the cap is legible
  * without tapping anything: a user who does not know freezes are finite will not think to
@@ -817,133 +588,92 @@ private fun MonthProgressCard(activeDays: Set<Int>) {
  * holding them.
  */
 @Composable
-private fun StreakProtectionCard(
+private fun StreakProtection(
     freezesAvailable: Int,
     freezesJustUsed: Int,
     vacationUntil: java.time.LocalDate?,
+    isPremium: Boolean,
     onStartVacation: (Long) -> Unit,
     onEndVacation: () -> Unit,
+    onSeePro: () -> Unit,
 ) {
+    val c = rememberTodayColors()
     val onVacation = vacationUntil != null
-    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), borderAlpha = 0.18f) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(AccentTeal.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (onVacation) OrbitaraIcons.Umbrella else OrbitaraIcons.Shield,
-                        contentDescription = null,
-                        tint = AccentTeal,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (onVacation) "Streak on hold" else "Streak freezes",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = LabelPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = when {
-                            vacationUntil != null ->
-                                "Protected through ${vacationUntil.format(HOLD_DATE_FORMAT)}. " +
-                                    "Missed days will not break your run."
-                            freezesAvailable > 0 ->
-                                "$freezesAvailable of ${StreakManager.MAX_FREEZES} banked. " +
-                                    "One is spent automatically if you miss a day."
-                            else ->
-                                "Keep your streak ${7} more days to earn one. " +
-                                    "A freeze covers a missed day automatically."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LabelSecondary,
-                        lineHeight = 18.sp,
-                    )
-                }
-            }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = if (onVacation) "Streak on hold" else "Streak freezes",
+            style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = c.ink,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = when {
+                vacationUntil != null ->
+                    "Protected through ${vacationUntil.format(HOLD_DATE_FORMAT)}. " +
+                        "Missed days will not break your run."
+                freezesAvailable > 0 ->
+                    "$freezesAvailable of ${StreakManager.MAX_FREEZES} banked. " +
+                        "One is spent automatically if you miss a day."
+                else ->
+                    "Keep your streak ${7} more days to earn one. " +
+                        "A freeze covers a missed day automatically."
+            },
+            style = TodayReading,
+            color = c.inkSecondary,
+        )
 
-            // Shown only on the open that actually spent one, so the user learns why their
-            // streak survived a day they know they missed. Without this the freeze is
-            // invisible and reads as a bug in the streak counter.
-            if (freezesJustUsed > 0) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(CosmicRadius.Medium.dp))
-                        .background(AccentTeal.copy(alpha = 0.12f))
-                        .padding(12.dp),
-                ) {
-                    Text(
-                        text = if (freezesJustUsed == 1) {
-                            "A freeze covered the day you missed. Your streak is intact."
-                        } else {
-                            "$freezesJustUsed freezes covered the days you missed. Your streak is intact."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AccentTeal,
-                        lineHeight = 18.sp,
+        // Shown only on the open that actually spent one, so the user learns why their
+        // streak survived a day they know they missed. Without this the freeze is
+        // invisible and reads as a bug in the streak counter.
+        if (freezesJustUsed > 0) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = if (freezesJustUsed == 1) {
+                    "A freeze covered the day you missed. Your streak is intact."
+                } else {
+                    "$freezesJustUsed freezes covered the days you missed. Your streak is intact."
+                },
+                style = TodayReading,
+                color = c.gold,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        if (onVacation) {
+            StreakLink(text = "End hold", onClick = onEndVacation, description = "End the streak hold early")
+        } else {
+            // Free and unmetered on purpose. Charging to pause a number the app
+            // invented monetises anxiety, and a user who cannot pause abandons the
+            // streak the first time life makes it impossible, taking the daily
+            // open with it.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Going away?", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary)
+                listOf(3L, 7L, 14L).forEach { days ->
+                    StreakLink(
+                        text = "$days days",
+                        onClick = { onStartVacation(days) },
+                        description = "Hold my streak for $days days",
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            if (onVacation) {
-                Text(
-                    text = "End hold",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AccentTeal,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CosmicRadius.Small.dp))
-                        .iosPressable(hapticType = HapticFeedbackType.Medium) { onEndVacation() }
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
-                        .semantics { contentDescription = "End the streak hold early" },
-                )
-            } else {
-                Text(
-                    text = "GOING AWAY?",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelTertiary,
-                    letterSpacing = 1.4.sp,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // Free and unmetered on purpose. Charging to pause a number the app
-                    // invented monetises anxiety, and a user who cannot pause abandons the
-                    // streak the first time life makes it impossible — taking the daily
-                    // open with it.
-                    listOf(3L, 7L, 14L).forEach { days ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(CosmicRadius.Full.dp))
-                                .background(AccentTeal.copy(alpha = 0.12f))
-                                .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartVacation(days) }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                                .semantics {
-                                    contentDescription = "Hold my streak for $days days"
-                                },
-                        ) {
-                            Text(
-                                text = "$days days",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = AccentTeal,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
                 }
             }
         }
+
+        // The Pro benefit names free recovery specifically because that is the behaviour
+        // StreakManager.restoreStreak implements for subscribers; nothing here is aspirational.
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = if (isPremium) {
+                "With Pro, a lost streak comes back for free."
+            } else {
+                "Pro brings a lost streak back for free instead of ${StreakManager.RESTORE_COST} questions."
+            },
+            style = TodayReading,
+            color = c.inkSecondary,
+        )
+        if (!isPremium) StreakLink(text = "See Pro", onClick = onSeePro)
     }
 }
 
@@ -951,57 +681,12 @@ private val HOLD_DATE_FORMAT: java.time.format.DateTimeFormatter =
     java.time.format.DateTimeFormatter.ofPattern("d MMM")
 
 /**
- * States the premium streak benefit. The copy names free recovery specifically
- * because that is the behaviour [StreakManager.restoreStreak] implements for
- * subscribers — nothing here is aspirational.
+ * The rewards ahead, as dated lines between hairlines: the day, what it is called and what it
+ * gives. Every line opens; a reached one that has not been claimed carries its claim as a
+ * gold word. No rail, nodes or lock icons.
  */
 @Composable
-private fun PremiumPerkCard(isPremium: Boolean) {
-    LiquidGlassCard(modifier = Modifier.fillMaxWidth(), borderAlpha = 0.18f) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(AccentPurple.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (isPremium) OrbitaraIcons.Award else OrbitaraIcons.Zap,
-                    contentDescription = null,
-                    tint = AccentPurple,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isPremium) "Premium streak shield active" else "Premium streak shield",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = if (isPremium) {
-                        "Miss a day and you can restore your streak for free."
-                    } else {
-                        "Subscribers restore a lost streak for free instead of ${StreakManager.RESTORE_COST} questions."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                    lineHeight = 18.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MilestoneTimeline(
+private fun StreakMilestones(
     milestones: List<StreakMilestone>,
     currentStreak: Int,
     unlockedMilestones: Set<Int>,
@@ -1009,131 +694,64 @@ private fun MilestoneTimeline(
     onClaim: (StreakMilestone) -> Unit,
     onViewTreasury: () -> Unit,
 ) {
+    val c = rememberTodayColors()
     Text(
-        text = "MILESTONES",
-        // Shared eyebrow style. This was labelSmall plus a hand-written letterSpacing, one of
-        // roughly a dozen such pairs across the app that each picked their own tracking
-        // between 1.sp and 1.6.sp — the inconsistency being invisible per screen and obvious
-        // when scrolling between them.
-        style = OrbitaraEyebrow,
-        color = LabelTertiary,
-        modifier = Modifier.padding(bottom = 14.dp),
+        text = "Milestones",
+        style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+        color = c.ink,
     )
+    Spacer(modifier = Modifier.height(14.dp))
+    TodayHairline()
 
-    milestones.forEachIndexed { index, milestone ->
+    milestones.forEach { milestone ->
         val isReached = currentStreak >= milestone.day
         val isUnlocked = unlockedMilestones.contains(milestone.day)
         val isClaimable = isReached && !isUnlocked
 
-        // Rows settle in top-down so the list assembles rather than snapping in. This was a
-        // local Animatable with its own delay and spring; it is now the shared primitive, which
-        // fixes two things beyond the duplication:
-        //
-        //   - `translationY = (1f - v) * 18f` was raw pixels, not dp. On a 3x-density phone that
-        //     is a 6dp rise, on a 1.5x tablet 12dp — the same code producing a different motion
-        //     on every device. StaggeredReveal converts through `.dp.toPx()`.
-        //   - Reduce-motion was ignored here entirely.
-        StaggeredReveal(index = index, modifier = Modifier.fillMaxWidth()) {
-            // Every box opens: tap to see what is inside and how far away it is.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onOpen(milestone) },
-            ) {
-                // Rail: node plus the connector to the next milestone.
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(40.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isReached) AccentOrange.copy(alpha = 0.18f)
-                                else SystemDarkGrouped,
-                            )
-                            .border(
-                                width = if (isReached) 1.5.dp else 1.dp,
-                                color = if (isReached) AccentOrange else SeparatorColor,
-                                shape = CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                isUnlocked -> OrbitaraIcons.Check
-                                milestone.perk != null -> OrbitaraIcons.Gift
-                                isReached -> OrbitaraIcons.Flame
-                                else -> OrbitaraIcons.Lock
-                            },
-                            contentDescription = null,
-                            tint = if (isReached) AccentOrange else LabelTertiary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    if (index < milestones.lastIndex) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(if (isClaimable) 96.dp else 62.dp)
-                                .background(if (isReached) AccentOrange.copy(alpha = 0.45f) else SeparatorColor),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(14.dp))
-
-                Column(modifier = Modifier.weight(1f).padding(bottom = 14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = milestone.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (isReached) LabelPrimary else LabelSecondary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Day ${milestone.day}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LabelTertiary,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = milestone.rewardLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isUnlocked) LabelTertiary else AccentGold,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressable(scaleTo = 0.99f) { onOpen(milestone) }
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = "DAY ${milestone.day}",
+                style = OrbitaraEyebrow,
+                color = if (isReached) c.gold else c.inkMuted,
+                modifier = Modifier.width(76.dp).padding(top = 6.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = milestone.title,
+                    style = OrbitaraTitle,
+                    color = if (isReached) c.ink else c.inkSecondary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = milestone.rewardLabel,
+                    style = TodayCaption,
+                    color = if (isUnlocked) c.inkMuted else c.inkSecondary,
+                )
+                if (isClaimable) {
+                    StreakLink(
+                        text = if (milestone.day == 30) "Open it" else "Claim reward",
+                        onClick = { onClaim(milestone) },
                     )
-
-                    if (isClaimable) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        GoldenButton(
-                            text = if (milestone.day == 30) "Open Treasury Box" else "Claim Reward",
-                            onClick = { onClaim(milestone) },
-                            modifier = Modifier.height(38.dp),
-                        )
-                    } else if (milestone.day == 30 && isUnlocked) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = onViewTreasury,
-                            modifier = Modifier.height(38.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentPurple),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, AccentPurple),
-                        ) {
-                            Icon(
-                                OrbitaraIcons.Gift,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("See what you got", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                } else if (milestone.day == 30 && isUnlocked) {
+                    StreakLink(text = "See what you got", onClick = onViewTreasury)
                 }
             }
+            if (isUnlocked) {
+                Text(
+                    text = "Opened",
+                    style = TodayCaption,
+                    color = c.inkMuted,
+                    modifier = Modifier.padding(start = 12.dp, top = 5.dp),
+                )
+            }
         }
+        TodayHairline()
     }
 }
 

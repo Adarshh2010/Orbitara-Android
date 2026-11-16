@@ -67,3 +67,8 @@ git push origin main
 - Ask, out of questions: the notice reads "Pro gives you 10 questions every day, and Deep Readings." with Get Pro and Add questions; no "0 questions remaining" line.
 - Intimacy under 18: "18+" over soft blurred bars with no visible box or hard edge behind them. On a phone below Android 12 (no blur) the bars are plain; nothing readable either way.
 - Today, Your person: the line under "Someone on your mind?" (or under "You & {name}") wraps to a second line and is never cut off with "…".
+
+## 6. Added on 16 Nov (not yet seen on a device)
+- Streak page (tap the flame on Today, or Current streak in Profile): rebuilt in Today's style. Check on a real account: the count line ("12 days in a row"), the rule between the last and next milestone, the three ledger lines, the month (opened days in ink with a gold dot, today ringed), "Going away?" with 3, 7 and 14 days as gold words, End hold while on hold, and each milestone line. A reached, unclaimed milestone shows "Claim reward" (day 30: "Open it"); claiming still grants the questions. With a lost streak, "Your N-day streak can come back" and its Restore button appear under the count. Light, dark and font scale 1.3.
+- Today, More for today: "One thing to do" is in the reading serif; "Share today's reading" is a plain word under Mood and Number, not a second pill.
+- A sign's page (Explore, The twelve signs): Personality, Life theme and the lists are in the reading serif.
