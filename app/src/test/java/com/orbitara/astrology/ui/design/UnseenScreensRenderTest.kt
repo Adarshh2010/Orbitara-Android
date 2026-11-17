@@ -177,4 +177,19 @@ class UnseenScreensRenderTest {
         } }
         capture("compatibility_start_light")
     }
+
+    /** The page that sells the birth chart report. */
+    @Test fun chartReportOffer() {
+        compose.setContent { Theme(false) { com.orbitara.astrology.ui.premium.NatalChartUnlockScreen(onDismiss = {}) } }
+        capture("chart_report_offer_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun journalWriting() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.journal.JournalComposer(
+                original = null, draft = null, initialPrompt = "What stayed with you today?", onClose = {}, onSave = { _, _, _ -> },
+            )
+        } }
+        capture("journal_writing_light")
+    }
 }

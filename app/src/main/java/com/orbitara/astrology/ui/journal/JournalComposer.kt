@@ -190,19 +190,20 @@ internal fun JournalComposer(
 @Composable
 private fun JournalMoodPicker(selected: CosmicMood, enabled: Boolean, onSelect: (CosmicMood) -> Unit) {
     val c = rememberTodayColors()
-    val p = OrbitaraTheme.colors
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    // Words with a short gold rule under the chosen one, like the page's other rails. They were
+    // tinted, bordered mood chips, the one pattern the app's design rules name outright.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
         CosmicMood.entries.forEach { mood ->
             val active = selected == mood
-            val accent = journalMoodAccent(mood, p.isDark)
-            Row(
-                Modifier.clip(CircleShape).background(if (active) accent.copy(alpha = .13f) else p.card)
-                    .border(.8.dp, if (active) accent.copy(alpha = .6f) else c.hairline, CircleShape)
+            Column(
+                Modifier
                     .selectable(active, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(mood) })
-                    .heightIn(min = 44.dp).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .heightIn(min = 48.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
-                Text(mood.label, style = TodayCaption.copy(fontSize = 12.sp), color = if (active) c.ink else c.inkSecondary)
+                Text(mood.label, style = TodayCaption.copy(fontSize = 15.sp), color = if (active) c.ink else c.inkSecondary)
+                Spacer(Modifier.height(7.dp))
+                Box(Modifier.width(24.dp).height(1.dp).background(if (active) c.gold else androidx.compose.ui.graphics.Color.Transparent))
             }
         }
     }

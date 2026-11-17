@@ -181,8 +181,10 @@ private fun DrawScope.drawPlanet(p: Offset, sizeDp: Float, color: Color, alpha: 
 data class PaywallFeature(val glyph: String, val title: String, val line: String)
 
 /**
- * What the purchase opens, as engraved glyph medallions with a title and one plain line each.
- * Rows arrive one after another, and a gold rule draws down the left edge as they do.
+ * What the purchase opens: one short strong line each, with a plain tick. No medallion and no
+ * description under the line; the owner's rule for every list that sells something. Rows
+ * arrive one after another. ([PaywallFeature.glyph] and [PaywallFeature.line] are kept for the
+ * callers' data but are not drawn.)
  */
 @Composable
 fun PaywallFeatureList(features: List<PaywallFeature>, modifier: Modifier = Modifier) {
@@ -204,36 +206,22 @@ fun PaywallFeatureList(features: List<PaywallFeature>, modifier: Modifier = Modi
                         alpha = shown.value
                         translationX = (1f - shown.value) * 18.dp.toPx()
                     }
-                    .padding(vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(c.gold.copy(alpha = if (c.isDark) 0.10f else 0.08f))
-                        .border(0.8.dp, c.gold.copy(alpha = 0.45f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = f.glyph,
-                        style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 19.sp),
-                        color = c.gold,
-                    )
-                }
+                androidx.compose.material3.Icon(
+                    com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
+                    contentDescription = null,
+                    tint = c.gold,
+                    modifier = Modifier.padding(top = 3.dp).size(16.dp),
+                )
                 Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = f.title,
-                        style = TodayBody.copy(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold),
-                        color = c.ink,
-                    )
-                    Text(
-                        text = f.line,
-                        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                        color = c.inkSecondary,
-                    )
-                }
+                Text(
+                    text = f.title,
+                    style = TodayBody.copy(fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

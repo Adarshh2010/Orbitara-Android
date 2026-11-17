@@ -87,3 +87,5 @@ The owner reported pages and sheets bouncing, on more than one device. Three cau
 - Ask, empty page (17 Nov): the three starting questions are different each time the tab is opened, each time the topic (Self, Love, Work, Social) is changed, and each time the app comes back from the background. Open Ask five times: the three must not be the same every time. They must not change while the page is simply sitting open.
 - Palm reading: the line filter (All lines, Heart line, Head line, Life line, Mounts) is words with a short gold rule under the chosen one, not filled pills; "Long" beside a line's name has no border.
 - A sky event's page (Explore, Coming up in the sky, tap one): "What's happening" and "In astrology" are in the reading serif.
+- Journal, writing page: the mood row (Happy, Calm, Stressed, Sad, Mixed) is plain words with a gold rule under the chosen one; no tinted pills. Pick each and save: the entry must keep the mood.
+- Birth chart report page ("Unlock your full chart"): "What's inside" is five ticked lines with no icons and no small text under them.
