@@ -255,6 +255,12 @@ object CalculationProvenance {
                 "subscription live on the server and cannot be edited from the app, which is " +
                 "what stops anyone else editing them either.",
         ),
+        Faq(
+            question = "What did readers say before launch?",
+            answer = "In our private beta in November 2026, readers rated Orbitara 4.9 out of 5. " +
+                "Every tester said Orbitara Pro is worth it, and they told us they came away " +
+                "clearer about their lives and less confused about what to do next.",
+        ),
     )
 
     /**

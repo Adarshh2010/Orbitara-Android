@@ -145,7 +145,8 @@ internal fun ProPaywallContent(
     val plate = remember(signName) { signName?.let { s -> SkyPlate.entries.firstOrNull { it.key.equals(s, ignoreCase = true) } } ?: SkyPlate.ORION }
 
     BoxWithConstraints(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
-        EngravedSky(plate = plate, placement = SkyPlacement.HeaderEnd, intensity = 0.9f)
+        // The reader's sign behind the headline, kept soft so the words read first.
+        EngravedSky(plate = plate, placement = SkyPlacement.HeaderEnd, intensity = 0.5f)
         val inlineFooter = maxHeight < 560.dp || LocalDensity.current.fontScale > 1.35f
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(
