@@ -36,6 +36,7 @@ import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
@@ -161,9 +162,10 @@ fun CelestialEventDetailSheet(
 
                 TodayEyebrow(text = "What's happening", color = c.inkMuted)
                 Spacer(modifier = Modifier.height(8.dp))
+                // Paragraphs are set in the reading face, like every other reading.
                 Text(
                     text = event.description,
-                    style = TodayBody,
+                    style = TodayReading,
                     color = c.ink,
                 )
 
@@ -173,7 +175,7 @@ fun CelestialEventDetailSheet(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = event.impact,
-                        style = TodayBody,
+                        style = TodayReading,
                         color = c.ink,
                     )
                 }

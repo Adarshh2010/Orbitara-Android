@@ -116,23 +116,29 @@ internal fun PalmLineReport(
 
         if (result.metrics.isNotEmpty()) PalmSignatureCard(result.metrics, reducedMotion, onSelect = { selected = it })
 
-        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Words with a short gold rule under the chosen one, as in the Library and Journal;
+        // a row of filled pills was the last stock chip rail in the app.
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             (listOf(-1) + PalmAreas.indices).forEach { index ->
                 val active = selected == index
                 val label = if (index < 0) "All lines" else PalmAreas[index].label
                 Row(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (active) c.ink else c.ink.copy(alpha = .06f))
+                    Modifier
                         .selectable(active, role = Role.Tab, onClick = {
                             selected = index
                         })
-                        .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(label, style = TodayCaption, color = if (active) OrbitaraTheme.colors.canvas else c.ink)
+                    Column {
+                        Text(label, style = TodayCaption.copy(fontSize = 15.sp), color = if (active) c.ink else c.inkSecondary)
+                        Spacer(Modifier.height(7.dp))
+                        Box(Modifier.width(24.dp).height(1.dp).background(if (active) c.gold else androidx.compose.ui.graphics.Color.Transparent))
+                    }
                     if (!isPro && index >= 0 && !com.orbitara.astrology.data.PalmReadingAccess.canRead(PalmAreas[index].id, isPro)) {
                         Spacer(Modifier.width(6.dp))
-                        Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = c.gold)
+                        Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), color = c.gold,
+                            modifier = Modifier.padding(bottom = 8.dp))
                     }
                 }
             }
@@ -162,8 +168,8 @@ private fun PalmAreaText(area: PalmArea, text: String, metric: PalmMetric?) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(area.label, style = ReadingTypography.Heading, color = c.ink, modifier = Modifier.weight(1f))
-            metric?.length?.let { Text(it.replaceFirstChar(Char::uppercase), style = TodayCaption, color = c.inkSecondary,
-                modifier = Modifier.border(1.dp, c.hairline, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp)) }
+            // The line's length as a plain word beside its name, not a bordered tag.
+            metric?.length?.let { Text(it.replaceFirstChar(Char::uppercase), style = TodayCaption, color = c.inkSecondary) }
         }
         Text(when (area.id) {
             "heart" -> "The way you let someone in"

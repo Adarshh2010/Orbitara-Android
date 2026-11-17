@@ -75,4 +75,19 @@ class AskQuestionBankTest {
             assertFalse(q, AskQuestionBank.isAboutSpecificPerson(q))
         }
     }
+
+    @Test fun `the empty Ask page gets a different order on each visit, from the same pool`() {
+        for (topic in AskQuestionBank.topics.filter { !it.isPro }) {
+            val pool = FeaturedQuestions.discovery(topic, null, "English", 0).toSet()
+            val orders = (1..12).map { seed -> FeaturedQuestions.fresh(topic, null, "English", seed, 3) }
+            orders.forEach { three ->
+                assertEquals(3, three.distinct().size)
+                assertTrue(pool.containsAll(three))
+            }
+            // Twelve visits must not all open on the same three.
+            assertTrue("$topic repeats the same three", orders.distinct().size > 3)
+            // The same visit keeps its order (a recomposition must not reshuffle).
+            assertEquals(FeaturedQuestions.fresh(topic, null, "English", 7, 5), FeaturedQuestions.fresh(topic, null, "English", 7, 5))
+        }
+    }
 }

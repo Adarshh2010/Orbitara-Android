@@ -227,14 +227,21 @@ fun AskScreen(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     val questionLanguage = UserManager.getSelectedLanguage(context)
-    val questionDay = java.time.LocalDate.now().dayOfYear
     // Intimacy is offered to adults only; under 18 the tab, its questions and its page do not exist.
     val isAdult = remember(userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
         val now = java.time.LocalDate.now()
         AskQuestionBank.isAdult(com.orbitara.astrology.data.moments.MomentEngine.ageOn(
             now.year, now.monthValue, now.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay))
     }
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionDay, isPremium) {
+    // The empty page offers different questions every time it is opened: a new order whenever
+    // this page is created (a tab switch recreates it), whenever the topic changes and whenever
+    // the app returns to the foreground. It used to turn over once a day, so the same three sat
+    // there on every visit.
+    var questionShuffle by remember(selectedCategory) { mutableIntStateOf(kotlin.random.Random.nextInt()) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        questionShuffle = kotlin.random.Random.nextInt()
+    }
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionShuffle, isPremium) {
         if (chatMessages.isEmpty()) {
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
             if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true)) {
@@ -244,14 +251,16 @@ fun AskScreen(
             } else if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
-                com.orbitara.astrology.data.FeaturedQuestions.discovery(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionDay, 6)
+                com.orbitara.astrology.data.FeaturedQuestions.fresh(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionShuffle, 6)
             } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
-                com.orbitara.astrology.data.FeaturedQuestions.discovery(bankTopic, yourPerson?.name, questionLanguage, questionDay, 5)
+                com.orbitara.astrology.data.FeaturedQuestions.fresh(bankTopic, yourPerson?.name, questionLanguage, questionShuffle, 5)
             } else {
-                // A category that is not a tab ("Astrology", "Vastu"): the strongest questions from
-                // the everyday topics in turn, five in all, never the generic pool.
+                // A category that is not a tab ("Astrology", "Vastu"): questions from the everyday
+                // topics in turn, five in all, never the generic pool. The topics take turns in a
+                // new order each visit too, so the first line is not always a Self question.
                 val lists = AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
-                    .map { com.orbitara.astrology.data.FeaturedQuestions.discovery(it, yourPerson?.name, questionLanguage, questionDay, 3) }
+                    .map { com.orbitara.astrology.data.FeaturedQuestions.fresh(it, yourPerson?.name, questionLanguage, questionShuffle, 3) }
+                    .shuffled(kotlin.random.Random(questionShuffle))
                 (0 until 3).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinct().take(5)
             }
         } else {

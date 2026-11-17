@@ -30,6 +30,14 @@ object FeaturedQuestions {
         return (featured + library).distinct().take(count)
     }
 
+    /**
+     * A different handful on every visit: the topic's whole pool, in an order set by [seed].
+     * Ask's empty page uses this, so the same three questions are not sitting there every time
+     * it opens. [forTopic] stays day-stable for the question library, where order is a place.
+     */
+    fun fresh(topic: AskQuestionBank.Topic, personName: String?, language: String, seed: Int, count: Int = Int.MAX_VALUE): List<String> =
+        discovery(topic, personName, language, day = 0).shuffled(kotlin.random.Random(seed)).take(count)
+
     private val edition: String get() = """
 self_holding|Am I the one holding myself back?|Kya meri sabse badi rukaawat main khud hoon?|क्या मेरी सबसे बड़ी रुकावट मैं खुद हूँ?|¿Soy yo quien me está frenando?|Est-ce moi qui me retiens ?|Halte ich mich selbst zurück?|Sou eu quem está me segurando?
 self_want|What do I actually want right now?|Mujhe abhi sach mein kya chahiye?|मुझे अभी सच में क्या चाहिए?|¿Qué quiero de verdad ahora mismo?|Qu'est-ce que je veux vraiment, maintenant ?|Was will ich gerade wirklich?|O que eu quero de verdade agora?
