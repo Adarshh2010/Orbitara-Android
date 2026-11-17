@@ -81,16 +81,18 @@ internal val proInventory: List<ProBenefit>
     get() = listOf(
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
         ProBenefit("No wait between questions", ""),
-        ProBenefit("Longer questions, in your own words", ""),
+        ProBenefit("No word limit on your questions", ""),
         ProBenefit("Deep Readings", ""),
         ProBenefit("Intimacy questions", ""),
         ProBenefit("Your whole birth chart, every planet and house", ""),
         ProBenefit("Every planet's story", ""),
         ProBenefit("Three-card tarot", ""),
         ProBenefit("Full palm reading: life line and mounts", ""),
-        ProBenefit("Life Path, Soul Urge and Destiny numbers in full", ""),
+        ProBenefit("Numerology: Life Path, Soul Urge and Destiny", ""),
         ProBenefit("All ${SanctuaryTones.size} sound frequencies", ""),
         ProBenefit("A lost streak back for free", ""),
+        // The owner asked for this closing line (17 Nov 2026), over the earlier no-catch-all rule.
+        ProBenefit("And many more", ""),
     )
 
 @Composable
