@@ -264,7 +264,8 @@ section { position: relative; }
 .birthsky-field input[type="date"] { font-variant-numeric: lining-nums tabular-nums; color-scheme: light dark; min-height: 48px; }
 .birthsky-field input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
 .birthsky .fine.is-error { color: var(--error); }
-.birthsky-note:empty { display: none; }
+/* Form notes show only when there is something to say (an error), never a standing line. */
+.fine[aria-live]:empty { display: none; }
 .birthsky-result { margin-top: 40px; padding-top: 30px; border-top: 1px solid var(--line); outline: none; }
 .birthsky-result[hidden] { display: none; }
 .birthsky-headline { margin: 0; font-family: var(--serif); font-size: clamp(30px, 3.4vw, 40px); line-height: 1.12; letter-spacing: -.01em; color: var(--text); }
