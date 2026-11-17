@@ -264,21 +264,23 @@ fun HomeScreen(
 
     // ── Today's question ──
     val isPremium = SubscriptionManager.isPremiumUser.value
-    val questions = remember(dateKey, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+    // A different set of questions every time Home opens, not only a new order: whenever this
+    // page is created (a tab switch recreates it) and whenever the app returns to the
+    // foreground, each topic picks a fresh question from its whole pool. It used to pick by the
+    // date, so the same eight came back all day.
+    var questionShuffle by remember { mutableStateOf(kotlin.random.Random.nextInt(1, 1_000_000)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        questionShuffle = kotlin.random.Random.nextInt(1, 1_000_000)
+    }
+    val questions = remember(questionShuffle, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
         RecommendedQuestions.forToday(
-            dayOfYear = today.dayOfYear,
+            dayOfYear = questionShuffle,
             isPremium = isPremium,
             count = 8,
             gender = userProfile.gender,
             goal = userProfile.coreFocus,
             age = com.orbitara.astrology.data.moments.MomentEngine.ageOn(today.year, today.monthValue, today.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay),
         )
-    }
-    // A different question leads every time Home opens: a new order whenever this page is
-    // created (a tab switch recreates it) and whenever the app returns to the foreground.
-    var questionShuffle by remember { mutableStateOf(kotlin.random.Random.nextInt()) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        questionShuffle = kotlin.random.Random.nextInt()
     }
     val shuffledQuestions = remember(questions, questionShuffle) { questions.shuffled(kotlin.random.Random(questionShuffle)) }
     val ask: (String) -> Unit = { question ->

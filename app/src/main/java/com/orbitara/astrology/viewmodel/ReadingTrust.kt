@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.orbitara.astrology.data.CosmicOracleManager
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -88,26 +90,34 @@ internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
 }
 
 private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>, ReadingBasis?> {
-    val followUps = metadata["followUps"]?.jsonArray.orEmpty().mapNotNull { value ->
-        value.jsonPrimitive.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
-    }
-
-    val basis = metadata["basis"]?.jsonObject?.let { value ->
-        val label = value["label"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        val evidence = value["evidence"]?.jsonArray.orEmpty().mapNotNull { element ->
-            val item = element.jsonObject
-            val title = item["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            val detail = item["detail"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+    // Read separately, each forgiving: the follow-ups are the way into the next question, and
+    // they used to be lost whenever the reading notes came back in an unexpected shape (a plain
+    // string for an evidence item, or a sentence for the whole basis), because both were read
+    // in one step that failed as a whole.
+    val followUps = runCatching {
+        (metadata["followUps"] as? JsonArray).orEmpty().mapNotNull { value ->
+            (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
         }
-        if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
-            label = label,
-            personalised = value["personalised"]?.jsonPrimitive?.booleanOrNull ?: false,
-            evidence = evidence.take(4),
-            limitation = value["limitation"]?.jsonPrimitive?.contentOrNull
-                ?.trim()?.takeIf(String::isNotEmpty),
-        )
-    }
+    }.getOrDefault(emptyList())
+
+    val basis = runCatching {
+        (metadata["basis"] as? JsonObject)?.let { value ->
+            val label = (value["label"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            val evidence = (value["evidence"] as? JsonArray).orEmpty().mapNotNull { element ->
+                val item = element as? JsonObject ?: return@mapNotNull null
+                val title = (item["title"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                val detail = (item["detail"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                if (title.isEmpty() || detail.isEmpty()) null else ReadingEvidence(title, detail)
+            }
+            if (label.isEmpty() || evidence.isEmpty()) null else ReadingBasis(
+                label = label,
+                personalised = (value["personalised"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                evidence = evidence.take(4),
+                limitation = (value["limitation"] as? JsonPrimitive)?.contentOrNull
+                    ?.trim()?.takeIf(String::isNotEmpty),
+            )
+        }
+    }.getOrNull()
     return Pair(followUps, basis)
 }
 

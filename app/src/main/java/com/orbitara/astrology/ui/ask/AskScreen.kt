@@ -792,19 +792,29 @@ fun AskScreen(
             ) {
                 if (chatMessages.isEmpty() && askState == AskState.IDLE) {
                     item(key = "hero") {
+                        val isIntimacyTab = selectedCategory == AskQuestionBank.INTIMACY_TAB
+                        var intimacyAll by remember(selectedCategory) { mutableStateOf(false) }
                         if (selectedCategory == "Love" && yourPerson == null) {
                             AskPersonPrompt(
                                 onAdd = { openLove(null) },
                                 soloQuestions = suggestedFollowUps.take(3),
                                 onSolo = { submitQuestion(it) },
+                                onSeeAll = { libraryTopicName = AskQuestionBank.Topic.LOVE.name },
                             )
                         } else {
                             AskEmptyHero(
                                 firstName = userProfile.name.trim().split(" ").firstOrNull().orEmpty(),
                                 // Three, the same all day. More read as a menu; the rest are
                                 // behind the composer's ideas button.
-                                openers = suggestedFollowUps.take(if (selectedCategory == AskQuestionBank.INTIMACY_TAB) 5 else 3),
+                                openers = if (isIntimacyTab && intimacyAll) (suggestedFollowUps + AskQuestionBank.intimacy).distinct()
+                                    else suggestedFollowUps.take(if (isIntimacyTab) 5 else 3),
                                 onOpener = { submitQuestion(it) },
+                                // The whole bank, one tap away: the library on this topic, or on
+                                // Intimacy (which the library does not hold) every question in place.
+                                onSeeAll = when {
+                                    isIntimacyTab -> if (intimacyAll) null else ({ intimacyAll = true })
+                                    else -> ({ libraryTopicName = (AskQuestionBank.topicForTab(selectedCategory) ?: AskQuestionBank.Topic.SELF).name })
+                                },
                                 trait = remember(westernChart) {
                                     westernChart?.let { com.orbitara.astrology.data.RelatableTraits.forDay(it) }
                                 },
@@ -1395,6 +1405,7 @@ private fun AskEmptyHero(
     openers: List<String>,
     onOpener: (String) -> Unit,
     trait: com.orbitara.astrology.data.RelatableTraits.Trait? = null,
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
@@ -1487,8 +1498,25 @@ private fun AskEmptyHero(
                 }
             }
             Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
+            onSeeAll?.let { SeeAllQuestions(onClick = it) }
         }
     }
+}
+
+/** One quiet gold line under the starting questions that opens every question there is. */
+@Composable
+private fun SeeAllQuestions(onClick: () -> Unit) {
+    val a = rememberAskPalette()
+    Text(
+        text = "See all questions",
+        style = AskSans.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+        color = a.gold,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+            .semantics { contentDescription = "See all questions" }
+            .padding(vertical = 14.dp),
+    )
 }
 
 @Composable
@@ -1496,6 +1524,7 @@ private fun AskPersonPrompt(
     onAdd: () -> Unit,
     soloQuestions: List<String> = emptyList(),
     onSolo: (String) -> Unit = {},
+    onSeeAll: (() -> Unit)? = null,
 ) {
     val a = rememberAskPalette()
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
@@ -1528,6 +1557,7 @@ private fun AskPersonPrompt(
                         .padding(vertical = 10.dp),
                 )
             }
+            onSeeAll?.let { SeeAllQuestions(onClick = it) }
         }
     }
 }
