@@ -74,7 +74,17 @@ data class VerifiedReview(
     val source: ReviewSource,
     val ratingStars: Int,
     val publishedOn: String,
+    /**
+     * Age and country, only as the reviewer agreed to be described ("27 · United Kingdom").
+     * Blank unless they said so; never filled in to make an entry feel more real.
+     */
+    val about: String = "",
+    /** What the review is about, so each paying page shows the ones about what it sells. */
+    val topics: Set<ReviewTopic> = setOf(ReviewTopic.GENERAL),
 )
+
+/** What a review speaks to. A page shows its own topic first, then general ones. */
+enum class ReviewTopic { GENERAL, QUESTIONS, LOVE, YEAR }
 
 /**
  * Real social proof, or none.
@@ -167,4 +177,17 @@ object SocialProof {
      */
     fun featured(limit: Int = 3): List<VerifiedReview> =
         verifiedReviews.sortedByDescending { it.publishedOn }.take(limit)
+
+    /** The page's own topic first, then general ones, newest first within each, capped. */
+    fun featured(topic: ReviewTopic, limit: Int): List<VerifiedReview> {
+        val newest = verifiedReviews.sortedByDescending { it.publishedOn }
+        return (newest.filter { topic in it.topics } + newest.filter { ReviewTopic.GENERAL in it.topics })
+            .distinct().take(limit)
+    }
+
+    /**
+     * What Orbitara's early readers rated it in the private beta (November 2026). Theirs, said
+     * as theirs; never presented as a store rating. See CalculationProvenance.FAQS.
+     */
+    const val EARLY_READER_RATING = "4.9"
 }

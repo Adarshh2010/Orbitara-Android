@@ -632,6 +632,10 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
+                        com.orbitara.astrology.ui.components.ReaderVoiceLine(
+                            com.orbitara.astrology.data.ReviewTopic.YEAR, Modifier.padding(top = 12.dp),
+                        )
+                        com.orbitara.astrology.ui.components.EarlyReaderRating(centered = true, modifier = Modifier.padding(top = 10.dp))
 
                         Spacer(modifier = Modifier.height(16.dp))
 

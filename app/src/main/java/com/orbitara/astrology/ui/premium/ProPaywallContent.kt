@@ -198,6 +198,13 @@ internal fun ProPaywallContent(
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     proInventory.forEach { item -> ProIncludedRow(item, colors) }
+                    // Real readers' words, when there are any (the rating sits by the plans).
+                    com.orbitara.astrology.ui.components.ReaderVoices(
+                        topic = com.orbitara.astrology.data.ReviewTopic.GENERAL,
+                        limit = 3,
+                        showRating = false,
+                        modifier = Modifier.padding(top = 26.dp),
+                    )
                     Spacer(Modifier.height(34.dp))
                     // The one worry left before paying, answered plainly. A price comparison
                     // ("less than your weekly takeout") read as a sales line.
@@ -259,15 +266,10 @@ private fun ProPurchaseFooter(
         HorizontalDivider(color = colors.hairline)
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!entitled) {
-                // What Orbitara's own readers rated it, said as theirs: never a store rating.
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = colors.gold, fontStyle = FontStyle.Normal, letterSpacing = 2.sp, fontSize = 13.sp)) { append("★★★★★") }
-                        append("   $PRO_READER_RATING · rated by Orbitarians")
-                    },
-                    style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp),
-                    color = colors.inkSecondary, textAlign = TextAlign.Center, maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+                // What Orbitara's own early readers rated it, said as theirs: never a store rating.
+                com.orbitara.astrology.ui.components.EarlyReaderRating(
+                    centered = true,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
                 )
                 // Pinned with the button, as the large subscription apps do: the price is always
                 // in view, but the page leads with what it buys.
@@ -336,4 +338,4 @@ private fun ProPurchaseFooter(
 }
 
 /** Orbitarians' own rating (private beta, Nov 2026; see CalculationProvenance.FAQS). */
-internal const val PRO_READER_RATING = "4.9"
+internal const val PRO_READER_RATING = com.orbitara.astrology.data.SocialProof.EARLY_READER_RATING

@@ -256,6 +256,11 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     )
                     com.orbitara.astrology.ui.home.today.TodayHairline()
                 }
+                com.orbitara.astrology.ui.components.ReaderVoices(
+                    topic = com.orbitara.astrology.data.ReviewTopic.QUESTIONS,
+                    limit = 2,
+                    modifier = Modifier.padding(top = 26.dp, bottom = 6.dp),
+                )
                 if (offeringsLoaded && creditPackages.isEmpty()) {
                     Text(
                         text = "Couldn't load prices · Try again",
