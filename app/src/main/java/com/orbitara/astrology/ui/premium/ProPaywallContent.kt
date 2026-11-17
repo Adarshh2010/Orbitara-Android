@@ -227,7 +227,8 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(option.saving?.let { "SAVE $it%" } ?: " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The yearly plan is the one to choose: it alone wears a label.
+        Text(if (option.plan == ProPlan.Annual) "BEST VALUE" else " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
@@ -237,6 +238,10 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         option.perDay?.let {
             Spacer(Modifier.height(4.dp))
             Text("$it a day", style = ProSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        option.trial?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = ProSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -269,10 +274,6 @@ private fun ProPurchaseFooter(
                 if (loaded && options.none { it.price != null }) {
                     TextButton(onClick = onRetry, enabled = !busy) { Text("Couldn’t load prices · Try again", style = ProSmall, color = colors.gold) }
                 }
-                option.trial?.takeIf { option.price != null }?.let { trial ->
-                    Text("Your $trial starts today. ${option.price} after it ends, unless you cancel before.",
-                        style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 8.dp))
-                }
             }
             AnimatedVisibility(!message.isNullOrBlank(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Text(message.orEmpty(), style = ProSmall,
@@ -296,7 +297,7 @@ private fun ProPurchaseFooter(
                     busy -> processingLabel
                     entitled -> "Back to Orbitara"
                     option.price == null -> if (loaded) "Prices unavailable" else "Loading…"
-                    option.trial != null -> "Start my ${option.trial}"
+                    option.trial != null -> "Try ${option.trial}"
                     else -> "Continue with ${option.plan.title.lowercase()}"
                 }, style = ProLabel.copy(fontSize = 16.sp), textAlign = TextAlign.Center)
             }

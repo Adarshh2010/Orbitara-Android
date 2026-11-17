@@ -24,14 +24,23 @@ class ProPaywallTest {
         }
     }
 
-    @Test fun `a trial includes both its duration and the subsequent full price`() {
-        val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, "€49.99/year", "", trial = "7-day free trial"))
-        assertTrue(text.startsWith("7-day free trial, then €49.99/year."))
+    @Test fun `a trial includes its duration, the full price after it and the first charge day`() {
+        val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, "€49.99/year", "", trial = "3 days free", trialEnds = "Nov 20"))
+        assertTrue(text.startsWith("3 days free, then €49.99/year."))
+        assertTrue(text.contains("Nothing is charged before Nov 20"))
         assertTrue(text.contains("Renews automatically"))
+        assertTrue(text.contains("Cancel anytime"))
+    }
+
+    @Test fun `trial lengths read in plain words`() {
+        assertEquals("3 days free", trialLabel(3, "DAY"))
+        assertEquals("1 week free", trialLabel(1, "WEEK"))
+        assertEquals("1 month free", trialLabel(1, "MONTH"))
+        assertNull(trialLabel(1, "YEAR"))
     }
 
     @Test fun `missing store price never becomes a free trial or invented price`() {
-        val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, null, "", trial = "7-day free trial"))
+        val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, null, "", trial = "3 days free"))
         assertEquals("Prices load from your store account.", text)
     }
 

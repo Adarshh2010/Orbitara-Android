@@ -975,7 +975,7 @@ class BillingManager(context: Context) {
      * on one path. The paywall previously cast its Compose context to an Activity and
      * had an empty `onError`, so a failed purchase just silently reset the button.
      */
-    fun purchaseSubscription(pkg: StoreProduct) {
+    fun purchaseSubscription(pkg: StoreProduct, useTrial: Boolean = false) {
         val surface = AnalyticsManager.PaywallSurface.Subscription
         val activity = currentActivity()
         if (activity == null) {
@@ -983,9 +983,13 @@ class BillingManager(context: Context) {
             return
         }
 
-        val basePlan = pkg.subscriptionOptions?.basePlan
-        val purchaseParams = if (basePlan != null) {
-            PurchaseParams.Builder(activity, basePlan).build()
+        // The yearly plan starts with its free trial when the account is still eligible (Google
+        // returns only eligible offers); every other plan, and anyone past their trial, buys the
+        // base plan at full price.
+        val options = pkg.subscriptionOptions
+        val option = (if (useTrial) options?.freeTrial else null) ?: options?.basePlan
+        val purchaseParams = if (option != null) {
+            PurchaseParams.Builder(activity, option).build()
         } else {
             PurchaseParams.Builder(activity, pkg).build()
         }

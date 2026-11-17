@@ -26,7 +26,10 @@ internal data class ProPlanOption(
     val price: String?,
     val detail: String,
     val saving: Int? = null,
+    /** "3 days free": only the yearly plan carries the store's free trial. */
     val trial: String? = null,
+    /** The first day the trial plan can charge, e.g. "Nov 20". */
+    val trialEnds: String? = null,
     val usdReference: String? = null,
     /** The live price spread over its days, so a yearly total reads at its daily scale. */
     val perDay: String? = null,
@@ -114,7 +117,8 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
                 ProPlan.Weekly -> equivalent?.let { "About $it/month equivalent" } ?: "Billed every week"
             },
             saving = if (plan == ProPlan.Annual) PricingFormatter.savingPercent(annual, monthly) else null,
-            trial = trialSummary(product),
+            trial = if (plan == ProPlan.Annual) trialLabel(product) else null,
+            trialEnds = if (plan == ProPlan.Annual) trialEndLabel(product) else null,
             perDay = PricingFormatter.perUnitPriceLabel(product, when (plan) { ProPlan.Annual -> 365; ProPlan.Monthly -> 30; ProPlan.Weekly -> 7 }),
         )
     }
@@ -139,7 +143,8 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             if (canPurchasePro(product != null, busy, entitled)) {
                 error = null; note = null
                 AnalyticsManager.logPaywallCtaTapped(AnalyticsManager.PaywallSurface.Subscription, selected.productId, true)
-                billing?.purchaseSubscription(product!!)
+                // Only the yearly plan starts with the free trial; the others buy their base plan.
+                billing?.purchaseSubscription(product!!, useTrial = selected == ProPlan.Annual)
             }
         },
         onRetry = { error = null; billing?.refreshOfferings() },
@@ -173,16 +178,37 @@ internal fun proBenefits(context: PaywallContext): List<ProBenefit> {
     }
 }
 
-/** Mirror the option actually purchased in BillingManager; never advertise an unselected offer. */
-private fun trialSummary(product: StoreProduct?): String? {
-    val option = product?.subscriptionOptions?.basePlan ?: product?.defaultOption ?: return null
-    val period = option.freePhase?.billingPeriod ?: return null
-    val unit = when (period.unit.name) { "DAY" -> "day"; "WEEK" -> "week"; "MONTH" -> "month"; "YEAR" -> "year"; else -> return null }
-    return "${period.value}-$unit free trial"
+/**
+ * The free trial BillingManager buys with the yearly plan (its `freeTrial` option), so the page
+ * never advertises a trial the checkout would not start. Google returns only offers the account
+ * is still eligible for, so a returning subscriber sees no trial here.
+ */
+private fun trialPeriod(product: StoreProduct?) = product?.subscriptionOptions?.freeTrial?.freePhase?.billingPeriod
+
+internal fun trialLabel(product: StoreProduct?): String? {
+    val period = trialPeriod(product) ?: return null
+    return trialLabel(period.value, period.unit.name)
+}
+
+internal fun trialLabel(value: Int, unit: String): String? {
+    val word = when (unit) { "DAY" -> "day"; "WEEK" -> "week"; "MONTH" -> "month"; else -> return null }
+    return "$value $word${if (value == 1) "" else "s"} free"
+}
+
+private fun trialEndLabel(product: StoreProduct?, today: java.time.LocalDate = java.time.LocalDate.now()): String? {
+    val period = trialPeriod(product) ?: return null
+    val end = when (period.unit.name) {
+        "DAY" -> today.plusDays(period.value.toLong())
+        "WEEK" -> today.plusWeeks(period.value.toLong())
+        "MONTH" -> today.plusMonths(period.value.toLong())
+        else -> return null
+    }
+    return end.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.getDefault()))
 }
 
 internal fun proRenewalDisclosure(option: ProPlanOption): String {
     val price = option.price ?: return "Prices load from your store account."
-    val start = option.trial?.let { "$it, then $price." } ?: "$price."
-    return "$start Renews automatically. No surprise charges. Cancel anytime."
+    val trial = option.trial ?: return "$price. Renews automatically. No surprise charges. Cancel anytime."
+    val charge = option.trialEnds?.let { " Nothing is charged before $it; cancel before then and you pay nothing." }.orEmpty()
+    return "$trial, then $price.$charge Renews automatically. Cancel anytime."
 }
