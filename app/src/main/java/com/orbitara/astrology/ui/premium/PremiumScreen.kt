@@ -209,6 +209,6 @@ private fun trialEndLabel(product: StoreProduct?, today: java.time.LocalDate = j
 internal fun proRenewalDisclosure(option: ProPlanOption): String {
     val price = option.price ?: return "Prices load from your store account."
     val trial = option.trial ?: return "$price. Renews automatically. No surprise charges. Cancel anytime."
-    val charge = option.trialEnds?.let { " Nothing is charged before $it; cancel before then and you pay nothing." }.orEmpty()
-    return "$trial, then $price.$charge Renews automatically. Cancel anytime."
+    val from = option.trialEnds?.let { " from $it" }.orEmpty()
+    return "Enjoy everything in Pro free for ${trial.removeSuffix(" free")}, then $price$from. Renews automatically. Cancel anytime."
 }

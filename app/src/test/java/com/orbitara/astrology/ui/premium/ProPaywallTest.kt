@@ -26,8 +26,7 @@ class ProPaywallTest {
 
     @Test fun `a trial includes its duration, the full price after it and the first charge day`() {
         val text = proRenewalDisclosure(ProPlanOption(ProPlan.Annual, "€49.99/year", "", trial = "3 days free", trialEnds = "Nov 20"))
-        assertTrue(text.startsWith("3 days free, then €49.99/year."))
-        assertTrue(text.contains("Nothing is charged before Nov 20"))
+        assertEquals("Enjoy everything in Pro free for 3 days, then €49.99/year from Nov 20. Renews automatically. Cancel anytime.", text)
         assertTrue(text.contains("Renews automatically"))
         assertTrue(text.contains("Cancel anytime"))
     }
