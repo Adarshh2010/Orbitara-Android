@@ -55,7 +55,9 @@ fun ObservatorySignature(
                 Column(Modifier.weight(1f)) {
                     Text("The mathematics behind the reading", fontFamily = OrbitaraNoteFamily,
                         fontSize = 15.sp, lineHeight = 21.sp, color = c.textSecondary)
-                    Text("NASA/JPL orbital data · real-time calculations", fontFamily = OrbitaraSansFamily,
+                    // Both sources by name: the planets' orbits, and the catalogue every drawn star
+                    // in the app comes from (the engravings' stars, via d3-celestial).
+                    Text("NASA/JPL orbits · Yale Bright Star Catalogue", fontFamily = OrbitaraSansFamily,
                         fontSize = 12.sp, lineHeight = 19.sp, color = c.textSecondary,
                         modifier = Modifier.padding(top = 3.dp))
                 }
@@ -112,12 +114,13 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
             }
             MethodChapter("01", "The orbital data", "Published JPL/Standish orbital elements describe planetary motion. Our live-sky engine uses those elements with astronomical formulae for the Sun and Moon.")
             MethodChapter("02", "The calculation", "Keplerian motion, geocentric positions and the Lahiri conversion give the sky its structure. The local engine uses approximate series; an ephemeris-sourced chart carries its own calculation source. Tropical and sidereal views are labelled separately.")
-            MethodChapter("03", "The personal reading", "Your birth details place your chart within that sky. Orbitara interprets the supplied placements in the language of your question. The mathematics determines the positions; the reading is astrology.")
+            MethodChapter("03", "The stars", "Every star you see in Orbitara is a real one, from the Yale Bright Star Catalogue: the roughly nine thousand stars bright enough to see with the naked eye, each at its catalogued position and drawn by its true brightness. The constellation figures are Johannes Hevelius's, engraved in 1690.")
+            MethodChapter("04", "The personal reading", "Your birth details place your chart within that sky. Orbitara interprets the supplied placements in the language of your question. The mathematics determines the positions; the reading is astrology.")
             Text("AVAILABLE OFFLINE", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,
                 letterSpacing = 1.6.sp, color = c.textSecondary, modifier = Modifier.padding(top = 12.dp))
             Text("Live positions, a saved birth chart and saved readings. Resolving a new birth place and writing a new answer can require a connection.",
                 style = ReadingTypography.Caption, color = c.textSecondary, modifier = Modifier.padding(top = 8.dp))
-            Text("Source: JPL Solar System Dynamics · Approximate Positions of the Planets. Source attribution does not imply NASA endorsement.",
+            Text("Sources: JPL Solar System Dynamics · Approximate Positions of the Planets; the Yale Bright Star Catalogue (5th revised edition). Source attribution does not imply NASA or Yale endorsement.",
                 style = ReadingTypography.Caption, color = c.textSecondary, modifier = Modifier.padding(top = 24.dp))
         }
     }

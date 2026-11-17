@@ -83,7 +83,7 @@ private data class StoryBeat(val line: String, val fact: String)
 private val STORY = listOf(
     StoryBeat(
         "This is the sky right now.",
-        "Every planet on this wheel is where it is tonight, worked out on your phone.",
+        "Every planet here is where it is tonight, worked out on your phone. Every star is a real one, from the Yale Bright Star Catalogue.",
     ),
     StoryBeat(
         "Yours happened once.",
