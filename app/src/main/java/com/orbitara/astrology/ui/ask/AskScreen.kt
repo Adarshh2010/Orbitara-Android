@@ -97,6 +97,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.focus.onFocusChanged
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+import androidx.compose.foundation.verticalScroll
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1849,6 +1851,8 @@ internal fun DailyQuestionDepletedContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .sheetMaxHeight()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp)
             .padding(top = 14.dp, bottom = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

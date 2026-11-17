@@ -82,6 +82,7 @@ import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.NatalWheelRenderer
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.sheetMaxHeight
 
 /**
  * Which parts of the chart read in full for free.
@@ -509,6 +510,8 @@ internal fun LockedPlacementSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Capped, so a long reading scrolls here instead of pushing the sheet to full height.
+            .sheetMaxHeight()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(top = 12.dp, bottom = 28.dp)

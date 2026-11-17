@@ -53,6 +53,9 @@ import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.OfferRotation.Offer
 import kotlinx.coroutines.delay
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 private tailrec fun Context.findHostActivity(): Activity? = when (this) {
     is Activity -> this
@@ -243,6 +246,8 @@ internal fun OfferContent(
     Column(
         Modifier
             .fillMaxWidth()
+            .sheetMaxHeight()
+            .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,

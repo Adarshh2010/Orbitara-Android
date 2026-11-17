@@ -46,6 +46,9 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.launch
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 /**
  * "Report this answer": a quiet sheet with four reasons and an optional note. The answer goes
@@ -79,6 +82,8 @@ internal fun AnswerReportSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 28.dp)
                 .navigationBarsPadding(),

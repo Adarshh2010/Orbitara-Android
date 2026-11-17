@@ -41,6 +41,7 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlin.math.cos
 import kotlin.math.sin
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.sheetMaxHeight
 
 private val WHAT_ORBITARA_READS = listOf(
     "Your exact chart" to "Sun, Moon and Rising from your birth date, time and place, not a column for everyone born in the same month.",
@@ -245,7 +246,7 @@ fun TestimonialsScreen(
                 dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             ) {
-                Box(modifier = Modifier.fillMaxHeight(0.9f)) {
+                Box(modifier = Modifier.sheetMaxHeight().fillMaxHeight()) {
                     OrbitaraComparisonContent(
                         isEmbeddedInSheet = true,
                         onCloseSheet = { showComparisonSheet = false },
@@ -274,7 +275,7 @@ fun TestimonialsSheet(
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Box(modifier = Modifier.fillMaxHeight(0.92f)) {
+        Box(modifier = Modifier.sheetMaxHeight().fillMaxHeight()) {
             TestimonialsScreen(
                 onNavigateBack = onDismiss,
                 onUnlockPro = onUnlockPro

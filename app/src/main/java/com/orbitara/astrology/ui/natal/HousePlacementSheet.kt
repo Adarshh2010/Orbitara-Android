@@ -36,6 +36,7 @@ import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.ui.components.sheetMaxHeight
 
 /**
  * Detail sheet for one of the 12 houses (bhavas) of the chart.
@@ -61,6 +62,8 @@ fun HousePlacementSheet(
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(SystemDarkGrouped)
+            // Capped, so a long reading scrolls here instead of pushing the sheet to full height.
+            .sheetMaxHeight()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(top = 12.dp, bottom = 32.dp)

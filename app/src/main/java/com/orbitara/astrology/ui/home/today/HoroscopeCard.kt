@@ -64,6 +64,9 @@ import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.ui.components.DataInfoButton
 import com.orbitara.astrology.ui.components.DataInfos
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.sheetMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 /**
  * Today's reading for the user's sign — the hero of Home.
@@ -540,6 +543,8 @@ private fun TodayAtAGlance(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .sheetMaxHeight()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 36.dp),
             ) {

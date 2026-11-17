@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.R
 import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.theme.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 /**
  * An haute-couture educational modal sheet that demystifies complex birth chart
@@ -55,6 +57,8 @@ fun MakeItMakeSenseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
         ) {
