@@ -256,8 +256,8 @@ object CalculationProvenance {
                 "what stops anyone else editing them either.",
         ),
         Faq(
-            question = "What did readers say before launch?",
-            answer = "In our private beta in November 2026, readers rated Orbitara ★ 4.9. " +
+            question = "What did Orbitarians say before launch?",
+            answer = "In our private beta in November 2026, Orbitarians rated Orbitara ★ 4.9. " +
                 "Every tester said Orbitara Pro is worth it, and they told us they came away " +
                 "clearer about their lives and less confused about what to do next.",
         ),
