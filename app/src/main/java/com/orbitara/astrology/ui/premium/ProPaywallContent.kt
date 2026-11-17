@@ -228,8 +228,9 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The yearly plan is the one to choose: it alone wears a label.
-        Text(if (option.plan == ProPlan.Annual) "BEST VALUE" else " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The yearly plan is the one to choose: it alone wears a label, its real saving against twelve
+        // monthly payments in the store's own prices, or "Best value" while that cannot be worked out.
+        Text(option.saving?.let { "SAVE $it%" } ?: if (option.plan == ProPlan.Annual) "BEST VALUE" else " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
         Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),

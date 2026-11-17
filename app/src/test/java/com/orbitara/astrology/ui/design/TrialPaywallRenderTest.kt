@@ -57,11 +57,11 @@ class TrialPaywallRenderTest {
                 headline = "What happens next\nfor you in love.", subtitle = "",
                 // Prices come from the store in the reader's currency: US dollars by day, pounds by night.
                 benefits = emptyList(), options = if (night) listOf(
-                    ProPlanOption(ProPlan.Annual, "£74.99/year", "", perDay = "£0.21", trial = "3 days free", trialEnds = "20 Nov"),
+                    ProPlanOption(ProPlan.Annual, "£74.99/year", "", saving = 47, perDay = "£0.21", trial = "3 days free", trialEnds = "20 Nov"),
                     ProPlanOption(ProPlan.Monthly, "£11.99/month", "", perDay = "£0.40"),
                     ProPlanOption(ProPlan.Weekly, "£6.49/week", "", perDay = "£0.93"),
                 ) else listOf(
-                    ProPlanOption(ProPlan.Annual, "$79.99/year", "", perDay = "$0.22", trial = "3 days free", trialEnds = "Nov 20"),
+                    ProPlanOption(ProPlan.Annual, "$79.99/year", "", saving = 48, perDay = "$0.22", trial = "3 days free", trialEnds = "Nov 20"),
                     ProPlanOption(ProPlan.Monthly, "$12.99/month", "", perDay = "$0.43"),
                     ProPlanOption(ProPlan.Weekly, "$6.99/week", "", perDay = "$1.00")),
                 selected = ProPlan.Annual, loaded = true, busy = false, processingLabel = "Opening checkout…",
