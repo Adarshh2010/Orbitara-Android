@@ -54,7 +54,7 @@ class TrialPaywallRenderTest {
     private fun render(night: Boolean) {
         compose.setContent { Theme(dark = night) {
             ProPaywallContent(
-                headline = "What happens next\nwith them.", subtitle = "",
+                headline = "What happens next\nfor you in love.", subtitle = "",
                 // Prices come from the store in the reader's currency: US dollars by day, pounds by night.
                 benefits = emptyList(), options = if (night) listOf(
                     ProPlanOption(ProPlan.Annual, "£74.99/year", "", perDay = "£0.21", trial = "3 days free", trialEnds = "20 Nov"),

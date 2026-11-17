@@ -26,7 +26,7 @@ object ReaderFocus {
 
     /** The first paywall's headline, about what the reader came for rather than about features. */
     fun paywallHeadline(topic: Topic): String = when (topic) {
-        Topic.Love -> "What happens next\nwith them."
+        Topic.Love -> "What happens next\nfor you in love."
         Topic.Money -> "When the money\nturns your way."
         Topic.Path -> "Where your path\nis pointing."
         Topic.Mind -> "Why your mind\nwon't rest."
