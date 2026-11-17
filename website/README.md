@@ -27,7 +27,7 @@ Upload the whole folder to any static host (Cloudflare Pages, Netlify, Vercel or
 
 - **Live planet positions.** They're calculated in the browser (`assets/astro.js`) from NASA JPL's "Approximate Positions of the Planets" orbital elements. The Moon uses the Meeus ch. 47 terms. Both were checked against PyEphem and agree to about 0.1°.
 - **Moon phase and next full/new Moon.** Calculated the same way. The dates were checked against PyEphem to within a few minutes.
-- **Your birth sky.** A birth date gives the Sun's sign and degree and the Moon's sign at noon UT that day, from the same formulas, then draws that sign's Hevelius plate with its Yale Bright Star Catalogue stars. It runs in the browser and the date is never sent. The email field under it posts to the same beta list as the Beta form.
+- **Your birth sky.** A birth date gives the Sun's sign and degree and the Moon's sign at noon UT that day, from the same formulas, then draws that sign's Hevelius plate with its Yale Bright Star Catalogue stars. The email field under it posts to the same beta list as the Beta form.
 - **The Today phone.** It is built from the real Moon sign and each sign's ruler's real position. It's labelled as a sample.
 - **Skies.** They are the app's `EngravedSky`, ported:
   - Hevelius's 1690 plates;
