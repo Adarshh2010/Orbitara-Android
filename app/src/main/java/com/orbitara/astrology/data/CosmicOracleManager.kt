@@ -681,13 +681,14 @@ object CosmicOracleManager {
         val chartBlock = buildChartAndDashaBlock(userProfile, context)
 
         // "Your person" (YourPerson), not the compatibility tool's partner: the two are kept
-        // separate. Only a date of birth is known for them, so their placements are cast for
-        // that day with no birth time: no rising sign, no houses, and a Moon only when it kept
-        // one sign all day.
+        // separate. With only a date of birth their placements are cast for that day: no rising
+        // sign, and a Moon only when it kept one sign all day. When the reader has also added
+        // their birth time and place, the chart is cast for that minute, with a rising sign and
+        // an exact Moon (the place lookup is cached after the first question).
         val partnerBlock = if (context != null) {
             com.orbitara.astrology.data.partner.YourPerson.load(context)
             val person = com.orbitara.astrology.data.partner.YourPerson.current.value
-            val personChart = com.orbitara.astrology.data.partner.YourPerson.chartOf(person)
+            val personChart = com.orbitara.astrology.data.partner.YourPerson.fullChartOf(person)
             if (person != null && personChart != null) {
                 buildYourPersonBlock(userProfile, person, personChart)
             } else {
@@ -868,16 +869,27 @@ object CosmicOracleManager {
                 .take(6)
         }.getOrDefault(emptyList())
 
+        val timed = personChart.hasBirthTime
         return buildString {
-            appendLine("Your person (calculated from their date of birth; no birth time):")
-            appendLine("Name: ${person.name} | DOB: $dob (DD/MM/YYYY)")
-            appendLine(
-                "Their Western (tropical) placements: Sun ${sign("Sun")}, $moonLine, " +
-                    "Venus ${sign("Venus")}, Mars ${sign("Mars")}"
-            )
-            appendLine("Their birth time is not known: never state or imply their rising sign, houses, a house overlay, or an exact Moon degree.")
+            if (timed) {
+                appendLine("Your person (cast for the minute and place they were born):")
+                appendLine("Name: ${person.name} | DOB: $dob (DD/MM/YYYY) | Born ${person.birthTime} in ${person.birthPlace}")
+                appendLine(
+                    "Their Western (tropical) placements: Sun ${sign("Sun")}, $moonLine, " +
+                        "Venus ${sign("Venus")}, Mars ${sign("Mars")}, Rising ${personChart.rising?.sign ?: "unknown"}"
+                )
+                appendLine("Their birth time and place are known: you may use their rising sign and exact Moon. Their houses are not listed, so never name a house overlay.")
+            } else {
+                appendLine("Your person (calculated from their date of birth; no birth time):")
+                appendLine("Name: ${person.name} | DOB: $dob (DD/MM/YYYY)")
+                appendLine(
+                    "Their Western (tropical) placements: Sun ${sign("Sun")}, $moonLine, " +
+                        "Venus ${sign("Venus")}, Mars ${sign("Mars")}"
+                )
+                appendLine("Their birth time is not known: never state or imply their rising sign, houses, a house overlay, or an exact Moon degree.")
+            }
             if (contacts.isNotEmpty()) {
-                appendLine("Key contacts between the reader's chart and ${person.name}'s (Western, both cast from the birth dates):")
+                appendLine("Key contacts between the reader's chart and ${person.name}'s (Western):")
                 for (a in contacts) {
                     val tone = when (a.tone) {
                         com.orbitara.astrology.data.reports.Tone.GOOD -> "easy"

@@ -34,7 +34,13 @@ fun BirthTimeScreen(
     initialTime: String = "",
     onTimeCollected: (time: String) -> Unit = {},
     modifier: Modifier = Modifier,
+    /**
+     * Someone else's birth time (Your person, the compatibility partner): the page speaks
+     * about them instead of the reader. Null for the reader's own time.
+     */
+    forName: String? = null,
 ) {
+    val other = forName?.trim()?.takeIf { it.isNotEmpty() }
     val haptic = rememberHapticFeedback()
     val scrollState = rememberScrollState()
 
@@ -107,9 +113,10 @@ fun BirthTimeScreen(
             Spacer(modifier = Modifier.height(48.dp))
 
             OnboardingHeader(
-                headline = "When did you take your first breath?",
-                eyebrow = "Time of arrival",
-                sub = "Your birth time sets your Rising sign and the twelve houses of your sky.",
+                headline = if (other != null) "What time was $other born?" else "When did you take your first breath?",
+                eyebrow = if (other != null) "Their birth time" else "Time of arrival",
+                sub = if (other != null) "With a birth place, it gives their Rising sign and exact Moon."
+                    else "Your birth time sets your Rising sign and the twelve houses of your sky.",
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -166,7 +173,7 @@ fun BirthTimeScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "I don't know my exact birth time",
+                        text = if (other != null) "I don't know their birth time" else "I don't know my exact birth time",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (!isTimeKnown) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (!isTimeKnown) LabelPrimary else LabelSecondary,
@@ -174,7 +181,8 @@ fun BirthTimeScreen(
                     if (!isTimeKnown) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "No problem. Your chart is read from noon for now. Add the time later and your houses settle to the minute.",
+                            text = if (other != null) "That's fine. Their chart is read from the date alone."
+                                else "No problem. Your chart is read from noon for now. Add the time later and your houses settle to the minute.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentGold.copy(alpha = 0.85f),
                             lineHeight = 16.sp,

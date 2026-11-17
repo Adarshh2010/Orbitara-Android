@@ -25,6 +25,9 @@ object CompatibilityReportSubject {
         val day: Int,
         val month: Int,
         val year: Int,
+        /** Optional, "HH:mm". With [birthPlace], the report reads their exact Moon. */
+        val birthTime: String = "",
+        val birthPlace: String = "",
     )
 
     private val _current = mutableStateOf<Partner?>(null)
@@ -36,11 +39,11 @@ object CompatibilityReportSubject {
      * Set the partner for the next report. A name and a real calendar date are required; an
      * incomplete entry clears the holder rather than passing a guessed date to the report.
      */
-    fun set(name: String, day: Int, month: Int, year: Int) {
+    fun set(name: String, day: Int, month: Int, year: Int, birthTime: String = "", birthPlace: String = "") {
         val trimmed = name.trim()
         val validDate = runCatching { java.time.LocalDate.of(year, month, day) }.isSuccess
         _current.value = if (trimmed.isNotEmpty() && validDate) {
-            Partner(name = trimmed, day = day, month = month, year = year)
+            Partner(name = trimmed, day = day, month = month, year = year, birthTime = birthTime.trim(), birthPlace = birthPlace.trim())
         } else {
             null
         }

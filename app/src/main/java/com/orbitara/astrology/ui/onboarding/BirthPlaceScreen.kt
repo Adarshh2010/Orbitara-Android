@@ -101,7 +101,10 @@ fun BirthPlaceScreen(
     initialPlace: String = "",
     onPlaceCollected: (place: String) -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Someone else's birth place: the page speaks about them. Null for the reader's own. */
+    forName: String? = null,
 ) {
+    val other = forName?.trim()?.takeIf { it.isNotEmpty() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = rememberHapticFeedback()
 
@@ -224,7 +227,10 @@ fun BirthPlaceScreen(
         ) {
             Spacer(modifier = Modifier.height(48.dp))
 
-            OnboardingHeader(headline = "Where were you born?", eyebrow = "Place of arrival")
+            OnboardingHeader(
+                headline = if (other != null) "Where was $other born?" else "Where were you born?",
+                eyebrow = if (other != null) "Their birth place" else "Place of arrival",
+            )
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -243,7 +249,7 @@ fun BirthPlaceScreen(
                 },
                 placeholder = {
                     Text(
-                        text = "Search for the city you were born in",
+                        text = if (other != null) "Search for the city they were born in" else "Search for the city you were born in",
                         style = MaterialTheme.typography.bodyMedium,
                         color = LabelTertiary,
                     )
@@ -448,7 +454,8 @@ fun BirthPlaceScreen(
                     PlaceStatus(resolving = resolving && coordinates == null, failed = lookupFailed && coordinates == null)
 
                     Text(
-                        text = "Geographic coordinates determine your rising sign and the precise placement of your astrological houses.",
+                        text = if (other != null) "With their birth time, these coordinates give their rising sign."
+                            else "Geographic coordinates determine your rising sign and the precise placement of your astrological houses.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary,
@@ -488,7 +495,7 @@ fun BirthPlaceScreen(
                 // Only once something is typed and not yet picked; an empty page needs no instruction.
                 if (!canContinue && searchQuery.isNotBlank()) {
                     Text(
-                        text = "Pick your city from the list.",
+                        text = if (other != null) "Pick their city from the list." else "Pick your city from the list.",
                         fontFamily = OrbitaraSansFamily,
                         fontSize = 13.sp,
                         color = LabelSecondary,

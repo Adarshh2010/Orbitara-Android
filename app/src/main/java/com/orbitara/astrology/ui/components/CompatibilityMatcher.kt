@@ -154,6 +154,9 @@ fun CompatibilityMatcher(
     var partnerMonthIndex by rememberSaveable { mutableIntStateOf(-1) }
     var partnerDay by rememberSaveable { mutableStateOf("") }
     var partnerYear by rememberSaveable { mutableStateOf("") }
+    // Optional: with both, the full report reads their exact Moon.
+    var partnerTime by rememberSaveable { mutableStateOf("") }
+    var partnerPlace by rememberSaveable { mutableStateOf("") }
     var insightText by rememberSaveable { mutableStateOf("") }
     var statusIndex by rememberSaveable { mutableIntStateOf(0) }
     var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
@@ -251,7 +254,7 @@ fun CompatibilityMatcher(
         val d = partnerDay.toIntOrNull()
         val y = partnerYear.trim().toIntOrNull()
         if (d != null && y != null && partnerMonthIndex in 0..11) {
-            CompatibilityReportSubject.set(partnerName, d, partnerMonthIndex + 1, y)
+            CompatibilityReportSubject.set(partnerName, d, partnerMonthIndex + 1, y, partnerTime, partnerPlace)
         } else {
             CompatibilityReportSubject.clear()
         }
@@ -260,6 +263,9 @@ fun CompatibilityMatcher(
     fun openSavedReport(saved: SavedReport) {
         haptic.play(HapticFeedbackType.Medium)
         partnerName = saved.partnerName
+        // A saved reading keeps only the birth date; its time and place are not stored.
+        partnerTime = ""
+        partnerPlace = ""
         // Saved dates come in more than one shape ("15 July 1994", "15 Jul 1994", ISO), so the
         // report renderer's tolerant parser reads them. A strict full-month match left the month
         // unset for short names, which cleared the report subject and made the tap look dead.
@@ -391,6 +397,8 @@ fun CompatibilityMatcher(
         haptic.play(HapticFeedbackType.Light)
         stage = CompatibilityStage.INPUT
         partnerName = ""
+        partnerTime = ""
+        partnerPlace = ""
         insightText = ""
         statusIndex = 0
         awaitingUnlock = false
@@ -434,6 +442,10 @@ fun CompatibilityMatcher(
                         onMonthPick = { partnerMonthIndex = it },
                         onDayPick = { partnerDay = it },
                         onYearPick = { partnerYear = it },
+                        partnerTime = partnerTime,
+                        partnerPlace = partnerPlace,
+                        onPartnerTime = { partnerTime = it },
+                        onPartnerPlace = { partnerPlace = it },
                         reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
                         reportsTotal = SubscriptionManager.compatibilityReportsTotal,
                         savedReports = savedReports,
@@ -578,6 +590,10 @@ private fun MatcherInput(
     onMonthPick: (Int) -> Unit,
     onDayPick: (String) -> Unit,
     onYearPick: (String) -> Unit,
+    partnerTime: String = "",
+    partnerPlace: String = "",
+    onPartnerTime: (String) -> Unit = {},
+    onPartnerPlace: (String) -> Unit = {},
     reportsUsed: Int,
     reportsTotal: Int,
     savedReports: List<SavedReport> = emptyList(),
@@ -640,7 +656,18 @@ private fun MatcherInput(
             years = remember(yearsList) { yearsList.mapNotNull { it.toIntOrNull() } },
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+        com.orbitara.astrology.ui.partner.OptionalBirthMoment(
+            forName = partnerName,
+            birthTime = partnerTime,
+            birthPlace = partnerPlace,
+            onBirthTime = onPartnerTime,
+            onBirthPlace = onPartnerPlace,
+            labelStyle = TodayCaption,
+            valueStyle = TodayBody,
+        )
+
+        Spacer(modifier = Modifier.height(22.dp))
 
         GoldenButton(
             text = "Check compatibility",

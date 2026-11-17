@@ -118,14 +118,21 @@ object WesternCharts {
         val year = profile.birthYear.trim().toIntOrNull() ?: return null
         val date = runCatching { LocalDate.of(year, profile.birthMonth, profile.birthDay) }.getOrNull()
             ?: return null
-        val name = profile.name.trim()
+        return castAt(profile.name.trim(), date, profile.birthTime, profile.birthPlace)
+    }
 
-        val time = parseBirthTimeTo24Hour(profile.birthTime)
+    /**
+     * Anyone's chart: [castDate] unless a birth time and a resolvable birth place are both
+     * given, in which case it is cast for the real instant and carries a rising sign and an
+     * exact Moon. Used for the reader, Your person and the compatibility partner alike.
+     */
+    suspend fun castAt(name: String, date: LocalDate, birthTime: String?, birthPlace: String?): WesternChart {
+        val time = parseBirthTimeTo24Hour(birthTime.orEmpty())
             ?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-        if (time == null || profile.birthPlace.isBlank()) return castDate(name, date)
+        if (time == null || birthPlace.isNullOrBlank()) return castDate(name, date)
 
         val local = LocalDateTime.of(date, time)
-        val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, local) }.getOrNull()
+        val geo = runCatching { GeoLocationProvider.getCoordinates(birthPlace, local) }.getOrNull()
             ?: return castDate(name, date)
         val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull()
             ?: return castDate(name, date)

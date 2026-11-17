@@ -177,6 +177,8 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
     var editing by remember { mutableStateOf(YourPerson.current.value == null) }
     var draftName by remember { mutableStateOf(YourPerson.current.value?.name ?: "") }
     var draftDate by remember { mutableStateOf(YourPerson.current.value?.birthDate) }
+    var draftTime by remember { mutableStateOf(YourPerson.current.value?.birthTime ?: "") }
+    var draftPlace by remember { mutableStateOf(YourPerson.current.value?.birthPlace ?: "") }
     var showDateSheet by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
     var showPaywall by remember { mutableStateOf(false) }
@@ -189,6 +191,8 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
     fun beginEdit() {
         draftName = person?.name ?: ""
         draftDate = person?.birthDate
+        draftTime = person?.birthTime ?: ""
+        draftPlace = person?.birthPlace ?: ""
         error = null
         editing = true
     }
@@ -210,7 +214,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
         error = null
         saving = true
         scope.launch {
-            val r = YourPerson.save(context, YourPerson.Person(name, date.dayOfMonth, date.monthValue, date.year))
+            val r = YourPerson.save(context, YourPerson.Person(name, date.dayOfMonth, date.monthValue, date.year, draftTime, draftPlace))
             saving = false
             when (r) {
                 YourPerson.SaveResult.Saved -> {
@@ -233,7 +237,11 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
         }
     }
 
-    val theirChart = remember(person) { YourPerson.chartOf(person) }
+    // Their fullest chart: cast for the minute and place when both are known (rising, exact
+    // Moon), from the date alone until then. The date-only chart shows at once.
+    val theirChart by androidx.compose.runtime.produceState(YourPerson.chartOf(person), person) {
+        value = YourPerson.fullChartOf(person)
+    }
     val theirSun = theirChart?.sun?.sign
     val userSun by produceState<String?>(initialValue = null, userProfile) {
         value = runCatching { WesternCharts.castProfile(userProfile)?.sun?.sign }.getOrNull()
@@ -322,6 +330,10 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                         onSave = { save() },
                         onKeep = { stopEdit() },
                         keepName = shown?.name,
+                        birthTime = draftTime,
+                        birthPlace = draftPlace,
+                        onBirthTime = { draftTime = it },
+                        onBirthPlace = { draftPlace = it },
                     )
                 } else {
                     SavedBody(
@@ -329,10 +341,16 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                         person = shown,
                         sun = theirSun,
                         moon = theirChart?.moon?.sign,
+                        rising = theirChart?.rising?.sign,
                         userSun = userSun,
                         changesLeft = changesLeft,
                         credits = credits,
                         nextFree = nextFree,
+                        // Adding or correcting their time and place is not a change of person:
+                        // it saves straight away, with no confirmation and no change used.
+                        onMoment = { time, place ->
+                            scope.launch { YourPerson.save(context, shown.copy(birthTime = time, birthPlace = place)) }
+                        },
                     )
                 }
                 Spacer(Modifier.height(48.dp))
@@ -399,6 +417,10 @@ private fun EditBody(
     onSave: () -> Unit,
     onKeep: () -> Unit,
     keepName: String?,
+    birthTime: String,
+    birthPlace: String,
+    onBirthTime: (String) -> Unit,
+    onBirthPlace: (String) -> Unit,
 ) {
     val fieldStyle = TodayBody.copy(fontSize = 21.sp, lineHeight = 29.sp, fontFamily = OrbitaraSerifFamily)
 
@@ -466,11 +488,15 @@ private fun EditBody(
         )
     }
     TodayHairline()
-    Spacer(Modifier.height(10.dp))
-    Text(
-        text = "No birth time needed. Their birthday is enough to begin.",
-        style = TodayCaption,
-        color = c.inkMuted,
+    Spacer(Modifier.height(28.dp))
+    OptionalBirthMoment(
+        forName = name,
+        birthTime = birthTime,
+        birthPlace = birthPlace,
+        onBirthTime = onBirthTime,
+        onBirthPlace = onBirthPlace,
+        labelStyle = TodayCaption,
+        valueStyle = fieldStyle,
     )
 
     if (error != null) {
@@ -508,6 +534,8 @@ private fun SavedBody(
     changesLeft: Int,
     credits: Int,
     nextFree: Long?,
+    rising: String? = null,
+    onMoment: (time: String, place: String) -> Unit = { _, _ -> },
 ) {
     TodayEyebrow("Your person")
     Spacer(Modifier.height(14.dp))
@@ -531,7 +559,22 @@ private fun SavedBody(
         TodayHairline()
         PlacementRow(c, "Moon", moon)
     }
+    if (rising != null) {
+        TodayHairline()
+        PlacementRow(c, "Rising", rising)
+    }
     TodayHairline()
+
+    Spacer(Modifier.height(32.dp))
+    OptionalBirthMoment(
+        forName = person.name,
+        birthTime = person.birthTime,
+        birthPlace = person.birthPlace,
+        onBirthTime = { onMoment(it, person.birthPlace) },
+        onBirthPlace = { onMoment(person.birthTime, it) },
+        labelStyle = TodayCaption,
+        valueStyle = TodayBody.copy(fontSize = 21.sp, lineHeight = 29.sp, fontFamily = OrbitaraSerifFamily),
+    )
 
     if (sun != null && userSun != null) {
         Spacer(Modifier.height(36.dp))

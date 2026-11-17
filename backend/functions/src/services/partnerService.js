@@ -22,6 +22,7 @@ const { initializeUserDocSafe } = require('./questionService');
 const WINDOW_MS = 15 * 24 * 60 * 60 * 1000;
 const MAX_FREE_CHANGES = 2;
 const NAME_MAX = 40;
+const PLACE_MAX = 160;
 
 function cleanName(raw) {
   if (typeof raw !== 'string') return '';
@@ -68,7 +69,14 @@ function validatePartnerInput(body, nowMs = Date.now()) {
   if (date.getTime() > nowMs + 24 * 60 * 60 * 1000) {
     return { ok: false, error: 'invalid_date' };
   }
-  return { ok: true, value: { name, day, month, year } };
+  // Optional, and never part of who the person is: a birth time ("HH:mm", 24-hour) and the
+  // place as picked from the app's search. Anything else is dropped, not refused.
+  const rawTime = typeof src.birthTime === 'string' ? src.birthTime.trim() : '';
+  const birthTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
+  const birthPlace = typeof src.birthPlace === 'string'
+    ? src.birthPlace.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, PLACE_MAX)
+    : '';
+  return { ok: true, value: { name, day, month, year, birthTime, birthPlace } };
 }
 
 function samePerson(a, b) {
@@ -123,6 +131,8 @@ function publicPartner(p) {
     day: Number(p.day),
     month: Number(p.month),
     year: Number(p.year),
+    birthTime: typeof p.birthTime === 'string' ? p.birthTime : '',
+    birthPlace: typeof p.birthPlace === 'string' ? p.birthPlace : '',
     setAt: Number.isFinite(setAt) ? setAt : null,
   };
 }
@@ -173,10 +183,11 @@ async function setPartner(uid, input, nowMs = Date.now()) {
       };
     }
 
-    // Same person saved again: not a change. The spelling of the name may be refreshed.
+    // Same person saved again: not a change. The spelling of the name may be refreshed, and a
+    // birth time or place added or corrected, without using a change.
     if (samePerson(existing, input)) {
       const kept = { ...input, setAt: Number.isFinite(existing.setAt) ? existing.setAt : nowMs };
-      if (kept.name !== existing.name) {
+      if (kept.name !== existing.name || kept.birthTime !== existing.birthTime || kept.birthPlace !== existing.birthPlace) {
         t.update(userRef, { partner: kept, updatedAt: FieldValue.serverTimestamp() });
       }
       return {

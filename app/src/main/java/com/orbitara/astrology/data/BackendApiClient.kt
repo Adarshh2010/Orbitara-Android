@@ -1214,15 +1214,21 @@ object BackendApiClient {
     }
 
     /** POST /partner: save "your person". The server enforces the change limit. */
-    suspend fun savePartner(name: String, day: Int, month: Int, year: Int): PartnerCallResult =
+    suspend fun savePartner(
+        name: String, day: Int, month: Int, year: Int,
+        birthTime: String = "", birthPlace: String = "",
+    ): PartnerCallResult =
         withContext(Dispatchers.IO) {
             if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable
             try {
+                // Time and place are optional and never make it a different person.
                 val body = JSONObject()
                     .put("name", name)
                     .put("day", day)
                     .put("month", month)
                     .put("year", year)
+                    .put("birthTime", birthTime)
+                    .put("birthPlace", birthPlace)
                     .toString()
                     .toRequestBody("application/json".toMediaType())
                 val request = Request.Builder()

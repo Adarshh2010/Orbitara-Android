@@ -193,7 +193,10 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
         }
         value = withContext(Dispatchers.Default) {
             runCatching {
-                val partnerChart = WesternCharts.castDate(pp.name.trim(), partnerDate)
+                // Their birth time and place, when given in the tool, give their exact Moon.
+                val partnerChart = kotlinx.coroutines.withTimeoutOrNull(12_000) {
+                    WesternCharts.castAt(pp.name.trim(), partnerDate, pp.birthTime, pp.birthPlace)
+                } ?: WesternCharts.castDate(pp.name.trim(), partnerDate)
                 val facts = CompatibilityPrintRenderer.facts(userChart, partnerChart)
                 CompatChartState.Ready(facts, facts.toJson(), compatCoupleKey(facts))
             }.getOrNull() ?: CompatChartState.Failed

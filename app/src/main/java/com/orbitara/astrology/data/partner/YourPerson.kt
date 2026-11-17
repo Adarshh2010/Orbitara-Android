@@ -36,8 +36,18 @@ import java.time.LocalDate
 object YourPerson {
 
     /** All four fields are required; there is no partial person. */
-    data class Person(val name: String, val day: Int, val month: Int, val year: Int) {
+    data class Person(
+        val name: String,
+        val day: Int,
+        val month: Int,
+        val year: Int,
+        /** "HH:mm", 24-hour, or blank. Optional: with a place it gives their rising sign and exact Moon. */
+        val birthTime: String = "",
+        /** The place as picked from the search, or blank. Optional. */
+        val birthPlace: String = "",
+    ) {
         val birthDate: LocalDate? get() = runCatching { LocalDate.of(year, month, day) }.getOrNull()
+        val hasMoment: Boolean get() = birthTime.isNotBlank() && birthPlace.isNotBlank()
     }
 
     /** What a save came to. */
@@ -60,6 +70,8 @@ object YourPerson {
     private const val K_DAY = "day"
     private const val K_MONTH = "month"
     private const val K_YEAR = "year"
+    private const val K_TIME = "birth_time"
+    private const val K_PLACE = "birth_place"
     private const val K_PENDING = "pending_sync"
     private const val K_CHANGES_LEFT = "changes_left"
     private const val K_NEXT_FREE = "next_free_at"
@@ -140,6 +152,19 @@ object YourPerson {
         return runCatching { WesternCharts.castDate(person.name, date) }.getOrNull()
     }
 
+    /**
+     * Their fullest chart: cast for the minute and place they were born when both are known
+     * (rising sign, exact Moon), from the date alone otherwise. The place lookup can take a
+     * moment, so it is bounded; on a slow network the date-only chart stands in.
+     */
+    suspend fun fullChartOf(person: Person?): WesternChart? {
+        val date = person?.birthDate ?: return null
+        if (!person.hasMoment) return chartOf(person)
+        return runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(8_000) { WesternCharts.castAt(person.name, date, person.birthTime, person.birthPlace) }
+        }.getOrNull() ?: chartOf(person)
+    }
+
     /** Local check, mirrored on the server: a real date, 1900..this year, not in the future. */
     fun validate(name: String, day: Int, month: Int, year: Int): String? {
         val clean = cleanName(name)
@@ -172,7 +197,7 @@ object YourPerson {
         return syncMutex.withLock {
             val existing = _current.value
             val pendingFirst = existing == null || prefs(app).getBoolean(K_PENDING, false)
-            when (val r = BackendApiClient.savePartner(clean.name, clean.day, clean.month, clean.year)) {
+            when (val r = BackendApiClient.savePartner(clean.name, clean.day, clean.month, clean.year, clean.birthTime, clean.birthPlace)) {
                 is PartnerCallResult.Ok -> {
                     applyServerState(app, r.json, fallback = clean)
                     SaveResult.Saved
@@ -228,7 +253,7 @@ object YourPerson {
             val local = _current.value
             if (uid != null) p.edit().putString(K_OWNER, uid).apply()
             if (server == null && local != null) {
-                val up = BackendApiClient.savePartner(local.name, local.day, local.month, local.year)
+                val up = BackendApiClient.savePartner(local.name, local.day, local.month, local.year, local.birthTime, local.birthPlace)
                 when (up) {
                     is PartnerCallResult.Ok -> applyServerState(app, up.json, fallback = local)
                     is PartnerCallResult.LimitReached -> up.json?.let { applyCounters(app, it) }
@@ -250,7 +275,10 @@ object YourPerson {
 
     private fun readPerson(p: SharedPreferences): Person? {
         val name = p.getString(K_NAME, null)?.takeIf { it.isNotBlank() } ?: return null
-        val person = Person(name, p.getInt(K_DAY, 0), p.getInt(K_MONTH, 0), p.getInt(K_YEAR, 0))
+        val person = Person(
+            name, p.getInt(K_DAY, 0), p.getInt(K_MONTH, 0), p.getInt(K_YEAR, 0),
+            birthTime = p.getString(K_TIME, null).orEmpty(), birthPlace = p.getString(K_PLACE, null).orEmpty(),
+        )
         return person.takeIf { it.birthDate != null }
     }
 
@@ -260,6 +288,8 @@ object YourPerson {
             .putInt(K_DAY, person.day)
             .putInt(K_MONTH, person.month)
             .putInt(K_YEAR, person.year)
+            .putString(K_TIME, person.birthTime)
+            .putString(K_PLACE, person.birthPlace)
             .putBoolean(K_PENDING, pending)
             .apply()
         withContext(Dispatchers.Main) { _current.value = person }
@@ -279,7 +309,7 @@ object YourPerson {
 
     private suspend fun clearLocal(app: Context) {
         prefs(app).edit()
-            .remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR)
+            .remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR).remove(K_TIME).remove(K_PLACE)
             .remove(K_PENDING).remove(K_CHANGES_LEFT).remove(K_NEXT_FREE).remove(K_CREDITS)
             .remove(K_OWNER)
             .apply()
@@ -294,7 +324,10 @@ object YourPerson {
     private fun parsePerson(json: JSONObject?): Person? {
         if (json == null) return null
         val name = json.optString("name", "").trim().takeIf { it.isNotEmpty() } ?: return null
-        val person = Person(name, json.optInt("day", 0), json.optInt("month", 0), json.optInt("year", 0))
+        val person = Person(
+            name, json.optInt("day", 0), json.optInt("month", 0), json.optInt("year", 0),
+            birthTime = json.optString("birthTime", "").trim(), birthPlace = json.optString("birthPlace", "").trim(),
+        )
         return person.takeIf { it.birthDate != null }
     }
 
@@ -317,7 +350,14 @@ object YourPerson {
 
     private suspend fun applyServerState(app: Context, json: JSONObject, fallback: Person?) {
         applyCounters(app, json)
-        val person = parsePerson(json.optJSONObject("partner")) ?: fallback
+        val server = parsePerson(json.optJSONObject("partner"))
+        // A server that does not yet keep a birth time and place sends the person back without
+        // them; the ones just entered, for the same person, are kept rather than wiped.
+        val person = server?.let { s ->
+            val local = fallback ?: _current.value
+            if (local != null && same(local, s) && s.birthTime.isBlank() && s.birthPlace.isBlank())
+                s.copy(birthTime = local.birthTime, birthPlace = local.birthPlace) else s
+        } ?: fallback
         if (person != null) writeLocal(app, person, pending = false)
     }
 

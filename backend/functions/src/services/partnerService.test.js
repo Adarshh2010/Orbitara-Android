@@ -28,7 +28,7 @@ const DEV = { name: 'Dev', day: 29, month: 2, year: 2000 };
 test('validation accepts a real date and a 1-40 character name', () => {
   const { partners } = harness();
   const ok = partners.validatePartnerInput({ name: '  Ana  Maria ', day: '3', month: 4, year: 1995 }, NOW);
-  assert.deepEqual(ok, { ok: true, value: { name: 'Ana Maria', day: 3, month: 4, year: 1995 } });
+  assert.deepEqual(ok, { ok: true, value: { name: 'Ana Maria', day: 3, month: 4, year: 1995, birthTime: '', birthPlace: '' } });
   assert.equal(partners.validatePartnerInput({ ...DEV }, NOW).ok, true, '29 Feb in a leap year');
 });
 
@@ -191,4 +191,20 @@ test('a partner-change purchase grants one credit, once per transaction', async 
   assert.equal(fake.read(USER).partnerChangeCredits, 2);
   assert.equal(fake.read(USER).compatibilityReportsRemaining, 0, 'not a compatibility report');
   assert.ok(fake.exists(`${USER}/ledger/purchase_${PARTNER_CHANGE_PRODUCT}_txn_P1`));
+});
+
+test('birth time and place are optional, kept when valid and dropped when not', () => {
+  const { partners } = harness();
+  const full = partners.validatePartnerInput({ name: 'Sam', day: 3, month: 4, year: 1995, birthTime: '06:40', birthPlace: ' London,  United Kingdom ' }, NOW);
+  assert.equal(full.value.birthTime, '06:40');
+  assert.equal(full.value.birthPlace, 'London, United Kingdom');
+  const odd = partners.validatePartnerInput({ name: 'Sam', day: 3, month: 4, year: 1995, birthTime: '6:40pm', birthPlace: 42 }, NOW);
+  assert.equal(odd.ok, true);
+  assert.equal(odd.value.birthTime, '');
+  assert.equal(odd.value.birthPlace, '');
+});
+
+test('adding a birth time and place to the same person is not a change', () => {
+  const { partners } = harness();
+  assert.equal(partners.samePerson({ name: 'Sam', day: 3, month: 4, year: 1995 }, { name: 'sam', day: 3, month: 4, year: 1995, birthTime: '06:40', birthPlace: 'London' }), true);
 });
