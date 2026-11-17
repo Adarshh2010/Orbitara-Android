@@ -76,7 +76,7 @@
       <p class="lede">Western and Vedic, read from the real sky, drawn on Hevelius's 1690 engravings.</p>
       <div class="hero-actions">
         <a class="pill pill--solid" href="#beta">Join the beta</a>
-        <a class="pill pill--quiet" href="#today">See today's sky</a>
+        <a class="pill pill--quiet" href="#your-sky">See your birth sky</a>
       </div>
     </div>
 
@@ -86,6 +86,65 @@
   </div>
 
   <a class="scroll-cue" href="#now" aria-label="Scroll to the live sky"><span></span></a>
+</section>
+
+<!-- ============ Your birth sky (the hook) ============ -->
+<section class="birthsky wrap" id="your-sky" aria-labelledby="birthsky-title">
+  <div class="birthsky-grid">
+    <div class="birthsky-copy" data-reveal>
+      <p class="eyebrow">Your birth sky</p>
+      <h2 id="birthsky-title" class="h2">See the sky you were born under.</h2>
+      <p class="lede lede--narrow">Enter your birth date. Your sign appears on Hevelius's 1690 engraving, every star where the Yale Bright Star Catalogue places it.</p>
+      <form class="birthsky-form" id="birthsky-form" novalidate>
+        <label class="birthsky-label" for="birthsky-date">Your birth date</label>
+        <div class="beta-field birthsky-field">
+          <input id="birthsky-date" name="birthdate" type="date" min="1900-01-01" required>
+          <button class="pill pill--solid" type="submit">Show my sky</button>
+        </div>
+      </form>
+      <p class="fine" data-live="birthsky-note" aria-live="polite">Worked out in your browser. Your date is not sent anywhere.</p>
+
+    </div>
+
+    <figure class="birthsky-plate" data-reveal>
+      <div class="birthsky-frame">
+        <canvas class="sky sky--birth" aria-hidden="true"></canvas>
+        <span class="birthsky-corner birthsky-corner--tl" aria-hidden="true"></span>
+        <span class="birthsky-corner birthsky-corner--br" aria-hidden="true"></span>
+      </div>
+      <figcaption>
+        <span class="birthsky-plate-name" data-live="birthsky-plate">&nbsp;</span>
+        <span class="birthsky-credit">Johannes Hevelius, <i>Firmamentum Sobiescianum</i>, 1690 · stars: Yale Bright Star Catalogue</span>
+      </figcaption>
+    </figure>
+
+    <div class="birthsky-result" id="birthsky-result" hidden tabindex="-1">
+      <p class="birthsky-headline" data-live="birthsky-headline"></p>
+      <dl class="birthsky-ledger">
+        <div><dt>Sun</dt><dd data-live="birthsky-sun"></dd></div>
+        <div><dt>Moon, at noon</dt><dd data-live="birthsky-moon"></dd></div>
+        <div><dt>Element</dt><dd data-live="birthsky-element"></dd></div>
+      </dl>
+      <form class="beta-form birthsky-keep" id="birthsky-keep" novalidate>
+        <p class="birthsky-keep-title">Your whole chart, from the minute you were born, is in the app.</p>
+        <div class="beta-platform" role="radiogroup" aria-label="Your phone">
+          <label class="chip"><input type="radio" name="platform" value="android" checked><span>Android</span></label>
+          <label class="chip"><input type="radio" name="platform" value="ios"><span>iPhone</span></label>
+        </div>
+        <div class="beta-field">
+          <label class="sr-only" for="birthsky-email">Email</label>
+          <input id="birthsky-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Your email" required>
+          <button class="pill pill--solid" type="submit">Get early access</button>
+        </div>
+        <div class="beta-trap" aria-hidden="true"><label for="birthsky-company">Company</label><input id="birthsky-company" name="company" type="text" tabindex="-1" autocomplete="off"></div>
+      </form>
+      <div class="beta-done" id="birthsky-done" hidden tabindex="-1">
+        <p class="beta-done-title">You're on the list.</p>
+        <p class="fine">We'll write to <span data-live="birthsky-email"></span> when your place opens.</p>
+      </div>
+      <p class="fine" data-live="birthsky-keep-note" aria-live="polite">Early access, Android first. No spam.</p>
+    </div>
+  </div>
 </section>
 
 <!-- ============ The sky right now ============ -->

@@ -250,6 +250,53 @@ section { position: relative; }
 .section-head { margin-bottom: clamp(44px, 6vw, 72px); }
 .now, .features, .moon, .beta, .faq { padding-top: clamp(96px, 13vw, 170px); }
 
+/* ---------- Your birth sky ---------- */
+.birthsky { padding-top: clamp(96px, 13vw, 170px); }
+.birthsky-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: clamp(32px, 6vw, 88px);
+  grid-template-areas: "copy plate" "result plate"; grid-template-rows: auto 1fr; align-items: start;
+}
+.birthsky-copy { grid-area: copy; }
+.birthsky-plate { grid-area: plate; scroll-margin-top: 84px; }
+.birthsky-result { grid-area: result; }
+.birthsky-form { margin-top: 34px; max-width: 460px; }
+.birthsky-label { display: block; margin: 0 0 12px; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.birthsky-field input[type="date"] { font-variant-numeric: lining-nums tabular-nums; color-scheme: light dark; min-height: 48px; }
+.birthsky-field input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+.birthsky .fine.is-error { color: var(--error); }
+.birthsky-result { margin-top: 40px; padding-top: 30px; border-top: 1px solid var(--line); outline: none; }
+.birthsky-result[hidden] { display: none; }
+.birthsky-headline { margin: 0; font-family: var(--serif); font-size: clamp(30px, 3.4vw, 40px); line-height: 1.12; letter-spacing: -.01em; color: var(--text); }
+.birthsky-ledger { margin: 24px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.birthsky-ledger div { display: grid; grid-template-columns: 9.5em 1fr; gap: 16px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.birthsky-ledger dt { margin: 0; font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--gold); }
+.birthsky-ledger dd { margin: 0; font-family: var(--serif); font-size: 20px; color: var(--text); font-variant-numeric: lining-nums; }
+.birthsky .birthsky-keep { align-items: flex-start; margin-top: 30px; max-width: 520px; }
+.birthsky-keep-title { margin: 0 0 4px; font-size: 16px; line-height: 1.5; color: var(--text); }
+.birthsky .beta-done { margin-top: 28px; }
+.birthsky .beta-done[hidden] { display: none; }
+.birthsky-plate { margin: 0; }
+@media (min-width: 901px) { .birthsky-plate { position: sticky; top: 104px; } }
+.birthsky-frame { position: relative; aspect-ratio: 4 / 5; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 55%, transparent); overflow: hidden; }
+.birthsky-frame .sky { position: absolute; inset: 0; }
+.birthsky-corner { position: absolute; width: 22px; height: 22px; border-color: var(--gold); border-style: solid; opacity: .8; }
+.birthsky-corner--tl { top: 12px; left: 12px; border-width: 1px 0 0 1px; }
+.birthsky-corner--br { right: 12px; bottom: 12px; border-width: 0 1px 1px 0; }
+.birthsky-plate figcaption { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
+.birthsky-plate-name { font-family: var(--serif); font-size: 21px; color: var(--text); }
+.birthsky-credit { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 900px) {
+  /* Phones: the words and the date first, then the plate, then what it means, so the reading
+     sits right under the drawing it describes. */
+  .birthsky-grid { grid-template-columns: 1fr; grid-template-areas: "copy" "plate" "result"; grid-template-rows: auto; row-gap: 40px; }
+  .birthsky-frame { aspect-ratio: 1 / 1; }
+  .birthsky-result { margin-top: 0; }
+}
+@media (max-width: 420px) {
+  .birthsky-ledger div { grid-template-columns: 7.5em 1fr; }
+  .birthsky-field .pill { padding-left: 16px; padding-right: 16px; }
+}
+
 /* ---------- Live ephemeris ---------- */
 .ephem { border-top: 1px solid var(--line); }
 .ephem-head, .ephem-rows li {

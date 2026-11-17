@@ -510,6 +510,77 @@
   new Sky($('.sky--faq'), { plate: 'orion', placement: wide ? 'side-end' : 'low', intensity: wide ? 0.9 : 0.55, maxPlate: 640 });
 
   // ------------------------------------------------------------------
+  // Your birth sky: a birth date becomes the Sun's sign on that day, drawn on Hevelius's plate
+  // with its real stars, and the page then offers the whole chart in the app. Worked out here,
+  // in the browser; the date is never sent. Before a date is entered the plate shows this
+  // month's sign, so the frame is never empty.
+  // ------------------------------------------------------------------
+  const birthCanvas = $('.sky--birth');
+  const birthSky = birthCanvas && new Sky(birthCanvas, { plate: sunKey, placement: 'center', intensity: 1.35, maxPlate: 620 });
+  const birthForm = $('#birthsky-form');
+  const birthDate = $('#birthsky-date');
+  const birthNote = live('birthsky-note');
+  const birthNoteHtml = birthNote ? birthNote.innerHTML : '';
+  const birthResult = $('#birthsky-result');
+  const ordinalDay = (d) => d + (d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th');
+  let birthElement = null;
+  function paintBirthWash() {
+    if (birthElement) $('.birthsky-frame').style.background = WASH[birthElement][Theme.get() === 'dark' ? 1 : 0];
+  }
+  document.addEventListener('orb:theme', paintBirthWash);
+  function showPlate(sign, own) {
+    live('birthsky-plate').textContent = own ? `${sign}, as Hevelius engraved it` : `${sign}, the Sun's sign this month`;
+  }
+  if (birthSky) {
+    showPlate(sunSign, false);
+    const today = new Date();
+    birthDate.max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    birthForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const v = birthDate.value;
+      const fail = (text) => {
+        birthNote.textContent = text; birthNote.classList.add('is-error');
+        birthDate.setAttribute('aria-invalid', 'true'); birthDate.focus();
+      };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return fail('Please choose your birth date.');
+      const [y, m, d] = v.split('-').map(Number);
+      // Noon UT on the day: the Sun moves under a degree a day, so its sign is right for
+      // everyone born that day except on the day it changes sign. The Moon is named as at noon.
+      const noon = new Date(Date.UTC(y, m - 1, d, 12));
+      if (y < 1900 || noon > new Date()) return fail('Please choose a date between 1900 and today.');
+      birthNote.innerHTML = birthNoteHtml; birthNote.classList.remove('is-error');
+      birthDate.setAttribute('aria-invalid', 'false');
+
+      const jd = A.julianDay(noon);
+      const sun = A.place(A.lonOf('Sun', jd));
+      const moon = A.place(A.lonOf('Moon', jd));
+      const element = SIGN_INFO[sun.sign][1];
+      const month = noon.toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+      live('birthsky-headline').textContent = `On ${month} ${ordinalDay(d)}, ${y}, the Sun stood in ${sun.sign}.`;
+      live('birthsky-sun').textContent = `${sun.sign} ${sun.deg}° ${String(sun.min).padStart(2, '0')}′`;
+      live('birthsky-moon').textContent = moon.sign;
+      live('birthsky-element').textContent = `${element} · ${SIGN_INFO[sun.sign][2]} · ruled by ${SIGN_INFO[sun.sign][3]}`;
+
+      birthSky.setPlate(sun.sign.toLowerCase());
+      birthSky.retrace();
+      showPlate(sun.sign, true);
+      birthElement = SIGN_INFO[sun.sign][1];
+      paintBirthWash();
+      const first = birthResult.hidden;
+      birthResult.hidden = false;
+      if (first) birthResult.focus({ preventScroll: true });
+      // On a phone the plate sits under the form: bring it into view to watch it draw, with
+      // the reading right below it.
+      if (window.matchMedia('(max-width: 900px)').matches) {
+        $('.birthsky-plate').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
+    birthDate.addEventListener('input', () => {
+      if (birthNote.classList.contains('is-error')) { birthNote.innerHTML = birthNoteHtml; birthNote.classList.remove('is-error'); }
+    });
+  }
+
+  // ------------------------------------------------------------------
   // Forms: the beta list and investor interest.
   // ------------------------------------------------------------------
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -601,6 +672,24 @@
       return null;
     },
     body: () => ({ name: investName.value.trim(), contact: investContact.value.trim() }),
+  });
+
+  // The same list as the beta form, offered at the moment the reader has just seen their sky.
+  const keepForm = $('#birthsky-keep');
+  const keepEmail = $('#birthsky-email');
+  if (keepForm) wireForm({
+    form: keepForm,
+    url: WAITLIST_URL,
+    note: live('birthsky-keep-note'),
+    done: $('#birthsky-done'),
+    check: () => {
+      const email = keepEmail.value.trim();
+      if (!email) return ['Please enter your email address.', keepEmail];
+      if (!EMAIL_RE.test(email)) return ['That email address doesn’t look right.', keepEmail];
+      return null;
+    },
+    body: () => ({ email: keepEmail.value.trim(), platform: keepForm.elements.platform.value || 'android' }),
+    onDone: () => { live('birthsky-email').textContent = keepEmail.value.trim(); },
   });
 
   // ------------------------------------------------------------------
