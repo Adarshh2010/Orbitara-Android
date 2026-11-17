@@ -33,6 +33,7 @@ import com.orbitara.astrology.data.PlanetHouseInsight
 import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
@@ -130,30 +131,28 @@ fun PlanetPlacementSheet(
             Spacer(modifier = Modifier.height(24.dp))
             TodayHairline()
             Spacer(modifier = Modifier.height(20.dp))
-            TodayEyebrow(text = "House ${planet.house} · ${houseOverview.sanskrit}")
-            Spacer(modifier = Modifier.height(6.dp))
+            // The Sanskrit name of the house belongs to the kundali chart. On the Western wheel
+            // the line would only repeat "House 3" from the top of the sheet, so it is left out.
+            if (vedic) {
+                TodayEyebrow(text = "House ${planet.house} · ${houseOverview.sanskrit}")
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             Text(
                 text = houseOverview.title,
                 style = OrbitaraHeroHeadline.copy(fontSize = 21.sp, lineHeight = 26.sp),
                 color = c.ink
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             if (hasWrittenReading) {
-                Text(text = insight.prediction, style = TodayBody, color = c.ink)
+                Text(text = insight.prediction, style = TodayReading, color = c.ink)
                 Spacer(modifier = Modifier.height(16.dp))
                 ReadingLine(label = "Strengths", text = insight.superpower)
                 ReadingLine(label = "Work and money", text = insight.wealthAndCareer)
                 ReadingLine(label = "Watch for", text = insight.watchOut)
                 ReadingLine(label = "Advice", text = insight.karmicAdvice)
             } else {
-                Text(text = houseOverview.summary, style = TodayBody, color = c.ink)
+                Text(text = houseOverview.summary, style = TodayReading, color = c.ink)
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "This is the usual reading of ${planet.name} in house ${planet.house}. The rest of your chart can change how it plays out.",
-                style = TodayCaption,
-                color = c.inkMuted
-            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -214,8 +213,8 @@ internal fun ReadingLine(label: String, text: String) {
     val c = rememberTodayColors()
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
         Text(text = label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(text = text, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.ink)
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(text = text, style = TodayReading.copy(fontSize = 16.sp, lineHeight = 24.sp), color = c.ink)
     }
 }
 

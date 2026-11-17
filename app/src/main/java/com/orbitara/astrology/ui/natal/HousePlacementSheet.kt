@@ -32,6 +32,7 @@ import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.data.withinSignDegreeLabel
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
+import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
@@ -51,7 +52,9 @@ fun HousePlacementSheet(
     onSelectPlanet: (PlanetPosition) -> Unit,
     onAskOracle: (String) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** True on the sidereal (kundali) chart: adds the house's Sanskrit name. */
+    vedic: Boolean = false,
 ) {
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
@@ -77,7 +80,7 @@ fun HousePlacementSheet(
         Spacer(modifier = Modifier.height(12.dp))
 
         // ── The house ──
-        TodayEyebrow(text = "House $house · ${overview.sanskrit}")
+        TodayEyebrow(text = if (vedic) "House $house · ${overview.sanskrit}" else "House $house")
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = overview.title,
@@ -93,7 +96,7 @@ fun HousePlacementSheet(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = overview.summary, style = TodayBody, color = c.ink)
+        Text(text = overview.summary, style = TodayReading, color = c.ink)
         if (overview.keyThemes.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -147,7 +150,7 @@ fun HousePlacementSheet(
 
                     if (hasWrittenReading) {
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(text = insight.prediction, style = TodayBody, color = c.ink)
+                        Text(text = insight.prediction, style = TodayReading, color = c.ink)
                         Spacer(modifier = Modifier.height(8.dp))
                         ReadingLine(label = "Strengths", text = insight.superpower)
                         ReadingLine(label = "Work and money", text = insight.wealthAndCareer)
@@ -157,17 +160,11 @@ fun HousePlacementSheet(
                 }
                 TodayHairline()
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "These are the usual readings for each planet in this house. The rest of your chart can change how they play out.",
-                style = TodayCaption,
-                color = c.inkMuted
-            )
         } else {
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "No planets sit in your house $house. That's normal: every chart has several empty houses. An empty house is read through the sign on it and that sign's ruling planet.",
-                style = TodayBody,
+                style = TodayReading,
                 color = c.inkSecondary
             )
         }

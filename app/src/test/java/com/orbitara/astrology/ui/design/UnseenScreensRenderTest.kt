@@ -141,4 +141,40 @@ class UnseenScreensRenderTest {
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "moon_history_light.png").path)
     }
+
+    /** The readings behind a tap on the birth chart: a planet, then a house. */
+    @Test fun chartReadings() {
+        val chart = requireNotNull(LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        val planets = chart.planets
+        val venus = planets.first { it.name.equals("Venus", ignoreCase = true) }
+        compose.setContent { Theme(false) {
+            Column {
+                com.orbitara.astrology.ui.natal.PlanetPlacementSheet(planet = venus, onAskOracle = {}, onDismiss = {})
+            }
+        } }
+        capture("chart_planet_light")
+    }
+
+    @Test fun chartHouse() {
+        val chart = requireNotNull(LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        val house = chart.planets.first { it.name.equals("Venus", ignoreCase = true) }.house
+        compose.setContent { Theme(false) {
+            Column {
+                com.orbitara.astrology.ui.natal.HousePlacementSheet(
+                    house = house, planetsInHouse = chart.planets.filter { it.house == house },
+                    onSelectPlanet = {}, onAskOracle = {}, onDismiss = {},
+                )
+            }
+        } }
+        capture("chart_house_light")
+    }
+
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun compatibilityStart() {
+        compose.setContent { Theme(false) {
+            com.orbitara.astrology.ui.explore.ExploreToolPage(title = "Compatibility", onClose = {}) {
+                com.orbitara.astrology.ui.components.CompatibilityMatcher(userProfile = profile)
+            }
+        } }
+        capture("compatibility_start_light")
+    }
 }

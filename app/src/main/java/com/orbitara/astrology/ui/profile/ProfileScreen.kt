@@ -1438,7 +1438,9 @@ icon = OrbitaraIcons.Gem,
                                 SubscriptionManager.autoSubmitQuestion.value = prompt
                                 onNavigateToAsk()
                             },
-                            onDismiss = { selectedHouse = null }
+                            onDismiss = { selectedHouse = null },
+                            // Profile's chart is the sidereal kundali chart.
+                            vedic = true,
                         )
                     }
                 }

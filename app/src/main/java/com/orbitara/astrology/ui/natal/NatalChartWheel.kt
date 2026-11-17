@@ -339,6 +339,7 @@ fun NatalChartExplorer(
                 planet = planet,
                 onAskOracle = { prompt -> openPlanet = null; onAskOracle(prompt) },
                 onDismiss = { openPlanet = null; selectedName = null },
+                vedic = style == "kundali",
             )
         }
     }
@@ -356,6 +357,7 @@ fun NatalChartExplorer(
                 onSelectPlanet = { openHouse = null; onPlanet(it) },
                 onAskOracle = { prompt -> openHouse = null; onAskOracle(prompt) },
                 onDismiss = { openHouse = null },
+                vedic = style == "kundali",
             )
         }
     }
