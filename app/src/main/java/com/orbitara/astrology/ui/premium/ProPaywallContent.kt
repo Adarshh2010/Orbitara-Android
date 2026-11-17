@@ -55,6 +55,7 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.ui.explore.SanctuaryTones
 
 private val ProBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 21.sp)
 private val ProSmall = ProBody.copy(fontSize = 12.sp, lineHeight = 17.sp)
@@ -64,20 +65,32 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
  * Everything Pro opens, as it is sold. Each line is enforced by a gate in the app — see
  * PAYWALL_COMPARISON_FEATURES for where. If a gate is removed, remove its line.
  */
-/** Everything Pro unlocks, each line checked against the gate that grants it. Nothing vaguer. */
+/**
+ * Everything Pro unlocks, one line per gate, and nothing a free reader already has. The owner
+ * asked for the whole of it to be named (16 Nov 2026): a reader who pays should see every door
+ * it opens, down to the sound tones. Where each is enforced:
+ *  - questions a day: SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS, server metering
+ *  - no wait, longer questions: AskViewModel.COOLDOWN_SECONDS, FREE_WORD_LIMIT
+ *  - Deep Readings and Intimacy: AskScreen
+ *  - birth chart: ChartAccess (NatalChartWheel); planet stories: PlanetStory.isPremium
+ *  - tarot: TarotScreen; palm: PalmReadingAccess; numerology: SoulMetricsScreen
+ *  - sound: SanctuaryFreeTones; streak: StreakManager.restoreStreak
+ * If a gate is removed, remove its line. Today's reading is free for everyone, so it is not here.
+ */
 internal val proInventory: List<ProBenefit>
     get() = listOf(
-        // Led by what people pay for: answers to their own questions. The smaller extras
-        // (every planet story, all sound tones, streak repair) stay in Pro but off this list;
-        // eleven lines read as padding.
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
+        ProBenefit("No wait between questions", ""),
+        ProBenefit("Longer questions, in your own words", ""),
         ProBenefit("Deep Readings", ""),
         ProBenefit("Intimacy questions", ""),
-        ProBenefit("Today's full reading", ""),
-        ProBenefit("Your full birth chart", ""),
+        ProBenefit("Your whole birth chart, every planet and house", ""),
+        ProBenefit("Every planet's story", ""),
         ProBenefit("Three-card tarot", ""),
-        ProBenefit("Full palm reading", ""),
-        ProBenefit("Numerology", ""),
+        ProBenefit("Full palm reading: life line and mounts", ""),
+        ProBenefit("Life Path, Soul Urge and Destiny numbers in full", ""),
+        ProBenefit("All ${SanctuaryTones.size} sound frequencies", ""),
+        ProBenefit("A lost streak back for free", ""),
     )
 
 @Composable
