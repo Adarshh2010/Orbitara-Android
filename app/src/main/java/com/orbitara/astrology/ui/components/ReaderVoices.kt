@@ -42,7 +42,16 @@ fun ReaderVoices(
     limit: Int = 3,
     showRating: Boolean = true,
 ) {
-    val reviews = SocialProof.featured(topic, limit)
+    ReaderVoices(SocialProof.featured(topic, limit), modifier, showRating)
+}
+
+/** The same section for a given list: the screen passes the real reviews; a design render passes samples. */
+@Composable
+internal fun ReaderVoices(
+    reviews: List<VerifiedReview>,
+    modifier: Modifier = Modifier,
+    showRating: Boolean = true,
+) {
     if (reviews.isEmpty() && !showRating) return
     Column(modifier.fillMaxWidth()) {
         if (reviews.isNotEmpty()) {

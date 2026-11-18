@@ -192,4 +192,23 @@ class UnseenScreensRenderTest {
         } }
         capture("journal_writing_light")
     }
+
+    /** Design check only: how the review section reads, with sample text that never ships. */
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun readerVoicesDesign() {
+        val sample = { q: String, who: String, about: String ->
+            com.orbitara.astrology.data.VerifiedReview(q, who, com.orbitara.astrology.data.ReviewSource.DIRECT_WITH_CONSENT, 5, "2026-11-18", about)
+        }
+        val reviews = listOf(
+            sample("Sample review. A real reader's words go here, exactly as they wrote them.", "Reader's name", "age · country"),
+            sample("Sample review. Two or three of these sit on each paying page.", "Reader's name", "age · country"),
+        )
+        compose.setContent { Theme(false) {
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 44.dp)) {
+                androidx.compose.material3.Text("What readers said", style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp)))
+                Spacer(Modifier.height(16.dp))
+                com.orbitara.astrology.ui.components.ReaderVoices(reviews)
+            }
+        } }
+        capture("reader_voices_design_light")
+    }
 }
