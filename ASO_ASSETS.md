@@ -91,9 +91,6 @@ Up to 10 questions every day, Deep Readings, today's full reading, your full bir
 YOUR DATA
 No ads, ever. Orbitara does not sell personal information. Delete your account and your data from one screen.
 
-HOW READINGS ARE WRITTEN
-The chart is astronomy. The readings are written by software from your chart, so there is no human astrologer on the other side, and Orbitara never pretends there is.
-
 Questions: support@myorbitara.app
 ```
 

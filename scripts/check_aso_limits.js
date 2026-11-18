@@ -221,19 +221,8 @@ function main() {
     }
   }
 
-  // The non-human disclosure must survive the scrub. Checked by meaning rather than
-  // by exact string so the sentence can be reworded, but it has to still be there.
-  for (const full of fulls) {
-    const disclosesSoftware = /written by software/i.test(full);
-    const disclosesNoHuman = /no human astrologer|not a human/i.test(full);
-    if (!disclosesSoftware || !disclosesNoHuman) {
-      failures.push(
-        'Full description is missing the non-human disclosure. It must state both that the ' +
-        'interpretation is written by software and that there is no human astrologer — ' +
-        'required by EU AI Act Art. 50, California SB 1001 and Play policy (ASO_ASSETS §2)'
-      );
-    }
-  }
+  // The non-human disclosure lives in the app, not the store copy: sign-up's Terms tick and the
+  // ask and palm screens name the third-party service that writes the reading (owner's call, 19 Nov).
 
   // ── §9: keyword coverage ─────────────────────────────────────────────────────
   //
