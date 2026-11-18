@@ -120,9 +120,10 @@ Orbitara: Birth Chart Reading
 ## 8. App Store subtitle
 
 30 characters max. Apple indexes it with the name and the keyword field, so no word repeats.
+The owner's tagline, the same line the website leads with (set in App Store Connect, 18 Nov).
 
 ```
-Horoscope & Love Compatibility
+Astrology that works
 ```
 
 ## 9. App Store keywords
@@ -131,8 +132,11 @@ Horoscope & Love Compatibility
 competitor names (Apple rejects them).
 
 ```
-astrology,zodiac,natal,tarot,synastry,transit,rising,sign,moon,palm,numerology,vedic,2027,retrograde
+zodiac,natal,tarot,synastry,rising,sign,moon,palm,numerology,vedic,2027,horoscope,love,compatibility
 ```
+
+"Astrology" moved to the subtitle, so its place here went to the search words the old
+subtitle carried: horoscope, love, compatibility.
 
 ## 10. App Store promotional text
 
