@@ -93,14 +93,14 @@ fun ReaderVoiceLine(topic: ReviewTopic, modifier: Modifier = Modifier) {
     }
 }
 
-/** "★★★★★ 4.9 · rated by early users", the private beta's own result. */
+/** "★★★★★ 4.9 · rated by Orbitarians", the private beta's own result. */
 @Composable
 fun EarlyReaderRating(modifier: Modifier = Modifier, centered: Boolean = false) {
     val c = rememberTodayColors()
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = c.gold, fontStyle = FontStyle.Normal, letterSpacing = 2.sp, fontSize = 13.sp)) { append("★★★★★") }
-            append("   ${SocialProof.EARLY_READER_RATING} · rated by early users")
+            append("   ${SocialProof.EARLY_READER_RATING} · rated by Orbitarians")
         },
         // Lining figures: the serif's old-style "4.9" sits small and low beside the stars.
         style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
@@ -109,7 +109,7 @@ fun EarlyReaderRating(modifier: Modifier = Modifier, centered: Boolean = false) 
         maxLines = 1,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Rated ${SocialProof.EARLY_READER_RATING} out of 5 by early users" },
+            .semantics { contentDescription = "Rated ${SocialProof.EARLY_READER_RATING} out of 5 by Orbitarians" },
     )
 }
 

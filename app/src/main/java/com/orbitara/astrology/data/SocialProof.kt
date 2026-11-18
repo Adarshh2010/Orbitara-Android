@@ -163,7 +163,19 @@ object SocialProof {
      * seeded with a commented-out example, because a commented-out fake testimonial is one
      * keystroke away from being a live one.
      */
-    val verifiedReviews: List<VerifiedReview> = emptyList()
+    val verifiedReviews: List<VerifiedReview> = listOf(
+        // From the owner's beta testers, Nov 2026, as the tester agreed to be named. Spelling
+        // corrected only ("realtionship", "girlfriends's", "orbiatara"); the words are his.
+        VerifiedReview(
+            quote = "I gave the relationship report PDF to my girlfriend for her birthday. She really loved the gift. Her smile made my day. Thank you Orbitara!!",
+            author = "Levi",
+            about = "22",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-18",
+            topics = setOf(ReviewTopic.LOVE, ReviewTopic.GENERAL),
+        ),
+    )
 
     /** True when there is something real to show. Every display surface must check this. */
     val hasVerifiedReviews: Boolean get() = verifiedReviews.isNotEmpty()
