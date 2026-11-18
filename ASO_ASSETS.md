@@ -34,10 +34,11 @@ accuracy claims.
 Google Play, 30 characters max.
 
 ```
-Orbitara: Birth Chart Reading
+Orbitara: Astrology That Works
 ```
 
-"Birth chart reading" is a high-intent phrase that the big apps do not own in their titles.
+The owner's name for the app on both stores (live on Play; set in App Store Connect 18 Nov).
+Earlier draft: "Orbitara: Birth Chart Reading", where "birth chart reading" is a high-intent phrase that the big apps do not own in their titles.
 "Horoscope" alone is too contested for a new listing.
 
 ## 4. Short description
@@ -114,16 +115,16 @@ follows the hooks: brand page, free questions, real data, love, the chart, the p
 30 characters max. Same as the Play title, so search and word of mouth find one name.
 
 ```
-Orbitara: Birth Chart Reading
+Orbitara: Astrology That Works
 ```
 
 ## 8. App Store subtitle
 
 30 characters max. Apple indexes it with the name and the keyword field, so no word repeats.
-The owner's tagline, the same line the website leads with (set in App Store Connect, 18 Nov).
+The tagline now lives in the name, so the subtitle carries search words (set 18 Nov).
 
 ```
-Astrology that works
+Horoscope & Love Compatibility
 ```
 
 ## 9. App Store keywords
@@ -132,11 +133,11 @@ Astrology that works
 competitor names (Apple rejects them).
 
 ```
-zodiac,natal,tarot,synastry,rising,sign,moon,palm,numerology,vedic,2027,horoscope,love,compatibility
+zodiac,natal,birth,chart,reading,tarot,synastry,rising,sign,moon,palm,numerology,vedic,2027,transit
 ```
 
-"Astrology" moved to the subtitle, so its place here went to the search words the old
-subtitle carried: horoscope, love, compatibility.
+Name and subtitle already hold astrology, horoscope, love and compatibility, so the
+keywords add birth chart reading and the chart words.
 
 ## 10. App Store promotional text
 
