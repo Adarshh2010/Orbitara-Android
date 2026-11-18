@@ -142,10 +142,13 @@ fun HoroscopeCard(
             Spacer(Modifier.height(12.dp))
         }
         val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
+        // 40, not 44: at 44 a line like "Say the thing you keep" broke after "you" and left the
+        // right side empty; the headline now runs to the margin.
         Text(
             text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp),
+            style = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-0.5).sp),
             color = c.ink,
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(20.dp))
         // Short readings are complete on arrival; older long readings expand by paragraph.
