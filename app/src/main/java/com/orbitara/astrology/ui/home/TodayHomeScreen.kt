@@ -145,6 +145,17 @@ fun HomeScreen(
         ?: com.orbitara.astrology.data.DailyReadingBasis.SUN
     val readSign = readingSigns[effectiveBasis] ?: sign
     val readProfile = remember(userProfile, readSign) { userProfile.copy(zodiacSign = readSign) }
+    // The Moon and Rising readings are fetched as soon as Home opens, not when their tab is
+    // tapped, so switching to either shows the reading at once instead of a wait.
+    LaunchedEffect(readingSigns, dateKey) {
+        readingSigns.values.distinctBy { it.name }.filter { it.name != readSign.name }.forEach { other ->
+            launch(Dispatchers.IO) {
+                if (DailyHoroscopeRepository.cached(context, other.name, dateKey) == null) {
+                    runCatching { DailyHoroscopeRepository.reading(context, userProfile.copy(zodiacSign = other)) }
+                }
+            }
+        }
+    }
 
     // ── Today's reading ──
     // Starts from the local cache, so a returning user sees today's reading on the first frame.

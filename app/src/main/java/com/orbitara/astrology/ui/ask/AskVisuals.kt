@@ -568,27 +568,32 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         appear.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f))
     }
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        Box(
-            modifier = Modifier
-                .padding(start = 56.dp)
-                .graphicsLayer {
-                    alpha = appear.value.coerceIn(0f, 1f)
-                    translationY = (1f - appear.value) * 18.dp.toPx()
-                    scaleX = 0.96f + 0.04f * appear.value
-                    scaleY = 0.96f + 0.04f * appear.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-                }
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp))
-                .background(a.userBubble)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = text,
-                style = AskSans.copy(fontSize = 16.sp, lineHeight = 23.sp),
-                color = a.userInk,
-            )
-        }
+    // Set like a consultation, not a chat: the question written down in the serif, the way an
+    // astrologer would note it at the top of a reading. A dark bubble on the right read as a
+    // messaging app talking to a bot.
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, top = 8.dp)
+            .graphicsLayer {
+                alpha = appear.value.coerceIn(0f, 1f)
+                translationY = (1f - appear.value) * 12.dp.toPx()
+            }
+            .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" },
+    ) {
+        Text(
+            text = "YOU ASKED",
+            style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
+            color = a.gold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "“${text.trim()}”",
+            style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSerif.copy(fontSize = 21.sp, lineHeight = 28.sp, fontStyle = FontStyle.Italic)),
+            color = a.ink,
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.width(32.dp).height(1.dp).background(a.gold.copy(alpha = 0.6f)))
     }
 }
 
@@ -704,17 +709,9 @@ internal fun AskAnswerActions(
     messageId: String = "",
 ) {
     val a = rememberAskPalette()
-    val clipboard = LocalClipboardManager.current
-    var copied by remember { mutableStateOf(false) }
     // Play's AI-generated content policy: every answer can be reported without leaving the app.
     var reporting by remember { mutableStateOf(false) }
     if (reporting) AnswerReportSheet(answer = text, question = question, messageId = messageId, onDismiss = { reporting = false })
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1600)
-            copied = false
-        }
-    }
     // Words, not pills: a row of bordered chips under every answer was louder than the answer.
     // They sit on the reading's own left edge so the page keeps one margin.
     FlowRow(
@@ -729,14 +726,6 @@ internal fun AskAnswerActions(
             enabled = !saved && !saving,
         )
         ActionWord(label = "Share", description = "Share as a card", onClick = onShare)
-        ActionWord(
-            label = if (copied) "Copied" else "Copy",
-            description = "Copy this answer",
-            onClick = {
-                clipboard.setText(AnnotatedString(text))
-                copied = true
-            },
-        )
         listen()
         // Google Play requires an in-app way to flag a generated answer, so it stays, as one
         // quiet mark at the end of the row.
@@ -786,7 +775,7 @@ internal fun AskFollowUpDeck(
     questions: List<String>,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    eyebrow: String = "KEEP GOING",
+    eyebrow: String = "ASK ME NEXT",
     indent: androidx.compose.ui.unit.Dp = 4.dp,
     initialDelayMs: Long = 140L,
     /**
@@ -958,6 +947,8 @@ internal fun AnswerText(
     mark: androidx.compose.ui.graphics.Color,
 ) {
     val blocks = remember(text) { answerBlocks(text) }
+    // Selectable like a page, so a reader can still copy a line without a Copy button.
+    androidx.compose.foundation.text.selection.SelectionContainer {
     // 18dp, not 10: the reading face trims its own leading, so 10 read as no break at all and
     // two paragraphs ran together as one block.
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp)) {
@@ -986,6 +977,7 @@ internal fun AnswerText(
                 Text(text = block.text, style = style, color = ink)
             }
         }
+    }
     }
 }
 

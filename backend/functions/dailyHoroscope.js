@@ -40,6 +40,7 @@
  */
 
 const { HEADLINE_RULE, ensureConcreteHeadline } = require('./src/services/headlineGuard');
+const { RELATABLE_TRUTHS } = require('./src/services/relatableTruths');
 
 const ZODIAC_SIGNS = [
   'aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo',
@@ -795,6 +796,9 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  a proposal or a new job, and no exact clock times.',
     '- Have an opinion. Say the one thing this sign is doing today that it would rather not',
     '  hear, then say what happens. The reader should feel seen, a little caught out, and helped.',
+    '- One sentence names something the reader feels but rarely hears said, in your own words and',
+    '  tied to today (pick what fits the sign and the house; never more than one):',
+    ...RELATABLE_TRUTHS.slice(0, 24).map((t) => `  - ${t}`),
     '- Commit to one thing. Never offer a menu joined by "or" ("a reply, call, or change of',
     '  plan"; "a boss, client, or coworker"): choose the likeliest one and say it happens.',
     '- From the house theme take ONE part of life and stay in it. Never list what the house',

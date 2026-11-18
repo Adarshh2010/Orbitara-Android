@@ -1585,7 +1585,8 @@ private fun AskComposer(
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
     // One quiet placeholder. The old rotating examples moved under the cursor and read as noise.
-    val placeholder = "Ask about love, work, timing…"
+    // An astrologer's invitation, not a search box.
+    val placeholder = "Ask your astrologer…"
     var focused by remember { mutableStateOf(false) }
     // While an answer is written, the send button counts the seconds, with a ring that fills
     // over about how long an answer takes. Counting up, never down: a countdown that reaches

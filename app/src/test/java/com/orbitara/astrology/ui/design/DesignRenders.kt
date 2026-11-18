@@ -534,7 +534,7 @@ class DesignRenders {
                         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             com.orbitara.astrology.ui.ask.OrbitMark(size = 18.dp, color = c.gold)
                             Spacer(Modifier.padding(4.dp))
-                            androidx.compose.material3.Text("Orbitara astrologer", color = c.inkSecondary)
+                            androidx.compose.material3.Text("Your astrologer", color = c.inkSecondary)
                         }
                         Spacer(Modifier.height(20.dp))
                         com.orbitara.astrology.ui.components.OrbitaraLockup(iconSize = 22.dp, textColor = c.ink, markColor = c.ink)

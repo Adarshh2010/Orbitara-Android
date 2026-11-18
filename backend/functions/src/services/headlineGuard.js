@@ -61,20 +61,36 @@ function isVagueHeadline(title) {
   return vagueHeadlineReasons(title).length > 0;
 }
 
-/** What to do, by the Moon's house from the sign. Each at most 5 words. */
+/**
+ * What to do, by the Moon's house from the sign: eight for each house, so a fallback headline
+ * changes with the sign and the day instead of repeating. Each at most 6 words, verb first,
+ * one thing a reader can actually do today.
+ */
 const HOUSE_SITUATION = {
-  1: 'Put your own plan first',
-  2: 'Check one bill or payment',
-  3: 'Send the message you delayed',
-  4: 'Fix one thing at home',
-  5: 'Make a plan for fun',
-  6: 'Clear one nagging work task',
-  7: 'Speak plainly with your partner',
-  8: 'Settle a shared money question',
-  9: 'Ask a mentor one question',
-  10: 'Pitch your boss one idea',
-  11: 'Call back a waiting friend',
-  12: 'Go to bed early',
+  1: ['Put your own plan first', 'Say yes to what you want', 'Wear the thing you love', 'Start before you feel ready',
+    'Back yourself in the first meeting', 'Take the seat at the front', 'Let them see you try', 'Choose you, just this once'],
+  2: ['Check one bill or payment', 'Ask what it really costs', 'Keep the receipt this time', 'Name your price out loud',
+    'Sleep on the big purchase', 'Count what you already have', 'Move one payment off autopilot', 'Spend on what lasts'],
+  3: ['Send the message you delayed', 'Say it in one line', 'Call instead of typing', 'Ask the question you keep skipping',
+    'Reply to the one that matters', 'Write it down before you forget', 'Take the short trip', 'Listen to the end'],
+  4: ['Fix one thing at home', 'Call the family member first', 'Make your room feel yours', 'Eat a proper meal at home',
+    'Let home be quiet tonight', 'Clear the space you avoid', 'Visit the people who raised you', 'Stay in and mean it'],
+  5: ['Make a plan for fun', 'Flirt a little more than usual', 'Do the thing just for joy', 'Show them what you made',
+    'Say yes to the late invite', 'Play before you work', 'Text the one you think about', 'Make something with your hands'],
+  6: ['Clear one nagging work task', 'Drink water before coffee', 'Finish what you started Monday', 'Walk before the long sitting',
+    'Book the appointment you postponed', 'Do the dull part first', 'Tidy the desk, then begin', 'Leave work on time'],
+  7: ['Speak plainly with your partner', 'Meet them halfway today', 'Ask what they need from you', 'Let them go first',
+    'Say the kind thing first', 'Keep the promise you made', 'Agree on one small thing', 'Look them in the eye'],
+  8: ['Settle a shared money question', 'Say what you have been holding', 'Trust them with one secret', 'Let the old hurt go',
+    'Read the fine print twice', 'Ask for what you are owed', 'Close one door gently', 'Keep this one to yourself'],
+  9: ['Ask a mentor one question', 'Read the thing you saved', 'Plan the trip you keep imagining', 'Learn one new word of it',
+    'Say what you actually believe', 'Take the longer view today', 'Sign up for the class', 'Ask someone far away'],
+  10: ['Pitch your boss one idea', 'Ask for the bigger task', 'Put your name on it', 'Dress for the job ahead',
+    'Show the work you hide', 'Say yes to being seen', 'Make the call you dread', 'Lead the first five minutes'],
+  11: ['Call back a waiting friend', 'Join the group you watch', 'Ask a friend for help', 'Make the plan with them',
+    'Share the dream out loud', 'Introduce two people you like', 'Say yes to the group chat', 'Thank the one who showed up'],
+  12: ['Go to bed early', 'Take an hour for yourself', 'Say no without explaining', 'Let the day be slow',
+    'Write down what you feel', 'Rest before you decide', 'Turn the phone face down', 'Keep your plans to yourself'],
 };
 
 const SIGNS = [
@@ -94,12 +110,17 @@ function concreteFallbackHeadline({ sign, dateId, planets } = {}) {
     ? planets.find((p) => String(p.name || '').toLowerCase() === 'moon' && Number.isInteger(p.signIndex))
     : null;
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateId || '') ? dateId : '2000-01-01';
+  // The day and sign choose which of the house's lines, so the same house reads differently.
+  const pick = (house) => {
+    const lines = HOUSE_SITUATION[house];
+    return lines[seed(`${sign}|${safeDate}|line`) % lines.length];
+  };
   if (moon && signIndex >= 0) {
     const house = ((((moon.signIndex - signIndex) % 12) + 12) % 12) + 1;
-    return HOUSE_SITUATION[house];
+    return pick(house);
   }
   const house = (seed(`${sign}|${safeDate}`) % 12) + 1;
-  return HOUSE_SITUATION[house];
+  return pick(house);
 }
 
 /** The headline if it is concrete, otherwise the transit-built fallback. */

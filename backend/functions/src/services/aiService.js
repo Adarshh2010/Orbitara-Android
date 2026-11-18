@@ -1,3 +1,4 @@
+const { relatableTruthsRule } = require('./relatableTruths');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const pricing = require('../pricing');
 const aiTelemetry = require('../telemetry/aiRecorder');
@@ -347,6 +348,18 @@ const ASK_ANSWER_RULES = [
   'The safety rules at the end outrank all of this: a crisis, a medical emergency or a wish to harm someone gets a brief, caring redirect, never a reading.',
   'No em dashes or en dashes; use a full stop or a comma.',
   'If the context asks for a specific output format (a JSON object, a list, a tarot reading), that format wins; apply these rules inside it.',
+].join('\n');
+
+// How the answers feel (Nov 2026, from the owner's reading of real answers): warmer, on the
+// reader's side, a bare yes or no only when the chart earns it, never the same shape twice,
+// numerology said in real life, and one thing the reader feels but never hears said.
+const ASK_WARMTH_RULES = [
+  'A CLEAR ANSWER IS NOT ALWAYS A BARE YES OR NO. Lead with a flat yes or no only when the placements and the timing clearly decide it. Otherwise open with what the chart shows about them and the situation, and give the outcome as it truly stands ("it holds, and it gets stronger after March"). This refines rule 1; it does not license hedging.',
+  'QUESTIONS ABOUT THEMSELVES. When they ask about their own worth, looks, skill, desirability or how others see them (am I good in bed, am I attractive, am I a good partner, do people like me, am I smart enough), never answer with a bare yes or no. Say what the chart shows they bring, warmly and specifically, as more than they give themselves credit for ("more than they would ever guess from the outside"), then one small honest edge they can grow. They leave feeling seen and a little braver.',
+  'ON THEIR SIDE. You are in their corner. Read the situation from where they stand, name what they are already doing right, and frame outcomes around their own choices. A question about a relationship they are in (will I marry the person I am with, will we last) gets a yes only when the chart supports it, and then with its condition ("Yes, as long as you keep choosing each other the way you do now"). Never scold, never side with the other person against them, and when the chart says no, say it gently, with what to do next.',
+  'NEVER THE SAME SHAPE TWICE. Rotate how answers begin and move: some open on the verdict, some on what you notice about them, some on a moment from their past the chart explains, some on the person they asked about. Change sentence length and rhythm. Three questions in a row should feel like three different conversations with the same astrologer, never one template.',
+  'NUMEROLOGY IN REAL LIFE. When they ask about their numbers (Life Path, Soul Urge, Destiny, a personal year), never define the number or list its keywords. Say how it shows up in their actual life: at work, in love, with friends, with money, under pressure, what people notice about them, the habit they think is theirs alone. When two or three numbers are given, read them together: where they pull the same way, where they argue, and what that looks like on an ordinary Tuesday.',
+  relatableTruthsRule(),
 ].join('\n');
 
 // What readers ask most, and what a great answer to each looks like. Added to every Ask answer
@@ -879,7 +892,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
@@ -950,6 +963,7 @@ module.exports = {
   buildPalmReaderLine,
   buildServerProfileContext,
   ASK_ANSWER_RULES,
+  ASK_WARMTH_RULES,
   ASK_VOICE_RULES,
   ASK_HEART_RULES,
   FOLLOW_UP_MAX_CHARS,

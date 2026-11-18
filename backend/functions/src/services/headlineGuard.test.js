@@ -48,7 +48,10 @@ const planets = toWestern([
 
 test('fallback is built from the Moon house without inventing a deadline, and is itself concrete', () => {
   const h = concreteFallbackHeadline({ sign: 'pisces', dateId: '2026-09-23', planets });
-  assert.equal(h, 'Ask a mentor one question');
+  // The Moon's 9th house from Pisces: one of that house's lines, chosen by sign and date.
+  assert.ok(['Ask a mentor one question', 'Read the thing you saved', 'Plan the trip you keep imagining',
+    'Learn one new word of it', 'Say what you actually believe', 'Take the longer view today',
+    'Sign up for the class', 'Ask someone far away'].includes(h), h);
   assert.doesNotMatch(h, /before|after|tonight/);
   assert.equal(isVagueHeadline(h), false, h);
   // Deterministic.
@@ -99,4 +102,12 @@ test('the daily prompt asks for a concrete instruction headline', () => {
   const { systemOverride } = buildPrompt('pisces', '2026-09-23', planets, '');
   assert.match(systemOverride, /At most 8 plain words giving one instruction the reader feels personally/);
   assert.match(systemOverride, /No "&"|No '&'/);
+});
+
+test('the fallback varies by day within the same house', () => {
+  const seen = new Set();
+  for (let d = 1; d <= 28; d += 1) {
+    seen.add(concreteFallbackHeadline({ sign: 'pisces', dateId: `2026-09-${String(d).padStart(2, '0')}`, planets }));
+  }
+  assert.ok(seen.size >= 4, [...seen].join(' | '));
 });

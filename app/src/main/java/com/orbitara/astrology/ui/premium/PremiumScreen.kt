@@ -125,7 +125,14 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     ProPaywallContent(
         // The onboarding paywall answers what the reader just said is on their mind, ahead of any
         // remote copy written for every reader.
-        headline = (activeContext as? PaywallContext.DestinyBlueprint)?.focus
+        // Every general Pro paywall (and the onboarding one) leads with what the reader came for,
+        // from their onboarding answer: "What happens next for you in love." The pages opened
+        // from one feature (Ask's limit, tarot, a relationship question) keep their own words.
+        headline = when (activeContext) {
+            is PaywallContext.DestinyBlueprint -> activeContext.focus
+            is PaywallContext.AskLimit, is PaywallContext.Tarot, is PaywallContext.Relationship -> null
+            else -> profile?.coreFocus
+        }
             ?.let(com.orbitara.astrology.data.ReaderFocus::primary)
             ?.let(com.orbitara.astrology.data.ReaderFocus::paywallHeadline)
             ?: remoteCopy?.headline?.takeIf(String::isNotBlank) ?: copy.first,
@@ -164,7 +171,7 @@ internal fun proPaywallCopy(context: PaywallContext): Pair<String, String> = whe
     is PaywallContext.Tarot -> "One question.\nA wider perspective." to "Open the three-card spread, with more ways to explore what’s on your mind."
     PaywallContext.Relationship -> "Understand how\nyou connect." to "Explore your relationship questions with deeper, personal readings."
     is PaywallContext.DestinyBlueprint -> "Get to know\nyour whole chart." to "Explore every planet and house interpretation, and ask what it means for you."
-    else -> "Your whole sky,\nfully open." to "Every reading, every tool and up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all read from your own chart."
+    else -> "Everything your\nchart can answer." to "Every reading, every tool and up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all read from your own chart."
 }
 
 internal fun proBenefits(context: PaywallContext): List<ProBenefit> {

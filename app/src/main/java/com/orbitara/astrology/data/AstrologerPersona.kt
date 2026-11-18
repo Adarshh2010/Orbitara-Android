@@ -93,7 +93,7 @@ object AstrologerPersona {
     const val ROLE = "your pocket astrologer"
 
     /** Speaker label above an answer in the Ask chat. */
-    const val SPEAKER_LABEL = "Orbitara astrologer"
+    const val SPEAKER_LABEL = "Your astrologer"
 
     /** Byline under [NAME] in the chat header. */
     const val SUBTITLE = "Your chart is open"
