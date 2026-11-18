@@ -157,3 +157,11 @@ Your 2027 is here: twelve months mapped from your own birth chart, with every re
 - NASA's name may describe where the data comes from but must never suggest NASA endorses
   the app. Keep it to the description and one screenshot, never the title or icon.
 - Prices never go in the listing: each store shows the local price.
+
+## 12. App Review notes (App Store Connect, version page)
+
+Saved here because Apple stores them only together with the reviewer contact details.
+
+```
+Orbitara is built on its own chart engine (planet positions from NASA JPL orbital elements), not a template. To review: the Ask tab answers the reader's own questions from their birth chart; the Chart page draws a real natal chart wheel; Compatibility compares two charts; Your 2027 is a month-by-month forecast mapped from the reader's chart. iOS features: Sign in with Apple and home screen widgets. Subscriptions: Orbitara Pro weekly, monthly and yearly (the yearly plan has a 3-day free trial). One-time purchases: question packs and reports. Readings are written by software from the computed chart; the app says so and never presents a human astrologer. Account deletion is in Profile.
+```
