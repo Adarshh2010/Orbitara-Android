@@ -176,6 +176,17 @@ fun HoroscopeCard(
             TodaySecondaryPill(text = "Share today's card", onClick = onShareStory)
         }
 
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = if (expanded) "Show less" else "More for today",
+            style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 48.dp)
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .pressable(role = Role.Button, onClick = { expanded = !expanded })
+                .padding(vertical = 14.dp),
+        )
+
         AnimatedVisibility(
             visible = expanded,
             enter = fadeIn(tween(260, delayMillis = 60)) + expandVertically(),
@@ -187,17 +198,6 @@ fun HoroscopeCard(
                 date = date,
             )
         }
-
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = if (expanded) "Show less" else "More for today",
-            style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            color = c.gold,
-            modifier = Modifier.heightIn(min = 48.dp)
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                .pressable(role = Role.Button, onClick = { expanded = !expanded })
-                .padding(vertical = 14.dp),
-        )
     }
 }
 
