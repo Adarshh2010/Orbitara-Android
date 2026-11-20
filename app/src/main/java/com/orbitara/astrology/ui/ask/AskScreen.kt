@@ -905,7 +905,7 @@ fun AskScreen(
                                             com.orbitara.astrology.ui.components.CelestialVoiceButton(
                                                 textToSpeak = fullAnswer,
                                                 utteranceId = "chat_${msg.id}",
-                                                size = 30.dp,
+                                                size = 48.dp,
                                             )
                                         },
                                     )

@@ -764,18 +764,15 @@ private fun ActionWord(label: String, description: String, onClick: () -> Unit, 
 /**
  * "Keep going": the doors out of a reading, as one grouped list.
  *
- * They were three separate bordered cards, each with its own arrow badge — heavier than the
- * answer above them, so the eye landed on the suggestions instead of the reading. One quiet
- * surface with inset hairlines reads as a continuation of the answer, the way iOS lists
- * related actions under content. Rows arrive one after another, which is what makes them
- * feel offered rather than listed.
+ * An open list below the reading. Hairlines give each question a place without enclosing the
+ * whole section in a card; the reading remains the visual focus.
  */
 @Composable
 internal fun AskFollowUpDeck(
     questions: List<String>,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    eyebrow: String = "ASK ME NEXT",
+    eyebrow: String = "KEEP GOING",
     indent: androidx.compose.ui.unit.Dp = 4.dp,
     initialDelayMs: Long = 140L,
     /**
@@ -796,19 +793,13 @@ internal fun AskFollowUpDeck(
             Text(text = eyebrow, style = OrbitaraEyebrow.copy(fontSize = 12.sp), color = a.gold)
         }
         Spacer(Modifier.height(10.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(a.surface)
-                .border(0.8.dp, a.hairline, RoundedCornerShape(20.dp)),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (lead != null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.985f, onClick = onLead)
-                        .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                        .padding(start = 0.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -817,11 +808,9 @@ internal fun AskFollowUpDeck(
                         color = a.gold,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Icon(OrbitaraIcons.ArrowUpRight, contentDescription = null, tint = a.gold, modifier = Modifier.size(16.dp))
                 }
                 if (shown.isNotEmpty()) {
-                    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.8.dp).background(a.hairline))
+                    Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
                 }
             }
             shown.forEachIndexed { index, q ->
@@ -840,7 +829,7 @@ internal fun AskFollowUpDeck(
                         modifier = Modifier
                             .fillMaxWidth()
                             .pressable(haptic = HapticFeedbackType.Light, scaleTo = 0.985f) { onPick(q) }
-                            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                            .padding(start = 0.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -849,13 +838,10 @@ internal fun AskFollowUpDeck(
                             color = a.ink,
                             modifier = Modifier.weight(1f),
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Icon(OrbitaraIcons.ArrowUpRight, contentDescription = "Ask this", tint = a.gold, modifier = Modifier.size(16.dp))
                     }
                     if (index != shown.lastIndex) {
                         Box(
                             Modifier
-                                .padding(start = 16.dp)
                                 .fillMaxWidth()
                                 .height(0.8.dp)
                                 .background(a.hairline),
