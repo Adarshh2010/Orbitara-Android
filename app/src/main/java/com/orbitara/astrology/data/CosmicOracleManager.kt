@@ -756,7 +756,7 @@ object CosmicOracleManager {
             The answer arrives as chat messages. Put $MESSAGE_BREAK alone on its own line between messages.
             - Small talk: one message, one or two sentences.
             - Everyday question: one or two messages, as long as a good answer needs.
-            - Astrology answer: the verdict first, then the two chart reasons that decide it, how it plays out in their life, and when (the next few months, then the bigger window). A yes/no or timing question: one or two messages, 50 to 90 words. A why, how, what or which question: 90 to 140 words in two messages.
+            - Astrology answer: the plain verdict first, then the one or two chart reasons that decide it (a house, a planet, a dasha or transit with its date), one practical note, then one short, warm question to them. About 60 to 120 words in one or two messages; a short reply to your last question gets 30 to 60 words.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
@@ -770,14 +770,15 @@ object CosmicOracleManager {
               First: the verdict and the two or three chart facts behind it, each with its date window.
               Then: every timing window that applies, and what it means for them day to day.
               No advice section unless they asked what to do.
+              End with one short, warm question to them.
             Never label or number the messages. No headings, no bold.
             """.trimIndent()
 
             AnswerShape.PROSE -> """
 
             # ANSWER SHAPE
-            One continuous reading, 90 to 140 words, no message markers.
-            The verdict first, then the two chart reasons that decide it, how it plays out in their life, and when.
+            One continuous reading, 60 to 120 words, no message markers.
+            The plain verdict first, one or two chart reasons, one practical note, then one short, warm question to them.
             """.trimIndent()
         }
 

@@ -102,9 +102,9 @@ test('question kinds set the length: yes/no and timing short, why/how/what open,
   }
   assert.equal(guard.questionKind('hi'), 'smalltalk');
   assert.equal(guard.lengthFor('Will I get the job?').target[1], 90);
-  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 140);
+  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 120);
   // "Why am I stuck?" shares a feeling: heart mode, long enough to feel understood.
-  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 150);
+  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 120);
   assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 340);
 });
 
@@ -317,4 +317,26 @@ test('heart mode rules are added only for a feeling, after the voice rules', () 
   const { ASK_HEART_RULES } = require('./aiService');
   assert.match(ASK_HEART_RULES, /understood, not fixed/);
   assert.match(ASK_HEART_RULES, /safety rules still come first/);
+});
+
+test('a one-word reply to the closing question is its own short kind', () => {
+  for (const q of ['No', 'Yess', 'Uhh', 'Ke holiya?', 'not really']) {
+    assert.equal(guard.questionKind(q), 'reply', q);
+  }
+  assert.equal(guard.lengthFor('No').target[1], 60);
+  assert.equal(guard.questionKind('Why?'), 'open');
+  assert.equal(guard.questionKind('Kab?'), 'short');
+});
+
+test('a reading ends on one question, and trimming keeps that question', () => {
+  const sentence = 'Your 7th lord Venus sits in the 12th house, so you keep the feeling private for a long time. ';
+  const long = `Yes, and sooner than you think. ${sentence.repeat(14)}Are you two currently friends?`;
+  const cut = guard.trimToWords(long, 60);
+  assert.ok(guard.wordCount(cut) <= 60);
+  assert.match(cut, /^Yes, and sooner than you think\./);
+  assert.match(cut, /Are you two currently friends\?$/);
+  assert.equal(guard.endsWithQuestion(cut), true);
+  assert.equal(guard.review('Yes. Venus is strong in your 7th house.', { question: 'Will I marry?' }).missingQuestion, true);
+  assert.equal(guard.review('Yes. Venus is strong. Have you met someone?', { question: 'Will I marry?' }).missingQuestion, false);
+  assert.equal(guard.review('Hello Asha, lovely to see you.', { question: 'hi' }).missingQuestion, false);
 });

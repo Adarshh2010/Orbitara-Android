@@ -207,7 +207,14 @@ function questionKind(question) {
   // Yes/no: an auxiliary first, "kya ..." first, "... ya nahi?", "est-ce que", "ist/wird ...".
   if (/^(?:is|are|am|was|were|will|would|should|shall|can|could|do|does|did|has|have|had|may|might|must|kya|est-ce que|ist|sind|wird|werde|soll|sollte|kann|habe|hat|é|será|vai|vou|devo|posso|va|vais|dois|puis|es|son|voy|debo|puedo|tengo)\b/u.test(q)
     || /^क्या/u.test(q) || /\b(?:ya nahi|ya nahin|or not)\??$/u.test(q) || /या नहीं\??$/u.test(q)) return 'short';
+  // A one-to-three-word reply to the astrologer's closing question: "No", "Yess", "Uhh", "Ke holiya?".
+  if (q.split(/\s+/u).filter(Boolean).length <= 3) return 'reply';
   return 'open';
+}
+
+/** The visible answer ends on a question (the reply shape's one warm closing question). */
+function endsWithQuestion(text) {
+  return /[?？؟]["'”’)\]]*\s*$/u.test(bodyOf(text).trim());
 }
 
 /**
@@ -216,10 +223,14 @@ function questionKind(question) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  short: { target: [50, 90], trimAt: 110 },
-  open: { target: [90, 140], trimAt: 165 },
+  // The reply shape (Nov 23 2026): complete but only what is needed, about 60 to 120 words,
+  // always ending on one short question. A one-word reply to that question ("No", "Yess")
+  // gets a short answer that builds on the thread.
+  short: { target: [60, 90], trimAt: 120 },
+  open: { target: [80, 120], trimAt: 150 },
+  reply: { target: [25, 60], trimAt: 85 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
-  feeling: { target: [80, 150], trimAt: 175 },
+  feeling: { target: [60, 120], trimAt: 150 },
   deep: { target: [220, 340], trimAt: 380 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
   range: { target: [140, 400], trimAt: 480 },
@@ -273,6 +284,8 @@ function review(text, { question = '', depth = 'standard' } = {}) {
   const format = formatProblems(text);
   const stock = matches(STOCK_PATTERNS, body);
   const overLength = len.kind !== 'smalltalk' && words > len.target[1];
+  // Every reading ends on one short question to the reader; small talk and safety need none.
+  const missingQuestion = !safety && len.kind !== 'smalltalk' && len.kind !== 'range' && !endsWithQuestion(text);
   // Heart mode: gentle words are allowed ("can", "may" belong to feelings); hollow lines are not.
   // Advice counts as hollow only when they did not ask what to do.
   const feeling = len.kind === 'feeling' || (depth === 'deep' && isFeeling(question));
@@ -282,10 +295,10 @@ function review(text, { question = '', depth = 'standard' } = {}) {
   const needsRetry = !safety && (refusals.length > 0 || (!feeling && hedgeStack) || hollow.length > 0);
   // Lower is better: what decides between a first answer and its retry.
   const score = refusals.length * 4 + (feeling ? 0 : Math.max(0, soft.length - 1) * 2) + hollow.length * 3
-    + format.length + stock.length + (words > len.trimAt ? 1 : 0);
+    + format.length + stock.length + (words > len.trimAt ? 1 : 0) + (missingQuestion ? 1 : 0);
   return {
     kind: len.kind, feeling, words, limit: len.target[1], trimAt: len.trimAt,
-    refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety, needsRetry, score,
+    refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety, missingQuestion, needsRetry, score,
   };
 }
 
@@ -295,7 +308,7 @@ function retryNote(result) {
     return [
       `REWRITE NOTE: the previous draft sounded like a brush-off${result.hollow && result.hollow.length ? ` ("${result.hollow[0]}")` : ''}.`,
       'They are sharing a feeling and want to be understood, not fixed. First sentence: name what they feel in their own words and side with them. Then the reason from their chart, from the context, in plain words; if a supplied transit is making it heavier, say so and when it eases.',
-      'No "I understand", "I\'m sorry you feel", "it\'s okay to feel", "your feelings are valid", no advice or "you should" unless they asked what to do, no therapy words, no toxic positivity. At most one soft question at the end.',
+      'No "I understand", "I\'m sorry you feel", "it\'s okay to feel", "your feelings are valid", no advice or "you should" unless they asked what to do, no therapy words, no toxic positivity. End with one soft question.',
       `Warm, plain, human. At most ${result.limit} words. No headings, no lists. Keep the safety, language and metadata rules.`,
     ].join(' ');
   }
@@ -304,7 +317,7 @@ function retryNote(result) {
   if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
   return [
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
-    'Write it again as a confident astrologer talking to a client. The answer within the first sentence or two (yes, no, not yet, a month and year). The placements, periods and transits from the context that decide it, in an astrologer\'s shorthand, what will happen and when, in the second person, in your own order, with no "not X, but Y" contrasts, lists of three or closing one-liners.',
+    'Write it again as a confident astrologer talking to a client. The answer within the first sentence or two (yes, no, not yet, a month and year). The placements, periods and transits from the context that decide it, in an astrologer\'s shorthand, what will happen and when, in the second person, in your own order, with no "not X, but Y" contrasts, lists of three or closing one-liners. End with one short, warm question to them about their situation.',
     'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
     `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
@@ -340,8 +353,10 @@ function trimToWords(text, maxWords) {
   const body = at === -1 ? text : text.slice(0, at);
   const rest = at === -1 ? '' : text.slice(at);
   const pieces = body.match(/[^.!?।。！？]+(?:[.!?।。！？]+["'”’)\]]*|$)\s*/gu) || [body];
+  // The closing question is kept whole: the cut comes out of the middle, never the ending.
+  const last = pieces.length > 1 && /[?？]["'”’)\]]*\s*$/u.test(pieces[pieces.length - 1]) ? pieces.pop() : '';
   let out = '';
-  let n = 0;
+  let n = last ? wordCount(last) : 0;
   for (const piece of pieces) {
     const w = wordCount(piece);
     if (out && n + w > maxWords) break;
@@ -349,6 +364,7 @@ function trimToWords(text, maxWords) {
     n += w;
   }
   out = out.replace(/\s*\[\[NEXT\]\]\s*$/u, '').trimEnd();
+  if (last) out = `${out}${/\n\s*$/.test(last) || /^\s*\n/.test(last) ? '\n\n' : ' '}${last.trim()}`;
   return at === -1 ? out : `${out}\n${rest}`;
 }
 
@@ -380,6 +396,7 @@ module.exports = {
   trimToWords,
   wordCount,
   questionKind,
+  endsWithQuestion,
   isFeeling,
   HOLLOW_PATTERNS,
   lengthFor,
