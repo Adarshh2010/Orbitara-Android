@@ -320,6 +320,7 @@ const ASK_ANSWER_RULES = [
   '- Then one short, natural question about their real, everyday life that moves the chat forward, the kind a friend who knows them would ask: what is happening at work, at home, with that person, with money. ("Office mein manager ke saath abhi kaisa chal raha hai?", "Ghar wale shaadi ki baat kar rahe hain kya?", "Unse aakhri baar baat kab hui thi?", "Salary se abhi ghar ka kharcha aaram se nikal jata hai?", "Are you two still in touch?", "Is your manager aware you are looking?") A concrete question they can answer in a few words, never vague or abstract ("What does this mean to you?", "Aap kya sochte hain?"), never an offer, never a sales line.',
   '- Like one full chat bubble: about 50 to 85 words, usually one flowing paragraph, two at most. No lists, except when they ask about several months, years or options: then one "• " line each.',
   'SOUND HUMAN.',
+  '- Chart talk the way a person talks, folded into a normal sentence: "Aapka Saturn pehle ghar mein hai, isliye aap pehle khud ko sambhalte hain.", "Your Moon in Capricorn makes you feel things quietly before you show them." One placement at a time, at most two planets in the whole reply. Never a printout: no "Vedic chart mein", "Western chart mein", "ascendant ke saath", no sign, house, degree and period listed together, no colon after chart facts, no "push-pull", "pattern", "dynamic" or other analyst words. After the chart reason, say what it means in their real life in simple words.',
   '- Talk to them, not about them: second person, present tense. Use what they told you.',
   '- Say it with confidence: "will", "happens in March"; in Hindi and Hinglish "hoga", "milegi", never "ho sakta hai" or "shayad". At most one soft word (may, might, could, perhaps, possibly) in a reply, and none in the answer itself.',
   '- Start replies differently; never open two replies in a row the same way.',
@@ -364,7 +365,7 @@ const ASK_VOICE_RULES = [
 ].join('\n');
 
 /** The last line of every Ask prompt: the instruction nearest the end is the one a model holds. */
-const ASK_REPLY_SHAPE_LAST = 'LAST CHECK: answer first, one or two chart reasons, one practical thing, about 50 to 85 words (35 to 60 for a short reply such as "ha" or "no", which answers your last question, opening with a warm full sentence), never repeat yourself, and end with one short, natural question about their life. Greetings, thanks and safety replies end without it.';
+const ASK_REPLY_SHAPE_LAST = 'LAST CHECK: answer first, ONE chart reason said in plain words (one planet in one sentence, then what it means for them; never two placements in one sentence and never a colon after chart facts, so not "Venus Capricorn mein 12th house mein hai, aur Ketu 1st house mein:"), one practical thing, about 50 to 85 words (35 to 60 for a short reply such as "ha" or "no", which answers your last question, opening with a warm full sentence), never repeat yourself, and end with one short, natural question about their life. Greetings, thanks and safety replies end without it.';
 
 /** Folded into ASK_VOICE_RULES in v5; kept empty so older callers stay valid. */
 const ASK_REPLY_SHAPE = '';

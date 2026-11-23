@@ -14,6 +14,8 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /ONE SMALL REMEDY.*lives in India or the answer language is Hindi or Hinglish.*Never gemstones, paid pujas/);
   // The v5 voice: a real astrologer texting one person.
   assert.match(system, /YOU ARE TEXTING ONE PERSON/);
+  assert.match(system, /Chart talk the way a person talks/);
+  assert.match(system, /Never a printout: no "Vedic chart mein"/);
   assert.match(system, /The answer to what they asked, plainly, in the first sentence/);
   assert.match(system, /usually one specific thing from the context, two only when both matter/);
   assert.match(system, /second person, present tense/);
@@ -425,7 +427,7 @@ test('every Ask answer reads like an astrologer texting: answer, reasons, one pr
   assert.match(system, /that fits the earlier reading/);
   // The conversation rules come after the brief, and the last check is the final line.
   assert.ok(system.indexOf('VOICE AND CONNECTION (') > system.indexOf('YOU ARE TEXTING ONE PERSON'));
-  assert.match(system.trimEnd(), /LAST CHECK:[^\n]*Greetings, thanks and safety replies end without it\.$/);
+  assert.match(system.trimEnd(), /LAST CHECK: answer first, ONE chart reason said in plain words[^\n]*Greetings, thanks and safety replies end without it\.$/);
   assert.doesNotMatch(system, /close on one true, specific thing|SHOW THE CHART BEING READ|LOOK BACK ONCE/);
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
     assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /LAST CHECK|YOU ARE TEXTING/);
