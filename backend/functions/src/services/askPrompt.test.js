@@ -416,7 +416,8 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
 
 test('every Ask answer reads like an astrologer texting: answer, reasons, one practical thing, one new question', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
-  assert.match(system, /Then one short, natural question about their life that moves the chat forward/);
+  assert.match(system, /Then one short, natural question about their real, everyday life that moves the chat forward/);
+  assert.match(system, /Office mein manager ke saath abhi kaisa chal raha hai\?/);
   assert.match(system, /about 50 to 85 words/);
   assert.match(system, /"ha" and "haan" mean yes; "na" and "nahi" mean no/);
   assert.match(system, /Never repeat what you already told them/);
