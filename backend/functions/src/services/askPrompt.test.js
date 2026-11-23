@@ -68,8 +68,8 @@ test('deep and standard readings keep their own length rules', () => {
   assert.match(deep, /full consultation with a senior astrologer/);
   assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /Complete, but only what is needed: about 40 to 75 words/);
-  assert.match(std, /about 40 to 75 words, usually one paragraph/);
+  assert.match(std, /Complete, but only what is needed: about 50 to 85 words/);
+  assert.match(std, /about 50 to 85 words, usually one flowing paragraph/);
   assert.match(deep, /close with one short, warm question to them/);
   assert.match(deep, /YOU ARE TEXTING ONE PERSON/);
 });
@@ -417,7 +417,7 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
 test('every Ask answer reads like an astrologer texting: answer, reasons, one practical thing, one new question', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
   assert.match(system, /Then one short, natural question about their life that moves the chat forward/);
-  assert.match(system, /about 40 to 75 words/);
+  assert.match(system, /about 50 to 85 words/);
   assert.match(system, /"ha" and "haan" mean yes; "na" and "nahi" mean no/);
   assert.match(system, /Never repeat what you already told them/);
   assert.match(system, /Never ask a question you already asked/);
