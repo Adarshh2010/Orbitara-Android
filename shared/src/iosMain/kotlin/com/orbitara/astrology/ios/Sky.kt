@@ -63,3 +63,33 @@ object Sky {
     fun westernView(chart: NatalChartData, year: Int, month: Int, day: Int): NatalChartData =
         chart.westernView(runCatching { LocalDate(year, month, day) }.getOrNull())
 }
+
+/**
+ * "Your sky ahead", "Your week" and the Moon ritual, shaped for Swift: a rising sign of -1 means
+ * the birth time is unknown, dates come back as ISO strings ("2027-01-07"), and the zone is an
+ * IANA id. See [com.orbitara.astrology.data.SkyAhead].
+ */
+object SkyAheadBridge {
+    private fun rising(sign: Int): Int? = sign.takeIf { it in 0..11 }
+
+    fun ahead(risingSign: Int, epochMs: Long, zoneId: String): List<com.orbitara.astrology.data.SkyAhead.Item> =
+        com.orbitara.astrology.data.SkyAhead.ahead(rising(risingSign), epochMs, TimeZone.of(zoneId))
+
+    fun week(risingSign: Int, epochMs: Long, zoneId: String): com.orbitara.astrology.data.SkyAhead.Week =
+        com.orbitara.astrology.data.SkyAhead.week(rising(risingSign), epochMs, TimeZone.of(zoneId))
+
+    fun nextRitual(risingSign: Int, epochMs: Long, zoneId: String): com.orbitara.astrology.data.SkyAhead.Ritual? =
+        com.orbitara.astrology.data.SkyAhead.nextRitual(rising(risingSign), epochMs, TimeZone.of(zoneId))
+
+    /** The house number, or 0 without a rising sign. */
+    fun house(item: com.orbitara.astrology.data.SkyAhead.Item): Int = item.house ?: 0
+
+    fun isoDate(item: com.orbitara.astrology.data.SkyAhead.Item): String = item.on.toString()
+
+    fun isNewMoon(item: com.orbitara.astrology.data.SkyAhead.Item): Boolean =
+        item.kind == com.orbitara.astrology.data.SkyAhead.Kind.NEW_MOON
+
+    /** Sidereal sign 0–11 of a sidereal longitude in degrees. */
+    fun signOf(siderealLongitude: Double): Int =
+        ((PlanetaryTransitEngine.norm360(siderealLongitude) / 30.0).toInt()) % 12
+}
