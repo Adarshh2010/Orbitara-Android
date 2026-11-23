@@ -231,9 +231,11 @@ internal object LoopCopy {
                 // sensitive. The tap opens Ask with a gentle follow-up ready.
                 val note = f.memoryNote
                 if (note != null && !f.privateMode && !NotificationSignals.isSensitive(note, "")) {
-                    val n = clip(note, 90)
-                    add(Line(if (name != null) "$name, about what you told me" else "About what you told me",
-                        "“$n” Today's sky adds something.", ask = "How does today affect this: $n?"))
+                    // The fact itself is the title. No "you told me": it should read like a
+                    // friend bringing it up, never like a record being read back.
+                    val title = clip(note, 48).replaceFirstChar { it.uppercase() }
+                    add(Line(title, "Today's sky has something to say about it.",
+                        ask = "How does today affect this: ${clip(note, 90)}?"))
                 }
                 val loop = f.openLoop
                 if (loop != null && !f.privateMode && !NotificationSignals.isSensitive(loop, "")) {
