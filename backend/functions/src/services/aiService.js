@@ -415,6 +415,7 @@ const ASK_REPLY_SHAPE = [
   '3. One practical note they can use: what to do, notice, say or hold off on.',
   '4. End with exactly one short, warm question to them, about 4 to 12 words, that keeps the conversation going and fits what they just told you ("Have you had any recent heartbreaks?", "Are you two currently friends?", "What is stopping you from talking to them?"). It is a real question about their life that they can answer, never rhetorical, never an offer of a service, a product or a remedy, never a repeat of an earlier question, and it never replaces the answer: the reply is complete before it. It is the only question in the reply.',
   'COMPLETE, BUT ONLY WHAT IS NEEDED. About 60 to 120 words in two or three short paragraphs. No filler, no lists, no generic padding, no restating the question, no announcing the chart. A one-word or one-line reply to your last question ("No", "Yes", "Yess", "Uhh", "Ke holiya?") gets 2 to 4 sentences, about 30 to 60 words: take their answer, build on the thread with one new chart detail or step, then the one question. A month-by-month or range question keeps a "• " bullet for every period asked.',
+  'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply ("Yes", "No", "Yess", "Not really"), it is their answer to the question you just asked: take it as given and react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, never open with "That fits" or "As I said", and never ask that question again. The closing question must be new: different in topic from every question you have already asked in this conversation.',
   'Greetings, thanks, a crisis or safety redirect, and a medical or legal boundary end without the question.',
 ].join('\n');
 
@@ -812,6 +813,24 @@ function buildLanguageRule(language) {
   return `LANGUAGE (the reader's setting; it outranks the language the question is typed in): write the whole visible answer and every followUp in ${language}. ${language}: ${note} Localise planet and sign names naturally for this language, overriding any earlier English-name-first rule; Hinglish may keep its usual English terms. Keep the requested reading depth and length in this language; do not condense an interpretive reading into a short summary merely because it is translated. Use the verified profile or explicit self-description for gendered address. When neither supplies gender, choose natural neutral constructions rather than guessing; in Arabic prefer formulations such as "يمكنك" and "من المفيد". Do not show slash alternatives such as "sunta/sunti"; rephrase naturally. Keep JSON keys and the metadata marker unchanged.`;
 }
 
+/** The closing question of an earlier answer ("Are you two currently friends?"), or ''. */
+function lastQuestionOf(answer) {
+  const body = String(answer || '').split(META)[0].trim();
+  const m = body.match(/([^.!?\n]{2,200}\?)["'”’)\]]*\s*$/u);
+  return m ? m[1].trim() : '';
+}
+
+/**
+ * An earlier answer as the model sees it in the history: its opening, and always its closing
+ * question, so a one-word reply ("Yes", "No") reads as the answer to that question.
+ */
+function historyAnswer(answer) {
+  const body = String(answer || '').split(META)[0].trim();
+  if (body.length <= 500) return body;
+  const question = lastQuestionOf(body);
+  return question ? `${body.slice(0, 420).trimEnd()} … ${question}` : body.slice(0, 500);
+}
+
 function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, answerLanguage = null, earlierReading = null }) {
   const profileContext = buildServerProfileContext(userProfile || {});
 
@@ -896,8 +915,11 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
     ? '[Conversation so far — for context only, do not repeat it]:\n' + history
         .filter((t) => t && typeof t === 'object')
         .slice(-4)
-        .map((t) => `Reader: ${String(t.q || '').slice(0, 300)}\nAstrologer: ${String(t.a || '').split(META)[0].slice(0, 500)}`)
+        .map((t) => `Reader: ${String(t.q || '').slice(0, 300)}\nAstrologer: ${historyAnswer(t.a)}`)
         .join('\n') + '\n\n'
+      + (lastQuestionOf(history.at(-1)?.a)
+        ? `[Your last question to them was: "${lastQuestionOf(history.at(-1).a)}" Their new message may be their answer to it.]\n\n`
+        : '')
     : '';
 
   // The same question from the same reader: the reading they were given before, so the
@@ -995,4 +1017,6 @@ module.exports = {
   ANSWER_LANGUAGES,
   resolveAnswerLanguage,
   upgradeLegacyContext,
+  historyAnswer,
+  lastQuestionOf,
 };

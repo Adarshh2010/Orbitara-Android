@@ -435,8 +435,20 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   // And it is the last thing the model reads, after safety and language.
   assert.match(system.trimEnd(), /LAST CHECK \(THE REPLY SHAPE\)[^\n]*Greetings, thanks and safety replies end without it\.$/);
   assert.doesNotMatch(system, /close on one true, specific thing/);
+  assert.match(system, /A SHORT REPLY ANSWERS YOUR LAST QUESTION/);
+  assert.match(system, /never ask that question again/);
   assert.doesNotMatch(system, /90 to 140 words/);
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
     assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /THE REPLY SHAPE/);
   }
+});
+
+test('the conversation history always keeps the closing question, so "Yess" answers it', () => {
+  const long = `Yes. And more than they let on. ${'Rahu in your 7th keeps the old bond charged and the feeling returns. '.repeat(10)}Have you two spoken since?`;
+  assert.match(aiService.historyAnswer(long), /Have you two spoken since\?$/);
+  assert.ok(aiService.historyAnswer(long).length < 520);
+  assert.equal(aiService.lastQuestionOf('Not yet. Venus turns in June.'), '');
+  const { system } = aiService.buildOracleSystemPrompt({ prompt: 'Yess', systemOverride: 'ctx', history: [{ q: 'Does my ex still think about me?', a: long }] });
+  assert.match(system, /Your last question to them was: "Have you two spoken since\?"/);
+  assert.match(system, /Astrologer: Yes\. And more than they let on\.[^\n]*Have you two spoken since\?/);
 });
