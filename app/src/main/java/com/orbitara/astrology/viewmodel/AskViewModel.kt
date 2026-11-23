@@ -655,6 +655,19 @@ class AskViewModel : ViewModel() {
         return jitter(withFinal.coerceAtMost(MAX_COMPOSE_PAUSE_MS))
     }
 
+    /**
+     * The eraser: every conversation is cleared and Ask returns to its opening screen. Only
+     * while nothing is being asked, so an answer in flight is never orphaned. Saved readings
+     * stay in the Journal.
+     */
+    fun clearConversation(context: android.content.Context) {
+        if (_askState.value != AskState.IDLE) return
+        messageHistories.clear()
+        _messages.value = emptyList()
+        lastUserMessageText = ""
+        com.orbitara.astrology.data.UserManager.saveFullChatHistory(context, messageHistories)
+    }
+
     /** Append one message to a category and publish it if that category is on screen. */
     private fun appendMessage(category: String, message: ChatMessage, context: android.content.Context? = null) {
         val existing = messageHistories[category] ?: emptyList()

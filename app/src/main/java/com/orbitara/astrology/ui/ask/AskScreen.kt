@@ -752,7 +752,24 @@ fun AskScreen(
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    DeepReadingPill(isPremium = isPremium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // The eraser: clears the chat and brings back Ask's opening screen.
+                        if (inConversation) {
+                            val eraserContext = androidx.compose.ui.platform.LocalContext.current
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    viewModel.clearConversation(eraserContext)
+                                },
+                                enabled = askState == com.orbitara.astrology.viewmodel.AskState.IDLE,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(OrbitaraIcons.Eraser, contentDescription = "Clear chat", tint = a.inkSecondary, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        DeepReadingPill(isPremium = isPremium)
+                    }
                     QuestionMeter()
                 }
             }

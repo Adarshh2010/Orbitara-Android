@@ -286,6 +286,16 @@ object OrbitaraIcons {
         )
     }
 
+    /** Clears the Ask conversation (Lucide "eraser", ISC). */
+    val Eraser: ImageVector by lazy {
+        icon(
+            "Eraser",
+            "M7 21l-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21",
+            "M22 21H7",
+            "M5 11l9 9",
+        )
+    }
+
     val Edit: ImageVector by lazy {
         icon(
             "Edit",
