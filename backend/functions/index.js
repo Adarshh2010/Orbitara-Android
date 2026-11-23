@@ -23,6 +23,9 @@ const SECRETS = [
   'BACKEND_API_KEY',
 ].map((name) => defineSecret(name));
 
+// Only the weekly email job needs the Resend key, so only it is given it.
+const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
+
 // Routes live in src/app.js so they can be exercised end to end in tests.
 const { createApp, buildHoroscopeDeps } = require('./src/app');
 const subscriptionService = require('./src/services/subscriptionService');
@@ -205,4 +208,26 @@ exports.controlCenterScheduler = onSchedule({
     .catch((e) => ({ stuckJobs: 0, expiredGrants: 0, errors: [e.message] }));
   console.log(`adminMaintenance: stuckJobs=${upkeep.stuckJobs}, expiredGrants=${upkeep.expiredGrants}`
     + (upkeep.errors.length ? `, errors=${upkeep.errors.join('; ')}` : ''));
+});
+
+/**
+ * "Your week" by email, every Sunday (src/services/weeklyEmailService.js). Runs hourly from
+ * 13:00 to 20:00 UTC on Sundays: the first run sends as many as fit, later runs pick up from
+ * the saved cursor, and a run after the week is done returns at once. 13:00 UTC is morning in
+ * the Americas and afternoon in Europe.
+ */
+exports.weeklyEmail = onSchedule({
+  schedule: '0 13-20 * * 0',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '256MiB',
+  timeoutSeconds: 300,
+  secrets: [...SECRETS, RESEND_API_KEY],
+}, async () => {
+  // eslint-disable-next-line global-require
+  const { runWeeklyEmail } = require('./src/services/weeklyEmailService');
+  const result = await runWeeklyEmail({ budgetMs: 240 * 1000 })
+    .catch((e) => ({ week: '', sent: 0, skipped: 0, done: false, error: e.message }));
+  console.log(`weeklyEmail: week=${result.week}, sent=${result.sent}, skipped=${result.skipped}, done=${result.done}`
+    + (result.error ? `, error=${result.error}` : ''));
 });

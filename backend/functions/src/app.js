@@ -42,6 +42,7 @@ const accountService = require('./services/accountService');
 const paymentEventsService = require('./services/paymentEventsService');
 const reportJobService = require('./services/reportJobService');
 const notificationCopyService = require('./services/notificationCopyService');
+const weeklyEmailService = require('./services/weeklyEmailService');
 
 const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -1575,6 +1576,33 @@ function createApp() {
       return res.status(500).json({ error: 'Deletion failed' });
     }
   });
+
+  // The weekly email: the reader's choice and the signs it is written for.
+  app.post('/email-prefs', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      const result = await weeklyEmailService.savePrefs(req.user.uid, req.body || {});
+      return res.json(result);
+    } catch (e) {
+      console.error('Email prefs error:', e.message);
+      return res.status(500).json({ error: 'Could not save' });
+    }
+  });
+
+  // Unsubscribe link in every weekly email, and the one-click List-Unsubscribe POST that mail
+  // apps send. Public: the signed token is the permission. /api/... is the Hosting path.
+  const unsubscribeHandler = async (req, res) => {
+    const uid = String(req.query.u || '');
+    const token = String(req.query.t || '');
+    let ok = false;
+    if (weeklyEmailService.verifyToken(uid, token)) {
+      ok = await weeklyEmailService.unsubscribe(uid).catch(() => false);
+    }
+    if (req.method === 'POST') return res.status(ok ? 200 : 400).json({ unsubscribed: ok });
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    return res.status(ok ? 200 : 400).send(weeklyEmailService.unsubscribePage(ok));
+  };
+  app.get(['/email/unsubscribe', '/api/email/unsubscribe'], publicLimiter, unsubscribeHandler);
+  app.post(['/email/unsubscribe', '/api/email/unsubscribe'], publicLimiter, unsubscribeHandler);
 
   registerDailyHoroscopeRoutes(app, buildHoroscopeDeps({
     verifyAuthenticatedRequest,
