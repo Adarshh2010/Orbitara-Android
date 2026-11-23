@@ -729,11 +729,11 @@ object UserManager {
      * A language picked in Profile is saved and takes precedence over the default.
      */
     fun getSelectedLanguage(context: Context): String {
-        val prefs = getPrefs(context)
-        prefs.getString("app_language", null)?.let { return it }
-        val initial = "English"
-        prefs.edit().putString("app_language", initial).apply()
-        return initial
+        return getPrefs(context).getString(KEY_ASK_LANGUAGE, null)
+            ?.takeIf { it in FeaturedQuestions.languages }
+            ?: AskLanguageDefault.forRegion(java.util.Locale.getDefault().country, java.util.Locale.getDefault().language)
+                .let { if (java.util.TimeZone.getDefault().id in setOf("Asia/Kolkata", "Asia/Calcutta")) "Hinglish" else it }
+                .takeIf { it in FeaturedQuestions.languages } ?: "English"
     }
 
     /** Called at app start, before onboarding can save a profile, so a new install decides once. */
