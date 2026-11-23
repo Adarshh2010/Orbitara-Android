@@ -56,7 +56,20 @@ object AskMemoryManager {
         val savedAtMs: Long,
         /** A sensitive fact is kept for readings but never surfaced in a notification. */
         val sensitive: Boolean = false,
+        /** The day it happens (ISO yyyy-MM-dd), when the reader gave or implied one. */
+        val date: String? = null,
+        /** A short first-person question the reader would ask about it, for a notification tap. */
+        val ask: String? = null,
     )
+
+    /** One fact as a reading returned it, before it is stored. */
+    data class Incoming(val text: String, val date: java.time.LocalDate? = null, val ask: String? = null)
+
+    /** Where a dated fact sits relative to today, which decides the notification's words. */
+    enum class Phase { DAY_BEFORE, JUST_AFTER, UNDATED }
+
+    /** The one fact worth a notification today, and when it falls. */
+    data class Nudge(val text: String, val phase: Phase, val ask: String?)
 
     private fun accountId(): String? = runCatching {
         com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid
@@ -108,14 +121,21 @@ object AskMemoryManager {
      * punctuation) replace the older copy so a fact stated twice is not kept twice. Returns true
      * when anything changed.
      */
-    fun remember(context: Context, incoming: List<String>): Boolean {
+    fun remember(context: Context, incoming: List<Incoming>): Boolean {
         val session = session()
         if (session.owner == null) return false // never store for a signed-out / anonymous reader
+        val today = java.time.LocalDate.now()
         val clean = incoming
             .asSequence()
-            .map { it.trim().replace(Regex("\\s+"), " ") }
-            .filter { it.length in 3..MAX_FACT_CHARS }
-            .distinctBy { fingerprint(it) }
+            .map { it.copy(text = it.text.trim().replace(Regex("\\s+"), " ")) }
+            .filter { it.text.length in 3..MAX_FACT_CHARS }
+            .distinctBy { fingerprint(it.text) }
+            .map { item ->
+                // A date the reading could not have meant (years away, long past) is dropped.
+                val date = item.date?.takeIf { !it.isBefore(today.minusDays(60)) && !it.isAfter(today.plusDays(400)) }
+                val ask = item.ask?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.length in 6..120 }
+                item.copy(date = date, ask = ask)
+            }
             .toList()
         if (clean.isEmpty()) return false
 
@@ -124,7 +144,8 @@ object AskMemoryManager {
         val byPrint = existing.associateBy { fingerprint(it.text) }.toMutableMap()
         var changed = false
         val now = System.currentTimeMillis()
-        for (text in clean) {
+        for (item in clean) {
+            val text = item.text
             val print = fingerprint(text)
             val sensitive = com.orbitara.astrology.notifications.NotificationSignals.isSensitive(text, "")
             val prior = byPrint[print]
@@ -132,7 +153,8 @@ object AskMemoryManager {
                 existing.remove(prior)
             }
             existing += MemoryFact(id = prior?.id ?: UUID.randomUUID().toString(),
-                text = text, savedAtMs = now, sensitive = sensitive)
+                text = text, savedAtMs = now, sensitive = sensitive,
+                date = (item.date?.toString() ?: prior?.date), ask = item.ask ?: prior?.ask)
             byPrint[print] = existing.last()
             changed = true
         }
@@ -168,7 +190,7 @@ object AskMemoryManager {
     fun promptBlock(context: Context): String {
         val facts = facts(context).take(MAX_FACTS)
         if (facts.isEmpty()) return ""
-        val lines = facts.joinToString("\n") { "- ${it.text}" }
+        val lines = facts.joinToString("\n") { f -> "- ${f.text}" + (f.date?.let { " (date: $it)" } ?: "") }
         return """
             # WHAT THE READER HAS TOLD YOU BEFORE (their own words, from earlier readings)
             Use these to sound like you remember them. Weave in only what the current question needs,
@@ -178,9 +200,25 @@ object AskMemoryManager {
         """.trimIndent()
     }
 
-    /** The single freshest non-sensitive fact, for a personal notification, or null. */
-    fun topNote(context: Context): String? =
-        facts(context).firstOrNull { !it.sensitive }?.text
+    /**
+     * The fact worth a notification on [today], or null. In order: something happening
+     * tomorrow (the evening before is when a word helps), something that happened in the last
+     * two days (ask how it went), else the freshest undated fact from the last two weeks. A
+     * dated fact outside those windows is left alone: nobody wants a nudge about a trip that
+     * is still a month away, or one that ended last week. Sensitive facts never qualify.
+     */
+    fun nudge(context: Context, today: java.time.LocalDate = java.time.LocalDate.now()): Nudge? {
+        val open = facts(context).filter { !it.sensitive }
+        fun dateOf(f: MemoryFact) = f.date?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        open.firstOrNull { dateOf(it) == today.plusDays(1) }
+            ?.let { return Nudge(it.text, Phase.DAY_BEFORE, it.ask) }
+        open.filter { dateOf(it)?.let { d -> !d.isBefore(today.minusDays(2)) && d.isBefore(today) } == true }
+            .maxByOrNull { dateOf(it)!! }
+            ?.let { return Nudge(it.text, Phase.JUST_AFTER, null) }
+        val twoWeeks = System.currentTimeMillis() - 14L * 24 * 60 * 60 * 1000
+        return open.firstOrNull { it.date == null && it.savedAtMs >= twoWeeks }
+            ?.let { Nudge(it.text, Phase.UNDATED, it.ask) }
+    }
 
     /** Detach the current account. The encrypted per-account store stays for that account's return. */
     fun clear(context: Context) {

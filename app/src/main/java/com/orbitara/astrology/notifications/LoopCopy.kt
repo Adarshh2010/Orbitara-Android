@@ -65,11 +65,11 @@ internal object LoopCopy {
         /** A tense sky today, in plain words (SkyTension), or null on an ordinary day. */
         val tension: String? = null,
         /**
-         * The freshest non-sensitive thing the reader told Ask ("job interview on 4 Dec"), from
-         * [com.orbitara.astrology.data.AskMemoryManager]. Lets an evening note sound like Orbitara
-         * remembers them. Never a sensitive fact, and dropped in private mode.
+         * Something the reader told Ask that matters today: happening tomorrow, just happened, or
+         * a recent undated fact ([com.orbitara.astrology.data.AskMemoryManager.nudge]). Never a
+         * sensitive fact, and dropped in private mode.
          */
-        val memoryNote: String? = null,
+        val memory: com.orbitara.astrology.data.AskMemoryManager.Nudge? = null,
     )
 
     /**
@@ -229,13 +229,23 @@ internal object LoopCopy {
                 // Something they told Orbitara, picked back up. First because it is the most
                 // personal line in the loop; skipped entirely in private mode or if it reads
                 // sensitive. The tap opens Ask with a gentle follow-up ready.
-                val note = f.memoryNote
-                if (note != null && !f.privateMode && !NotificationSignals.isSensitive(note, "")) {
-                    // The fact itself is the title. No "you told me": it should read like a
-                    // friend bringing it up, never like a record being read back.
-                    val title = clip(note, 48).replaceFirstChar { it.uppercase() }
-                    add(Line(title, "Today's sky has something to say about it.",
-                        ask = "How does today affect this: ${clip(note, 90)}?"))
+                val m = f.memory
+                if (m != null && !f.privateMode && !NotificationSignals.isSensitive(m.text, "")) {
+                    // Read like a friend bringing it up, never a record read back: no name and
+                    // no "you told me". The words follow where the day sits around the event.
+                    val fact = clip(m.text, 80).replaceFirstChar { it.uppercase() }
+                    add(when (m.phase) {
+                        com.orbitara.astrology.data.AskMemoryManager.Phase.DAY_BEFORE ->
+                            Line("Big day tomorrow", "$fact. Want a word before it?",
+                                ask = m.ask ?: "How will tomorrow go: ${clip(m.text, 90)}?")
+                        com.orbitara.astrology.data.AskMemoryManager.Phase.JUST_AFTER ->
+                            Line("How did it go?", "$fact. Tell me, and I'll read what comes next.",
+                                ask = "What comes next after this: ${clip(m.text, 90)}?")
+                        com.orbitara.astrology.data.AskMemoryManager.Phase.UNDATED ->
+                            Line(clip(m.text, 48).replaceFirstChar { it.uppercase() },
+                                "Today's sky has something to say about it.",
+                                ask = m.ask ?: "How does today affect this: ${clip(m.text, 90)}?")
+                    })
                 }
                 val loop = f.openLoop
                 if (loop != null && !f.privateMode && !NotificationSignals.isSensitive(loop, "")) {

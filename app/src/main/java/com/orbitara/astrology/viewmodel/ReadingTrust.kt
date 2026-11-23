@@ -37,7 +37,7 @@ internal data class ParsedAskResponse(
     val followUps: List<String> = emptyList(),
     val basis: ReadingBasis? = null,
     /** Short durable life facts the reading chose to remember; see [com.orbitara.astrology.data.AskMemoryManager]. */
-    val remember: List<String> = emptyList(),
+    val remember: List<com.orbitara.astrology.data.AskMemoryManager.Incoming> = emptyList(),
 )
 
 internal data class ImmediateSafetyResponse(
@@ -94,7 +94,7 @@ internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
 private data class ExtractedMetadata(
     val followUps: List<String>,
     val basis: ReadingBasis?,
-    val remember: List<String>,
+    val remember: List<com.orbitara.astrology.data.AskMemoryManager.Incoming>,
 )
 
 private fun extractMetadataFromElement(metadata: JsonObject): ExtractedMetadata {
@@ -110,9 +110,22 @@ private fun extractMetadataFromElement(metadata: JsonObject): ExtractedMetadata 
 
     // Durable life facts the reading chose to remember. Forgiving and separate for the same
     // reason: a malformed `remember` must never cost the reader their follow-ups or basis.
+    // Each item is {"fact","date","ask"}, or a plain string from an older prompt.
     val remember = runCatching {
         (metadata["remember"] as? JsonArray).orEmpty().mapNotNull { value ->
-            (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+            fun str(o: JsonObject, key: String) = (o[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+            when (value) {
+                is JsonPrimitive -> value.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+                    ?.let { com.orbitara.astrology.data.AskMemoryManager.Incoming(it) }
+                is JsonObject -> str(value, "fact")?.let { fact ->
+                    com.orbitara.astrology.data.AskMemoryManager.Incoming(
+                        text = fact,
+                        date = str(value, "date")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() },
+                        ask = str(value, "ask"),
+                    )
+                }
+                else -> null
+            }
         }.take(4)
     }.getOrDefault(emptyList())
 
@@ -142,7 +155,7 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
     var text = raw.trim()
     var followUps = emptyList<String>()
     var basis: ReadingBasis? = null
-    var remember = emptyList<String>()
+    var remember = emptyList<com.orbitara.astrology.data.AskMemoryManager.Incoming>()
 
     // 1. Explicit [[ORBITARA_META]] marker
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)

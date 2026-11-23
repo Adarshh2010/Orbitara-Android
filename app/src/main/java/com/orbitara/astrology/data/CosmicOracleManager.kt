@@ -733,14 +733,19 @@ object CosmicOracleManager {
 
             A reading:
             {"followUps":["...","...","...","..."],"basis":{"label":"...","personalised":true,
-            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."},"remember":["...","..."]}
+            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."},
+            "remember":[{"fact":"...","date":"YYYY-MM-DD","ask":"..."}]}
 
             remember: 0 to 3 short, durable facts about the reader's own life that this message
             revealed and that would help you sound like you know them next time: a name and who
             they are ("partner Rahul, long distance"), a decision or event with its date ("job
             interview on 4 Dec"), a lasting situation ("lives with parents in Pune", "runs a small
-            bakery"). Each under 140 characters, plain third-person noun phrases, their words not
-            yours. Omit the field entirely, or use [], when there is nothing lasting to keep: a
+            bakery"). fact: under 140 characters, a plain noun phrase in English whatever the
+            answer language, their words not yours. date: only when the reader gave or clearly
+            implied a specific day, resolved against Today ("next Friday" becomes that date);
+            otherwise leave it out. ask: optional, one short question in English, first person,
+            the way the reader would ask about it before it happens ("Will my Infosys interview
+            go well?", "How will the Toronto move go?"), under 80 characters. Omit the field entirely, or use [], when there is nothing lasting to keep: a
             greeting, small talk, a one-word reply, or a question that revealed no new fact. Never
             store a passing mood, your own interpretation, a chart placement, or anything the
             reader would not want kept: no health conditions or medications, no sexual detail, no

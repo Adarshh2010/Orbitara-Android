@@ -244,7 +244,7 @@ object DailyLoop {
             LoopBeat.SKY -> facts.eventToday != null || facts.eventTomorrow != null
             LoopBeat.TENSE -> facts.tension != null
             LoopBeat.PERSON -> facts.person != null
-            LoopBeat.ASK_THREAD -> facts.openLoop != null || facts.recentQuestion != null || facts.memoryNote != null
+            LoopBeat.ASK_THREAD -> facts.openLoop != null || facts.recentQuestion != null || facts.memory != null
             else -> true
         } && NotificationPreferenceManager.isCategoryEnabled(context, beat.category) && LoopCopy.lines(beat, facts).isNotEmpty()
 
@@ -252,7 +252,12 @@ object DailyLoop {
         fun reason(beat: LoopBeat): Double = when (beat) {
             LoopBeat.WEEK_AHEAD -> 2.0
             LoopBeat.SKY -> if (facts.eventToday != null) 1.2 else 0.0
-            LoopBeat.ASK_THREAD -> if (facts.openLoop != null || facts.memoryNote != null) 1.0 else 0.0
+            LoopBeat.ASK_THREAD -> when {
+                // The evening before, or just after, is the one day this note can't wait.
+                facts.memory?.phase?.let { it != com.orbitara.astrology.data.AskMemoryManager.Phase.UNDATED } == true -> 1.6
+                facts.openLoop != null || facts.memory != null -> 1.0
+                else -> 0.0
+            }
             LoopBeat.TENSE -> 0.8
             LoopBeat.PERSON -> 0.5
             else -> 0.0
@@ -360,6 +365,12 @@ object DailyLoop {
             p.edit().putInt("variant_${beat.name}", pick).apply()
             return lines[pick]
         }
+        // A dated memory line (tomorrow's event, or how it went) always wins its day: rotating
+        // past it would miss the one evening it matters.
+        if (beat == LoopBeat.ASK_THREAD && !facts.privateMode &&
+            facts.memory?.phase?.let { it != com.orbitara.astrology.data.AskMemoryManager.Phase.UNDATED } == true) {
+            return lines.first()
+        }
         // Best line first, then rotate through the rest so the same words don't repeat.
         val index = if (last < 0) 0 else (last + 1) % lines.size
         p.edit().putInt("variant_${beat.name}", index).apply()
@@ -427,7 +438,7 @@ object DailyLoop {
             bigMoon = big?.moon,
             bigRising = big?.rising,
             tension = tensionOn(date),
-            memoryNote = runCatching { com.orbitara.astrology.data.AskMemoryManager.topNote(context) }.getOrNull(),
+            memory = runCatching { com.orbitara.astrology.data.AskMemoryManager.nudge(context, date) }.getOrNull(),
         )
     }
 
