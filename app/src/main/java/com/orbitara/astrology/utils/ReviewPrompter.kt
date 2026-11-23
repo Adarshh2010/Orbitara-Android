@@ -25,9 +25,11 @@ import com.orbitara.astrology.data.AnalyticsManager
  * Play enforces its own quota and — importantly — never tells the app whether the dialog
  * appeared or whether a review was left. So the app cannot retry intelligently: every ask is
  * fired blind. That makes each one worth spending carefully, and it makes an unguarded call
- * site indistinguishable from an app that nags. [MAX_ASKS] over the life of the install,
- * [MIN_DAYS_BETWEEN] apart, and never in the first [MIN_DAYS_INSTALLED] days, is the budget.
- * Once it is used up this object is permanently inert.
+ * site indistinguishable from an app that nags. The budget (Nov 2026, the same numbers as the
+ * shared EngagementPolicy that iOS uses): at most once per app version, [MIN_DAYS_BETWEEN] days
+ * apart, never in the first [FIRST_OPEN_GRACE_MS] after install (so never as the app first
+ * opens, while the onboarding reveal minutes later still can), and never within
+ * [SETBACK_QUIET_MS] of an error or a paywall the reader closed ([noteSetback]).
  *
  * Nothing here is conditional on what the user might say. Play's policy forbids filtering the
  * ask by sentiment — asking only the users who would rate well is a ban risk, not a growth
@@ -43,23 +45,47 @@ object ReviewPrompter {
     /** When the last ask was fired, whether or not Play chose to show anything. */
     private const val KEY_LAST_ASKED = "last_asked_at"
 
-    /** Asks spent so far, against [MAX_ASKS]. */
+    /** Asks spent so far, for the record. */
     private const val KEY_ASK_COUNT = "ask_count"
 
-    /** A user who has just installed has nothing to review yet. */
-    private const val MIN_DAYS_INSTALLED = 1L
+    /** The app version the last ask was spent on: one ask per version. */
+    private const val KEY_VERSION = "asked_version"
 
-    /** Two months. Long enough that a second ask reads as a fresh occasion, not a nag. */
-    private const val MIN_DAYS_BETWEEN = 60L
+    /** Never as the app first opens. The onboarding chart reveal comes a few minutes in. */
+    internal const val FIRST_OPEN_GRACE_MS = 120000L
 
-    /** Lifetime budget. Three asks, two months apart, spans most of a year. */
-    private const val MAX_ASKS = 3
+    /** A month, so two quick releases do not mean two asks in a week. */
+    internal const val MIN_DAYS_BETWEEN = 30L
+
+    /** After an error or a closed paywall, no ask for half an hour. */
+    internal const val SETBACK_QUIET_MS = 1800000L
 
     private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
 
-    /** Set once the budget is spent, so a repeat call costs nothing at all. */
+    /** When the last error or closed paywall happened, in this process. */
     @Volatile
-    private var exhausted = false
+    private var setbackAt = 0L
+
+    /**
+     * Something went wrong for the reader (an error they saw, a paywall they closed): no review
+     * prompt for [SETBACK_QUIET_MS]. In memory only; a fresh launch is a fresh mood.
+     */
+    fun noteSetback() {
+        setbackAt = System.currentTimeMillis()
+    }
+
+    /**
+     * Whether an ask may be spent now. Pure, so the rules are unit-tested and match the shared
+     * EngagementPolicy (iOS) number for number.
+     */
+    internal fun allowed(now: Long, installedAt: Long, lastAsked: Long, askedVersion: String, version: String, setback: Long): Boolean {
+        if (installedAt > 0L && now - installedAt < FIRST_OPEN_GRACE_MS) return false
+        if (setback > 0L && setback <= now && now - setback < SETBACK_QUIET_MS) return false
+        if (version.isNotBlank() && askedVersion == version) return false
+        if (lastAsked > now) return false
+        if (lastAsked != 0L && now - lastAsked < MIN_DAYS_BETWEEN * MILLIS_PER_DAY) return false
+        return true
+    }
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -77,8 +103,6 @@ object ReviewPrompter {
      *   triggers can be compared against Play Console rating volume later.
      */
     fun requestReview(context: Context, trigger: String) {
-        if (exhausted) return
-
         val activity = context.findActivity() ?: return
         val store = prefs(activity)
         val now = System.currentTimeMillis()
@@ -86,17 +110,8 @@ object ReviewPrompter {
         // Read from the package rather than a first-run stamp of our own. A stamp would have
         // to be written by the first call, which is also the first ask — so the earliest
         // genuine opportunity would be spent establishing the clock instead of using it.
-        // firstInstallTime is already there, costs a binder call on a path that runs a
-        // handful of times per install, and is not resettable by clearing this prefs file.
         val installedAt = installTime(activity)
-        if (installedAt > 0L && now - installedAt < MIN_DAYS_INSTALLED * MILLIS_PER_DAY) return
-
-        val askCount = store.getInt(KEY_ASK_COUNT, 0)
-        if (askCount >= MAX_ASKS) {
-            exhausted = true
-            return
-        }
-
+        val version = versionName(activity)
         val lastAsked = store.getLong(KEY_LAST_ASKED, 0L)
         // A clock moved backwards leaves `now - lastAsked` negative, which would otherwise
         // read as "asked in the future" and block the prompt for good. Re-based instead.
@@ -104,15 +119,16 @@ object ReviewPrompter {
             store.edit().putLong(KEY_LAST_ASKED, now).apply()
             return
         }
-        if (lastAsked != 0L && now - lastAsked < MIN_DAYS_BETWEEN * MILLIS_PER_DAY) return
+        if (!allowed(now, installedAt, lastAsked, store.getString(KEY_VERSION, "").orEmpty(), version, setbackAt)) return
 
         // Spent before the flow is launched, not after. Play's callbacks are unreliable to
         // budget against — the success path fires whether or not a dialog was shown, and a
         // failure that left the dialog on screen would otherwise refund the ask. Erring
         // towards asking one time fewer is the right direction for this counter.
         store.edit()
-            .putInt(KEY_ASK_COUNT, askCount + 1)
+            .putInt(KEY_ASK_COUNT, store.getInt(KEY_ASK_COUNT, 0) + 1)
             .putLong(KEY_LAST_ASKED, now)
+            .putString(KEY_VERSION, version)
             .apply()
 
         launchFlow(activity, trigger)
@@ -170,6 +186,12 @@ object ReviewPrompter {
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(market) }.recoverCatching { context.startActivity(web) }
         AnalyticsManager.logFeatureUsed("rate_from_profile")
+    }
+
+    private fun versionName(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    } catch (e: Exception) {
+        ""
     }
 
     private fun installTime(context: Context): Long {

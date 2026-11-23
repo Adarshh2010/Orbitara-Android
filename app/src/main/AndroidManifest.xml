@@ -105,6 +105,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- The day-before reminder the trial promo promises (TrialReminder). -->
+        <receiver
+            android:name=".notifications.TrialReminderReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".notifications.NotificationDismissalReceiver"
             android:exported="false" />

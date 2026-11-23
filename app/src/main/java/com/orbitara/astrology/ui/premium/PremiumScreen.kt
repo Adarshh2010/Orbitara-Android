@@ -62,6 +62,8 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     val entitled = SubscriptionManager.isPremiumUser.value
     val openedAt = remember { System.currentTimeMillis() }
     val dismiss = {
+        // A paywall closed without buying is not the moment to ask for a rating.
+        if (!completed) com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
         if (!completed) AnalyticsManager.logPaywallDismissed(
             AnalyticsManager.PaywallSurface.Subscription, PRO_PAYWALL_PLACEMENT,
             selected.productId, (System.currentTimeMillis() - openedAt) / 1_000L,

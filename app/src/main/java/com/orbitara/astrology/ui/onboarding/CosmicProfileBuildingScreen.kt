@@ -112,6 +112,15 @@ fun CosmicProfileBuildingScreen(
             easing = LinearEasing))
     }
 
+    // The reader's Big Three has landed: the satisfying moment of onboarding, so the place to
+    // ask for a rating (ReviewPrompter keeps it to once a version, never as the app first opens).
+    val reviewContext = LocalContext.current
+    LaunchedEffect(showBigThree, handingOff) {
+        if (!showBigThree || handingOff) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_500)
+        com.orbitara.astrology.utils.ReviewPrompter.requestReview(reviewContext, "chart_reveal")
+    }
+
     Box(modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
         if (!showBigThree || handingOff) {
             key(profile, attempt) {

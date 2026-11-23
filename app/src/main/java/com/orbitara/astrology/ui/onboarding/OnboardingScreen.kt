@@ -367,7 +367,9 @@ fun OnboardingScreen(
                         // A draft resumed from an older build can land here signed out.
                         LaunchedEffect(Unit) { currentPage = PAGE_SIGNUP }
                     } else {
-                        com.orbitara.astrology.ui.premium.PremiumScreen(
+                        // The 3-day free trial first, for accounts the store still offers it to;
+                        // "See all plans" (and everyone else) gets the full Pro paywall.
+                        com.orbitara.astrology.ui.premium.OnboardingOfferScreen(
                             // Direct assignment, not goToNext: a purchase can close the paywall
                             // inside the tap debounce window and must never be swallowed.
                             onDismiss = {

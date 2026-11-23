@@ -46,6 +46,7 @@ class DailyNotificationReceiver : BroadcastReceiver() {
             java.util.TimeZone.setDefault(null)
             com.orbitara.astrology.data.ObserverLocation.invalidate()
             NotificationScheduler.scheduleAll(context)
+            TrialReminder.restore(context)
             return
         }
 

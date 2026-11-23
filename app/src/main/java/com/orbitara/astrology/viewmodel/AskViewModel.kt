@@ -115,6 +115,8 @@ internal data class AskFailureNotice(
 )
 
 internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFailureNotice {
+    // An answer that failed is a setback: no review prompt for a while.
+    com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
     // This mapping is the fix for "chat is broken": previously every non-billing failure hit
     // one generic REQUEST_FAILED card, so 401 auth misconfiguration looked identical to a timeout.
     val isPro = com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value

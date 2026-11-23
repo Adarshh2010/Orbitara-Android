@@ -62,6 +62,8 @@ object OrbitaraToastController {
         type: OrbitaraToastType = OrbitaraToastType.Cosmic,
         durationMs: Long = 3600L
     ) {
+        // A warning is something that went wrong for the reader: no review prompt for a while.
+        if (type == OrbitaraToastType.Warning) com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
         _currentToast.value = OrbitaraToastData(
             id = System.currentTimeMillis(),
             title = title,
