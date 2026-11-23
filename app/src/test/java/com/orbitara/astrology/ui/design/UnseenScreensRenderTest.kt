@@ -135,8 +135,13 @@ class UnseenScreensRenderTest {
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun moonHistory() {
+        val plan = TodayMoonPlan(
+            java.time.LocalDate.of(2026, 11, 21),
+            java.time.ZoneId.of("Europe/London"),
+            SkyHorizon("London", 51.5, -0.12),
+        )
         compose.setContent { Theme(false) {
-            com.orbitara.astrology.ui.home.today.MoonHistorySheet(latitude = 51.5, longitude = -0.12, onDismiss = {}, onAskImpact = {})
+            com.orbitara.astrology.ui.home.today.MoonHistorySheet(plan = plan, tonight = plan.sky(), onDismiss = {}, onAskImpact = {})
         } }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "moon_history_light.png").path)

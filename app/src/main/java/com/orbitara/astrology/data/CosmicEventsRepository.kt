@@ -28,7 +28,7 @@ import java.util.Locale
  * only), a Venus–Jupiter conjunction that does not happen and a Saturn opposition five weeks
  * early.
  *
- * Instants are stored in UTC and turned into the reader's local date at load, so a full Moon
+ * Instants are stored in UTC and shown in the phone's current time zone, so a full Moon
  * at 01:28 UTC on 24 December is 23 December in Los Angeles.
  *
  * To extend past 2028: rerun design_assets/tools/sky_events (the generator) and paste.
@@ -51,19 +51,33 @@ object CosmicEventsRepository {
         val id: String,
         val title: String,
         val subtitle: String,
-        val date: LocalDate,
+        private val catalogueDate: LocalDate,
         /** Last day of a window (retrograde, meteor night); null for a single moment. */
-        val endDate: LocalDate? = null,
+        private val catalogueEndDate: LocalDate? = null,
         val type: EventType,
         val description: String,
         val impact: String,
+        val startEpochMs: Long? = null,
+        val endEpochMs: Long? = null,
     ) {
-        /** "Oct 24, 2026", or "Oct 24 – Nov 13, 2026" for a window, in the reader's order. */
+        fun dateIn(zone: ZoneId): LocalDate =
+            startEpochMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: catalogueDate
+
+        fun endDateIn(zone: ZoneId): LocalDate? =
+            endEpochMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: catalogueEndDate
+
+        val date: LocalDate get() = dateIn(ZoneId.systemDefault())
+        val endDate: LocalDate? get() = endDateIn(ZoneId.systemDefault())
+
         val displayDate: String
-            get() = if (endDate != null && endDate != date && type == EventType.RETROGRADE) {
-                "${date.format(shortFormatter)} \u2013 ${endDate.format(displayFormatter)}"
-            } else {
-                date.format(displayFormatter)
+            get() {
+                val zone = ZoneId.systemDefault()
+                val start = dateIn(zone)
+                val end = endDateIn(zone)
+                return if (end != null && end != start) {
+                    val startFormat = if (start.year == end.year) shortFormatter else displayFormatter
+                    "${start.format(startFormat)} \u2013 ${end.format(displayFormatter)}"
+                } else start.format(displayFormatter)
             }
 
         /** True while the event is happening (inside its window, or on its day). */
@@ -107,13 +121,14 @@ object CosmicEventsRepository {
         RETROGRADE("Retrograde"),
     }
 
-    private class Window(val start: LocalDate, val end: LocalDate?)
+    private class Window(val start: LocalDate, val end: LocalDate?, val startMs: Long? = null, val endMs: Long? = null)
 
     private fun localDate(epochSecond: Long): LocalDate =
-        Instant.ofEpochSecond(epochSecond).atZone(ZoneId.systemDefault()).toLocalDate()
+        Instant.ofEpochSecond(epochSecond).atZone(java.time.ZoneOffset.UTC).toLocalDate()
 
     /** A moment in UTC (and optionally the end of a window), as the reader's local dates. */
-    private fun at(start: Long, end: Long? = null) = Window(localDate(start), end?.let { localDate(it) })
+    private fun at(start: Long, end: Long? = null) =
+        Window(localDate(start), end?.let(::localDate), start * 1000, end?.times(1000))
 
     /** A night-sky event: the evening of [date] into the next morning. */
     private fun night(date: LocalDate) = Window(date, date.plusDays(1))
@@ -121,7 +136,7 @@ object CosmicEventsRepository {
     private fun ev(
         id: String, title: String, subtitle: String, w: Window, type: EventType,
         description: String, impact: String,
-    ) = CelestialEvent(id, title, subtitle, w.start, w.end, type, description, impact)
+    ) = CelestialEvent(id, title, subtitle, w.start, w.end, type, description, impact, w.startMs, w.endMs)
 
     /** Every event, in date order. */
     val allEvents: List<CelestialEvent> = listOf(
@@ -386,7 +401,7 @@ object CosmicEventsRepository {
      * the list at eight, so the "next" event shown was often not the next one.
      */
     fun displayEvents(limit: Int = 24): List<CelestialEvent> =
-        allEvents.filter { it.isUpcoming }.take(limit)
+        allEvents.filter { it.isUpcoming }.sortedBy { it.date }.take(limit)
 
     fun hasNoteworthyEvents(): Boolean = activeEvents().isNotEmpty() || imminentEvents().isNotEmpty()
 

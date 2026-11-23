@@ -1,6 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,14 +9,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.NumerologyEngine
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.readings.NumberStories
 import com.orbitara.astrology.data.readings.SoulNumbers
@@ -29,7 +37,9 @@ import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.utils.rememberTodayKey
 import java.text.Normalizer
 import java.time.LocalDate
 import com.orbitara.astrology.ui.components.OrbitaraIcons
@@ -53,21 +63,36 @@ fun SoulMetricsScreen(
     val palette = OrbitaraTheme.colors
     val isPro by SubscriptionManager.isPremiumUser
 
-    val currentYear = LocalDate.now().year
-    val reading = remember(userProfile, currentYear) {
+    val epoch = AccountScopedData.epoch.intValue
+    val openingEpoch = remember { epoch }
+    if (epoch != openingEpoch) {
+        LaunchedEffect(epoch) { onBack() }
+        return
+    }
+    fun ask(question: String) {
+        if (AccountScopedData.epoch.intValue == openingEpoch) onAskQuestion(question)
+    }
+
+    val dateKey = rememberTodayKey()
+    val today = remember(dateKey) { LocalDate.parse(dateKey) }
+    val reading = remember(userProfile, today.year) {
         SoulNumbers.read(
             Normalizer.normalize(userProfile.name, Normalizer.Form.NFD),
-            userProfile.birthDay, userProfile.birthMonth, userProfile.birthYear, currentYear,
+            userProfile.birthDay, userProfile.birthMonth, userProfile.birthYear, today.year,
         )
     }
     val results = reading.results
+    val hasPath = results.any { it.kind == NumberStories.Kind.LIFE_PATH }
+    val hasDestiny = results.any { it.kind == NumberStories.Kind.DESTINY }
 
     val missing: List<String> = buildList {
-        if (results.none { it.kind == NumberStories.Kind.LIFE_PATH }) add("Add your birth date in Profile to see your Life Path number.")
+        if (!hasPath) add("Add your birth date in Profile to see Life Path, Personal Year, and Personal Day.")
         if (userProfile.name.isBlank()) {
             add("Add your full name in Profile to see your Soul Urge and Destiny numbers.")
-        } else if (results.none { it.kind == NumberStories.Kind.DESTINY }) {
-            add("Soul Urge and Destiny are worked out from the letters A to Z, so they need your name written in the Latin alphabet.")
+        } else if (!hasDestiny) {
+            add("Soul Urge and Destiny are available for names with Latin letters A to Z.")
+        } else if (results.none { it.kind == NumberStories.Kind.SOUL_URGE }) {
+            add("Soul Urge uses the vowels A, E, I, O and U in your name.")
         }
     }
 
@@ -111,8 +136,6 @@ fun SoulMetricsScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = "READINGS", style = OrbitaraEyebrow, color = c.gold)
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Numerology",
                 style = TextStyle(
@@ -125,7 +148,7 @@ fun SoulMetricsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "The way you move through life. What you want when nobody is asking. What you bring to the people around you. Three numbers, three sides of you.",
+                text = "Three traditional readings from your birth date and name. Explore how you make choices, what feels meaningful to you, and how you contribute.",
                 style = TodayBody,
                 color = c.inkSecondary,
             )
@@ -134,7 +157,7 @@ fun SoulMetricsScreen(
 
             results.forEach { result ->
                 TodayHairline()
-                NumberSection(result = result, isPro = isPro)
+                NumberSection(result = result, isPro = isPro, onAsk = { ask(result.question()) })
             }
 
             if (isPro) {
@@ -148,12 +171,14 @@ fun SoulMetricsScreen(
             } else if (results.isNotEmpty()) {
                 TodayHairline()
                 Spacer(Modifier.height(24.dp))
-                Text("There’s another side to each number", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink)
+                Text("Go deeper with Pro", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink)
                 Spacer(Modifier.height(12.dp))
-                Text("Read the turning point in each chapter, a small idea to try, and how your three numbers fit together.", style = TodayBody, color = c.inkSecondary)
+                Text("Read the turning point in each chapter, try a small practice, and see how your three numbers fit together when they’re available.", style = TodayBody, color = c.inkSecondary)
                 Spacer(Modifier.height(18.dp))
-                TodayPrimaryPill("Continue with Pro", onClick = {
-                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                TodayPrimaryPill("See Pro options", onClick = {
+                    if (AccountScopedData.epoch.intValue == openingEpoch) {
+                        SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Numerology"))
+                    }
                 }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(28.dp))
             }
@@ -162,7 +187,7 @@ fun SoulMetricsScreen(
                 TodayHairline()
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
-                    text = if (results.isEmpty()) "Nothing to calculate yet" else "Still missing",
+                    text = "Details for your reading",
                     style = TextStyle(
                         fontFamily = OrbitaraSerifFamily,
                         fontWeight = FontWeight.Normal,
@@ -189,23 +214,29 @@ fun SoulMetricsScreen(
                 Spacer(modifier = Modifier.height(28.dp))
                 TodayPrimaryPill(
                     text = "Ask about my numbers",
-                    onClick = {
-                        SubscriptionManager.autoCategory.value = "Numerology"
-                        onAskQuestion(reading.question())
-                    },
+                    onClick = { ask(reading.question()) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(20.dp))
 
-                results.forEach { result ->
-                    AskRow(
-                        text = "Ask about my ${result.label} number",
-                        onClick = {
-                            SubscriptionManager.autoCategory.value =
-                                if (result.kind == NumberStories.Kind.SOUL_URGE) "Soul Urge" else "Numerology"
-                            onAskQuestion(result.question())
+            }
+
+            if (hasPath) {
+                val year = NumerologyEngine.personalYear(userProfile.birthDay, userProfile.birthMonth, today.year)
+                val day = NumerologyEngine.personalDay(userProfile.birthDay, userProfile.birthMonth, today)
+                if (year != null) {
+                    CalendarNumber("Your personal year", year, NumerologyEngine.personalYearMeaning(year).orEmpty(), "Ask about my year") {
+                        if (LocalDate.now().year == today.year) {
+                            ask("My personal year number for ${today.year} is $year. What does that traditionally mean, and how might it relate to my birth chart?")
                         }
-                    )
+                    }
+                }
+                if (day != null) {
+                    CalendarNumber("Your personal day", day, NumerologyEngine.personalDayMeaning(day).orEmpty(), "Ask about my day") {
+                        if (LocalDate.now() == today) {
+                            ask("My personal day number for $today is $day. What theme could I reflect on today, and how might it relate to my birth chart?")
+                        }
+                    }
                 }
             }
 
@@ -217,7 +248,7 @@ fun SoulMetricsScreen(
 }
 
 @Composable
-private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
+private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean, onAsk: () -> Unit) {
     val chapter = remember(result) { NumberStories.chapter(result.number, result.kind) } ?: return
     val c = rememberTodayColors()
     Column(
@@ -227,43 +258,24 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
     ) {
         Text(text = result.label.uppercase(), style = OrbitaraEyebrow, color = c.gold)
         Spacer(modifier = Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = result.number.toString(),
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 56.sp,
-                    lineHeight = 60.sp,
-                ),
-                color = c.ink,
-            )
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                text = chapter.title,
-                style = TextStyle(
-                    fontFamily = OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 21.sp,
-                    lineHeight = 27.sp,
-                ),
-                color = c.inkSecondary,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(bottom = 8.dp)
-            )
-        }
+        NumberHeading(result.number, chapter.title)
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = chapter.opening, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
         NumberStories.lore(result.number)?.let { fact ->
-            Spacer(Modifier.height(20.dp))
-            TodayHairline()
-            Spacer(Modifier.height(14.dp))
-            Text("Worth knowing", style = OrbitaraEyebrow, color = c.gold)
+            var expanded by rememberSaveable(result.label, result.number) { mutableStateOf(false) }
             Spacer(Modifier.height(8.dp))
-            Text(fact, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 26.sp), color = c.inkSecondary)
-            Spacer(Modifier.height(14.dp))
-            TodayHairline()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Worth knowing", style = TodayBody, color = c.gold, modifier = Modifier.weight(1f))
+                Icon(if (expanded) OrbitaraIcons.ChevronUp else OrbitaraIcons.ChevronDown, contentDescription = null, tint = c.gold)
+            }
+            if (expanded) {
+                Text(fact, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(bottom = 10.dp))
+            }
         }
         if (isPro) {
             Spacer(Modifier.height(22.dp))
@@ -273,7 +285,37 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean) {
             Spacer(Modifier.height(20.dp))
             Text("Take this into your day", style = OrbitaraEyebrow, color = c.gold)
             Spacer(Modifier.height(10.dp))
-            Text(chapter.practice, style = TodayBody, color = c.ink)
+            Text(chapter.practice, style = TodayReading, color = c.ink)
+        }
+        AskRow(text = "Ask about my ${result.label} number", onClick = onAsk)
+    }
+}
+
+@Composable
+private fun CalendarNumber(label: String, number: Int, meaning: String, action: String, onAsk: () -> Unit) {
+    val c = rememberTodayColors()
+    TodayHairline()
+    Spacer(Modifier.height(22.dp))
+    Text(label, style = OrbitaraEyebrow, color = c.gold)
+    Spacer(Modifier.height(6.dp))
+    NumberHeading(number, meaning)
+    AskRow(text = action, onClick = onAsk)
+    Spacer(Modifier.height(18.dp))
+}
+
+@Composable
+private fun NumberHeading(number: Int, title: String) {
+    val c = rememberTodayColors()
+    val countStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 48.sp, lineHeight = 54.sp)
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(number.toString(), style = countStyle, color = c.gold)
+            Text(title, style = TodayBody, color = c.ink)
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(number.toString(), style = countStyle, color = c.gold)
+            Text(title, style = TodayBody, color = c.ink, modifier = Modifier.weight(1f, fill = false))
         }
     }
 }
@@ -284,7 +326,8 @@ private fun AskRow(text: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .pressable(role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

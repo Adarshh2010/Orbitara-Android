@@ -8,15 +8,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.orbitara.astrology.data.AccountScopedData
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.OnboardingProgress
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_WELCOME
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_BIRTH_DETAILS
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_BIRTH_TIME
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_BIRTH_PLACE
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_FOCUS
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_SKY_ASSEMBLY
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_SIGNUP
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_DESTINY_PAYWALL
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_LIFE_RATING
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_NOTIFICATIONS
 import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserManager
+import com.orbitara.astrology.data.UserProfile
 import androidx.compose.foundation.background
 import com.orbitara.astrology.theme.OrbitaraTheme
-import com.orbitara.astrology.theme.SystemDarkBackground
 
-import com.orbitara.astrology.ui.onboarding.cinematic.CelestialEnvironment
 import com.orbitara.astrology.ui.onboarding.cinematic.LocalCinematicOnboarding
 import com.orbitara.astrology.ui.onboarding.cinematic.OrbitalProgress
 import com.orbitara.astrology.ui.onboarding.cinematic.cinematicStepTransform
@@ -61,72 +73,38 @@ private fun onboardingStepName(page: Int): String = when (page) {
     else -> "Onboarding_Unknown_$page"
 }
 
-private const val PROFILE_INPUT_STEP_COUNT = 5
-
-/**
- * Sign-up comes before the paywall.
- *
- * The paywall used to come first, so a purchase was made before the account existed and
- * RevenueCat attached it to an anonymous id that had to be merged later — the path where
- * "I paid and nothing unlocked" tickets come from. The chart reveal on the step before
- * sign-up is the moment of value; sign-up saves that chart, and the offer follows it.
- */
-private const val PAGE_DESTINY_PAYWALL = 7
-
-/** The birth place step. Compulsory: nothing after it runs without a resolved place. */
-private const val PAGE_BIRTH_PLACE = 3
-
-/** The signup page index, referenced by the auto-skip and the back handler. */
-private const val PAGE_SIGNUP = 6
-
-/**
- * The chart-building step: the moment the user's sky finishes assembling.
- *
- * Five light steps lead here (welcome, you, time, place, focus) and nothing else stands in
- * front of it: no testimonials, no rating. This is the "aha" — the first thing of value — and
- * everything that asks something of the user (account, payment) comes after it.
- */
-private const val PAGE_SKY_ASSEMBLY = 5
-
-/**
- * "Where is your life right now?" — asked after the offer, not before it.
- *
- * Before the chart it reads as a survey standing between the user and the thing they came for.
- * After it, it is a personal question from an app that has just shown it understands them, and
- * the answer tunes the tone of every reading that follows.
- */
-private const val PAGE_LIFE_RATING = 8
-
-/** Last: one reason to allow notifications and a switch. Skipped when Android needs no ask. */
-private const val PAGE_NOTIFICATIONS = 9
-
-
-/** Pages that show the progress bar: the four questions between welcome and the chart. */
-private val PROGRESS_PAGES = 1..4
+private val PROGRESS_PAGES = PAGE_BIRTH_DETAILS..PAGE_FOCUS
 
 @Composable
 fun OnboardingScreen(
-    onOnboardingComplete: (name: String, day: Int, month: Int, year: String, time: String, place: String, gender: String, profStatus: String, focus: String) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
-    onLoginClick: () -> Unit = {},
+    onOnboardingComplete: (UserProfile) -> Unit = {},
+    onLoginClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    onAccountChanged: () -> Unit = {},
 ) {
-    // No "when should your reading arrive" step: the reading time is learned from when the reader
-    // opens the app. The last page only asks to allow notifications, and only if Android needs it.
-    val totalPages = 10
     val context = androidx.compose.ui.platform.LocalContext.current
-
-    // Any progress from a previous, abandoned run of this funnel.
     val draft = remember { UserManager.loadOnboardingDraft(context) }
+    val openingEpoch = remember { AccountScopedData.epoch.intValue }
+    val activeEpoch = AccountScopedData.epoch.intValue
+    fun signedInOwner() = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+    var draftOwner by rememberSaveable { mutableStateOf(signedInOwner()) }
+    fun ownsDraft() = openingEpoch == AccountScopedData.epoch.intValue && draftOwner == signedInOwner()
 
     var currentPage by rememberSaveable {
-        mutableIntStateOf(
-            // A resumed draft never lands past the chart. Anyone who left after it (or a draft
-            // written by an older build with different page numbers) sees their chart again,
-            // which is the right place to pick the story back up.
-            (draft?.step?.coerceAtMost(PAGE_SKY_ASSEMBLY)
-                ?: if (AuthManager.isLoggedIn()) UserManager.MIN_RESUMABLE_STEP else 0)
-                .coerceIn(0, totalPages - 1)
-        )
+        mutableIntStateOf(OnboardingProgress.resume(draft, draftOwner != null, SubscriptionManager.isPremiumUser.value))
+    }
+    var aboutStage by rememberSaveable {
+        mutableIntStateOf(OnboardingProgress.aboutStage(draft))
+    }
+    var saveError by remember { mutableStateOf(false) }
+    val activeOwner = signedInOwner()
+    LaunchedEffect(activeOwner, activeEpoch) {
+        if (!ownsDraft()) {
+            val signingUp = currentPage == PAGE_SIGNUP && draftOwner == null &&
+                activeEpoch == openingEpoch && activeOwner != null &&
+                UserManager.isProfileSetupPending(context, activeOwner)
+            if (!signingUp) onAccountChanged()
+        }
     }
 
     // Shared state for birth details & demographics
@@ -154,51 +132,81 @@ fun OnboardingScreen(
     var worldImpulse by remember { mutableIntStateOf(0) }
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
-    val goToNext: () -> Unit = {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastNavTime >= 350L && currentPage < totalPages - 1) {
-            lastNavTime = now
-            AnalyticsManager.logOnboardingStepCompleted(
-                stepIndex = currentPage,
-                stepName = onboardingStepName(currentPage),
-            )
-            currentPage += 1
-            worldImpulse += 1
+    fun snapshot() = UserManager.OnboardingDraft(
+        step = currentPage,
+        name = userName,
+        birthDay = birthDay,
+        birthMonth = birthMonth,
+        birthYear = birthYear,
+        birthTime = birthTime,
+        birthPlace = birthPlace,
+        gender = gender,
+        professionalStatus = professionalStatus,
+        coreFocus = coreFocus,
+        selfRating = selfRating,
+        aboutStage = aboutStage,
+        checkpointVersion = OnboardingProgress.DRAFT_VERSION,
+    )
+
+    fun checkpoint() {
+        if (ownsDraft() && currentPage >= PAGE_BIRTH_DETAILS) {
+            UserManager.saveOnboardingDraft(context, expectedOwner = draftOwner, draft = snapshot())
         }
     }
 
-    val goToPrevious: () -> Unit = {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastNavTime >= 250L && currentPage > 0) {
-            lastNavTime = now
-            // Back from the paywall skips the sign-up step once signed in; that step would
-            // immediately auto-advance and bounce the user straight back to the paywall.
-            currentPage = if (currentPage - 1 == PAGE_SIGNUP && AuthManager.isLoggedIn()) {
-                PAGE_SIGNUP - 1
-            } else {
-                currentPage - 1
-            }
-        }
+    fun canAct(page: Int) = currentPage == page && ownsDraft()
+
+    fun moveTo(page: Int) {
+        currentPage = page
+        checkpoint()
     }
 
-    val finishOnboarding: () -> Unit = {
-        val existing = UserManager.loadProfile(context)
-        // Always kept: the rating is now asked after sign-up, when a profile may already exist.
-        UserManager.saveLifeScore(context, selfRating)
-        // Set before navigating so the first MainScreen composition opens on Ask.
-        UserManager.markLandInAsk(context)
-        if (existing == null) {
-            onOnboardingComplete(
-                userName, birthDay, birthMonth,
-                birthYear, birthTime, birthPlace,
-                gender, professionalStatus, coreFocus,
-            )
+    fun goToNext(page: Int) {
+        if (!canAct(page) || page >= PAGE_NOTIFICATIONS) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastNavTime < 350L) return
+        lastNavTime = now
+        AnalyticsManager.logOnboardingStepCompleted(stepIndex = page, stepName = onboardingStepName(page))
+        val following = if (page == PAGE_SKY_ASSEMBLY && draftOwner != null) {
+            OnboardingProgress.afterAccount(SubscriptionManager.isPremiumUser.value)
+        } else page + 1
+        moveTo(following)
+        worldImpulse += 1
+    }
+
+    fun goToPrevious() {
+        if (!ownsDraft() || currentPage <= PAGE_WELCOME) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastNavTime < 250L) return
+        lastNavTime = now
+        moveTo(if (currentPage == PAGE_DESTINY_PAYWALL && draftOwner != null) PAGE_SKY_ASSEMBLY else currentPage - 1)
+    }
+
+    fun finishOnboarding(page: Int) {
+        if (!canAct(page)) return
+        val account = draftOwner ?: return
+        if (!UserManager.isProfileSetupPending(context, account)) return
+        checkpoint()
+        val existing = UserManager.loadProfileForAccount(context, account)
+        val profile = if (existing != null) {
+            existing.copy(lifeScore = selfRating.takeIf { it in 0..10 } ?: existing.lifeScore)
         } else {
-            onOnboardingComplete(
-                existing.name, existing.birthDay, existing.birthMonth,
-                existing.birthYear, existing.birthTime, existing.birthPlace,
-                existing.gender, existing.professionalStatus, existing.coreFocus,
-            )
+            with(UserManager) { snapshot().toCompleteProfileOrNull() }
+        }
+        if (profile == null) {
+            saveError = true
+            return
+        }
+        UserManager.markLandInAsk(context)
+        try {
+            onOnboardingComplete(profile)
+        } catch (_: Exception) {
+            saveError = true
+            return
+        }
+        if (!ownsDraft() || UserManager.isProfileSetupPending(context, account)) {
+            saveError = true
+            return
         }
         AnalyticsManager.logOnboardingCompleted(resumedFromDraft = draft != null)
         UserManager.clearOnboardingDraft(context)
@@ -232,42 +240,26 @@ fun OnboardingScreen(
         // older build allowed free text and skipping) returns to it instead of casting nothing.
         LaunchedEffect(currentPage, birthPlace) {
             if (currentPage in (PAGE_BIRTH_PLACE + 1)..PAGE_SKY_ASSEMBLY && birthPlace.isBlank()) {
-                currentPage = PAGE_BIRTH_PLACE
+                if (ownsDraft()) moveTo(PAGE_BIRTH_PLACE)
             }
         }
 
-        // Checkpoint on every step change.
-        //
-        // Keyed on the collected values as well as the page, because a screen can revise a
-        // field without advancing — BirthTimePlaceScreen reports the time and place as the
-        // user edits them. Keying on the page alone would checkpoint the values as they were
-        // when the page opened, which is the version with the fields still empty.
-        //
-        // Not written past the last data-collection step: once the user is at signup there is
-        // nothing further to capture, and re-writing on that transition
-        // is a pointless encrypted-prefs commit.
         LaunchedEffect(
             currentPage, userName, birthDay, birthMonth, birthYear,
-            birthTime, birthPlace, gender, professionalStatus, coreFocus, selfRating
-        ) {
-            if (currentPage >= UserManager.MIN_RESUMABLE_STEP) {
-                UserManager.saveOnboardingDraft(
-                    context,
-                    UserManager.OnboardingDraft(
-                        step = currentPage,
-                        name = userName,
-                        birthDay = birthDay,
-                        birthMonth = birthMonth,
-                        birthYear = birthYear,
-                        birthTime = birthTime,
-                        birthPlace = birthPlace,
-                        gender = gender,
-                        professionalStatus = professionalStatus,
-                        coreFocus = coreFocus,
-                        selfRating = selfRating,
-                    )
-                )
-            }
+            birthTime, birthPlace, gender, professionalStatus, coreFocus, selfRating, aboutStage,
+        ) { checkpoint() }
+
+        if (saveError) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { saveError = false },
+                title = { androidx.compose.material3.Text("Couldn’t save your profile") },
+                text = { androidx.compose.material3.Text("Your answers are kept. Please try again after your account has loaded.") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { saveError = false }) {
+                        androidx.compose.material3.Text("OK")
+                    }
+                },
+            )
         }
 
         // System back moves one onboarding step instead of leaving the flow. Without
@@ -296,15 +288,21 @@ fun OnboardingScreen(
             label = "onboarding_transition"
         ) { page ->
             when (page) {
-                0 -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
-                1 -> BirthDetailsScreen(
-                    onNext = goToNext,
+                PAGE_WELCOME -> WelcomeScreen(
+                    onNext = { goToNext(page) },
+                    onLoginClick = { if (canAct(page)) onLoginClick("") },
+                )
+                PAGE_BIRTH_DETAILS -> BirthDetailsScreen(
+                    onNext = { goToNext(page) },
                     initialName = userName,
                     initialDay = birthDay,
                     initialMonth = birthMonth,
                     initialYear = birthYear,
                     initialGender = gender,
+                    initialStage = aboutStage,
+                    onStageChanged = { if (canAct(page)) aboutStage = it },
                     onDetailsCollected = { name, day, month, year, gen, time, place ->
+                        if (!canAct(page)) return@BirthDetailsScreen
                         userName = name
                         birthDay = day
                         birthMonth = month
@@ -314,27 +312,27 @@ fun OnboardingScreen(
                         if (place.isNotBlank()) birthPlace = place
                     },
                 )
-                2 -> BirthTimeScreen(
-                    onNext = goToNext,
+                PAGE_BIRTH_TIME -> BirthTimeScreen(
+                    onNext = { goToNext(page) },
                     initialTime = birthTime,
                     onTimeCollected = { time ->
-                        birthTime = time
+                        if (canAct(page)) birthTime = time
                     }
                 )
                 PAGE_BIRTH_PLACE -> BirthPlaceScreen(
-                    onNext = goToNext,
+                    onNext = { goToNext(page) },
                     initialPlace = birthPlace,
                     onPlaceCollected = { place ->
-                        birthPlace = place
+                        if (canAct(page)) birthPlace = place
                     }
                 )
-                4 -> CosmicFocusScreen(
-                    onNext = goToNext,
-                    onFocusSelected = { coreFocus = it },
+                PAGE_FOCUS -> CosmicFocusScreen(
+                    onNext = { goToNext(page) },
+                    onFocusSelected = { if (canAct(page)) coreFocus = it },
                     initialFocus = coreFocus,
                 )
                 PAGE_SKY_ASSEMBLY -> CosmicProfileBuildingScreen(
-                    onNext = goToNext,
+                    onNext = { goToNext(page) },
                     userName = userName,
                     coreFocus = coreFocus,
                     birthDay = birthDay,
@@ -344,40 +342,42 @@ fun OnboardingScreen(
                     birthPlace = birthPlace,
                 )
                 PAGE_SIGNUP -> {
-                    // Advances directly rather than through goToNext: the auto-advance for a
-                    // signed-in user runs within goToNext's 350 ms tap debounce of arriving
-                    // here, which would swallow it and leave the user on an empty step.
-                    val advanceToPaywall: () -> Unit = {
-                        AnalyticsManager.logOnboardingStepCompleted(
-                            stepIndex = PAGE_SIGNUP,
-                            stepName = onboardingStepName(PAGE_SIGNUP),
-                        )
-                        currentPage = PAGE_DESTINY_PAYWALL
+                    fun advanceAfterSignup() {
+                        if (currentPage != page || openingEpoch != AccountScopedData.epoch.intValue) return
+                        val account = signedInOwner() ?: return
+                        if (draftOwner != null && draftOwner != account) return
+                        if (!UserManager.isProfileSetupPending(context, account)) return
+                        draftOwner = account
+                        AnalyticsManager.logOnboardingStepCompleted(stepIndex = page, stepName = onboardingStepName(page))
+                        moveTo(OnboardingProgress.afterAccount(SubscriptionManager.isPremiumUser.value))
                     }
                     if (AuthManager.isLoggedIn()) {
-                        LaunchedEffect(Unit) { advanceToPaywall() }
+                        LaunchedEffect(page) { advanceAfterSignup() }
                     } else {
                         com.orbitara.astrology.ui.auth.SignupScreen(
-                            onSignupSuccess = advanceToPaywall,
+                            onSignupSuccess = ::advanceAfterSignup,
+                            onLoginClick = { if (canAct(page)) onLoginClick(it) },
                         )
                     }
                 }
                 PAGE_DESTINY_PAYWALL -> {
                     if (!AuthManager.isLoggedIn()) {
                         // A draft resumed from an older build can land here signed out.
-                        LaunchedEffect(Unit) { currentPage = PAGE_SIGNUP }
+                        LaunchedEffect(page) { if (canAct(page)) moveTo(PAGE_SIGNUP) }
+                    } else if (SubscriptionManager.isPremiumUser.value) {
+                        LaunchedEffect(page) { if (canAct(page)) moveTo(PAGE_LIFE_RATING) }
                     } else {
                         // The 3-day free trial first, for accounts the store still offers it to;
                         // "See all plans" (and everyone else) gets the full Pro paywall.
                         com.orbitara.astrology.ui.premium.OnboardingOfferScreen(
-                            // Direct assignment, not goToNext: a purchase can close the paywall
-                            // inside the tap debounce window and must never be swallowed.
+                            // A purchase can close the paywall before the tap debounce expires.
                             onDismiss = {
+                                if (!canAct(page)) return@OnboardingOfferScreen
                                 AnalyticsManager.logOnboardingStepCompleted(
                                     stepIndex = PAGE_DESTINY_PAYWALL,
                                     stepName = onboardingStepName(PAGE_DESTINY_PAYWALL),
                                 )
-                                currentPage = PAGE_LIFE_RATING
+                                moveTo(PAGE_LIFE_RATING)
                             },
                             paywallContext = PaywallContext.DestinyBlueprint(focus = coreFocus),
                         )
@@ -387,13 +387,15 @@ fun OnboardingScreen(
                     // The commit event is logged inside the screen, where the chosen score is a
                     // local value rather than a state update scheduled for the next frame.
                     onNext = {
-                        if (needsNotificationAsk(context)) currentPage = PAGE_NOTIFICATIONS else finishOnboarding()
+                        if (canAct(page)) {
+                            if (needsNotificationAsk(context)) moveTo(PAGE_NOTIFICATIONS) else finishOnboarding(page)
+                        }
                     },
-                    onRatingSelected = { selfRating = it },
+                    onRatingSelected = { if (canAct(page)) selfRating = it },
                     initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
                 )
-                PAGE_NOTIFICATIONS -> NotificationsAskScreen(onDone = finishOnboarding)
-                else -> WelcomeScreen(onNext = goToNext, onLoginClick = onLoginClick)
+                PAGE_NOTIFICATIONS -> NotificationsAskScreen(onDone = { finishOnboarding(page) })
+                else -> Unit
             }
         }
         }
@@ -413,7 +415,7 @@ fun OnboardingScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.material3.IconButton(
-                    onClick = goToPrevious,
+                    onClick = ::goToPrevious,
                     modifier = Modifier.size(36.dp)
                 ) {
                     androidx.compose.material3.Icon(

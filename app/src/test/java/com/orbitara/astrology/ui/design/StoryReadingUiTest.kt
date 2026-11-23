@@ -51,7 +51,7 @@ class StoryReadingUiTest {
     @Test fun chaptersNavigateAndOnlyTheFinalButtonRequestsAReport() {
         val story = requireNotNull(MatchStory.build("Alex Morgan", "Sam Rivera", "Aries", "Libra", CompatibilityEngine.read("Aries", "Libra")))
         var reportCalls = 0
-        compose.setContent { Theme { MatchStoryContent(story, false, {}, { reportCalls++ }) } }
+        compose.setContent { Theme { MatchStoryContent(story, {}, { reportCalls++ }) } }
         compose.onNodeWithText("Alex & Sam").assertIsDisplayed()
         capture("match_story_cover_light")
         compose.onNodeWithText("Chapters").performClick()
@@ -62,7 +62,7 @@ class StoryReadingUiTest {
         compose.onNodeWithText("Chapters").performClick()
         compose.onNodeWithText("8. Your four numbers").performClick()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(story.chapters.size + 1)
-        compose.onNodeWithText("Unlock our full report").performScrollTo().performClick()
+        compose.onNodeWithText("Read the free report preview").performScrollTo().performClick()
         assertEquals(1, reportCalls)
         capture("match_story_ending_light")
     }
@@ -70,7 +70,7 @@ class StoryReadingUiTest {
         val reading = CompatibilityEngine.read("Aries", "Libra")
         var reports = 0
         compose.setContent { Theme { Column(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).verticalScroll(rememberScrollState()).padding(24.dp)) {
-            com.orbitara.astrology.ui.compatibility.CompatibilityResultPane("Alex Morgan", "Sam", "Aries", "Libra", reading, "", 0, 3, 3, { reports++ }, {})
+            com.orbitara.astrology.ui.compatibility.CompatibilityResultPane("Alex Morgan", "Sam", "Aries", "Libra", reading, { reports++ }, {})
         } } }
         compose.onNodeWithText("Inside your full report", ignoreCase = true).performScrollTo()
         capture("compatibility_result_offer_light")
@@ -78,12 +78,12 @@ class StoryReadingUiTest {
         capture("compatibility_result_readmore_light")
         // pressable ignores taps within 350 ms of uptime zero; Robolectric's clock starts there.
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
-        compose.onNodeWithText("Unlock our full report").performScrollTo().performClick()
+        compose.onNodeWithText("Read the free report preview").performScrollTo().performClick()
         assertEquals(1, reports)
     }
     @Test fun darkReaderRendersLongNamesWithoutTruncatingThem() {
         val story = requireNotNull(MatchStory.build("Alexandriana", "Christopher", "Pisces", "Taurus", CompatibilityEngine.read("Pisces", "Taurus")))
-        compose.setContent { Theme(true) { MatchStoryContent(story, true, {}, {}) } }
+        compose.setContent { Theme(true) { MatchStoryContent(story, {}, {}) } }
         compose.onNodeWithText("Alexandriana & Christopher").assertIsDisplayed()
         capture("match_story_cover_dark")
     }
@@ -110,6 +110,8 @@ class StoryReadingUiTest {
         compose.setContent { Theme { SoulMetricsScreen(UserProfile(name = "Alex Morgan", birthDay = 17, birthMonth = 3, birthYear = "1994"), {}) } }
         compose.onNodeWithText("How your number is calculated").assertDoesNotExist()
         compose.onNodeWithText("Your Life Path is read through", substring = true).assertExists()
+        compose.onNodeWithText("Your personal year").assertExists()
+        compose.onNodeWithText("Your personal day").assertExists()
         capture("numerology_free_light")
         compose.onNodeWithText("The part that takes practice").assertDoesNotExist()
         compose.runOnIdle { SubscriptionManager.isPremiumUser.value = true }

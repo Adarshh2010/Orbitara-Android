@@ -4,6 +4,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
  * A measured, flowing block layout engine for long-form PDF reports.
@@ -44,6 +46,7 @@ internal fun drawStarMark(canvas: Canvas, theme: ReportTheme, cx: Float, cy: Flo
     canvas.drawCircle(cx, cy, r * 0.42f, theme.fillPaint(color))
 }
 
+@Serializable
 sealed class Block {
 
     /**
@@ -73,12 +76,16 @@ sealed class Block {
     // ── Structural ────────────────────────────────────────────────────────────
 
     /** Vertical space. */
+    @Serializable
+    @SerialName("space")
     data class Space(val points: Float) : Block() {
         override fun measure(theme: ReportTheme, width: Float) = points * theme.page.scale
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) = Unit
     }
 
     /** Forces the following content onto a new page. */
+    @Serializable
+    @SerialName("pageBreak")
     object PageBreak : Block() {
         override fun measure(theme: ReportTheme, width: Float) = 0f
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) = Unit
@@ -93,6 +100,8 @@ sealed class Block {
      * it. The renderer draws plates before any other block on the page, so they sit behind
      * the text. This is the one block that deliberately draws outside `top..top+measure`.
      */
+    @Serializable
+    @SerialName("plate")
     data class Plate(val key: String) : Block() {
         override fun measure(theme: ReportTheme, width: Float) = 0f
 
@@ -111,6 +120,8 @@ sealed class Block {
     }
 
     /** A hairline rule with optional centred ornament. */
+    @Serializable
+    @SerialName("divider")
     data class Divider(val ornament: Boolean = false) : Block() {
         override fun measure(theme: ReportTheme, width: Float) = theme.spaceLg
 
@@ -144,6 +155,8 @@ sealed class Block {
      * A section opener: small caps eyebrow, title, optional subtitle, and a rule.
      * [keepWithNext] is true — a title alone at the foot of a page is a layout bug.
      */
+    @Serializable
+    @SerialName("heading")
     data class Heading(
         val title: String,
         val eyebrow: String? = null,
@@ -191,6 +204,8 @@ sealed class Block {
     }
 
     /** A minor heading inside a section. */
+    @Serializable
+    @SerialName("subheading")
     data class SubHeading(val text: String) : Block() {
         override val keepWithNext: Boolean get() = true
         override fun measure(theme: ReportTheme, width: Float) =
@@ -211,6 +226,8 @@ sealed class Block {
      * [preWrapped] carries lines across a split so the second half is not re-wrapped from a
      * string and does not re-measure differently.
      */
+    @Serializable
+    @SerialName("paragraph")
     data class Paragraph(
         val text: String,
         val lead: Boolean = false,
@@ -250,6 +267,8 @@ sealed class Block {
     }
 
     /** A large opening quotation, set centred in italic with generous air. */
+    @Serializable
+    @SerialName("quote")
     data class PullQuote(val text: String, val attribution: String? = null) : Block() {
 
         override fun measure(theme: ReportTheme, width: Float): Float {
@@ -295,6 +314,8 @@ sealed class Block {
      * makes, and setting the label inline rather than on its own line keeps a 14-item list to
      * a page and a half instead of three.
      */
+    @Serializable
+    @SerialName("definitions")
     data class DefinitionList(
         val items: List<Pair<String, String>>,
         val marker: Boolean = true,
@@ -386,6 +407,8 @@ sealed class Block {
     }
 
     /** A tick-box checklist the reader can actually use on paper. Splits between rows. */
+    @Serializable
+    @SerialName("checklist")
     data class Checklist(val items: List<String>, val title: String? = null) : Block() {
 
         private fun rowHeight(theme: ReportTheme, width: Float, item: String): Float {
@@ -441,6 +464,8 @@ sealed class Block {
      * two different boxes. When one is genuinely taller than a page the engine falls back to
      * splitting its body, which is still better than dropping it.
      */
+    @Serializable
+    @SerialName("callout")
     data class Callout(
         val title: String,
         val body: String,
@@ -489,6 +514,8 @@ sealed class Block {
      * it does so because two columns on a phone-width page is not a smaller version of two
      * columns, it is unreadable.
      */
+    @Serializable
+    @SerialName("twoUp")
     data class TwoUp(
         val leftTitle: String,
         val leftItems: List<String>,
@@ -566,6 +593,8 @@ sealed class Block {
      * A label/value data table — placements, dates, scores. Splits between rows and repeats
      * its header, because a table continuing overleaf without a header is a wall of numbers.
      */
+    @Serializable
+    @SerialName("table")
     data class DataTable(
         val header: Pair<String, String>?,
         val rows: List<Pair<String, String>>,
@@ -646,6 +675,8 @@ sealed class Block {
      * its page empty and a 13-page report looked unfinished. A soft break keeps a new chapter
      * from starting at the foot of a page, and otherwise lets it follow on with generous air.
      */
+    @Serializable
+    @SerialName("softPageBreak")
     data class SoftPageBreak(val minRemainingFraction: Float = 0.42f) : Block() {
         override fun measure(theme: ReportTheme, width: Float) = 0f
         override fun draw(canvas: Canvas, theme: ReportTheme, x: Float, top: Float, width: Float) = Unit

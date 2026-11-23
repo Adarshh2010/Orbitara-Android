@@ -67,7 +67,7 @@ object Readables {
         val eligible = pages.filter { it.id.startsWith("editorial_") && it.id !in all }.associateBy { it.id }
         val valid = all.keys + eligible.keys
         val next = eligible.mapValues { (_, page) -> page.copy(related = page.related.filter { it in valid && it != page.id }) }
-        if (editorial == next) return false
+        if (editorial == next && editorial.keys.toList() == next.keys.toList()) return false
         editorial = next
         return true
     }

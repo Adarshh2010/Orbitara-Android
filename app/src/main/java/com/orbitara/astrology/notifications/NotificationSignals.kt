@@ -13,8 +13,7 @@ import java.time.ZoneId
  *
  * Everything here is behaviour the reader produced inside the app: when they open it, what
  * they asked, which notifications they opened. Nothing is inferred from outside, nothing
- * leaves the phone except the short summary [DailyLoop] sends for copywriting, and the whole
- * store is a few kilobytes of SharedPreferences that a reinstall clears.
+ * Ask history in this store stays on the phone. Switching Ask reminders off clears it.
  *
  * It answers four questions the loop needs:
  *  - **When** does this person reach for their phone? (open-hour histogram)
@@ -39,6 +38,7 @@ object NotificationSignals {
 
     /** Called on every foreground. Cheap: a few integer writes. */
     fun recordAppOpen(context: Context, now: LocalDateTime = LocalDateTime.now()) {
+        if (NotificationPreferenceManager.getFrequencyMode(context) == NotificationFrequencyMode.OFF) return
         val p = prefs(context)
         val hours = hourCounts(p)
         // Decay old habits slowly so a new routine wins within a couple of weeks.
@@ -116,24 +116,30 @@ object NotificationSignals {
         return SENSITIVE.any { it in t }
     }
 
-    fun recordQuestion(context: Context, text: String, category: String) {
+    fun recordQuestion(context: Context, text: String, category: String, followUp: String?, consent: Long?) {
+        if (consent == null || NotificationPreferenceManager.askConsent(context) != consent) return
         val clean = text.trim().replace(Regex("\\s+"), " ")
-        if (clean.length < 6) return
+        if (clean.length < 6 || isSensitive(clean, category)) return
         val p = prefs(context)
         val existing = recentQuestionsRaw(p)
         val next = JSONArray()
-        next.put(JSONObject().put("t", clean.take(240)).put("c", category).put("at", System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        next.put(JSONObject().put("t", clean.take(240)).put("c", category).put("at", now))
         existing.filter { it.text != clean }.take(5).forEach {
             next.put(JSONObject().put("t", it.text).put("c", it.category).put("at", it.atMs))
         }
-        p.edit().putString(KEY_QUESTIONS, next.toString()).apply()
-        // Asking anything closes the previous open loop.
-        clearOpenLoop(context)
+        val edit = p.edit().putString(KEY_QUESTIONS, next.toString())
+            .remove(KEY_OPEN_LOOP).remove(KEY_OPEN_LOOP_AT)
+        followUp?.trim()?.takeIf { it.isNotBlank() && !isSensitive(it, category) }?.let {
+            edit.putString(KEY_OPEN_LOOP, it.take(160)).putLong(KEY_OPEN_LOOP_AT, now)
+        }
+        edit.apply()
     }
 
     fun recentQuestions(context: Context, maxAgeDays: Int = 4): List<AskedQuestion> {
+        if (NotificationPreferenceManager.askConsent(context) == null) return emptyList()
         val cutoff = System.currentTimeMillis() - maxAgeDays * 86_400_000L
-        return recentQuestionsRaw(prefs(context)).filter { it.atMs >= cutoff }
+        return recentQuestionsRaw(prefs(context)).filter { it.atMs >= cutoff && !isSensitive(it.text, it.category) }
     }
 
     private fun recentQuestionsRaw(p: SharedPreferences): List<AskedQuestion> = runCatching {
@@ -144,27 +150,20 @@ object NotificationSignals {
         }.filter { it.text.isNotBlank() }
     }.getOrDefault(emptyList())
 
-    /**
-     * The follow-up the reader was offered under their last answer and did not tap. An
-     * unfinished question is the most natural reason to come back there is.
-     */
-    fun recordOpenLoop(context: Context, followUp: String) {
-        if (followUp.isBlank()) return
-        prefs(context).edit()
-            .putString(KEY_OPEN_LOOP, followUp.trim().take(160))
-            .putLong(KEY_OPEN_LOOP_AT, System.currentTimeMillis())
-            .apply()
-    }
-
     fun openLoop(context: Context, maxAgeHours: Int = 48): String? {
+        if (NotificationPreferenceManager.askConsent(context) == null) return null
         val p = prefs(context)
         val at = p.getLong(KEY_OPEN_LOOP_AT, 0L)
         if (at == 0L || System.currentTimeMillis() - at > maxAgeHours * 3_600_000L) return null
-        return p.getString(KEY_OPEN_LOOP, null)?.takeIf { it.isNotBlank() }
+        return p.getString(KEY_OPEN_LOOP, null)?.takeIf { it.isNotBlank() && !isSensitive(it, "") }
     }
 
-    fun clearOpenLoop(context: Context) {
-        prefs(context).edit().remove(KEY_OPEN_LOOP).remove(KEY_OPEN_LOOP_AT).apply()
+    fun clearAskHistory(context: Context) {
+        prefs(context).edit().remove(KEY_QUESTIONS).remove(KEY_OPEN_LOOP).remove(KEY_OPEN_LOOP_AT).apply()
+    }
+
+    fun clearHistory(context: Context) {
+        prefs(context).edit().clear().apply()
     }
 
     // ── Which hooks work ─────────────────────────────────────────────────────

@@ -136,7 +136,7 @@ class DesignRenders {
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))
-                    MoonCard(sky = LocalMoon.at(51.5, -0.12), hasLocalHorizon = true, stay = stay.takeUnless { readingCarriesWindow })
+                    MoonCard(sky = LocalMoon.at(51.5, -0.12, placeLabel = "London"), stay = stay.takeUnless { readingCarriesWindow })
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))

@@ -109,7 +109,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
                     ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
                 }
                 if (id == READABLE_INDEX) {
-                    com.orbitara.astrology.ui.explore.LibraryPage(onClose = onClose, embedded = true)
+                    com.orbitara.astrology.ui.explore.LibraryPage(onClose = onClose, embedded = true, onAsk = onAsk)
                 } else {
                     Readables.get(id)?.let { readable ->
                         ReadableArticle(readable, lead.takeIf { pages.size == 1 }, onOpen, onAsk)

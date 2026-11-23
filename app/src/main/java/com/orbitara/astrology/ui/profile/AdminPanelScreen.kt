@@ -574,14 +574,14 @@ fun AdminPanelScreen(
                 IosGroupedCard {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Invalidate & Regenerate Horoscope",
+                            text = "Today’s published horoscope",
                             style = MaterialTheme.typography.titleSmall,
                             color = LabelPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Clears today's in-memory and SharedPreferences horoscope cache, forcing the app to fetch or generate a brand new live reading from Gemini 3.6 Flash.",
+                            text = "Uses today’s saved reading or looks for it when a copy isn’t available.",
                             style = MaterialTheme.typography.bodySmall,
                             color = LabelSecondary
                         )
@@ -596,13 +596,13 @@ fun AdminPanelScreen(
                                 haptic.play(HapticFeedbackType.Medium)
                                 coroutineScope.launch {
                                     val userProfile = UserManager.loadProfile(context) ?: UserProfile()
-                                    val fresh = DailyHoroscopeRepository.reading(context, userProfile, forceRefresh = true)
+                                    val reading = DailyHoroscopeRepository.reading(context, userProfile)
                                     isRefreshingHoroscope = false
-                                    if (fresh != null) {
+                                    if (reading != null && !reading.isGeneralGuidance) {
                                         haptic.play(HapticFeedbackType.Success)
-                                        Toast.makeText(context, "Refreshed: ${fresh.headline.take(40)}...", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, "Today’s published reading is cached.", Toast.LENGTH_LONG).show()
                                     } else {
-                                        Toast.makeText(context, "Failed to refresh horoscope", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "The published reading isn’t available yet.", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
@@ -612,11 +612,11 @@ fun AdminPanelScreen(
                             if (isRefreshingHoroscope) {
                                 com.orbitara.astrology.ui.components.ActivityIndicator(color = LabelPrimary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Regenerating Horoscope...", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                Text("Checking reading…", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(imageVector = OrbitaraIcons.Refresh, contentDescription = null, tint = LabelPrimary)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Force Refresh Today's Horoscope", color = LabelPrimary, fontWeight = FontWeight.Bold)
+                                Text("Check today’s published reading", color = LabelPrimary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

@@ -12,6 +12,7 @@ test('a ready reading is read once, then served from memory, with no transaction
     [`dailyHoroscopes/${dateId}_pisces`]: {
       sign: 'pisces', dateId, status: 'ready',
       headline: 'Say the kind thing first', text: 'A steady day for close friends and honest talk.',
+      risingLead: 'finding the right words for someone close.',
     },
   });
   const db = fake.module.getFirestore();
@@ -19,6 +20,7 @@ test('a ready reading is read once, then served from memory, with no transaction
 
   const first = await getSharedHoroscope('pisces', dateId, { db });
   assert.equal(first.text, 'A steady day for close friends and honest talk.');
+  assert.equal(first.sunLead, 'finding the right words for someone close.');
 
   // Changed underneath: the second request is still served from memory.
   await db.collection('dailyHoroscopes').doc(`${dateId}_pisces`).set({ text: 'changed' }, { merge: true });
@@ -39,27 +41,20 @@ test('a reading that is not ready still goes through the generation claim', asyn
   assert.equal(fake.stats.transactions, 1);
 });
 
-test('a sign that spent its attempts in an outage gets them back after two quiet hours', async () => {
-  const dateId = '2026-10-17';
-  const now = Date.now();
-  const fake = createFirestoreFake({
-    [`dailyHoroscopes/${dateId}_libra`]: { sign: 'libra', dateId, status: 'failed', attempts: 4, failedAtMs: now - 3 * 3600_000 },
-    [`dailyHoroscopes/${dateId}_pisces`]: { sign: 'pisces', dateId, status: 'failed', attempts: 4, failedAtMs: now - 30 * 60_000 },
-  });
-  const db = fake.module.getFirestore();
+test('a failed or expired claim does not reopen generation', async () => {
   const { getSharedHoroscope } = require('../../dailyHoroscope');
-  let calls = 0;
-  const deps = {
-    db,
-    fetchProkeralaJson: async () => { throw new Error('offline'); },
-    generateOracleResponse: async () => {
-      calls += 1;
-      return JSON.stringify({ headline: 'Call one friend this evening', text: 'A warm day for an honest talk with someone close.', embrace: [], release: [] });
+  const dateId = '2026-10-17';
+  const fake = createFirestoreFake({
+    [`dailyHoroscopes/${dateId}_libra`]: { sign: 'libra', dateId, status: 'failed', attempts: 1 },
+    [`dailyHoroscopes/${dateId}_pisces`]: {
+      sign: 'pisces', dateId, status: 'generating', attempts: 1, leaseAtMs: Date.now() - 60_000,
     },
+  });
+  const deps = {
+    db: fake.module.getFirestore(),
+    generateOracleResponse: async () => assert.fail('an existing claim must not send a new request'),
   };
-  const libra = await getSharedHoroscope('libra', dateId, deps, { wait: false });
-  assert.equal(libra.text, 'A warm day for an honest talk with someone close.', 'three quiet hours: tried again');
-  const pisces = await getSharedHoroscope('pisces', dateId, deps, { wait: false });
-  assert.equal(pisces, null, 'thirty minutes after the fourth failure: still resting');
-  assert.equal(calls, 1);
+  for (const sign of ['libra', 'pisces']) {
+    assert.equal(await getSharedHoroscope(sign, dateId, deps), null);
+  }
 });

@@ -164,7 +164,6 @@ object CloudBackupManager {
                 "streak" to streak,
                 "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
             )
-            user.displayName?.takeIf { it.isNotBlank() }?.let { rootDocData["name"] = it }
             if (profile != null) {
                 rootDocData["name"] = profile.name
                 rootDocData["zodiacSign"] = profile.zodiacSign?.name ?: ""
@@ -187,128 +186,75 @@ object CloudBackupManager {
         }
     }
 
-    suspend fun restoreFromCloudIfAvailable(context: Context): Boolean {
-        val ticket = sessionFence.capture(auth.currentUser?.uid) ?: return false
+    internal suspend fun restoreFromCloudIfAvailable(context: Context, uid: String): ProfileRestoreResult {
+        val ticket = sessionFence.capture(uid) ?: return ProfileRestoreResult.ACCOUNT_CHANGED
+        fun currentUid() = auth.currentUser?.takeUnless { it.isAnonymous }?.uid
+
         return syncMutex.withLock {
-            if (!sessionFence.isCurrent(ticket, auth.currentUser?.uid)) return@withLock false
+            if (!sessionFence.isCurrent(ticket, currentUid())) return@withLock ProfileRestoreResult.ACCOUNT_CHANGED
             isRestoring = true
             try {
-                val user = auth.currentUser ?: return@withLock false
-                val doc = firestore.collection("users").document(user.uid)
-                    .collection("backups").document("latest")
+                val user = auth.currentUser ?: return@withLock ProfileRestoreResult.ACCOUNT_CHANGED
+                val account = firestore.collection("users").document(uid)
+                val backup = account.collection("backups").document("latest")
                     .get(com.google.firebase.firestore.Source.SERVER)
                     .await()
+                if (!sessionFence.isCurrent(ticket, currentUid())) return@withLock ProfileRestoreResult.ACCOUNT_CHANGED
 
-                // If the primary profile is absent, failure to read its fallback is not proof
-                // that this is a new account. Let that error keep uploads blocked.
-                val rootDoc = if (!doc.exists() || doc.getString("profile_name").isNullOrBlank()) {
-                    firestore.collection("users").document(user.uid).get(com.google.firebase.firestore.Source.SERVER).await()
-                } else null
+                val fields = backup.data.orEmpty()
+                val completeBackup = CloudProfileDecoder.profile(fields)
+                val mirror = if (completeBackup == null) {
+                    account.get(com.google.firebase.firestore.Source.SERVER).await().data.orEmpty()
+                } else emptyMap()
+                val recovered = completeBackup ?: CloudProfileDecoder.recover(fields, mirror, user.displayName)
 
-                val sourceDoc = if (doc.exists() && !doc.getString("profile_name").isNullOrBlank()) {
-                    doc
-                } else if (rootDoc != null && rootDoc.exists()) {
-                    rootDoc
-                } else {
-                    doc
-                }
-
-                sessionFence.applyIfCurrent(ticket, { auth.currentUser?.uid }) {
-                    // Validate before applying any portion of this backup.
-                    val journalJson = doc.getString("journal")
-                    if (!journalJson.isNullOrBlank()) JournalManager.decodeEntries(journalJson)
-                    if (sourceDoc.exists()) {
-                        val name = sourceDoc.getString("profile_name")
-                            ?: sourceDoc.getString("name")
-                            ?: user.displayName
-                        val existingProfile = UserManager.loadProfile(context)
-                        var restoredProfile = existingProfile != null
-                        var birthDay = sourceDoc.getLong("profile_birthDay")?.toInt() ?: 0
-                        var birthMonth = sourceDoc.getLong("profile_birthMonth")?.toInt() ?: 0
-                        var birthYear = sourceDoc.getString("profile_birthYear") ?: ""
-
-                        // If birth date was persisted as "YYYY-MM-DD" on root users/{uid}
-                        val birthDateStr = sourceDoc.getString("birthDate")
-                        if ((birthDay == 0 || birthMonth == 0 || birthYear.isBlank()) && !birthDateStr.isNullOrBlank()) {
-                            val parts = birthDateStr.split("-")
-                            if (parts.size == 3) {
-                                birthYear = parts[0]
-                                birthMonth = parts[1].toIntOrNull() ?: 0
-                                birthDay = parts[2].toIntOrNull() ?: 0
-                            }
-                        }
-
-                        // Unknown stays unknown: a missing time is never restored as noon.
-                        val birthTime = sourceDoc.getString("profile_birthTime") ?: ""
-                        val birthPlace = sourceDoc.getString("profile_birthPlace") ?: sourceDoc.getString("birthPlace") ?: ""
-                        val gender = sourceDoc.getString("profile_gender") ?: sourceDoc.getString("gender") ?: ""
-                        val profStatus = sourceDoc.getString("profile_prof_status") ?: ""
-                        val coreFocus = sourceDoc.getString("profile_coreFocus") ?: ""
-                        val lifeScore = sourceDoc.getLong("profile_lifeScore")?.toInt()?.takeIf { it in 0..10 } ?: -1
-
-                        if (existingProfile == null && !name.isNullOrEmpty() && birthDay in 1..31 && birthMonth in 1..12 && birthYear.isNotBlank()) {
-                            val profile = UserProfile(
-                                name = name,
-                                birthDay = birthDay,
-                                birthMonth = birthMonth,
-                                birthYear = birthYear,
-                                birthTime = birthTime,
-                                birthPlace = birthPlace,
-                                zodiacSign = getZodiacByMonth(birthMonth, birthDay),
-                                gender = gender,
-                                professionalStatus = profStatus,
-                                coreFocus = coreFocus,
-                                lifeScore = lifeScore,
-                            )
-                            UserManager.saveProfile(context, profile)
-                            restoredProfile = true
-                        }
-
-                        // SECURITY FIX: Never trust client-writable Firestore for entitlement
-                        // Premium status must only come from RevenueCat verification
-                        // Removed: SubscriptionManager.setPremium(isPremium)
-
-                        val streak = doc.getLong("streak")?.toInt()
-                        if (streak != null && streak > 0) {
-                            StreakManager.overrideStreak(context, streak.coerceAtMost(MAX_RESTORABLE_STREAK))
-                        }
-
-                        val unlockedList = (doc.get("unlockedMilestones") as? List<*>)?.mapNotNull { (it as? Long)?.toInt() ?: (it as? Int) }
-                        if (!unlockedList.isNullOrEmpty()) {
-                            // Restore the unlocked set only — no payout. Client-writable backup
-                            // data must never grant credits.
-                            StreakManager.markMilestonesUnlocked(context, unlockedList)
-                        }
-
-                        // A retry may run after the reader has written new entries. Merge them,
-                        // preserving local edits; a missing field must never erase local words.
-                        if (!journalJson.isNullOrBlank()) {
-                            JournalManager.mergeRestoredJson(context, journalJson)
-                        }
-
-                        // Local state now reflects the cloud, so writing back is safe again.
-                        clearUploadBlock(context)
-                        restoredProfile
-                    } else {
-                        // No backup exists yet — a genuinely new account. There is nothing to
-                        // clobber, so this device is free to become the source of truth.
-                        clearUploadBlock(context)
-                        false
+                sessionFence.applyIfCurrent(ticket, ::currentUid) {
+                    val local = UserManager.loadProfileForAccount(context, uid)
+                    if (recovered == null &&
+                        (CloudProfileDecoder.hasBirthDetails(fields) || CloudProfileDecoder.hasBirthDetails(mirror))) {
+                        setUploadBlocked(context, uid)
+                        return@applyIfCurrent ProfileRestoreResult.FAILED
                     }
+                    if (local == null && recovered != null) UserManager.saveProfile(context, recovered, sync = false)
+
+                    val journalJson = (fields["journal"] as? String)?.takeIf(String::isNotBlank)
+                    if (journalJson != null) {
+                        // A damaged legacy journal must not prevent the saved chart from opening.
+                        try {
+                            JournalManager.decodeEntries(journalJson)
+                            JournalManager.mergeRestoredJson(context, journalJson)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Couldn't restore the legacy journal", e)
+                        }
+                    }
+
+                    val streak = (fields["streak"] as? Number)?.toLong()
+                    if (streak != null && streak > 0) {
+                        StreakManager.overrideStreak(context, streak.coerceAtMost(MAX_RESTORABLE_STREAK.toLong()).toInt())
+                    }
+                    val unlocked = (fields["unlockedMilestones"] as? List<*>)?.mapNotNull {
+                        when (it) {
+                            is Long -> it.toInt().takeIf { value -> value.toLong() == it }
+                            is Int -> it
+                            else -> null
+                        }
+                    }
+                    if (!unlocked.isNullOrEmpty()) StreakManager.markMilestonesUnlocked(context, unlocked)
+
+                    clearUploadBlock(context)
+                    if (local != null || recovered != null) ProfileRestoreResult.RESTORED else ProfileRestoreResult.MISSING
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                if (sessionFence.isCurrent(ticket, auth.currentUser?.uid)) setUploadBlocked(context, ticket.uid)
+                if (sessionFence.isCurrent(ticket, currentUid())) setUploadBlocked(context, uid)
                 throw cancelled
             } catch (e: Exception) {
+                if (!sessionFence.isCurrent(ticket, currentUid())) return@withLock ProfileRestoreResult.ACCOUNT_CHANGED
                 Log.w(TAG, "Cloud restore failed", e)
-                // We reached Firestore and it failed, so a backup may well exist that we
-                // simply could not read. Refuse to upload until a later restore proves
-                // otherwise, rather than overwriting it with whatever is on this device.
-                if (sessionFence.isCurrent(ticket, auth.currentUser?.uid)) setUploadBlocked(context, ticket.uid)
-                false
+                setUploadBlocked(context, uid)
+                ProfileRestoreResult.FAILED
             } finally {
-                // Must clear on every exit path, including the failure paths above —
-                // leaving this set would silently disable all future syncing.
                 isRestoring = false
             }
         }

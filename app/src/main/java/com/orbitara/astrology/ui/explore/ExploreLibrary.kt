@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.PublishedLibrary
 import com.orbitara.astrology.data.readables.Readable
 import com.orbitara.astrology.data.readables.Readables
 import com.orbitara.astrology.data.readables.LibraryCatalog
@@ -57,30 +59,39 @@ import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox
 import com.orbitara.astrology.ui.components.ReadableDialog
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import kotlin.math.absoluteValue
+import kotlinx.coroutines.launch
 
 /** Every article, a route through it, and the reader's own place in the library. */
 @Composable
-internal fun LibraryDialog(onDismiss: () -> Unit, userProfile: UserProfile? = null) {
+internal fun LibraryDialog(onDismiss: () -> Unit, userProfile: UserProfile? = null, onAsk: ((String) -> Unit)? = null) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) { LibraryPage(onClose = onDismiss, userProfile = userProfile) }
+    ) { LibraryPage(onClose = onDismiss, userProfile = userProfile, onAsk = onAsk) }
 }
 
 @Composable
-internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, embedded: Boolean = false) {
+internal fun LibraryPage(
+    onClose: () -> Unit,
+    userProfile: UserProfile? = null,
+    embedded: Boolean = false,
+    onAsk: ((String) -> Unit)? = null,
+) {
     val c = rememberTodayColors()
     val context = androidx.compose.ui.platform.LocalContext.current
     val profile = userProfile ?: remember { runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context) }.getOrNull() }
     val (store, progress) = com.orbitara.astrology.ui.components.rememberLibraryProgress()
     val today = com.orbitara.astrology.ui.components.rememberLibraryDay()
-    val edition by com.orbitara.astrology.data.PublishedLibrary.revision.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(today) { com.orbitara.astrology.data.PublishedLibrary.refreshAsync() }
+    val edition by PublishedLibrary.revision.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(today) { PublishedLibrary.refreshAsync() }
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
     val placements = remember(profile, progress) { profile?.let { com.orbitara.astrology.data.LibraryPersonalization.placements(context, it) }.orEmpty() }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var subject by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -102,7 +113,19 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
     val discovery = query.isBlank() && subject.isBlank() && kind == null && shelf == LibraryCatalog.Shelf.ALL && path == null
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(query, subject, shelf, kind, pathId) { listState.scrollToItem(0) }
-    Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) {
+    OrbitaraPullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            if (!refreshing) {
+                refreshing = true
+                scope.launch {
+                    try { PublishedLibrary.refresh(force = true) }
+                    finally { refreshing = false }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas),
+    ) {
         Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.systemBarsPadding())) {
             if (!embedded) Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("THE LIBRARY", style = OrbitaraEyebrow, color = c.gold, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
@@ -160,10 +183,10 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
                     }
                 }
                 if (discovery) {
-                    progress.lastOpened?.takeIf { it !in progress.completed }?.let { id ->
+                    progress.resumeId?.let { id ->
                         Readables.get(id)?.let { page -> item(key = "continue") {
-                            LibraryHeading("Pick up where you left off")
-                            LibraryRow(page, "Continue reading", page.id in progress.saved, false, { open = page.id }, { store.toggleSaved(page.id) })
+                            LibraryHeading("Continue reading")
+                            LibraryRow(page, page.eyebrow, page.id in progress.saved, false, { open = page.id }, { store.toggleSaved(page.id) })
                         } }
                     }
                     if (Readables.editorialIds().isNotEmpty()) {
@@ -218,7 +241,7 @@ internal fun LibraryPage(onClose: () -> Unit, userProfile: UserProfile? = null, 
             }
         }
     }
-    open?.let { ReadableDialog(startId = it, onDismiss = { open = null }) }
+    open?.let { ReadableDialog(startId = it, onDismiss = { open = null }, onAsk = onAsk) }
 }
 
 @Composable

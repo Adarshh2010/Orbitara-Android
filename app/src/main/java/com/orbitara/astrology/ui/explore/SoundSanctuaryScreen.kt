@@ -1,19 +1,21 @@
 package com.orbitara.astrology.ui.explore
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.WindowManager
+import android.os.SystemClock
 import androidx.compose.animation.core.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.orbitara.astrology.R
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.ui.components.WellnessAudio
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -135,6 +137,16 @@ internal val SanctuaryNeeds = listOf(
 
 internal const val SanctuaryFreeTones = 2
 
+private val SanctuaryAudioFiles = mapOf(
+    432 to R.raw.freq_432,
+    528 to R.raw.freq_528,
+    639 to R.raw.freq_639,
+    741 to R.raw.freq_741,
+    396 to R.raw.freq_396,
+    852 to R.raw.freq_852,
+    963 to R.raw.freq_963,
+)
+
 /** Timer choices in minutes. 0 means no timer. */
 internal val SanctuaryTimers = listOf(5, 10, 15, 20, 30, 0)
 
@@ -142,105 +154,156 @@ internal val SanctuaryTimers = listOf(5, 10, 15, 20, 30, 0)
 internal val SanctuaryBreathPhases = listOf("Breathe in", "Hold", "Breathe out", "Rest")
 internal const val SanctuaryBreathSeconds = 4
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
 internal fun sanctuaryClock(totalSeconds: Int): String {
     val s = totalSeconds.coerceAtLeast(0)
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-/** Playback remains deliberate: no autoplay, pause on background, release on exit. */
+internal data class SanctuaryTime(val elapsedMillis: Long = 0, val breathMillis: Long = 0) {
+    fun advance(delta: Long, timerMinutes: Int): SanctuaryTime {
+        val available = if (timerMinutes == 0) Long.MAX_VALUE else (timerMinutes * 60_000L - elapsedMillis).coerceAtLeast(0)
+        val played = delta.coerceIn(0, available)
+        return SanctuaryTime(elapsedMillis + played, (breathMillis + played) % 16_000)
+    }
+}
+
+/** Playback starts only by request and stops when the reader leaves or the timer ends. */
 @Composable
 fun SoundSanctuaryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     val view = androidx.compose.ui.platform.LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val motion = LocalMotionPreferences.current
     val haptic = rememberHapticFeedback()
+    val owner = remember { AuthManager.getCurrentUser()?.uid }
+    val epoch = remember { AccountScopedData.epoch.intValue }
+    val currentEpoch = AccountScopedData.epoch.intValue
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var timer by rememberSaveable { mutableIntStateOf(15) }
-    var elapsed by rememberSaveable { mutableIntStateOf(0) }
-    var breathSecond by rememberSaveable { mutableIntStateOf(0) }
+    var time by rememberSaveable(stateSaver = listSaver<SanctuaryTime, Long>(
+        save = { listOf(it.elapsedMillis, it.breathMillis) },
+        restore = { SanctuaryTime(it[0], it[1]) },
+    )) { mutableStateOf(SanctuaryTime()) }
     var volume by rememberSaveable { mutableFloatStateOf(.6f) }
     var finished by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
+    var lastTick by remember { mutableLongStateOf(0L) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     val premium = SubscriptionManager.isPremiumUser.value
-    val engine = remember(context) { SacredFrequencyAudioEngine(context) }
-    DisposableEffect(engine) { onDispose { engine.release() } }
-    LaunchedEffect(volume) { engine.setVolume(volume) }
-    DisposableEffect(activity, view, playing) {
-        if (playing) {
-            activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            view.keepScreenOn = true
-        }
-        onDispose {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            view.keepScreenOn = false
+    val paywall = SubscriptionManager.showPaywallDialog.value
+    val engine = remember(context) { WellnessAudio(context) }
+
+    fun isCurrent(): Boolean =
+        AccountScopedData.epoch.intValue == epoch && AuthManager.getCurrentUser()?.uid == owner
+
+    fun tick() {
+        if (!playing) return
+        val now = SystemClock.elapsedRealtime()
+        time = time.advance(now - lastTick, timer)
+        lastTick = now
+        if (timer > 0 && time.elapsedMillis >= timer * 60_000L) {
+            playing = false
+            finished = true
+            engine.pause()
+            haptic.play(HapticFeedbackType.Light)
         }
     }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) playing = false }
+
+    fun pause() {
+        tick()
+        playing = false
+        engine.pause()
+    }
+
+    fun startTone() {
+        if (!isCurrent() || !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            (selected >= SanctuaryFreeTones && !SubscriptionManager.isPremiumUser.value)) return
+        engine.setVolume(volume)
+        playing = engine.play(SanctuaryAudioFiles.getValue(SanctuaryTones[selected].hz))
+        playbackError = if (playing) null else WellnessAudio.PLAYBACK_ERROR
+        lastTick = SystemClock.elapsedRealtime()
+    }
+
+    DisposableEffect(engine, lifecycleOwner) {
+        engine.onStopped = { error -> pause(); playbackError = error }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) pause() }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    var loadedHz by remember { mutableIntStateOf(0) }
-    LaunchedEffect(playing, selected) {
-        if (playing) {
-            if (loadedHz != SanctuaryTones[selected].hz) {
-                engine.play(SanctuaryTones[selected].hz)
-                loadedHz = SanctuaryTones[selected].hz
-            } else engine.resume()
-        } else engine.pause()
-    }
-    LaunchedEffect(playing, timer) {
-        while (playing) {
-            delay(1000)
-            elapsed++
-            breathSecond = (breathSecond + 1) % 16
-            if (timer > 0 && elapsed >= timer * 60) {
-                playing = false
-                finished = true
-                haptic.play(HapticFeedbackType.Light)
-            }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            engine.onStopped = null
+            engine.release()
         }
     }
-    LaunchedEffect(premium) {
-        if (!premium && selected >= SanctuaryFreeTones) playing = false
+    if (playing) {
+        DisposableEffect(view) {
+            val wasKeptOn = view.keepScreenOn
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = wasKeptOn }
+        }
     }
-    val phase = breathSecond / SanctuaryBreathSeconds
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(200)
+            tick()
+        }
+    }
+    LaunchedEffect(premium, paywall, currentEpoch) {
+        if (!isCurrent()) {
+            pause()
+            engine.release()
+            onBack()
+        } else if (!premium && selected >= SanctuaryFreeTones) {
+            pause()
+            engine.release()
+            selected = 0
+            time = SanctuaryTime()
+            finished = false
+            playbackError = null
+        } else if (paywall) pause()
+    }
+
+    val elapsed = (time.elapsedMillis / 1000).toInt()
+    val phase = (time.breathMillis / (1000 * SanctuaryBreathSeconds)).toInt()
     val breath by animateFloatAsState(
         if (motion.reduceMotion || !playing) .5f else if (phase < 2) 1f else 0f,
         animationSpec = tween(motion.duration(SanctuaryBreathSeconds * 1000), easing = LinearEasing), label = "sanctuary_breath")
-    // Back, including the predictive back gesture, is handled by the PredictiveBackPage around
-    // this screen in ExploreScreen; it stands down while the paywall is open above.
     SoundSanctuaryContent(selected, timer, elapsed, playing, finished, phase, { breath }, volume, premium,
-        onClose = onBack,
+        onClose = { pause(); onBack() },
         onSelect = { index ->
-            if (index >= SanctuaryFreeTones && !premium) {
-                playing = false
+            if (index >= SanctuaryFreeTones && !SubscriptionManager.isPremiumUser.value) {
+                pause()
                 SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Sound: all tones"))
             } else if (selected != index) {
+                tick()
+                val wasPlaying = playing
                 selected = index
-                elapsed = 0
-                breathSecond = 0
+                time = SanctuaryTime()
                 finished = false
+                playbackError = null
+                if (wasPlaying) startTone()
             }
         },
         onPlayPause = {
-            if (selected >= SanctuaryFreeTones && !premium) {
-                playing = false
+            if (selected >= SanctuaryFreeTones && !SubscriptionManager.isPremiumUser.value) {
+                pause()
                 SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Sound: all tones"))
-            } else {
-                if (finished) { elapsed = 0; breathSecond = 0; finished = false }
-                playing = !playing
+            } else if (playing) {
+                pause()
                 haptic.play(HapticFeedbackType.Light)
+            } else {
+                if (finished) { time = SanctuaryTime(); finished = false }
+                startTone()
+                if (playing) haptic.play(HapticFeedbackType.Light)
             }
         },
-        onTimer = { timer = it; elapsed = 0; finished = false },
-        onVolume = { volume = it }, modifier = modifier)
+        onTimer = { chosen ->
+            tick()
+            timer = chosen
+            time = time.copy(elapsedMillis = 0)
+            finished = false
+        },
+        onVolume = { level -> volume = level; engine.setVolume(level) },
+        modifier = modifier,
+        playbackError = playbackError,
+    )
 }

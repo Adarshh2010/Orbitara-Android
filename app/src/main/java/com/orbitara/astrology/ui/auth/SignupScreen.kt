@@ -8,6 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,12 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.AuthResult
-import com.orbitara.astrology.data.CloudBackupManager
 import kotlinx.coroutines.launch
 
 @Composable
 fun SignupScreen(
     onSignupSuccess: () -> Unit,
+    onLoginClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -48,23 +50,12 @@ fun SignupScreen(
         return com.orbitara.astrology.utils.UserFriendlyErrorFormatter.format(message)
     }
 
-    // Shared completion for any successful Google sign-up (Credential Manager or legacy picker).
-    suspend fun onGoogleSuccess() {
-        val restored = CloudBackupManager.restoreFromCloudIfAvailable(context)
-        if (restored && com.orbitara.astrology.data.UserManager.loadProfile(context) != null) {
-            onSignupSuccess()
-        } else {
-            onSignupSuccess()
-            CloudBackupManager.autoSync(context)
-        }
-    }
-
     val legacyGoogleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { activityResult ->
         scope.launch {
-            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data, isSignup = true)) {
-                is AuthResult.Success -> onGoogleSuccess()
+            when (val result = AuthManager.handleLegacyGoogleResult(context, activityResult.data, isSignup = true)) {
+                is AuthResult.Success -> onSignupSuccess()
                 is AuthResult.Cancelled -> {}
                 is AuthResult.NeedsLegacyFallback -> {
                     errorMessage = "Google Sign-In is unavailable on this device. Please sign up with email instead."
@@ -112,7 +103,7 @@ fun SignupScreen(
                 isLoading = true
                 errorMessage = null
                 scope.launch {
-                    when (val result = AuthManager.signUp(email.trim(), password)) {
+                    when (val result = AuthManager.signUp(context, email.trim(), password)) {
                         is AuthResult.Success -> onSignupSuccess()
                         is AuthResult.Error -> errorMessage = normalizedError(result.message)
                         is AuthResult.Cancelled -> {}
@@ -129,7 +120,7 @@ fun SignupScreen(
                 scope.launch {
                     when (val result = AuthManager.signInWithGoogle(context, isSignup = true)) {
                         is AuthResult.Success -> {
-                            onGoogleSuccess()
+                            onSignupSuccess()
                             isLoading = false
                         }
                         is AuthResult.NeedsLegacyFallback -> {
@@ -165,6 +156,9 @@ fun SignupScreen(
                     passwordVisible = passwordVisible,
                     onToggleVisibility = { passwordVisible = !passwordVisible },
                 )
+                TextButton(onClick = { onLoginClick(email.trim()) }, enabled = !isLoading) {
+                    Text("Already have an account? Log In")
+                }
             }
         }
     }

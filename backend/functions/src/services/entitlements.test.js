@@ -345,6 +345,37 @@ test('a credit pack pays out with its questions, once per transaction', async ()
   assert.equal(fake.read(USER).questions, STARTING_QUESTIONS + 4,
     'the 100-question pack pays 4 questions, granted exactly once');
 });
+
+test('exact question purchase confirmation accepts both verified identifiers after the wallet is spent', async () => {
+  const { fake, subscriptions } = harness(existingAccount());
+  const { spendQuestionsOnce } = require('./questionService');
+  const productId = 'credits_100';
+  const confirm = (id, product = productId) => subscriptions.reconcileRevenueCatUser(UID,
+    subscriptions.parseQuestionPurchase({ productId: product, transactionIds: [id] }));
+
+  await withRevenueCat({ non_subscriptions: { [productId]: [{ id: 'receipt', store_transaction_id: 'store-receipt' }] } }, async () => {
+    assert.deepEqual(await confirm('receipt'), { questionPurchaseConfirmed: true });
+    assert.equal(await spendQuestionsOnce(UID, STARTING_QUESTIONS + 4, 'Ask', 'test_spend'), 'spent');
+    assert.deepEqual(await confirm('store-receipt'), { questionPurchaseConfirmed: true });
+    assert.deepEqual(await confirm('unrelated'), { questionPurchaseConfirmed: false });
+    assert.deepEqual(await confirm('receipt', 'credits_300'), { questionPurchaseConfirmed: false });
+    assert.equal(fake.read(USER).questions, 0);
+    await subscriptions.revokeRefundedPurchase(UID, { type: 'CANCELLATION', product_id: productId, transaction_id: 'store-receipt' });
+    assert.deepEqual(await confirm('receipt'), { questionPurchaseConfirmed: false });
+  });
+});
+
+test('exact question purchase probes accept only known products and bounded receipt IDs', () => {
+  const { subscriptions } = harness(existingAccount());
+  const parse = (transactionIds, productId = 'credits_100') => subscriptions.parseQuestionPurchase({ productId, transactionIds });
+  assert.equal(parse(['receipt'], 'unknown'), null);
+  assert.equal(parse([]), null);
+  assert.equal(parse(Array(33).fill('receipt')), null);
+  assert.equal(parse(['é'.repeat(129)]), null);
+  assert.equal(parse([123]), null);
+  assert.equal(parse(['   ']), null);
+  assert.deepEqual(parse(['receipt', 'receipt']).transactionIds, new Set(['receipt']));
+});
 test('a purchase entry with no usable transaction id is skipped, not granted blind', async () => {
   // Without an id there is nothing to build an idempotency key from, so granting would
   // hand out one report per reconcile, for ever.

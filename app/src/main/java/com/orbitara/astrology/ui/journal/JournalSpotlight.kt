@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,11 +41,28 @@ internal fun JournalSpotlightReader(
 ) {
     val c = rememberTodayColors()
     val p = OrbitaraTheme.colors
-    val pager = rememberPagerState(initialPage = entries.indexOfFirst { it.id == initialId }.coerceAtLeast(0), pageCount = { entries.size })
+    val pageIds = remember(entries) { entries.map { it.id } }
+    val pager = rememberPagerState(initialPage = pageIds.indexOf(initialId).coerceAtLeast(0), pageCount = { entries.size })
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var shareEntry by remember { mutableStateOf<JournalEntry?>(null) }
-    val current = entries.getOrNull(pager.currentPage) ?: entries.first()
+    var selectedId by rememberSaveable(initialId) { mutableStateOf(initialId) }
+    var previousIds by remember { mutableStateOf(pageIds) }
+
+    LaunchedEffect(pageIds) {
+        if (previousIds == pageIds) return@LaunchedEffect
+        val selected = journalPageSelection(selectedId, previousIds, pageIds) ?: return@LaunchedEffect
+        pager.scrollToPage(pageIds.indexOf(selected))
+        previousIds = pageIds
+        selectedId = selected
+    }
+    LaunchedEffect(pager, pageIds) {
+        snapshotFlow { pager.settledPage }.collect { settled ->
+            if (previousIds == pageIds) pageIds.getOrNull(settled)?.let { selectedId = it }
+        }
+    }
+
+    val current = entries.firstOrNull { it.id == selectedId } ?: entries.getOrNull(pager.currentPage) ?: entries.first()
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(p.canvas).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -56,7 +74,9 @@ internal fun JournalSpotlightReader(
                 Box {
                     IconButton(onClick = { menu = true }) { Text("More", style = TodayCaption, color = c.gold) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = p.card) {
-                        DropdownMenuItem(text = { Text("Edit this page", color = c.ink) }, onClick = { menu = false; onEdit(current) })
+                        if (!current.isSavedReading) {
+                            DropdownMenuItem(text = { Text("Edit this page", color = c.ink) }, onClick = { menu = false; onEdit(current) })
+                        }
                         DropdownMenuItem(text = { Text("Talk it through", color = c.ink) }, onClick = { menu = false; onAsk(current) })
                         DropdownMenuItem(text = { Text("Delete entry", color = c.ink) }, onClick = { menu = false; onDelete(current) })
                     }

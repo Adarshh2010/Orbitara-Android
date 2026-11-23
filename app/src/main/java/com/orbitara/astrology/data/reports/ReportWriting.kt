@@ -3,6 +3,11 @@ package com.orbitara.astrology.data.reports
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.BackendApiClient
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -37,65 +42,104 @@ object ReportWriting {
         return digest.joinToString("") { "%02x".format(it) }.take(32)
     }
 
-    private fun file(context: Context, kind: Kind, key: String): File =
-        File(File(context.filesDir, "report_writing").apply { mkdirs() }, "${kind.wire}_$key.json")
+    internal class Session(val owner: String, val isCurrent: () -> Boolean)
 
-    fun load(context: Context, kind: Kind, key: String): JSONObject? = runCatching {
-        val f = file(context, kind, key)
-        if (f.exists()) JSONObject(f.readText()) else null
-    }.getOrNull()
-
-    private fun revisionFile(context: Context, kind: Kind, key: String) = File(file(context, kind, key).path + ".revision")
-
-    fun save(context: Context, kind: Kind, key: String, prose: JSONObject, revision: String? = null) {
-        runCatching {
-            val f = file(context, kind, key)
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(prose.toString())
-            if (!tmp.renameTo(f)) { f.writeText(prose.toString()); tmp.delete() }
-            val revisionFile = revisionFile(context, kind, key)
-            if (revision != null) revisionFile.writeText(revision) else revisionFile.delete()
+    internal fun session(): Session? {
+        val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid ?: return null
+        val epoch = AccountScopedData.epoch.intValue
+        return Session(owner) {
+            AccountScopedData.epoch.intValue == epoch && AuthManager.getCurrentUser()?.uid == owner
         }
     }
 
-    /**
-     * The writing for these facts: from the device if it was written before, otherwise from
-     * the server (which checks the purchase, writes it once, and keeps it).
-     */
+    private val storageLock = Any()
+    private const val MAX_SAVED_BYTES = 1_048_576L
+
+    private fun file(context: Context, kind: Kind, key: String, session: Session): File {
+        val ownerKey = MessageDigest.getInstance("SHA-256").digest(session.owner.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return File(File(context.filesDir, "report_writing/$ownerKey"), "${kind.wire}_$key.json")
+    }
+
+    internal fun load(context: Context, kind: Kind, key: String, session: Session): Result.Written? =
+        synchronized(storageLock) {
+            if (!session.isCurrent()) return@synchronized null
+            runCatching {
+                val f = file(context, kind, key, session)
+                if (f.length() !in 1..MAX_SAVED_BYTES) return@runCatching null
+                val json = JSONObject(f.readText())
+                if (json.optString("owner") != session.owner) return@runCatching null
+                val prose = json.optJSONObject("prose") ?: return@runCatching null
+                if (!session.isCurrent() || prose.length() == 0) return@runCatching null
+                Result.Written(prose, cached = true, revision = json.optString("revision").takeIf { it.isNotBlank() })
+            }.getOrNull()
+        }
+
+    internal fun save(context: Context, kind: Kind, key: String, written: Result.Written, session: Session) =
+        synchronized(storageLock) {
+            if (!session.isCurrent()) return@synchronized
+            runCatching {
+                val bytes = JSONObject().put("owner", session.owner).put("prose", written.prose)
+                    .put("revision", written.revision).toString().toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_SAVED_BYTES)
+                val f = file(context, kind, key, session)
+                val folder = checkNotNull(f.parentFile)
+                check(folder.isDirectory || folder.mkdirs())
+                val temp = File.createTempFile("report-", ".tmp", folder)
+                try {
+                    temp.writeBytes(bytes)
+                    if (session.isCurrent()) check(temp.renameTo(f))
+                } finally {
+                    temp.delete()
+                }
+            }
+            Unit
+        }
+
+    internal fun clear(context: Context) {
+        synchronized(storageLock) { File(context.filesDir, "report_writing").deleteRecursively() }
+    }
+
+    /** Reopens a confirmed copy offline, or asks the server for this account’s report. */
     suspend fun fetch(context: Context, kind: Kind, facts: JSONObject): Result {
+        val session = session() ?: return Result.NotEntitled
+        return fetch(context, kind, facts, session)
+    }
+
+    internal suspend fun fetch(context: Context, kind: Kind, facts: JSONObject, session: Session): Result {
         val online = runCatching {
             val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             val caps = manager?.getNetworkCapabilities(manager.activeNetwork)
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         }.getOrDefault(false)
-        return fetchWithStore(context, kind, facts, online,
-            cachedRequest = { revision -> com.orbitara.astrology.data.BackendApiClient.cachedReport(kind.wire, facts, revision) },
-            writeRequest = { com.orbitara.astrology.data.BackendApiClient.writeReport(kind.wire, facts) })
+        return fetchWithStore(context, kind, facts, session, online,
+            cachedRequest = { revision -> BackendApiClient.cachedReport(kind.wire, facts, revision, session) },
+            writeRequest = { BackendApiClient.writeReport(kind.wire, facts, session) })
     }
 
-    /** Cached refresh never invokes generation. Offline opens continue to use the local file. */
+    /** An online refresh of a saved edition uses the read-only route. */
     internal suspend fun fetchWithStore(
-        context: Context, kind: Kind, facts: JSONObject, online: Boolean,
+        context: Context, kind: Kind, facts: JSONObject, session: Session, online: Boolean,
         cachedRequest: suspend (String?) -> Result.Written?, writeRequest: suspend () -> Result,
     ): Result {
+        if (!session.isCurrent()) return Result.Unavailable
         val key = keyFor(kind, facts)
-        load(context, kind, key)?.let { local ->
-            val revision = runCatching { revisionFile(context, kind, key).readText() }.getOrNull()
-            val refreshed = if (online) cachedRequest(revision) else null
-            if (refreshed != null) {
-                save(context, kind, key, refreshed.prose, refreshed.revision)
-                return refreshed
-            }
-            return Result.Written(local, cached = true, revision = revision)
-        }
-        val result = writeRequest()
-        if (result is Result.Written) save(context, kind, key, result.prose, result.revision)
+        val local = load(context, kind, key, session)
+        val result = if (local != null) {
+            if (online) cachedRequest(local.revision) ?: local else local
+        } else writeRequest()
+        currentCoroutineContext().ensureActive()
+        if (!session.isCurrent()) return Result.Unavailable
+        if (result is Result.Written && result !== local) save(context, kind, key, result, session)
         return result
     }
 
-    /** Whether the server already considers this report paid for. Never charges. */
+    /** Whether the server already considers this report paid for. */
     suspend fun isUnlockedOnServer(kind: Kind, facts: JSONObject): Boolean? =
-        com.orbitara.astrology.data.BackendApiClient.reportStatus(kind.wire, facts)
+        session()?.let { isUnlockedOnServer(kind, facts, it) }
+
+    internal suspend fun isUnlockedOnServer(kind: Kind, facts: JSONObject, session: Session): Boolean? =
+        BackendApiClient.reportStatus(kind.wire, facts, session)
 
     // ── Parsing ──────────────────────────────────────────────────────────────
 

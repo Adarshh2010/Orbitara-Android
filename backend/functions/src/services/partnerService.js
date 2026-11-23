@@ -159,13 +159,17 @@ async function getPartnerState(uid, nowMs = Date.now()) {
  * `{ ok: false, error: 'change_limit', nextFreeChangeAt, ...state }`.
  * Throws only on storage failure. Input must already be validated.
  */
-async function setPartner(uid, input, nowMs = Date.now()) {
+async function setPartner(uid, input, nowMs = Date.now(), { onlyIfEmpty = false } = {}) {
   const db = getFirestore();
   const userRef = db.collection('users').doc(uid);
 
   return db.runTransaction(async (t) => {
     const data = (await initializeUserDocSafe(t, userRef)) || {};
     const existing = publicPartner(data.partner);
+    // A queued first save must leave any person another device has since added in place.
+    if (onlyIfEmpty && existing) {
+      return { ok: true, changed: false, usedCredit: false, ...stateOf(data, nowMs) };
+    }
     const window = changeWindow(data.partnerChanges, nowMs);
     const available = credits(data);
     const nextPartner = { ...input, setAt: nowMs };

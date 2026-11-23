@@ -1,6 +1,7 @@
 package com.orbitara.astrology.ui.ask
 
 import com.orbitara.astrology.data.AskQuestionBank
+import com.orbitara.astrology.data.AskReadingProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,15 +29,28 @@ class AskSuggestTest {
     }
 
     @Test
-    fun `thinking steps follow the question`() {
-        assertTrue(thinkingSteps("Which career paths suit me?", hasChart = true).any { it.contains("10th house") })
-        assertTrue(thinkingSteps("When will I meet the love of my life?", hasChart = true).any { it.contains("7th house") })
-        assertTrue(thinkingSteps("When will I meet the love of my life?", hasChart = true).any { it.contains("dasha") })
-        assertEquals(listOf("Looking at today's sky"), thinkingSteps("hi", hasChart = true))
-        val love = thinkingSteps("Does Rahul love me?", hasChart = true)
-        assertEquals("Opening your chart", love.first())
-        assertTrue(love.contains("Reading your Venus"))
-        assertTrue(love.contains("Reading your Sun sign"))
-        assertTrue("no writing line", love.none { it.contains("Writing") })
+    fun `library search ignores accents and prioritizes the selected topic`() {
+        val work = AskQuestionBank.Topic.WORK
+        val self = AskQuestionBank.Topic.SELF
+        val questions = mapOf(self to listOf("El éxito en mi vida"),
+            work to (1..42).map { "Éxito profesional en mi vida $it" })
+
+        val hits = searchQuestionLibrary("EXITO\u00a0vida", questions, work, false)
+        assertEquals(40, hits.size)
+        assertEquals(work to "Éxito profesional en mi vida 1", hits.first())
+        assertEquals(self to "El éxito en mi vida", searchQuestionLibrary("éxito vida", questions, self, false).first())
+        assertTrue(searchQuestionLibrary("x", questions, work, false).isEmpty())
+    }
+
+    @Test
+    fun `slow reply starts when preparation ends and keeps its original deadline`() {
+        val preparing = AskReadingProgress(deep = true)
+        assertEquals(null, preparing.slowReplyDelay(100_000L))
+
+        val waiting = AskReadingProgress(deep = preparing.deep, waitingSinceMillis = 100_000L)
+        assertTrue(waiting.deep)
+        assertEquals(12_000L, waiting.slowReplyDelay(100_000L))
+        assertEquals(3_000L, waiting.slowReplyDelay(109_000L))
+        assertEquals(0L, waiting.slowReplyDelay(118_000L))
     }
 }

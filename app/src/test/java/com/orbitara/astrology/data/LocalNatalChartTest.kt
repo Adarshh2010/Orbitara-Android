@@ -91,6 +91,68 @@ class LocalNatalChartTest {
     }
 
     @Test
+    fun `a birth date reference has no houses or unsupported Moon`() {
+        val raw = cast()
+        assertTrue(raw.forBirthChart(date, birthTimeUnknown = false).hasReaderHouses())
+        for (chart in listOf(
+            raw.forBirthChart(date, birthTimeUnknown = true),
+            requireNotNull(birthDateReferenceChart(date)),
+        )) {
+            val western = chart.westernView(date)
+            assertNotNull(western.getPlanet("Sun"))
+            assertFalse(western.hasReaderHouses())
+            assertNull(western.ascendantLongitudeOrNull())
+            assertNull(western.getPlanet("Moon"))
+            assertTrue(western.moonSign.isEmpty())
+            assertTrue(western.planets.all { it.house == 0 })
+        }
+        assertNull(birthDateReferenceChart(null))
+    }
+
+    @Test
+    fun `confirming an exact noon birth time can reuse a chart cast at real coordinates`() {
+        val chart = cast("12:00")
+        val source = requireNotNull(chart.calculation).copy(
+            birthLatitude = 28.6139,
+            birthLongitude = 77.2090,
+            usedNoonReference = true,
+        )
+        val cached = chart.copy(calculation = source)
+        val reading = cached.forBirthChart(date, birthTimeUnknown = false)
+        assertTrue(reading.hasReaderHouses())
+        assertEquals(false, reading.calculation?.usedNoonReference)
+        assertFalse(requireNotNull(birthDateReferenceChart(date)).forBirthChart(date, birthTimeUnknown = false).hasReaderHouses())
+    }
+
+    @Test
+    fun `a referenced Moon is shown only when its sign holds across the birth day`() {
+        var held = 0
+        var changed = 0
+        for (day in 14..21) {
+            val birthDate = LocalDate.of(2024, 6, day)
+            fun chartAt(time: String) = requireNotNull(LocalNatalChart.cast(birthDate, time, offset, 28.6139, 77.2090))
+            val first = chartAt("00:00").westernView(birthDate).moonSign
+            val last = chartAt("23:59").westernView(birthDate).moonSign
+            val noon = chartAt("12:00")
+            val raw = noon.copy(calculation = ChartCalculation.local().copy(
+                usedNoonReference = true,
+                birthZoneId = "Asia/Kolkata",
+            ))
+            val reading = raw.forBirthChart(birthDate, birthTimeUnknown = true).westernView(birthDate)
+            assertFalse(reading.hasReaderHouses())
+            if (first == last) {
+                assertEquals(first, reading.moonSign)
+                held++
+            } else {
+                assertNull(reading.getPlanet("Moon"))
+                changed++
+            }
+        }
+        assertTrue(held > 0)
+        assertTrue(changed > 0)
+    }
+
+    @Test
     fun `summary omits unknown house zero and chart angles are not plottable bodies`() {
         val chart = NatalChartData(
             planets = listOf(

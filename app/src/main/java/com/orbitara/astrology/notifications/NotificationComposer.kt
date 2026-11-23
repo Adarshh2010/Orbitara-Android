@@ -62,8 +62,10 @@ object NotificationComposer {
             putExtra("source_slot", sourceSlot)
             extraIntentData.forEach { (key, value) -> putExtra(key, value) }
             if (!notification.autoAskQuestion.isNullOrBlank()) {
-                putExtra("extra_auto_ask_question", notification.autoAskQuestion)
-                putExtra("auto_ask_question", notification.autoAskQuestion)
+                data = Uri.parse("orbitara://ask")
+                val topic = if (notification.category == NotificationCategory.RELATIONSHIP ||
+                    notification.category == NotificationCategory.COMPATIBILITY) "Love" else "Growth"
+                NotificationDraftGate.attach(context, this, notification.autoAskQuestion, topic)
             }
         }
 

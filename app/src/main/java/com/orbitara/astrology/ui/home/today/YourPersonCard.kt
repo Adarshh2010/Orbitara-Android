@@ -52,7 +52,7 @@ fun YourPersonCard(
     yourSign: String,
     @Suppress("UNUSED_PARAMETER") yourName: String?,
     person: YourPerson.Person?,
-    onAsk: (String) -> Unit,
+    onAsk: (YourPerson.Person) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,7 +71,7 @@ fun YourPersonCard(
             .border(0.6.dp, c.hairline, shape)
             .heightIn(min = 68.dp)
             .pressable(scaleTo = 0.98f, haptic = HapticFeedbackType.Light) {
-                if (person != null) onAsk(person.name) else onAdd()
+                if (person != null) onAsk(person) else onAdd()
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = if (person != null) "You and ${person.name}. Ask about the two of you" else "Add your person"
@@ -93,7 +93,7 @@ fun YourPersonCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (person != null && theirSign != null) "$yourSign and $theirSign · ask about you two" else "Add their birthday; love answers read you both",
+                text = if (person != null && theirSign != null) "$yourSign and $theirSign · ask about you two" else "Add their birthday to ask about the two of you",
                 style = TodayCaption,
                 color = c.inkSecondary,
                 // Two lines when it needs them: on one line it was cut off with "…" on most phones.

@@ -127,4 +127,47 @@ class JournalStorageTest {
         assertEquals(before, JournalManager.revision.value)
     }
 
+    @Test fun staleSessionsCannotReadOrWriteJournalDrafts() {
+        val stale = JournalManager.session().let { it.copy(epoch = it.epoch - 1) }
+        assertTrue(runCatching { JournalManager.getEntries(context, stale) }.isFailure)
+        assertTrue(runCatching {
+            JournalManager.saveDraft(context, JournalManager.Draft("Private", "CALM", ""), session = stale)
+        }.isFailure)
+        verifyNoInteractions(prefs)
+    }
+
+    @Test fun aSavedReadingCannotBeEdited() {
+        val encoded = """[{"id":"ask:one","dateIso":"2026-10-12T10:00:00","content":"Saved answer","moodName":"CALM","astrologicalContext":"Question"}]"""
+        val saved = JournalManager.decodeEntries(encoded).single()
+        `when`(prefs.getString("journal_entries", null)).thenReturn(encoded)
+        assertTrue(runCatching {
+            JournalManager.saveWrittenEntry(context, saved.copy(content = "Replacement"), saved.id, saved)
+        }.exceptionOrNull() is JournalManager.EntryChanged)
+        verify(prefs, never()).edit()
+    }
+
+    @Test fun aStaleEditCanBeSavedAsACopyWithoutReplacingTheCurrentEntry() {
+        val newer = """[{"id":"same","dateIso":"2026-10-12T10:00:00","content":"Synced edit","moodName":"CALM","astrologicalContext":""}]"""
+        val original = JournalManager.decodeEntries(newer).single().copy(content = "Previous words")
+        val edited = original.copy(content = "My unfinished words")
+        `when`(prefs.getString("journal_entries", null)).thenReturn(newer)
+        assertTrue(runCatching {
+            JournalManager.saveWrittenEntry(context, edited, original.id, original)
+        }.exceptionOrNull() is JournalManager.EntryChanged)
+        verify(prefs, never()).edit()
+
+        val editor = mock(SharedPreferences.Editor::class.java)
+        `when`(prefs.edit()).thenReturn(editor)
+        `when`(editor.putString(anyString(), anyString())).thenReturn(editor)
+        `when`(editor.putStringSet(anyString(), anySet())).thenReturn(editor)
+        `when`(editor.remove(anyString())).thenReturn(editor)
+        `when`(editor.commit()).thenReturn(true)
+        JournalManager.saveWrittenEntry(context, edited.copy(id = "copy"), original.id, original, asCopy = true)
+        val written = org.mockito.ArgumentCaptor.forClass(String::class.java)
+        verify(editor).putString(eq("journal_entries"), written.capture())
+        val words = JournalManager.decodeEntries(written.value).associate { it.id to it.content }
+        assertEquals(mapOf("same" to "Synced edit", "copy" to "My unfinished words"), words)
+        verify(editor).remove("draft_same")
+    }
+
 }

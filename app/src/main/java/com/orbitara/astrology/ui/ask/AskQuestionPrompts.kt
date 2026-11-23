@@ -91,6 +91,9 @@ import com.orbitara.astrology.ui.components.blockTouchesBelow
 import com.orbitara.astrology.ui.components.sky.SkyPlate
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
+import com.orbitara.astrology.utils.rememberTodayKey
+import java.text.Normalizer
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.orbitara.astrology.ui.components.OrbitaraIcons
@@ -423,6 +426,33 @@ private fun PillButton(
     }
 }
 
+private val libraryWordSeparator = Regex("[\\s\\p{Z}]+")
+private val latinAccents = Regex("([a-z])\\p{M}+")
+
+private fun librarySearchText(text: String): String =
+    Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+        .replace(latinAccents) { it.groupValues[1] }
+
+internal fun searchQuestionLibrary(
+    query: String,
+    questions: Map<Topic, List<String>>,
+    activeTopic: Topic,
+    isPremium: Boolean,
+): List<Pair<Topic, String>> {
+    val words = librarySearchText(query.trim()).split(libraryWordSeparator).filter { it.length >= 2 }
+    if (words.isEmpty()) return emptyList()
+    val orderedTopics = listOf(activeTopic) + questions.keys.filterNot { it == activeTopic }
+    return orderedTopics.asSequence()
+        .filter { isPremium || !it.isPro }
+        .flatMap { topic -> questions[topic].orEmpty().asSequence().map { topic to it } }
+        .filter { (_, question) ->
+            val searchable = librarySearchText(question)
+            words.all { it in searchable }
+        }
+        .take(40)
+        .toList()
+}
+
 /**
  * The full question library: search across every topic, or browse topic by topic. A separate
  * window, so it covers the tab bar and nothing behind it can be tapped.
@@ -443,19 +473,16 @@ internal fun AskQuestionLibrary(
         val a = rememberAskPalette()
         val topics = AskQuestionBank.topics
         val language = UserManager.getSelectedLanguage(LocalContext.current)
-        val day = java.time.LocalDate.now().dayOfYear
+        val day = LocalDate.parse(rememberTodayKey()).dayOfYear
         val questions = remember(personName, language, day) {
             topics.associateWith { FeaturedQuestions.discovery(it, personName, language, day) }
         }
         val pager = rememberPagerState(initialPage = topics.indexOf(initialTopic).coerceAtLeast(0)) { topics.size }
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         var query by remember { mutableStateOf("") }
-        val results = remember(query, questions) {
-            val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
-            if (words.isEmpty()) emptyList()
-            else questions.flatMap { (topic, list) -> list.map { topic to it } }
-                .filter { (topic, q) -> !(topic.isPro && !isPremium) && words.all { w -> q.lowercase().contains(w) } }
-                .take(40)
+        val activeTopic = topics[pager.currentPage]
+        val results = remember(query, questions, activeTopic, isPremium) {
+            searchQuestionLibrary(query, questions, activeTopic, isPremium)
         }
 
         Box(
@@ -500,7 +527,7 @@ internal fun AskQuestionLibrary(
                         if (results.isEmpty()) {
                             item(key = "none") {
                                 Text(
-                                    text = "Nothing matches yet. Close this and ask it in your own words: Orbitara answers anything.",
+                                    text = "No matching questions. Try a shorter search or ask in your own words.",
                                     style = AskSans.copy(fontSize = 15.sp, lineHeight = 21.sp),
                                     color = a.inkSecondary,
                                     modifier = Modifier.padding(top = 12.dp),
@@ -578,7 +605,7 @@ internal fun AskQuestionLibrary(
                 }
             }
 
-            // Surprise me: the fastest way from "not sure" to a reading.
+            // Pick a question the reader can edit in the composer.
             if (query.isBlank()) {
                 val current = topics[pager.currentPage.coerceIn(0, topics.lastIndex)]
                 val currentLocked = current.isPro && !isPremium

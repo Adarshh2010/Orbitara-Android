@@ -15,6 +15,7 @@ data class ChartCalculation(
     val birthLatitude: Double? = null,
     val birthLongitude: Double? = null,
     val usedNoonReference: Boolean? = null,
+    val birthZoneId: String? = null,
 ) {
     fun isReusable(): Boolean = origin != "local" || engineVersion == LOCAL_ENGINE_VERSION
     val sourceLabel: String get() = when (origin) {

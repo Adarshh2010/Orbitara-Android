@@ -5,10 +5,13 @@ import android.util.Log
 import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.birthDateOrNull
+import com.orbitara.astrology.data.forBirthChart
 import com.orbitara.astrology.data.hasUnknownBirthTime
+import com.orbitara.astrology.data.reports.NatalFacts
 import com.orbitara.astrology.data.reports.NatalFactsBuilder
 import com.orbitara.astrology.data.reports.NatalProseParser
 import com.orbitara.astrology.data.reports.NatalReportBuilder
+import com.orbitara.astrology.data.reports.ReportArchive
 import com.orbitara.astrology.data.reports.ReportWriting
 import com.orbitara.astrology.data.westernView
 import com.orbitara.astrology.utils.report.ReportDocument
@@ -16,6 +19,10 @@ import com.orbitara.astrology.utils.report.ReportPage
 import com.orbitara.astrology.utils.report.ReportTheme
 import com.orbitara.astrology.utils.report.ReportValidator
 import com.orbitara.astrology.utils.report.flowBlocks
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The natal report as one downloadable file: the chart cover (wheel + Big Three), then the
@@ -30,6 +37,7 @@ import com.orbitara.astrology.utils.report.flowBlocks
 object NatalReportExport {
 
     private const val TAG = "NatalReportExport"
+    private val birthDateFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
 
     /** The one-tap spec: A-series proportions, so the cover matches the A4 pages after it. */
     fun spec(
@@ -58,52 +66,84 @@ object NatalReportExport {
         )
     }
 
-    /** True when [doc] passes the same checks [com.orbitara.astrology.utils.report.ReportPdfRenderer.appendTo] runs. */
-    private fun renderable(doc: ReportDocument, availableData: Set<String>, stock: PosterStock): Boolean = runCatching {
+    private fun usable(
+        doc: ReportDocument,
+        availableData: Set<String>,
+        printStock: PosterStock?,
+    ): Boolean = runCatching {
         val check = ReportValidator.validate(doc, NatalReportBuilder.MIN_SECTIONS, availableData)
         if (!check.ok) {
             Log.w(TAG, "Reading refused:\n${check.summary()}")
             return@runCatching false
         }
+        val stock = printStock ?: return@runCatching true
         val theme = ReportTheme(stock, ReportPage.A4, romance = false)
         val pages = flowBlocks(theme, doc.toBlocks())
         ReportValidator.verifyLayout(doc, pages).ok
     }.getOrElse { Log.w(TAG, "Reading layout failed", it); false }
 
-    /**
-     * Builds the written reading. Personal prose from /report-writing when it is available and
-     * clean; Orbitara's own placement library otherwise. Returns null only when the chart has
-     * no usable Sun placement. Suspends for the network; call from a background dispatcher.
-     */
+    internal data class PreparedReading(
+        val facts: NatalFacts,
+        val birthLine: String,
+        val library: ReportDocument?,
+        val availableData: Set<String>,
+    )
+
+    internal fun prepareReading(
+        profile: UserProfile,
+        chart: NatalChartData,
+        printStock: PosterStock? = null,
+    ): PreparedReading? {
+        val birthDate = profile.birthDateOrNull()
+        val usableChart = chart.forBirthChart(birthDate, profile.hasUnknownBirthTime()).westernView(birthDate)
+        val facts = NatalFactsBuilder.build(profile, usableChart) ?: return null
+        val birthLine = birthDate?.format(birthDateFormat).orEmpty()
+        val available = NatalReportBuilder.availableData(facts)
+        val library = runCatching { NatalReportBuilder.build(facts, null, birthLine) }
+            .onFailure { Log.e(TAG, "Library reading failed", it) }
+            .getOrNull()
+            ?.takeIf { usable(it, available, printStock) }
+        return PreparedReading(facts, birthLine, library, available)
+    }
+
+    internal suspend fun personalReading(
+        context: Context,
+        profile: UserProfile,
+        prepared: PreparedReading,
+        session: ReportWriting.Session,
+        printStock: PosterStock? = null,
+    ): ReportDocument? {
+        val factsJson = prepared.facts.toJson(profile)
+        val written = ReportWriting.fetch(context, ReportWriting.Kind.NATAL, factsJson, session)
+            as? ReportWriting.Result.Written ?: return null
+        if (!session.isCurrent()) return null
+        val document = runCatching {
+            val prose = NatalProseParser.parse(written.prose)
+            NatalReportBuilder.build(prepared.facts, prose, prepared.birthLine)
+        }.getOrNull()?.takeIf { usable(it, prepared.availableData, printStock) } ?: return null
+        withContext(Dispatchers.IO) {
+            val id = ReportWriting.keyFor(ReportWriting.Kind.NATAL, factsJson)
+            ReportArchive.save(context, session, id, document, prepared.availableData)
+        }
+        return document.takeIf { session.isCurrent() }
+    }
+
+    /** Builds the PDF reading from personal writing when available and the placement library otherwise. */
     suspend fun buildReading(
         context: Context,
         profile: UserProfile,
         chart: NatalChartData,
         stock: PosterStock = PosterStock.Ivory,
     ): ChartPrintRenderer.NatalReading? {
-        val facts = runCatching {
-            NatalFactsBuilder.build(profile, chart.westernView(profile.birthDateOrNull()))
-        }.getOrNull() ?: return null
-        val birthLine = ChartPrintRenderer.formatBirthDate(profile).orEmpty()
-        val available = NatalReportBuilder.availableData(facts)
-
-        val library = runCatching { NatalReportBuilder.build(facts, null, birthLine) }
-            .onFailure { Log.e(TAG, "Library reading failed", it) }
-            .getOrNull()
-            ?.takeIf { renderable(it, available, stock) }
-
-        val personal = runCatching {
-            val written = ReportWriting.fetch(context, ReportWriting.Kind.NATAL, facts.toJson(profile))
-            val prose = (written as? ReportWriting.Result.Written)?.let { NatalProseParser.parse(it.prose) }
-                ?: return@runCatching null
-            NatalReportBuilder.build(facts, prose, birthLine)
-        }.getOrNull()?.takeIf { renderable(it, available, stock) }
-
-        val primary = personal ?: library ?: return null
+        val session = ReportWriting.session()
+        val prepared = runCatching { prepareReading(profile, chart, stock) }.getOrNull() ?: return null
+        val personal = session?.let { personalReading(context, profile, prepared, it, stock) }
+        if (session?.isCurrent?.invoke() == false) return null
+        val primary = personal ?: prepared.library ?: return null
         return ChartPrintRenderer.NatalReading(
             document = primary,
-            availableData = available,
-            libraryDocument = library?.takeIf { primary !== it },
+            availableData = prepared.availableData,
+            libraryDocument = prepared.library?.takeIf { primary !== it },
         )
     }
 

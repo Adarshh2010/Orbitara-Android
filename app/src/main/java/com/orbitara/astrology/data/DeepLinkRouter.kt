@@ -3,6 +3,7 @@ package com.orbitara.astrology.data
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import com.orbitara.astrology.data.DeepLinkParser.Page
 
 /** The tabs a link is allowed to land on, in the order the bottom bar shows them. */
 enum class DeepLinkTab { Home, Ask, Journal, Explore, Profile, Tarot }
@@ -21,7 +22,7 @@ enum class DeepLinkTab { Home, Ask, Journal, Explore, Profile, Tarot }
  * The scheme is registered `BROWSABLE`, so any web page, chat message or QR code can fire
  * one of these. Every destination is therefore navigation only. A question carried by a
  * link is dropped into the Ask box for the user to send — see
- * [SubscriptionManager.prefillQuestion] — rather than submitted, because submitting would
+ * [AskDraftHandoff] — rather than submitted, because submitting would
  * let a stranger's link spend a user's credits on text the stranger wrote.
  */
 object DeepLinkRouter {
@@ -34,10 +35,14 @@ object DeepLinkRouter {
 
     /** "orbitara://sky": open Explore's sky sheet, or one event in it. Consumed by Explore. */
     val openSky = mutableStateOf(false)
+    val openLiveSky = mutableStateOf(false)
     val pendingSkyEventId = mutableStateOf<String?>(null)
+    val openMoon = mutableStateOf(false)
+    val openInvite = mutableStateOf(false)
 
     /** "orbitara://natal": the full birth-chart screen, which lives outside the tabs. */
     val openNatalWheel = mutableStateOf(false)
+    val openChartStudio = mutableStateOf(false)
 
     /** A tool inside Explore to open ("palm", "numerology"). Consumed by Explore. */
     val pendingExploreTool = mutableStateOf<String?>(null)
@@ -54,81 +59,81 @@ object DeepLinkRouter {
      *   which is the right outcome for a link from a newer build.
      */
     fun handle(context: Context, uri: Uri?): Boolean {
-        if (uri == null || !SCHEME.equals(uri.scheme, ignoreCase = true)) return false
-
-        // `orbitara://ask` puts the target in the host; `orbitara:ask` puts it in the path.
-        // Both forms get typed into address bars and pasted into messages, so both are read.
-        val target = (uri.host ?: uri.pathSegments.firstOrNull())
-            ?.lowercase()
-            ?: return false
-
-        return when (target) {
-            // Every notification names a screen; it lands on that screen, not near it.
-            "home", "today", "horoscope" -> goTo(DeepLinkTab.Home)
-            "daily-card" -> goTo(DeepLinkTab.Tarot)
-            "sky", "celestial" -> {
-                pendingSkyEventId.value = uri.getQueryParameter("event")?.takeIf { it.isNotBlank() }
+        val link = uri?.let { DeepLinkParser.parse(it.toString()) } ?: return false
+        clearPendingNavigation()
+        return when (link.page) {
+            Page.Home -> goTo(DeepLinkTab.Home)
+            Page.Moon -> {
+                openMoon.value = true
+                goTo(DeepLinkTab.Home)
+            }
+            Page.Tarot -> goTo(DeepLinkTab.Tarot)
+            Page.Sky, Page.Events, Page.Event -> {
+                pendingSkyEventId.value = link.value
+                openLiveSky.value = link.page == Page.Sky
                 openSky.value = true
                 goTo(DeepLinkTab.Explore)
             }
-            "natal" -> {
-                if (uri.pathSegments.firstOrNull() == "pdf" && !SubscriptionManager.hasNatalChartAccess) {
-                    SubscriptionManager.showNatalChartUnlock.value = true
-                } else {
-                    pendingBigThree.value = uri.getQueryParameter("bigthree")?.lowercase()?.takeIf { it in setOf("sun", "moon", "rising") }
-                    openNatalWheel.value = true
-                }
+            Page.BirthChart, Page.ChartStudio -> {
+                pendingBigThree.value = link.value
+                openChartStudio.value = link.page == Page.ChartStudio
+                openNatalWheel.value = true
                 true
             }
-
-            "read" -> {
-                pendingReadable.value = uri.getQueryParameter("id")?.takeIf { com.orbitara.astrology.data.readables.Readables.get(it) != null }
+            Page.Read -> {
+                pendingReadable.value = link.value
+                    ?.takeIf { com.orbitara.astrology.data.readables.Readables.get(it) != null }
                 goTo(DeepLinkTab.Explore)
             }
-
-            "ask" -> {
-                val question = (uri.getQueryParameter("q") ?: uri.getQueryParameter("prefill"))?.trim()
-                if (!question.isNullOrEmpty()) {
-                    // Capped because this string is drawn in a text field and, if the user
-                    // presses send, prefixed to a model prompt. A link carrying a page of
-                    // text is not a question.
-                    SubscriptionManager.prefillQuestion.value = question.take(300)
-                }
+            Page.Ask -> {
+                val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+                if (owner != null && link.value != null) AskDraftHandoff.offer(owner, link.value)
                 goTo(DeepLinkTab.Ask)
             }
-
-            "journal" -> goTo(DeepLinkTab.Journal)
-            "explore" -> goTo(DeepLinkTab.Explore)
-            "profile" -> goTo(DeepLinkTab.Profile)
-            "tarot" -> goTo(DeepLinkTab.Tarot)
-            "palm", "palmistry", "numerology" -> {
-                pendingExploreTool.value = if (target == "numerology") "numerology" else "palm"
+            Page.Journal -> goTo(DeepLinkTab.Journal)
+            Page.Explore -> goTo(DeepLinkTab.Explore)
+            Page.Profile -> goTo(DeepLinkTab.Profile)
+            Page.Palm, Page.Numerology, Page.Orba, Page.Sound -> {
+                pendingExploreTool.value = link.page.name.lowercase(java.util.Locale.ROOT)
                 goTo(DeepLinkTab.Explore)
             }
-
-            // The compatibility matcher lives inside Explore; open it, not just the tab.
-            "match", "compatibility" -> {
+            Page.Compatibility -> {
                 CompatibilityReportSubject.openToolRequested.value = true
                 goTo(DeepLinkTab.Explore)
             }
-
-            "invite" -> {
-                ReferralManager.captureCode(context, uri.getQueryParameter("ref"))
+            Page.Invite -> {
+                ReferralManager.captureCode(context, link.value)
+                openInvite.value = true
                 goTo(DeepLinkTab.Profile)
             }
-
-            "pro", "premium", "upgrade" -> {
+            Page.Pro -> {
                 SubscriptionManager.showPaywall(PaywallContext.Generic)
                 true
             }
-            // Your 2027 is its own product; it used to open the Pro paywall instead.
-            "year-2027" -> {
+            Page.Year2027 -> {
                 SubscriptionManager.showForecast2027Paywall.value = true
                 true
             }
-
-            else -> false
         }
+    }
+
+    internal fun clearPendingNavigation() {
+        pendingTab.value = null
+        openSky.value = false
+        openLiveSky.value = false
+        pendingSkyEventId.value = null
+        openMoon.value = false
+        openInvite.value = false
+        openNatalWheel.value = false
+        openChartStudio.value = false
+        pendingExploreTool.value = null
+        pendingReadable.value = null
+        pendingBigThree.value = null
+        CompatibilityReportSubject.openToolRequested.value = false
+        AskDraftHandoff.clear()
+        SubscriptionManager.prefillQuestion.value = ""
+        SubscriptionManager.autoSubmitQuestion.value = ""
+        SubscriptionManager.autoCategory.value = ""
     }
 
     private fun goTo(tab: DeepLinkTab): Boolean {

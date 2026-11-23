@@ -17,9 +17,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -27,12 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbitara.astrology.data.LocalMoon
 import com.orbitara.astrology.data.LocalMoonSky
+import com.orbitara.astrology.data.TodayMoonPlan
 import com.orbitara.astrology.theme.OrbitaraHeroHeadline
 import com.orbitara.astrology.theme.OrbitaraTheme
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -43,9 +40,9 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoonHistorySheet(
-    latitude: Double,
-    longitude: Double,
+internal fun MoonHistorySheet(
+    plan: TodayMoonPlan,
+    tonight: LocalMoonSky,
     onDismiss: () -> Unit,
     onAskImpact: (String) -> Unit,
 ) {
@@ -54,15 +51,7 @@ fun MoonHistorySheet(
     // Computed before the sheet opens, not after: a placeholder that swapped for taller rows
     // made the sheet re-animate to its new height, which read as a bounce. Seven local
     // ephemeris calls take a few milliseconds.
-    val nights = remember(latitude, longitude) {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        (0L until 7L).map { back ->
-            val date = today.minusDays(back)
-            val evening = date.atTime(21, 0).atZone(zone).toInstant()
-            date to LocalMoon.at(latitude, longitude, zone, evening)
-        }
-    }
+    val nights = remember(plan, tonight) { plan.history(tonight) }
 
     ModalBottomSheet(
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
@@ -93,40 +82,37 @@ fun MoonHistorySheet(
                 }
                 // Tonight's real phase, still. The looping video that sat here redrew inside a
                 // sheet that was still animating in, which read as the sheet bouncing.
-                nights.firstOrNull()?.second?.let { tonight ->
-                    MoonPhaseDisc(
-                        illuminatedFraction = tonight.illuminatedFraction.toFloat(),
-                        isWaxing = tonight.isWaxing,
-                        size = 64.dp,
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-
-            run {
-                nights.forEachIndexed { index, (date, sky) ->
-                    NightRow(date = date, sky = sky, label = nightLabel(index, date))
-                    if (index < nights.lastIndex) TodayHairline()
-                }
-                Spacer(Modifier.height(22.dp))
-                TodayPrimaryPill(
-                    text = "Ask how this week's Moon affects me",
-                    onClick = {
-                        val tonight = nights.first().second
-                        onAskImpact(
-                            "This week the Moon went from ${nights.last().second.phaseName.lowercase()} " +
-                                "to ${tonight.phaseName.lowercase()}. How has that affected me, and what comes next?"
-                        )
-                    },
+                MoonPhaseDisc(
+                    illuminatedFraction = tonight.illuminatedFraction.toFloat(),
+                    isWaxing = tonight.isWaxing,
+                    size = 64.dp,
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            Text("Each evening at 9 PM, in your phone’s time zone.", style = TodayCaption, color = c.inkSecondary)
+            Spacer(Modifier.height(20.dp))
+
+            nights.forEachIndexed { index, sky ->
+                NightRow(sky = sky, label = nightLabel(index, sky.localDate))
+                if (index < nights.lastIndex) TodayHairline()
+            }
+            Spacer(Modifier.height(22.dp))
+            TodayPrimaryPill(
+                text = "Ask how this week's Moon affects me",
+                onClick = {
+                    onAskImpact(
+                        "This week the Moon went from ${nights.last().phaseName.lowercase()} " +
+                            "to ${tonight.phaseName.lowercase()}. How has that affected me, and what comes next?"
+                    )
+                },
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun NightRow(date: LocalDate, sky: LocalMoonSky, label: String) {
+private fun NightRow(sky: LocalMoonSky, label: String) {
     val c = rememberTodayColors()
     val detail = buildString {
         append("${sky.illuminatedPercent}% lit")

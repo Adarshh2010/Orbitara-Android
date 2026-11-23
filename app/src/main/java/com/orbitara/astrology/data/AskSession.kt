@@ -25,6 +25,7 @@ internal class AskSessionState {
     @Synchronized fun clear() {
         histories = emptyMap()
         recentQuestions = ""
+        AskDraftHandoff.clear()
     }
 
     /** A new task is a new chat even if Android kept the previous process alive. */

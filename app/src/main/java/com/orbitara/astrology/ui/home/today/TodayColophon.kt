@@ -32,7 +32,7 @@ internal fun TodayColophon(
 ) {
     val c = rememberTodayColors()
     val next = listOfNotNull(
-        moonAgeDays?.let { com.orbitara.astrology.widget.nextPhaseLine(it) },
+        moonAgeDays?.let { com.orbitara.astrology.data.MoonPhaseCopy.nextPhaseLine(it) },
         "A new reading tomorrow",
     ).joinToString("  ·  ")
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

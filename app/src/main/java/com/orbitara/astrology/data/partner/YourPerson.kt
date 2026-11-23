@@ -2,14 +2,16 @@ package com.orbitara.astrology.data.partner
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import com.orbitara.astrology.data.AskDraftHandoff
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.BackupSessionFence
 import com.orbitara.astrology.data.BackendApiClient
-import com.orbitara.astrology.data.FirebaseAuthTokenProvider
 import com.orbitara.astrology.data.PartnerCallResult
 import com.orbitara.astrology.data.PartnerManager
+import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.reports.WesternChart
 import com.orbitara.astrology.data.reports.WesternCharts
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +20,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -46,6 +47,9 @@ object YourPerson {
         /** The place as picked from the search, or blank. Optional. */
         val birthPlace: String = "",
     ) {
+        val firstName: String get() = name.substringBefore(' ')
+        val askQuestion: String
+            get() = "What stands out in my relationship with $firstName right now? Where could we understand each other better?"
         val birthDate: LocalDate? get() = runCatching { LocalDate.of(year, month, day) }.getOrNull()
         val hasMoment: Boolean get() = birthTime.isNotBlank() && birthPlace.isNotBlank()
     }
@@ -78,62 +82,92 @@ object YourPerson {
     private const val K_CREDITS = "credits"
     private const val K_OWNER = "owner_uid"
     private const val K_MIGRATED = "migrated_legacy"
+    private const val K_GUEST = "saved_as_guest"
+    private const val LOCAL_OWNER = "local"
+    private const val SESSION_CHANGED = "Your account changed. Reopen this page to continue."
+
+    enum class Lookup { CHECKING, READY, UNAVAILABLE }
+
+    private data class Account(val owner: String, val guest: Boolean) {
+        val key: String get() = if (guest) "guest:$owner" else "member:$owner"
+    }
+
+    private data class Record(
+        val account: Account,
+        val person: Person? = null,
+        val pending: Boolean = false,
+        val changesLeft: Int = MAX_FREE_CHANGES,
+        val nextFreeChangeAt: Long? = null,
+        val credits: Int = 0,
+        val lookup: Lookup = Lookup.CHECKING,
+    )
+
+    private data class Sync(
+        val account: Account,
+        val ticket: BackupSessionFence.Ticket,
+        val epoch: Int,
+        val mutex: Mutex,
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val syncMutex = Mutex()
+    private val sessionFence = BackupSessionFence()
+    private var syncMutex = Mutex()
+    private val record = mutableStateOf<Record?>(null)
 
-    @Volatile
-    private var loaded = false
-
-    private val _current: MutableState<Person?> = mutableStateOf(null)
-    /** Observable current person (Compose State). null = not added yet. */
-    val current: State<Person?> get() = _current
+    @Volatile private var signingOutOwner: String? = null
 
     private val _editorOpen = mutableStateOf(false)
     val editorOpen: State<Boolean> get() = _editorOpen
-
     private val _editorReason = mutableStateOf("")
-    /** Why the editor was opened ("love", "profile", ...). Empty when unknown. */
     val editorReason: State<String> get() = _editorReason
 
-    private val _changesLeft = mutableIntStateOf(MAX_FREE_CHANGES)
-    /** Free changes left in the current rolling 15-day window, for UI copy. */
-    val changesLeft: State<Int> get() = _changesLeft
+    val current = observe { it?.person }
+    val changesLeft = observe { it?.changesLeft ?: MAX_FREE_CHANGES }
+    val nextFreeChangeAt = observe { it?.nextFreeChangeAt }
+    val credits = observe { it?.credits ?: 0 }
+    val lookup = observe { it?.lookup ?: Lookup.CHECKING }
+    val canChangeNow: Boolean get() = changesLeft.value > 0 || credits.value > 0
 
-    private val _nextFreeChangeAt = mutableStateOf<Long?>(null)
-    /** When the next free change opens (epoch ms), or null when one is available now. */
-    val nextFreeChangeAt: State<Long?> get() = _nextFreeChangeAt
+    private fun <T> observe(read: (Record?) -> T): State<T> = object : State<T> {
+        override val value: T
+            get() {
+                // Read the epoch as well as the record so observers recompose on account cleanup.
+                val epoch = AccountScopedData.epoch.intValue
+                val cached = record.value
+                val account = currentAccount()
+                return read(cached?.takeIf {
+                    it.account == account && account.owner != signingOutOwner && epoch == AccountScopedData.epoch.intValue
+                })
+            }
+    }
 
-    private val _credits = mutableIntStateOf(0)
-    /** Bought changes not yet spent. */
-    val credits: State<Int> get() = _credits
+    private fun currentAccount(): Account {
+        val user = runCatching { AuthManager.getCurrentUser() }.getOrNull()
+        return Account(user?.uid ?: LOCAL_OWNER, guest = user?.isAnonymous != false)
+    }
 
-    /** True when a change can go through without the paywall, as far as the app knows. */
-    val canChangeNow: Boolean get() = _changesLeft.intValue > 0 || _credits.intValue > 0
+    @Synchronized private fun capture(): Sync? {
+        val account = currentAccount()
+        if (account.owner == signingOutOwner) return null
+        return Sync(account, checkNotNull(sessionFence.capture(account.key)), AccountScopedData.epoch.intValue, syncMutex)
+    }
+
+    private fun isCurrent(sync: Sync): Boolean =
+        sync.epoch == AccountScopedData.epoch.intValue && sync.account.owner != signingOutOwner &&
+            sessionFence.isCurrent(sync.ticket, currentAccount().key)
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * Reads the cached person (and migrates the old PartnerManager value on first run), then
-     * syncs with the server in the background. Cheap and idempotent: call it early.
-     */
+    /** Load only the current account's cached record, then refresh it in the background. */
     fun load(context: Context) {
         val app = context.applicationContext
-        if (!loaded) {
-            synchronized(this) {
-                if (!loaded) {
-                    val p = prefs(app)
-                    migrateLegacy(app, p)
-                    _current.value = readPerson(p)
-                    _changesLeft.intValue = p.getInt(K_CHANGES_LEFT, MAX_FREE_CHANGES).coerceIn(0, MAX_FREE_CHANGES)
-                    _nextFreeChangeAt.value = p.getLong(K_NEXT_FREE, 0L).takeIf { it > 0L }
-                    _credits.intValue = p.getInt(K_CREDITS, 0).coerceAtLeast(0)
-                    loaded = true
-                }
-            }
-            scope.launch { refresh(app) }
+        val sync = capture() ?: return
+        val started = synchronized(this) {
+            val cached = record.value
+            isCurrent(sync) && cached?.account != sync.account && loadRecord(app, sync) != null
         }
+        if (started && !sync.account.guest) scope.launch { refresh(app, sync) }
     }
 
     /** Opens the full-screen "Your person" page over any tab. `reason` e.g. "love". */
@@ -144,6 +178,17 @@ object YourPerson {
 
     fun closeEditor() {
         _editorOpen.value = false
+    }
+
+    fun prepareAskDraft(person: Person): Boolean {
+        val sync = capture()?.takeUnless { it.account.guest } ?: return false
+        if (current.value != person || !isCurrent(sync)) return false
+        val owner = sync.account.owner
+        SubscriptionManager.autoSubmitQuestion.value = ""
+        SubscriptionManager.autoCategory.value = ""
+        SubscriptionManager.prefillQuestion.value = ""
+        AskDraftHandoff.offer(owner, person.askQuestion, topic = "Love")
+        return true
     }
 
     /** The person's Western chart from their date of birth alone (no birth time), or null. */
@@ -185,204 +230,240 @@ object YourPerson {
             a.name.trim().equals(b.name.trim(), ignoreCase = true) &&
             a.day == b.day && a.month == b.month && a.year == b.year
 
-    /**
-     * Saves [person]. The server decides whether a change is allowed; on 402 this returns
-     * [SaveResult.LimitReached] and the page opens the partner-change paywall.
-     */
-    suspend fun save(context: Context, person: Person): SaveResult {
+    internal fun editorSession(): BackupSessionFence.Ticket? = capture()?.ticket
+
+    /** Save an explicit edit with the account and original editor record still in place. */
+    internal suspend fun save(
+        context: Context,
+        person: Person,
+        expectedPerson: Person?,
+        expectedSession: BackupSessionFence.Ticket?,
+    ): SaveResult {
         val app = context.applicationContext
-        load(app)
         validate(person.name, person.day, person.month, person.year)?.let { return SaveResult.Failed(it) }
+        val sync = capture()?.takeIf { it.ticket == expectedSession } ?: return SaveResult.Failed(SESSION_CHANGED)
         val clean = person.copy(name = cleanName(person.name))
-        return syncMutex.withLock {
-            val existing = _current.value
-            val pendingFirst = existing == null || prefs(app).getBoolean(K_PENDING, false)
-            when (val r = BackendApiClient.savePartner(clean.name, clean.day, clean.month, clean.year, clean.birthTime, clean.birthPlace)) {
+        return sync.mutex.withLock {
+            val previous = loadRecord(app, sync) ?: return@withLock SaveResult.Failed(SESSION_CHANGED)
+            if (previous.person != expectedPerson) {
+                return@withLock SaveResult.Failed("Your saved person changed. Open their details again before saving.")
+            }
+            val reply = if (sync.account.guest) PartnerCallResult.Unavailable else request(sync, clean)
+            if (!isCurrent(sync)) return@withLock SaveResult.Failed(SESSION_CHANGED)
+            when (reply) {
                 is PartnerCallResult.Ok -> {
-                    applyServerState(app, r.json, fallback = clean)
-                    SaveResult.Saved
+                    val saved = serverRecord(reply.json, previous, clean)?.takeIf { it.person != null }
+                        ?: return@withLock SaveResult.Failed("Couldn't confirm the saved details. Try loading your person again.")
+                    if (commit(app, sync, saved)) SaveResult.Saved else SaveResult.Failed(SESSION_CHANGED)
                 }
                 is PartnerCallResult.LimitReached -> {
-                    r.json?.let { applyCounters(app, it) }
-                    SaveResult.LimitReached(_nextFreeChangeAt.value)
+                    reply.json?.let { serverRecord(it, previous) }?.let { commit(app, sync, it) }
+                    if (!isCurrent(sync)) SaveResult.Failed(SESSION_CHANGED)
+                    else SaveResult.LimitReached(nextFreeChangeAt.value)
                 }
-                is PartnerCallResult.Rejected -> {
-                    if (r.code == 400) {
-                        SaveResult.Failed("Please check their name and date of birth.")
-                    } else if (pendingFirst || same(existing, clean)) {
-                        // Signed out: the very first person (or the same one) stays on the phone
-                        // and is sent once there is an account to send it to.
-                        writeLocal(app, clean, pending = true)
-                        SaveResult.Saved
-                    } else {
-                        SaveResult.Failed("Please sign in to change your person.")
-                    }
-                }
+                is PartnerCallResult.Rejected -> SaveResult.Failed(
+                    if (reply.code == 400) "Please check their name and date of birth."
+                    else "Please sign in again to save your person."
+                )
                 PartnerCallResult.Unavailable -> {
-                    if (pendingFirst || same(existing, clean)) {
-                        writeLocal(app, clean, pending = true)
+                    if (previous.person != null && !previous.pending) {
+                        SaveResult.Failed("We couldn't reach Orbitara, so the saved details haven't changed. Try again when you're online.")
+                    } else if (commit(app, sync, previous.copy(person = clean, pending = true))) {
                         SaveResult.Saved
-                    } else {
-                        SaveResult.Failed(
-                            "We couldn't reach Orbitara just now, so your person hasn't changed. " +
-                                "Please try again when you're online."
-                        )
-                    }
+                    } else SaveResult.Failed(SESSION_CHANGED)
                 }
             }
         }
     }
 
-    /**
-     * Pulls the server's view: the person, changes left, next free change and credits. A
-     * person saved offline, or migrated from the old storage, is sent up as the first set.
-     */
     suspend fun refresh(context: Context) {
-        val app = context.applicationContext
-        syncMutex.withLock {
-            val p = prefs(app)
-            val uid = runCatching { FirebaseAuthTokenProvider.uid() }.getOrNull()
-            val owner = p.getString(K_OWNER, null)
-            if (uid != null && owner != null && owner != uid) {
-                // Another account signed in on this phone: its person is not this one's.
-                clearLocal(app)
-            }
-            val r = BackendApiClient.fetchPartner()
-            if (r !is PartnerCallResult.Ok) return@withLock
-            val server = parsePerson(r.json.optJSONObject("partner"))
-            val local = _current.value
-            if (uid != null) p.edit().putString(K_OWNER, uid).apply()
-            if (server == null && local != null) {
-                val up = BackendApiClient.savePartner(local.name, local.day, local.month, local.year, local.birthTime, local.birthPlace)
-                when (up) {
-                    is PartnerCallResult.Ok -> applyServerState(app, up.json, fallback = local)
-                    is PartnerCallResult.LimitReached -> up.json?.let { applyCounters(app, it) }
-                    else -> applyCounters(app, r.json)
+        val sync = capture() ?: return
+        if (!sync.account.guest) refresh(context.applicationContext, sync)
+    }
+
+    private suspend fun refresh(app: Context, sync: Sync) {
+        sync.mutex.withLock {
+            val previous = loadRecord(app, sync) ?: return@withLock
+            val checked = (request(sync) as? PartnerCallResult.Ok)?.let { serverRecord(it.json, previous) }
+            if (checked == null) {
+                synchronized(this) {
+                    if (isCurrent(sync) && previous.lookup != Lookup.READY) {
+                        record.value = previous.copy(lookup = Lookup.UNAVAILABLE)
+                    }
                 }
-            } else {
-                applyServerState(app, r.json, fallback = null)
+                return@withLock
             }
+            if (checked.person == null && previous.person == null) {
+                // An empty account does not replace a disk record it has never owned.
+                synchronized(this) { if (isCurrent(sync)) record.value = checked }
+                return@withLock
+            }
+            if (checked.person != null || !previous.pending) {
+                commit(app, sync, checked)
+                return@withLock
+            }
+
+            // The server atomically keeps any person saved by another device since the GET.
+            val local = previous.person ?: return@withLock
+            val restored = request(sync, local, restoreOnly = true) as? PartnerCallResult.Ok
+            val confirmed = restored?.let { serverRecord(it.json, previous) }?.takeIf { it.person != null }
+            if (confirmed != null) commit(app, sync, confirmed)
+            else commit(app, sync, checked.copy(person = local, pending = true))
         }
     }
+
+    private suspend fun request(sync: Sync, person: Person? = null, restoreOnly: Boolean = false): PartnerCallResult =
+        BackendApiClient.requestPartner(
+            owner = sync.account.owner,
+            stillCurrent = { isCurrent(sync) },
+            details = person?.let {
+                JSONObject().put("name", it.name).put("day", it.day).put("month", it.month).put("year", it.year)
+                    .put("birthTime", it.birthTime).put("birthPlace", it.birthPlace)
+            },
+            restoreOnly = restoreOnly,
+        )
 
     /** For the partner-change purchase: re-read credits once the server has reconciled. */
     fun refreshAsync(context: Context) {
         val app = context.applicationContext
-        scope.launch { refresh(app) }
+        val sync = capture()?.takeUnless { it.account.guest } ?: return
+        scope.launch { refresh(app, sync) }
     }
 
-    // ── Storage ────────────────────────────────────────────────────────────────
+    /** Close before clearing disk so an in-flight response cannot recreate the record. */
+    @Synchronized fun signOut(context: Context) {
+        signingOutOwner = currentAccount().owner.takeUnless { it == LOCAL_OWNER }
+        sessionFence.invalidate()
+        syncMutex = Mutex()
+        closeEditor()
+        record.value = null
+        prefs(context).edit().clear().commit()
+    }
+
+    @Synchronized fun accountAuthenticated(owner: String) {
+        val account = Account(owner, guest = false)
+        if (currentAccount() != account) return
+        sessionFence.invalidate()
+        syncMutex = Mutex()
+        signingOutOwner = null
+        if (record.value?.account != account) {
+            record.value = null
+            closeEditor()
+        }
+    }
+
+    /** The signup screen has verified a new account or a link of its own anonymous session. */
+    @Synchronized fun claimGuestForSignup(context: Context, guestUid: String?, owner: String) {
+        if (currentAccount() != Account(owner, guest = false)) return
+        val p = prefs(context)
+        if (!p.getBoolean(K_GUEST, false) || !p.getBoolean(K_PENDING, false) ||
+            p.getString(K_OWNER, null) != (guestUid ?: LOCAL_OWNER)
+        ) return
+        val person = readPerson(p) ?: return
+        sessionFence.invalidate()
+        syncMutex = Mutex()
+        val sync = capture() ?: return
+        if (commit(context, sync, Record(sync.account, person = person, pending = true))) {
+            scope.launch { refresh(context.applicationContext, sync) }
+        }
+    }
+
+    @Synchronized private fun loadRecord(app: Context, sync: Sync): Record? {
+        if (!isCurrent(sync)) return null
+        record.value?.takeIf { it.account == sync.account }?.let { return it }
+        val p = prefs(app)
+        val owner = p.getString(K_OWNER, null)
+        val belongs = owner == sync.account.owner
+        val guestDraft = sync.account.guest && (
+            owner == null || (owner == LOCAL_OWNER && p.getBoolean(K_GUEST, false))
+        )
+        val loaded = if (belongs || guestDraft) {
+            val cached = readPerson(p)
+            val legacy = if (sync.account.guest && owner == null && cached == null &&
+                !p.contains(K_NAME) && !p.getBoolean(K_MIGRATED, false)
+            ) readLegacy(app) else null
+            Record(
+                sync.account,
+                person = cached ?: legacy,
+                pending = legacy != null || (cached != null && p.getBoolean(K_PENDING, false)),
+                changesLeft = p.getInt(K_CHANGES_LEFT, MAX_FREE_CHANGES).coerceIn(0, MAX_FREE_CHANGES),
+                nextFreeChangeAt = p.getLong(K_NEXT_FREE, 0L).takeIf { it > 0 },
+                credits = p.getInt(K_CREDITS, 0).coerceAtLeast(0),
+            )
+        } else Record(sync.account)
+        if (sync.account.guest && guestDraft && loaded.person != null) commit(app, sync, loaded.copy(pending = true))
+        else record.value = loaded
+        return record.value
+    }
+
+    @Synchronized private fun commit(app: Context, sync: Sync, value: Record): Boolean {
+        if (!isCurrent(sync)) return false
+        val editor = prefs(app).edit()
+            .putString(K_OWNER, value.account.owner)
+            .putBoolean(K_GUEST, value.account.guest)
+            .putBoolean(K_MIGRATED, true)
+            .putBoolean(K_PENDING, value.pending)
+            .putInt(K_CHANGES_LEFT, value.changesLeft)
+            .putLong(K_NEXT_FREE, value.nextFreeChangeAt ?: 0L)
+            .putInt(K_CREDITS, value.credits)
+        val person = value.person
+        if (person == null) {
+            editor.remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR).remove(K_TIME).remove(K_PLACE)
+        } else {
+            editor.putString(K_NAME, person.name)
+                .putInt(K_DAY, person.day).putInt(K_MONTH, person.month).putInt(K_YEAR, person.year)
+                .putString(K_TIME, person.birthTime).putString(K_PLACE, person.birthPlace)
+        }
+        editor.apply()
+        record.value = value
+        return true
+    }
 
     private fun readPerson(p: SharedPreferences): Person? {
-        val name = p.getString(K_NAME, null)?.takeIf { it.isNotBlank() } ?: return null
+        val name = p.getString(K_NAME, null) ?: return null
         val person = Person(
-            name, p.getInt(K_DAY, 0), p.getInt(K_MONTH, 0), p.getInt(K_YEAR, 0),
-            birthTime = p.getString(K_TIME, null).orEmpty(), birthPlace = p.getString(K_PLACE, null).orEmpty(),
+            cleanName(name), p.getInt(K_DAY, 0), p.getInt(K_MONTH, 0), p.getInt(K_YEAR, 0),
+            p.getString(K_TIME, null).orEmpty(), p.getString(K_PLACE, null).orEmpty(),
         )
-        return person.takeIf { it.birthDate != null }
+        return person.takeIf { validate(it.name, it.day, it.month, it.year) == null }
     }
 
-    private suspend fun writeLocal(app: Context, person: Person, pending: Boolean) {
-        prefs(app).edit()
-            .putString(K_NAME, person.name)
-            .putInt(K_DAY, person.day)
-            .putInt(K_MONTH, person.month)
-            .putInt(K_YEAR, person.year)
-            .putString(K_TIME, person.birthTime)
-            .putString(K_PLACE, person.birthPlace)
-            .putBoolean(K_PENDING, pending)
-            .apply()
-        withContext(Dispatchers.Main) { _current.value = person }
+    private fun readLegacy(app: Context): Person? {
+        val legacy = runCatching { PartnerManager.getPartner(app) }.getOrNull() ?: return null
+        val year = legacy.birthYear.trim().toIntOrNull() ?: return null
+        val candidate = Person(cleanName(legacy.name), legacy.birthDay, legacy.birthMonth, year)
+        return candidate.takeIf { validate(it.name, it.day, it.month, it.year) == null }
     }
 
-    /**
-     * Forget the signed-in person's person, in memory too. Files are deleted by
-     * AccountScopedData; this drops the loaded copy so the next account reloads its own.
-     */
-    fun signOut() {
-        loaded = false
-        _current.value = null
-        _changesLeft.intValue = MAX_FREE_CHANGES
-        _nextFreeChangeAt.value = null
-        _credits.intValue = 0
-    }
-
-    private suspend fun clearLocal(app: Context) {
-        prefs(app).edit()
-            .remove(K_NAME).remove(K_DAY).remove(K_MONTH).remove(K_YEAR).remove(K_TIME).remove(K_PLACE)
-            .remove(K_PENDING).remove(K_CHANGES_LEFT).remove(K_NEXT_FREE).remove(K_CREDITS)
-            .remove(K_OWNER)
-            .apply()
-        withContext(Dispatchers.Main) {
-            _current.value = null
-            _changesLeft.intValue = MAX_FREE_CHANGES
-            _nextFreeChangeAt.value = null
-            _credits.intValue = 0
-        }
-    }
-
-    private fun parsePerson(json: JSONObject?): Person? {
-        if (json == null) return null
-        val name = json.optString("name", "").trim().takeIf { it.isNotEmpty() } ?: return null
-        val person = Person(
-            name, json.optInt("day", 0), json.optInt("month", 0), json.optInt("year", 0),
-            birthTime = json.optString("birthTime", "").trim(), birthPlace = json.optString("birthPlace", "").trim(),
-        )
-        return person.takeIf { it.birthDate != null }
-    }
-
-    private suspend fun applyCounters(app: Context, json: JSONObject) {
-        val left = json.optInt("changesLeft", _changesLeft.intValue).coerceIn(0, MAX_FREE_CHANGES)
-        val next = if (json.isNull("nextFreeChangeAt")) null
-            else json.optLong("nextFreeChangeAt", 0L).takeIf { it > 0L }
-        val credits = json.optInt("credits", _credits.intValue).coerceAtLeast(0)
-        prefs(app).edit()
-            .putInt(K_CHANGES_LEFT, left)
-            .putLong(K_NEXT_FREE, next ?: 0L)
-            .putInt(K_CREDITS, credits)
-            .apply()
-        withContext(Dispatchers.Main) {
-            _changesLeft.intValue = left
-            _nextFreeChangeAt.value = next
-            _credits.intValue = credits
-        }
-    }
-
-    private suspend fun applyServerState(app: Context, json: JSONObject, fallback: Person?) {
-        applyCounters(app, json)
-        val server = parsePerson(json.optJSONObject("partner"))
-        // A server that does not yet keep a birth time and place sends the person back without
-        // them; the ones just entered, for the same person, are kept rather than wiped.
-        val person = server?.let { s ->
-            val local = fallback ?: _current.value
-            if (local != null && same(local, s) && s.birthTime.isBlank() && s.birthPlace.isBlank())
-                s.copy(birthTime = local.birthTime, birthPlace = local.birthPlace) else s
-        } ?: fallback
-        if (person != null) writeLocal(app, person, pending = false)
-    }
-
-    /**
-     * Moves a person saved by the old PartnerManager into this store, once, so current users
-     * keep their person. Only a complete one (name, day, month and a real year) is moved.
-     */
-    private fun migrateLegacy(app: Context, p: SharedPreferences) {
-        if (p.getBoolean(K_MIGRATED, false)) return
-        if (p.getString(K_NAME, null).isNullOrBlank()) {
-            val legacy = runCatching { PartnerManager.getPartner(app) }.getOrNull()
-            val year = legacy?.birthYear?.trim()?.toIntOrNull()
-            if (legacy != null && year != null) {
-                val candidate = Person(cleanName(legacy.name), legacy.birthDay, legacy.birthMonth, year)
-                if (validate(candidate.name, candidate.day, candidate.month, candidate.year) == null) {
-                    p.edit()
-                        .putString(K_NAME, candidate.name)
-                        .putInt(K_DAY, candidate.day)
-                        .putInt(K_MONTH, candidate.month)
-                        .putInt(K_YEAR, candidate.year)
-                        .putBoolean(K_PENDING, true)
-                        .apply()
-                }
+    private fun serverRecord(json: JSONObject, base: Record, entered: Person? = base.person): Record? {
+        val person = when (val raw = json.opt("partner")) {
+            JSONObject.NULL -> null
+            is JSONObject -> {
+                val name = (raw.opt("name") as? String)?.let(::cleanName) ?: return null
+                val day = raw.opt("day") as? Int ?: return null
+                val month = raw.opt("month") as? Int ?: return null
+                val year = raw.opt("year") as? Int ?: return null
+                if (validate(name, day, month, year) != null) return null
+                val saved = Person(name, day, month, year)
+                val local = entered?.takeIf { same(it, saved) }
+                saved.copy(
+                    birthTime = (raw.opt("birthTime") as? String)?.trim() ?: local?.birthTime.orEmpty(),
+                    birthPlace = (raw.opt("birthPlace") as? String)?.trim() ?: local?.birthPlace.orEmpty(),
+                )
             }
+            else -> return null
         }
-        p.edit().putBoolean(K_MIGRATED, true).apply()
+        val next = when {
+            !json.has("nextFreeChangeAt") -> base.nextFreeChangeAt
+            else -> json.optLong("nextFreeChangeAt", 0L).takeIf { it > 0L }
+        }
+        return base.copy(
+            person = person,
+            pending = false,
+            changesLeft = json.optInt("changesLeft", base.changesLeft).coerceIn(0, MAX_FREE_CHANGES),
+            nextFreeChangeAt = next,
+            credits = json.optInt("credits", base.credits).coerceAtLeast(0),
+            lookup = Lookup.READY,
+        )
     }
 }

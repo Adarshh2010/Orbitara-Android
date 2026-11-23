@@ -1,6 +1,5 @@
 package com.orbitara.astrology.data
 
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 import android.content.Context
@@ -17,6 +16,9 @@ object UserManager {
     val profileFlow = _profileFlow.asStateFlow()
     private const val PREFS_NAME = "cosmic_prefs"
     private const val PREFS_MIRROR_NAME = "cosmic_prefs_mirror"
+    private const val KEY_PROFILE_OWNER = "profile_owner"
+    private const val KEY_LEGACY_PENDING_PROFILE = "pending_profile_owner"
+    private const val KEY_LEGACY_PROFILE_CLOSED = "legacy_profile_migration_closed"
     private const val KEY_NAME = "profile_name"
     private const val KEY_BIRTH_DAY = "profile_birth_day"
     private const val KEY_BIRTH_MONTH = "profile_birth_month"
@@ -95,8 +97,12 @@ object UserManager {
      */
     private fun normalizeName(raw: String): String = normalizeDisplayName(raw)
 
-    fun saveProfile(context: Context, profile: UserProfile) {
-        getPrefs(context).edit().apply {
+    fun saveProfile(context: Context, profile: UserProfile, sync: Boolean = true) {
+        val uid = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid ?: return
+        val prefs = getPrefs(context)
+        prefs.edit().apply {
+            putString(KEY_PROFILE_OWNER, uid)
+            if (prefs.getString(KEY_LEGACY_PENDING_PROFILE, null) == uid) remove(KEY_LEGACY_PENDING_PROFILE)
             putString(KEY_NAME, normalizeName(profile.name))
             putInt(KEY_BIRTH_DAY, profile.birthDay)
             putInt(KEY_BIRTH_MONTH, profile.birthMonth)
@@ -119,6 +125,7 @@ object UserManager {
         // Mirror copy in plain prefs to prevent Keystore corruption/upgrade wipes
         runCatching {
             context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE).edit().apply {
+                putString(KEY_PROFILE_OWNER, uid)
                 putString(KEY_NAME, normalizeName(profile.name))
                 putInt(KEY_BIRTH_DAY, profile.birthDay)
                 putInt(KEY_BIRTH_MONTH, profile.birthMonth)
@@ -135,37 +142,54 @@ object UserManager {
                 apply()
             }
         }
+        PendingProfileSetup(context).complete(uid)
         ChartCacheManager.clearCache(context)
-        FirebaseAuth.getInstance().currentUser?.uid?.let { uid ->
+        _profileFlow.value = profile
+        if (sync) {
             FirebaseFirestore.getInstance().collection("users").document(uid)
                 .collection("userdata").document("natalChart").delete()
+            CloudBackupManager.autoSync(context)
         }
-        _profileFlow.value = profile
-        CloudBackupManager.autoSync(context)
     }
 
-    fun loadProfile(context: Context): UserProfile? = runCatching {
-        var prefs = getPrefs(context)
-        var name = runCatching { prefs.getString(KEY_NAME, null) }.getOrNull()
-        
-        // If encrypted prefs failed or were cleared by a Keystore reset, recover from mirror
-        if (name.isNullOrBlank()) {
-            val mirror = context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE)
-            val mirrorName = runCatching { mirror.getString(KEY_NAME, null) }.getOrNull()
-            if (!mirrorName.isNullOrBlank()) {
-                prefs = mirror
-                name = mirrorName
-            } else {
-                return@runCatching null
-            }
-        }
-        
-        val birthDay = runCatching { prefs.getInt(KEY_BIRTH_DAY, 0) }.getOrDefault(0)
-        val birthMonth = runCatching { prefs.getInt(KEY_BIRTH_MONTH, 0) }.getOrDefault(0)
-        
-        val zodiac = if (birthMonth in 1..12 && birthDay in 1..31) {
-            getZodiacByMonth(birthMonth, birthDay)
-        } else null
+    fun loadProfile(context: Context): UserProfile? {
+        val uid = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid ?: return null
+        return loadProfileForAccount(context, uid)
+    }
+
+    internal fun closeLegacyProfileMigration(context: Context) {
+        context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_LEGACY_PROFILE_CLOSED, true).apply()
+    }
+
+    internal fun loadProfileForAccount(context: Context, uid: String, allowLegacy: Boolean = false): UserProfile? {
+        if (AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid != uid) return null
+        val encrypted = runCatching { getPrefs(context) }.getOrNull()
+        val mirror = context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE)
+        // Legacy data can be claimed by an already active installation, never after a fresh login.
+        val canMigrate = allowLegacy && !mirror.getBoolean(KEY_LEGACY_PROFILE_CLOSED, false)
+        val profile = encrypted?.let { readProfile(context, it, uid, canMigrate) }
+            ?: readProfile(context, mirror, uid, canMigrate) ?: return null
+        if (_profileFlow.value == null) _profileFlow.value = profile
+        return profile
+    }
+
+    private fun readProfile(
+        context: Context,
+        prefs: SharedPreferences,
+        uid: String,
+        allowLegacy: Boolean,
+    ): UserProfile? = runCatching {
+        val owner = prefs.getString(KEY_PROFILE_OWNER, null)
+        if (owner != uid && (owner != null || !allowLegacy)) return@runCatching null
+        val name = prefs.getString(KEY_NAME, null)?.takeIf(String::isNotBlank) ?: return@runCatching null
+        val birthYear = prefs.getString(KEY_BIRTH_YEAR, null)?.toIntOrNull()
+        val birthDay = prefs.getInt(KEY_BIRTH_DAY, 0)
+        val birthMonth = prefs.getInt(KEY_BIRTH_MONTH, 0)
+        val date = CloudProfileDecoder.validDate(birthYear, birthMonth, birthDay) ?: return@runCatching null
+        if (owner == null) prefs.edit().putString(KEY_PROFILE_OWNER, uid).apply()
+
+        val zodiac = getZodiacByMonth(birthMonth, birthDay)
 
         val lat = runCatching {
             if (prefs.contains(KEY_LATITUDE)) prefs.getFloat(KEY_LATITUDE, 0f).toDouble() else null
@@ -185,8 +209,8 @@ object UserManager {
             name = normalizeName(name),
             birthDay = birthDay,
             birthMonth = birthMonth,
-            birthYear = runCatching { prefs.getString(KEY_BIRTH_YEAR, "2000") }.getOrDefault("2000") ?: "2000",
-            birthTime = runCatching { prefs.getString(KEY_BIRTH_TIME, "12:00") }.getOrDefault("12:00") ?: "12:00",
+            birthYear = date.year.toString(),
+            birthTime = runCatching { prefs.getString(KEY_BIRTH_TIME, "") }.getOrNull().orEmpty(),
             birthPlace = runCatching { prefs.getString(KEY_BIRTH_PLACE, "") }.getOrDefault("") ?: "",
             zodiacSign = zodiac,
             gender = gender,
@@ -200,10 +224,6 @@ object UserManager {
             // Born on the day the Sun changed sign: the chart, once cast, decides which.
             val trueSun = loaded.zodiacSign?.let { trueSunSign(context, loaded) }
             if (trueSun != null) loaded.copy(zodiacSign = trueSun) else loaded
-        }.also { loaded ->
-            if (_profileFlow.value == null) {
-                _profileFlow.value = loaded
-            }
         }
     }.getOrNull()
 
@@ -233,23 +253,26 @@ object UserManager {
     }
 
     /**
-     * Clears every trace of the signed-in user from this device.
-     *
-     * Each manager owns a separate prefs file, so this must name all of them
-     * explicitly. Anything added later that persists per-user data belongs here
-     * too — otherwise it survives logout and leaks to the next account that
-     * signs in on the same device.
+     * Clears the active profile, draft and account content from this device.
+     * A confirmed, unfinished signup can resume only after signing back in as the same UID.
      */
     fun clear(context: Context) {
         JournalCloudSync.detach()
         CloudBackupManager.clearSyncState(context)
-        getPrefs(context).edit().clear().apply()
+        val prefs = getPrefs(context)
+        runCatching {
+            prefs.getString(KEY_LEGACY_PENDING_PROFILE, null)?.let { migratePendingProfileSetup(context, prefs, it) }
+        }
+        val language = prefs.getString(KEY_ASK_LANGUAGE, null)?.takeIf { it in FeaturedQuestions.languages }
+        prefs.edit().clear().also { if (language != null) it.putString(KEY_ASK_LANGUAGE, language) }.apply()
+        context.getSharedPreferences(PREFS_MIRROR_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         _profileFlow.value = null
         // Partner, saved reports, remembered questions, planned notifications: see AccountScopedData.
         AccountScopedData.wipe(context)
         SubscriptionManager.resetLocalState()
         StreakManager.clear(context)
         JournalManager.clear(context)
+        AskMemoryManager.clear(context)
         ChartCacheManager.clearCache(context)
     }
 
@@ -298,7 +321,8 @@ object UserManager {
                 luckyColor = jsonObj.optString("luckyColor", ""),
                 luckyNumber = jsonObj.optInt("luckyNumber", 0),
                 focus = jsonObj.optString("focus", ""),
-                personalNote = jsonObj.optString("personalNote", ""),
+                sunLead = (jsonObj.opt("sunLead") as? String)?.takeIf(String::isNotBlank)
+                    ?: (jsonObj.opt("risingLead") as? String).orEmpty(),
                 isGeneralGuidance = jsonObj.optBoolean("isGeneralGuidance", false),
                 headline = jsonObj.optString("headline", ""),
                 embrace = jsonObj.optJSONArray("embrace")?.let { arr ->
@@ -334,7 +358,7 @@ object UserManager {
             if (result.luckyColor.isNotBlank()) put("luckyColor", result.luckyColor)
             if (result.luckyNumber > 0) put("luckyNumber", result.luckyNumber)
             if (result.focus.isNotBlank()) put("focus", result.focus)
-            if (result.personalNote.isNotBlank()) put("personalNote", result.personalNote)
+            if (result.sunLead.isNotBlank()) put("sunLead", result.sunLead)
             put("isGeneralGuidance", result.isGeneralGuidance)
             if (result.headline.isNotBlank()) put("headline", result.headline)
             if (result.embrace.isNotEmpty()) put("embrace", org.json.JSONArray(result.embrace))
@@ -504,26 +528,13 @@ object UserManager {
 
     // ── Onboarding draft ──────────────────────────────────────────────────────────
     //
-    // Onboarding collects the profile across a short sequence and writes the final profile
-    // immediately after account creation. Drafts also recover users created by older builds,
-    // which delayed `saveProfile` until after a multi-page paywall and could therefore leave a
-    // valid login with no profile at all.
-    // `rememberSaveable` covers process death only while the composable is still alive.
-    //
-    // The draft is deliberately a SEPARATE key namespace from the live profile rather than
-    // an early `saveProfile`, and that distinction is the whole design. `loadProfile`
-    // returning non-null is what routes a cold start into the app instead of onboarding,
-    // and `saveProfile` triggers `CloudBackupManager.autoSync`. Writing a half-finished
-    // profile would therefore (a) drop a user into the app mid-onboarding and (b) upload an
-    // incomplete profile over a good cloud backup — the precise failure the comments in
-    // Navigation.kt warn about. A draft does neither: nothing reads it except onboarding,
-    // and it never syncs.
-    //
-    // It is promoted to a real profile in one place, on completion, and cleared there too.
+    // A draft is separate from the live, synced profile. Firebase-confirmed signup assigns
+    // the draft to the new UID, so another account's sign-in cannot adopt those birth details.
 
     private const val KEY_DRAFT_PREFIX = "onboarding_draft_"
     private const val KEY_DRAFT_STEP = "onboarding_draft_step"
     private const val KEY_DRAFT_SAVED_AT = "onboarding_draft_saved_at"
+    private const val KEY_DRAFT_OWNER = "onboarding_draft_owner"
 
     /** Drafts older than this are ignored — a half-finished funnel from months ago is noise. */
     private const val DRAFT_RETENTION_DAYS = 30L
@@ -548,26 +559,20 @@ object UserManager {
          * screen's own default only applies to a user who is seeing it for the first time.
          */
         val selfRating: Int = -1,
+        val aboutStage: Int = 0,
+        val checkpointVersion: Int = 0,
     )
 
-    /**
-     * Promotes a fully collected onboarding draft after a successful login.
-     *
-     * Older builds created the account before saving the profile. Leaving the later paywall
-     * therefore produced a valid login with no profile, and the next login restarted onboarding.
-     * A complete local draft is the user's own data, so it is safe to recover; an incomplete
-     * draft remains onboarding-only and is never turned into a fabricated profile.
-     */
+    /** Build the final profile from the completed questions, including an optional birth time. */
     internal fun OnboardingDraft.toCompleteProfileOrNull(): UserProfile? {
-        val year = birthYear.toIntOrNull() ?: return null
-        val validDate = runCatching { LocalDate.of(year, birthMonth, birthDay) }.isSuccess
-        if (name.isBlank() || !validDate || birthTime.isBlank() || birthPlace.isBlank()) return null
+        val date = CloudProfileDecoder.validDate(birthYear.trim().toIntOrNull(), birthMonth, birthDay) ?: return null
+        if (name.isBlank() || birthPlace.isBlank()) return null
 
         return UserProfile(
             name = normalizeName(name),
             birthDay = birthDay,
             birthMonth = birthMonth,
-            birthYear = birthYear,
+            birthYear = date.year.toString(),
             birthTime = birthTime,
             birthPlace = birthPlace,
             zodiacSign = getZodiacByMonth(birthMonth, birthDay),
@@ -576,15 +581,6 @@ object UserManager {
             coreFocus = coreFocus,
             lifeScore = selfRating.takeIf { it in 0..10 } ?: -1,
         )
-    }
-
-    /**
-     * Stores the onboarding self-rating (0–10) on the profile. Values outside 0..10 mean
-     * "not answered" and are ignored, so this can never overwrite a real answer with nothing.
-     */
-    fun saveLifeScore(context: Context, score: Int) {
-        if (score !in 0..10) return
-        runCatching { getPrefs(context).edit().putInt(KEY_LIFE_SCORE, score).apply() }
     }
 
     private const val KEY_LAND_IN_ASK = "first_session_land_in_ask"
@@ -612,11 +608,32 @@ object UserManager {
         runCatching { getPrefs(context).getInt(KEY_LIFE_SCORE, -1) }.getOrDefault(-1)
             .takeIf { it in 0..10 } ?: -1
 
-    fun promoteCompleteOnboardingDraft(context: Context): UserProfile? {
-        val profile = loadOnboardingDraft(context)?.toCompleteProfileOrNull() ?: return null
-        saveProfile(context, profile)
-        clearOnboardingDraft(context)
-        return profile
+    internal fun beginProfileSetup(context: Context, uid: String) {
+        val prefs = getPrefs(context)
+        if (prefs.getString(KEY_DRAFT_OWNER, null) == null) {
+            prefs.edit().putString(KEY_DRAFT_OWNER, uid).apply()
+        }
+        PendingProfileSetup(context).mark(uid)
+    }
+
+    internal fun isProfileSetupPending(context: Context, uid: String): Boolean = runCatching {
+        if (PendingProfileSetup(context).contains(uid)) return@runCatching true
+        migratePendingProfileSetup(context, getPrefs(context), uid)
+    }.getOrDefault(false)
+
+    private fun migratePendingProfileSetup(context: Context, prefs: SharedPreferences, uid: String): Boolean {
+        if (prefs.getString(KEY_LEGACY_PENDING_PROFILE, null) != uid) return false
+        PendingProfileSetup(context).mark(uid)
+        prefs.edit().remove(KEY_LEGACY_PENDING_PROFILE).apply()
+        return true
+    }
+
+    internal fun clearPendingProfileSetup(context: Context, uid: String) {
+        val prefs = getPrefs(context)
+        if (prefs.getString(KEY_LEGACY_PENDING_PROFILE, null) == uid) {
+            prefs.edit().remove(KEY_LEGACY_PENDING_PROFILE).apply()
+        }
+        PendingProfileSetup(context).complete(uid)
     }
 
     /**
@@ -626,9 +643,12 @@ object UserManager {
      * convenience data, and blocking the step transition on disk I/O to protect against a
      * crash in the next few milliseconds is the wrong trade.
      */
-    fun saveOnboardingDraft(context: Context, draft: OnboardingDraft) {
+    internal fun saveOnboardingDraft(context: Context, expectedOwner: String?, draft: OnboardingDraft) {
         try {
+            val uid = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+            if (uid != expectedOwner || (uid != null && !isProfileSetupPending(context, uid))) return
             getPrefs(context).edit()
+                .putString(KEY_DRAFT_OWNER, uid)
                 .putInt(KEY_DRAFT_STEP, draft.step)
                 .putString(KEY_DRAFT_PREFIX + "name", draft.name)
                 .putInt(KEY_DRAFT_PREFIX_DAY, draft.birthDay)
@@ -640,6 +660,8 @@ object UserManager {
                 .putString(KEY_DRAFT_PREFIX + "prof", draft.professionalStatus)
                 .putString(KEY_DRAFT_PREFIX + "focus", draft.coreFocus)
                 .putInt(KEY_DRAFT_PREFIX + "selfrating", draft.selfRating)
+                .putInt(KEY_DRAFT_PREFIX + "about_stage", draft.aboutStage)
+                .putInt(KEY_DRAFT_PREFIX + "checkpoint_version", draft.checkpointVersion)
                 .putString(KEY_DRAFT_SAVED_AT, LocalDate.now().toString())
                 .apply()
         } catch (e: Exception) {
@@ -661,6 +683,8 @@ object UserManager {
     fun loadOnboardingDraft(context: Context): OnboardingDraft? {
         return try {
             val prefs = getPrefs(context)
+            val uid = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+            if (prefs.getString(KEY_DRAFT_OWNER, null) != uid) return null
             val step = prefs.getInt(KEY_DRAFT_STEP, -1)
             if (step < MIN_RESUMABLE_STEP) return null
 
@@ -687,6 +711,8 @@ object UserManager {
                 professionalStatus = prefs.getString(KEY_DRAFT_PREFIX + "prof", "") ?: "",
                 coreFocus = prefs.getString(KEY_DRAFT_PREFIX + "focus", "") ?: "",
                 selfRating = prefs.getInt(KEY_DRAFT_PREFIX + "selfrating", -1),
+                aboutStage = prefs.getInt(KEY_DRAFT_PREFIX + "about_stage", 0),
+                checkpointVersion = prefs.getInt(KEY_DRAFT_PREFIX + "checkpoint_version", 0),
             )
         } catch (e: Exception) {
             null
@@ -705,10 +731,7 @@ object UserManager {
      * because a value that is too high silently stops resuming drafts and a value that is too
      * low resumes users onto a screen with nothing on it.
      */
-    const val MIN_RESUMABLE_STEP = 1
-
-    /** The chart step: one tap before sign-up, where a profile without an account resumes. */
-    const val SIGNUP_RESUME_STEP = 5
+    const val MIN_RESUMABLE_STEP = OnboardingProgress.PAGE_BIRTH_DETAILS
 
     /** Drop the draft. Called once onboarding completes and the real profile is written. */
     fun clearOnboardingDraft(context: Context) {
@@ -724,21 +747,30 @@ object UserManager {
         }
     }
 
+    private const val KEY_ASK_LANGUAGE = "app_language"
+
     /**
      * The Ask language: the one picked in Profile, else the reader's region's default
      * (Hinglish in India, French in France, Spanish in Spain...; see AskLanguageDefault).
      */
     fun getSelectedLanguage(context: Context): String {
-        return getPrefs(context).getString("app_language", null)
+        return getPrefs(context).getString(KEY_ASK_LANGUAGE, null)
             ?.takeIf { it in FeaturedQuestions.languages }
-            ?: AskLanguageDefault.forRegion(java.util.Locale.getDefault().country, java.util.Locale.getDefault().language)
-                .let { if (java.util.TimeZone.getDefault().id in setOf("Asia/Kolkata", "Asia/Calcutta")) "Hinglish" else it }
+            ?: AskLanguageDefault.forRegion(countryIso(context), java.util.Locale.getDefault().language)
                 .takeIf { it in FeaturedQuestions.languages } ?: "English"
     }
 
-    /** Called at app start, before onboarding can save a profile, so a new install decides once. */
-    fun ensureDefaultLanguage(context: Context) {
-        runCatching { getSelectedLanguage(context) }
+    /** The reader's country code from the SIM, the network or the phone's region; no permission. */
+    private fun countryIso(context: Context): String? {
+        if (isInIndia(context)) return "IN"
+        val telephony = runCatching {
+            context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        }.getOrNull()
+        return listOf(
+            runCatching { telephony?.simCountryIso }.getOrNull(),
+            runCatching { telephony?.networkCountryIso }.getOrNull(),
+            java.util.Locale.getDefault().country,
+        ).firstOrNull { !it.isNullOrBlank() && it.length == 2 }
     }
 
     /**
@@ -774,6 +806,7 @@ object UserManager {
     }
 
     fun setSelectedLanguage(context: Context, language: String) {
-        getPrefs(context).edit().putString("app_language", language).apply()
+        if (language !in FeaturedQuestions.languages) return
+        getPrefs(context).edit().putString(KEY_ASK_LANGUAGE, language).apply()
     }
 }

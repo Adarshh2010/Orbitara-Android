@@ -121,6 +121,7 @@ object CosmicOracleManager {
         preparedContext: AskContextSnapshot? = null,
         expectedAccountEpoch: Int? = null,
         expectedAccountUid: String? = null,
+        shouldSend: (() -> Boolean)? = null,
     ): String {
         val prepared = preparedContext ?: prepareAskContext(userProfile, context, category, shape, structuredResponse)
         // deepAnalysis reaches the transport: it selects the model tier and the answer
@@ -140,6 +141,7 @@ object CosmicOracleManager {
             answerLanguage = prepared.language,
             expectedAccountEpoch = expectedAccountEpoch,
             expectedAccountUid = expectedAccountUid,
+            shouldSend = shouldSend,
         )
         // A canned identity or assistant reply ("Orbitara is a digital astrology service...",
         // "How can I assist you?") is a failed call, never an answer. The backend already
@@ -193,12 +195,8 @@ object CosmicOracleManager {
         val luckyColor: String = "",
         val luckyNumber: Int = 0,
         val focus: String = "",
-        /**
-         * The one line in this object that is about *this* reader, computed on the device
-         * from the cached chart and the local dasha arithmetic. It is never part of the shared
-         * document and never leaves the phone, which is also why it costs nothing.
-         */
-        val personalNote: String = "",
+        /** A phrase for the Sun opening. Others use the same shared reading body. */
+        val sunLead: String = "",
         /**
          * True when [text] is the pre-written reading for this sign rather than one generated
          * for today's sky.
@@ -481,6 +479,7 @@ object CosmicOracleManager {
         answerLanguage: String? = null,
         expectedAccountEpoch: Int? = null,
         expectedAccountUid: String? = null,
+        shouldSend: (() -> Boolean)? = null,
     ): String {
         return withContext(Dispatchers.IO) {
             // askCosmos signals gating by *throwing*, and this is the boundary that has to
@@ -519,6 +518,7 @@ object CosmicOracleManager {
                     answerLanguage = answerLanguage,
                     expectedAccountEpoch = expectedAccountEpoch,
                     expectedAccountUid = expectedAccountUid,
+                    shouldSend = shouldSend,
                 )?.takeIf { it.isNotBlank() } ?: fallbackResponse
                 enforceVoice(answer, category)
             } catch (e: PremiumRequiredException) {
@@ -680,6 +680,14 @@ object CosmicOracleManager {
         // might narrate around.
         val chartBlock = buildChartAndDashaBlock(userProfile, context)
 
+        // What the reader has told Orbitara in earlier readings, in their own words. This is the
+        // honest counterpart to scanning a phone for other apps: the only life facts here are ones
+        // the reader themselves put into a reading, kept so an answer can pick up where they left
+        // off. Empty, and simply absent, for a new or signed-out reader. See AskMemoryManager.
+        val memoryBlock = if (context != null) {
+            runCatching { AskMemoryManager.promptBlock(context) }.getOrDefault("")
+        } else ""
+
         // "Your person" (YourPerson), not the compatibility tool's partner: the two are kept
         // separate. With only a date of birth their placements are cast for that day: no rising
         // sign, and a Moon only when it kept one sign all day. When the reader has also added
@@ -725,7 +733,19 @@ object CosmicOracleManager {
 
             A reading:
             {"followUps":["...","...","...","..."],"basis":{"label":"...","personalised":true,
-            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."}}
+            "evidence":[{"title":"...","detail":"..."}],"limitation":"..."},"remember":["...","..."]}
+
+            remember: 0 to 3 short, durable facts about the reader's own life that this message
+            revealed and that would help you sound like you know them next time: a name and who
+            they are ("partner Rahul, long distance"), a decision or event with its date ("job
+            interview on 4 Dec"), a lasting situation ("lives with parents in Pune", "runs a small
+            bakery"). Each under 140 characters, plain third-person noun phrases, their words not
+            yours. Omit the field entirely, or use [], when there is nothing lasting to keep: a
+            greeting, small talk, a one-word reply, or a question that revealed no new fact. Never
+            store a passing mood, your own interpretation, a chart placement, or anything the
+            reader would not want kept: no health conditions or medications, no sexual detail, no
+            exact finances, nothing about self-harm. Do not mention remembering in the visible
+            answer.
 
             basis: 2 to 4 evidence items that actually drove your answer, using only exact facts
             present under Verified Natal Chart, Vimshottari Dasha, Transit windows or Sky now. Never
@@ -799,6 +819,8 @@ object CosmicOracleManager {
             $westernBlock
             $chartBlock
             $partnerBlock
+
+            $memoryBlock
 
             # PERSONALISATION (use it, never recite it)
             - Shape every answer to this reader's age, gender, goal, work status, the country they live in (its money, work and family customs) and life score. Frame advice the way you would $personalisationExample

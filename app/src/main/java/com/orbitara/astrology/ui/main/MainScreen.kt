@@ -300,6 +300,7 @@ fun MainScreen(
                         MainDestination.Ask -> AskScreen(
                             userProfile = effectiveProfile,
                             onNavigateToOrba = onNavigateToVoid,
+                            isVisible = selectedDestination == MainDestination.Ask && pagerState.currentPage == MainDestination.Ask.ordinal,
                         )
                         MainDestination.Journal -> if (journalEnabled) {
                             JournalScreen(
@@ -360,7 +361,10 @@ fun MainScreen(
 
         // "Your person": one full-screen page over any tab (below the paywalls, which may
         // open from it). It loads the cached person on first composition.
-        com.orbitara.astrology.ui.partner.YourPersonOverlay(userProfile = userProfile)
+        com.orbitara.astrology.ui.partner.YourPersonOverlay(
+            userProfile = userProfile,
+            onAsk = { goToDestination(MainDestination.Ask) },
+        )
 
         // Dialog overlays
         PremiumOverlayDialogs()

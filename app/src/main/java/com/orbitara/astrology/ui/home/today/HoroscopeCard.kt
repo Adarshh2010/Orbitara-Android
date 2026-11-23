@@ -91,14 +91,15 @@ fun HoroscopeCard(
     basis: com.orbitara.astrology.data.DailyReadingBasis = com.orbitara.astrology.data.DailyReadingBasis.SUN,
     /**
      * The reading the practical picks come from (see DailyReadingSelection.picksSign), so they
-     * stay the same when the reader switches between Sun, Moon and Rising. Null: this reading.
+     * stay the same when the reader switches between Sun, Moon and Rising.
      */
-    picksFrom: CosmicOracleManager.DailyHoroscopeResult? = null,
+    picksFrom: CosmicOracleManager.DailyHoroscopeResult? = reading,
     /**
      * How long the Moon behind this reading stays where it is ("In Virgo until 4:12 PM tomorrow,
      * then Libra."), when the reading rests on the Moon. It follows the reason on the same line.
      */
     moonWindow: String? = null,
+    firstName: String = "",
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -121,7 +122,7 @@ fun HoroscopeCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "$signName, today",
+                if (basis == com.orbitara.astrology.data.DailyReadingBasis.SUN) "$signName Sun · $dateLabel" else "$signName, today",
                 style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
                 color = c.inkSecondary,
                 modifier = Modifier.weight(1f),
@@ -137,7 +138,10 @@ fun HoroscopeCard(
             return@Column
         }
 
-        if (!reading.isGeneralGuidance && reading.focus.isNotBlank()) {
+        if (reading.isGeneralGuidance) {
+            TodayEyebrow(if (reading.why.isBlank()) "Daily reflection" else "On-device reading")
+            Spacer(Modifier.height(12.dp))
+        } else if (reading.focus.isNotBlank()) {
             TodayEyebrow(reading.focus)
             Spacer(Modifier.height(12.dp))
         }
@@ -155,27 +159,30 @@ fun HoroscopeCard(
         val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
         val shortReading = remember(reading.text) { com.orbitara.astrology.data.DailyReadingPresentation.isShort(reading.text) }
         paragraphs.forEachIndexed { i, para ->
-            if (i == 0 || expanded || shortReading) {
+            if (i == 0 || expanded || shortReading || reading.isGeneralGuidance) {
                 if (i > 0) Spacer(Modifier.height(14.dp))
-                Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
+                val text = if (i == 0 && !reading.isGeneralGuidance &&
+                    basis == com.orbitara.astrology.data.DailyReadingBasis.SUN) {
+                    com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName) + " " + para
+                } else para
+                Text(text = text, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
             }
         }
 
-        if (!reading.isGeneralGuidance && reading.why.isNotBlank()) {
+        if (reading.why.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
             ReceiptLine(text = listOfNotNull(reading.why.trim(), moonWindow).joinToString(" "))
         }
 
-        val picks = picksFrom?.takeUnless { it.isGeneralGuidance } ?: reading
-        if (!reading.isGeneralGuidance) {
-            DailyPicks(picks, date)
-        }
+        val picks = picksFrom?.takeUnless { it.isGeneralGuidance }
+        if (picks != null) DailyPicks(picks, date)
 
         if (!reading.isGeneralGuidance && onShareStory != null) {
             Spacer(Modifier.height(22.dp))
             TodaySecondaryPill(text = "Share today's card", onClick = onShareStory)
         }
 
+        if (reading.isGeneralGuidance && picks == null) return@Column
         Spacer(Modifier.height(18.dp))
         Text(
             text = if (expanded) "Show less" else "More for today",
@@ -310,7 +317,7 @@ internal fun DoTodayItem(text: String, key: String) {
 
 @Composable
 private fun ReadingDetails(
-    reading: CosmicOracleManager.DailyHoroscopeResult,
+    reading: CosmicOracleManager.DailyHoroscopeResult?,
     onShare: (() -> Unit)?,
     date: java.time.LocalDate,
 ) {
@@ -321,16 +328,18 @@ private fun ReadingDetails(
 
         // One thing, and only one: the reading's own suggestion, or today's small practice when
         // the reading has none. Marking it done writes it to the journal.
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val practice = remember { com.orbitara.astrology.data.DailyPractice.forToday(context) }
-        Spacer(Modifier.height(20.dp))
-        TodayEyebrow("One thing to do")
-        Spacer(Modifier.height(12.dp))
-        if (reading.todo.isNotBlank()) DoTodayItem(text = reading.todo, key = "reading")
-        else DoTodayItem(text = practice, key = "practice")
+        if (reading != null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val practice = remember(date) { com.orbitara.astrology.data.DailyPractice.forToday(context) }
+            Spacer(Modifier.height(20.dp))
+            TodayEyebrow("One thing to do")
+            Spacer(Modifier.height(12.dp))
+            if (reading.todo.isNotBlank()) DoTodayItem(text = reading.todo, key = "reading")
+            else DoTodayItem(text = practice, key = "practice")
+        }
 
         val statRows = buildList {
-            if (reading.mood.isNotBlank()) {
+            if (reading != null && reading.mood.isNotBlank()) {
                 add(
                     StatRowData(
                         label = "Mood",
@@ -338,7 +347,7 @@ private fun ReadingDetails(
                     )
                 )
             }
-            if (reading.luckyNumber > 0) {
+            if (reading != null && reading.luckyNumber > 0) {
                 add(
                     StatRowData(
                         label = "Number",

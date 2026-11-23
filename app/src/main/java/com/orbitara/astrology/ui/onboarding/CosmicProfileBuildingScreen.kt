@@ -89,10 +89,12 @@ fun CosmicProfileBuildingScreen(
     val locale = LocalConfiguration.current.locales[0]
     val use24Hour = remember(context, locale) { android.text.format.DateFormat.is24HourFormat(context) }
     val facts = remember(profile, geo, chart, locale, use24Hour) {
-        ChartReveal.facts(profile, geo?.latitude, geo?.longitude, geo?.timezoneOffset, chart, RevealFrame, locale, use24Hour)
+        ChartReveal.facts(profile, geo?.latitude, geo?.longitude, geo?.timezoneOffset, chart, RevealFrame, locale, use24Hour, birthZoneId = geo?.zoneId)
     }
     val reading = remember(facts) { BigThreeReading.from(facts) }
-    val focusLine = remember(profile, chart, facts) { ReaderFocus.line(profile.coreFocus, chart, facts.birthDate) }
+    val focusLine = remember(profile, chart, facts) {
+        if (facts.exactMoment) ReaderFocus.line(profile.coreFocus, chart, facts.birthDate) else null
+    }
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
     val timeline = remember(profile, attempt) { RevealTimeline(knownTime = facts.knownTime, startSkipped = revealed) }

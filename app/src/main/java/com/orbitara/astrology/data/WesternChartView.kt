@@ -1,6 +1,7 @@
 package com.orbitara.astrology.data
 
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.floor
 
@@ -47,6 +48,65 @@ fun NatalChartData.westernView(birthDate: LocalDate?): NatalChartData {
         moonSign = signOf("Moon") ?: moonSign,
         ascendant = signOf("Ascendant") ?: ascendant,
     )
+}
+
+/** Whether this reader chart can orient a wheel and its whole-sign houses. */
+internal fun NatalChartData.hasReaderHouses(): Boolean =
+    ascendant.isNotBlank() &&
+        getPlanet("Ascendant")?.longitude?.let { it.isFinite() && it != 0.0 } == true
+
+/** Strip reference-only points before using the chart in a wheel, reader, or share card. */
+internal fun NatalChartData.forBirthChart(birthDate: LocalDate?, birthTimeUnknown: Boolean): NatalChartData {
+    val source = calculation
+    val noonCast = source?.usedNoonReference == true
+    val withoutPlace = source?.birthLatitude == null || source.birthLongitude == null
+    val reference = birthTimeUnknown || (noonCast && withoutPlace)
+    val housesKnown = !reference && hasReaderHouses()
+    val moonKnown = !reference || (birthDate != null && referenceMoonIsCertain(birthDate))
+    val displaySource = if (noonCast && !reference) source?.copy(usedNoonReference = false) else source
+    if (housesKnown && moonKnown) {
+        return if (displaySource == source) this else copy(calculation = displaySource)
+    }
+
+    val visible = planets.filter { planet ->
+        val name = planet.name.lowercase()
+        (housesKnown || name !in CHART_ANGLE_NAMES) && (moonKnown || name != "moon")
+    }
+    return copy(
+        planets = if (housesKnown) visible else visible.map { it.copy(house = 0) },
+        ascendant = if (housesKnown) ascendant else "",
+        moonSign = if (moonKnown) moonSign else "",
+        calculation = displaySource,
+    )
+}
+
+private fun NatalChartData.referenceMoonIsCertain(birthDate: LocalDate): Boolean {
+    val zoneId = calculation?.birthZoneId ?: return false
+    val zone = runCatching { ZoneId.of(zoneId) }.getOrNull() ?: return false
+    val end = birthDate.plusDays(1).atStartOfDay(zone).toInstant().minusSeconds(1)
+    val start = birthDate.atStartOfDay(zone).toInstant()
+    if (end.isBefore(start)) return false
+    val startSign = moonSignAt(start.toEpochMilli()) ?: return false
+    if (startSign != moonSignAt(end.toEpochMilli())) return false
+    val westernMoon = westernView(birthDate).getPlanet("Moon") ?: return false
+    return westernMoon.rasiName == startSign
+}
+
+private fun moonSignAt(timeMs: Long): String? {
+    val day = PlanetaryTransitEngine.julianDay(timeMs)
+    val moon = PlanetaryTransitEngine.tropicalLongitudeOf("Moon", day)?.takeIf { it.isFinite() } ?: return null
+    return WESTERN_SIGNS[floor(moon.mod(360.0) / 30.0).toInt()]
+}
+
+/** Positions at noon UTC on the reader's own birth date, when a birth moment cannot be resolved. */
+internal fun birthDateReferenceChart(birthDate: LocalDate?): NatalChartData? {
+    val date = birthDate?.takeIf { it.year in 1..9999 } ?: return null
+    val raw = LocalNatalChart.cast(date, "12:00", ZoneOffset.UTC, 0.0, 0.0) ?: return null
+    val calculation = (raw.calculation ?: ChartCalculation.local()).copy(
+        birthUtcOffset = ZoneOffset.UTC.id,
+        usedNoonReference = true,
+    )
+    return raw.copy(calculation = calculation).forBirthChart(date, birthTimeUnknown = true)
 }
 
 /** The reader's birth date from their profile, or null when it is incomplete. */

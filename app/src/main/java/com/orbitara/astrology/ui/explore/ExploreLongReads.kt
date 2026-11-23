@@ -41,7 +41,12 @@ internal fun todaysReads(date: LocalDate, sign: String?): List<TodaysRead> =
     ).map { TodaysRead(it.reason, it.id) }
 
 @Composable
-internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier, userProfile: com.orbitara.astrology.data.UserProfile? = null) {
+internal fun LongReadsSection(
+    sign: String?,
+    modifier: Modifier = Modifier,
+    userProfile: com.orbitara.astrology.data.UserProfile? = null,
+    onAsk: ((String) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val c = rememberTodayColors()
     val today = com.orbitara.astrology.ui.components.rememberLibraryDay()
@@ -89,5 +94,5 @@ internal fun LongReadsSection(sign: String?, modifier: Modifier = Modifier, user
             )
         }
     }
-    open?.let { ReadableDialog(startId = it, onDismiss = { open = null }) }
+    open?.let { ReadableDialog(startId = it, onDismiss = { open = null }, onAsk = onAsk) }
 }

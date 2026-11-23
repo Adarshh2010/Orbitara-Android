@@ -197,7 +197,11 @@ internal fun SkyNowCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (showAll) "Show fewer" else "Outer planets and nodes",
+                            text = when {
+                                showAll -> "Show fewer"
+                                rest.all { it.name == "Rahu" || it.name == "Ketu" } -> "Lunar nodes"
+                                else -> "Outer planets and nodes"
+                            },
                             style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
                             color = c.inkSecondary,
                             modifier = Modifier.weight(1f),
@@ -225,6 +229,7 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
     val name = WesternSky.displayName(p.name)
     val sign = WesternSky.sign(p)
     val degree = WesternSky.degree(p)
+    val showsRetrograde = p.isRetrograde && p.name != "Rahu" && p.name != "Ketu"
     // How far through its sign the body has travelled, from its real longitude. It settles in
     // once when the page opens, then follows the sky as the list refreshes each minute.
     val through = (WesternSky.tropical(p)?.let { ((it % 30.0) / 30.0).toFloat() } ?: 0f).coerceIn(0f, 1f)
@@ -240,7 +245,7 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .pressable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "$name in $sign, $degree degrees" + if (p.isRetrograde) ", retrograde" else "" }
+            .semantics { contentDescription = "$name in $sign, $degree degrees" + if (showsRetrograde) ", retrograde" else "" }
             .padding(top = 13.dp, bottom = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +263,7 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
                 color = c.ink,
                 modifier = Modifier.weight(1f),
             )
-            if (p.isRetrograde) {
+            if (showsRetrograde) {
                 Mark("Rx")
                 Spacer(Modifier.width(12.dp))
             }
@@ -436,15 +441,13 @@ internal object WesternSky {
 
     /** One story per body, in plain English, for the planet sheet. */
     fun stories(planets: List<PlanetPosition>): List<PlanetTransitStory> =
-        ordered(planets).mapIndexed { index, p ->
+        ordered(planets).map { p ->
             val key = p.name.lowercase()
             val name = displayName(p.name)
             val sign = sign(p)
-            val deg = degree(p)
             val body = buildString {
-                append("$name is in $sign at $deg°. ")
-                append("$name is about ${MEANS[key] ?: "one part of your life"}, ")
-                append("and in $sign it leans toward ${TONE[sign] ?: "the qualities of that sign"}.")
+                append("$name is associated with ${MEANS[key] ?: "one part of your life"}. ")
+                append("In $sign, it leans toward ${TONE[sign] ?: "the qualities of that sign"}.")
                 if (p.isRetrograde && key != "rahu" && key != "ketu") {
                     append(" It is retrograde, which traditionally means a time to review and finish things rather than start new ones.")
                 }
@@ -454,7 +457,7 @@ internal object WesternSky {
                 name = name,
                 symbol = symbol(p.name),
                 placement = "$name in $sign",
-                isPremium = index > 3,
+                isPremium = false,
                 backgroundImageRes = imageFor(key),
                 slides = listOf(StorySlide(title = "$name in $sign", description = body)),
             )

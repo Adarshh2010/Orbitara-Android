@@ -156,7 +156,7 @@ class PinnedReadingActionsTest {
             val reading = CompatibilityEngine.read("Aries", "Libra")
             compose.setContent { Theme {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
-                    CompatibilityResultPane("Asha", "Ravi", "Aries", "Libra", reading, "", 0, 0, 0, { paidReports++ }, {})
+                    CompatibilityResultPane("Asha", "Ravi", "Aries", "Libra", reading, { paidReports++ }, {})
                 }
             } }
             val free = compose.onNodeWithText("Read more about your match")

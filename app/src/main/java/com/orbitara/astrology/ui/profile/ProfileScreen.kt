@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -64,14 +65,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
-import com.orbitara.astrology.notifications.DailyNotificationManager
+import com.orbitara.astrology.notifications.DailyLoop
+import com.orbitara.astrology.notifications.NotificationPermissionManager
+import com.orbitara.astrology.notifications.NotificationPreferenceManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.partner.SetPartnerScreen
-import com.orbitara.astrology.ui.explore.BigThree
 import com.orbitara.astrology.ui.explore.BigThreeRow
 import com.orbitara.astrology.ui.explore.ExploreToolPage
-import com.orbitara.astrology.ui.explore.computeBigThree
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayCard
@@ -111,7 +112,19 @@ fun ProfileScreen(
     val effectiveUserProfile = liveProfileUpdates ?: localProfile
 
     val context = LocalContext.current
+    val profileAccountEpoch = AccountScopedData.epoch.intValue
+    val profileAccount = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }
+        ?.let { BillingAccount(it.uid, profileAccountEpoch) }
+    var membershipBusy by remember(profileAccount) { mutableStateOf(false) }
+    var membershipMessage by remember(profileAccount) { mutableStateOf<String?>(null) }
     var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val inviteLink by com.orbitara.astrology.data.DeepLinkRouter.openInvite
+    LaunchedEffect(inviteLink) {
+        if (inviteLink) {
+            com.orbitara.astrology.data.DeepLinkRouter.openInvite.value = false
+            showInviteStudio = true
+        }
+    }
     if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
     val haptic = rememberHapticFeedback()
     val coroutineScope = rememberCoroutineScope()
@@ -156,6 +169,8 @@ fun ProfileScreen(
     var showAdminPanel by remember { mutableStateOf(false) }
     var showStreakRoadmap by remember { mutableStateOf(false) }
     var showPrintStudio by remember { mutableStateOf(false) }
+    var showNatalReport by remember(profileAccount) { mutableStateOf(false) }
+    var showSavedReports by remember(profileAccount) { mutableStateOf(false) }
     var selectedChartStyle by remember { mutableStateOf("cosmic") }
     var showMethodology by remember { mutableStateOf(false) }
     var showImageCredits by remember { mutableStateOf(false) }
@@ -183,7 +198,6 @@ fun ProfileScreen(
     var birthDetailsSavedNotice by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var pendingLanguageToConfirm by remember { mutableStateOf<String?>(null) }
     var showSetPartnerScreen by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
     var showMakeItMakeSense by remember { mutableStateOf(false) }
@@ -196,13 +210,15 @@ fun ProfileScreen(
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteAccountError by remember { mutableStateOf<String?>(null) }
 
-    // Selected settings state
-    //
-    // How many notification slots are currently on, for the settings row's subtitle. Read
-    // from the persisted preference rather than held as UI state — the two booleans this
-    // replaced were local-only and controlled nothing at all.
-    val enabledSlotCount = DailyNotificationManager.SLOTS.count {
-        DailyNotificationManager.isSlotEnabled(context, it.type)
+    var notificationsAllowed by remember {
+        mutableStateOf(NotificationPermissionManager.hasNotificationPermission(context))
+    }
+    var notificationCap by remember { mutableIntStateOf(DailyLoop.dailyCap(context)) }
+    var notificationsQuietAllDay by remember { mutableStateOf(NotificationPreferenceManager.isQuietAllDay(context)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        notificationsAllowed = NotificationPermissionManager.hasNotificationPermission(context)
+        notificationCap = DailyLoop.dailyCap(context)
+        notificationsQuietAllDay = NotificationPreferenceManager.isQuietAllDay(context)
     }
     var selectedLanguage by remember { mutableStateOf(UserManager.getSelectedLanguage(context)) }
 
@@ -256,11 +272,48 @@ fun ProfileScreen(
     val isPremiumMember = SubscriptionManager.isPremiumUser.value
     val hasForecast2027 = SubscriptionManager.hasForecast2027Access
 
-    // Western Sun, Moon and Rising, from the same computation Explore uses. Null until it
-    // resolves, and stays null when the birth details cannot support it.
-    val bigThree by produceState<BigThree?>(initialValue = null, effectiveUserProfile) {
-        value = runCatching { computeBigThree(effectiveUserProfile) }.getOrNull()
+    fun openMembership() {
+        if (!isPremiumMember) {
+            SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Profile Insights"))
+            return
+        }
+        val account = profileAccount ?: return
+        if (!account.isCurrent() || membershipBusy) return
+        membershipBusy = true
+        coroutineScope.launch {
+            try {
+                val fallback = Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+                val destination = SubscriptionManager.billingManager?.managementUrl() ?: fallback
+                if (!account.isCurrent()) return@launch
+                if (runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, destination)) }.isFailure) {
+                    membershipMessage = "Couldn't open subscription settings. Please try again."
+                }
+            } finally {
+                membershipBusy = false
+            }
+        }
     }
+
+    fun restoreMembership() {
+        val account = profileAccount ?: return
+        if (!account.isCurrent() || membershipBusy) return
+        membershipBusy = true
+        coroutineScope.launch {
+            try {
+                val result = SubscriptionManager.billingManager?.restorePurchases()
+                    ?: PurchaseResult.Error("The store isn't available right now.")
+                if (!account.isCurrent()) return@launch
+                membershipMessage = when (result) {
+                    is PurchaseResult.Success -> result.message
+                    is PurchaseResult.Error -> result.message
+                    else -> null
+                }
+            } finally {
+                membershipBusy = false
+            }
+        }
+    }
+
     val birthDateText = remember(effectiveUserProfile.birthDay, effectiveUserProfile.birthMonth, effectiveUserProfile.birthYear) {
         val y = effectiveUserProfile.birthYear.toIntOrNull()
         if (y == null) {
@@ -273,7 +326,26 @@ fun ProfileScreen(
         }
     }
     val birthTimeKnown = !effectiveUserProfile.hasUnknownBirthTime()
-    val storyChart = remember(chartData, effectiveUserProfile) { chartData?.westernView(effectiveUserProfile.birthDateOrNull()) }
+    val chartBirthDate = remember(effectiveUserProfile) { effectiveUserProfile.birthDateOrNull() }
+    val readerChart = remember(chartData, chartFailure, chartBirthDate, birthTimeKnown) {
+        chartData?.forBirthChart(chartBirthDate, birthTimeUnknown = !birthTimeKnown)
+            ?: if (chartFailure != null) birthDateReferenceChart(chartBirthDate) else null
+    }
+    val storyChart = remember(readerChart, chartBirthDate) { readerChart?.westernView(chartBirthDate) }
+    val chartOwner = remember { AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid }
+    val chartOwnerEpoch = remember { AccountScopedData.epoch.intValue }
+
+    fun openChartDraft(question: String) {
+        val owner = chartOwner ?: return
+        if (AuthManager.getCurrentUser()?.uid != owner || AccountScopedData.epoch.intValue != chartOwnerEpoch ||
+            UserManager.loadProfileForAccount(context, owner) != effectiveUserProfile
+        ) return
+        SubscriptionManager.autoSubmitQuestion.value = ""
+        SubscriptionManager.autoCategory.value = ""
+        SubscriptionManager.prefillQuestion.value = ""
+        AskDraftHandoff.offer(owner, question)
+        onNavigateToAsk()
+    }
     val chartStory = remember(storyChart, effectiveUserProfile.name, birthTimeKnown) {
         storyChart?.let { com.orbitara.astrology.data.readings.ChartStory.build(
             effectiveUserProfile.name, it.sunSign, it.moonSign,
@@ -306,6 +378,8 @@ fun ProfileScreen(
         showStreakRoadmap ||
         showSetPartnerScreen ||
         showPrintStudio ||
+        showNatalReport ||
+        showSavedReports ||
         showMethodology ||
         showImageCredits ||
         showMakeItMakeSense ||
@@ -321,6 +395,8 @@ fun ProfileScreen(
     com.orbitara.astrology.ui.main.HideTabBarWhile("profile", hasActiveProfileOverlay)
     BackHandler(enabled = hasActiveProfileOverlay) {
         when {
+            showSavedReports -> showSavedReports = false
+            showNatalReport -> showNatalReport = false
             showChartStory -> showChartStory = false
             showSavedCompatibilityOverlay -> showSavedCompatibilityOverlay = false
             showCompatibilityOverlay -> showCompatibilityOverlay = false
@@ -410,19 +486,16 @@ fun ProfileScreen(
             AdminPanelScreen(onBack = { showAdminPanel = false }, modifier = Modifier.fillMaxSize())
         } else if (showStreakRoadmap) {
             StreakRoadmapScreen(onClose = { showStreakRoadmap = false }, modifier = Modifier.fillMaxSize())
-        } else if (showPrintStudio && chartData != null) {
-            val printChart = chartData
-            if (printChart != null) {
-                ChartPrintStudioSheet(
-                    userProfile = userProfile,
-                    chart = printChart,
-                    chartStyle = selectedChartStyle,
-                    latitude = birthCoordinates?.latitude,
-                    longitude = birthCoordinates?.longitude,
-                    onDismissRequest = { showPrintStudio = false },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        } else if (showPrintStudio && readerChart != null) {
+            ChartPrintStudioSheet(
+                userProfile = effectiveUserProfile,
+                chart = readerChart,
+                chartStyle = selectedChartStyle,
+                latitude = birthCoordinates?.latitude,
+                longitude = birthCoordinates?.longitude,
+                onDismissRequest = { showPrintStudio = false },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -515,9 +588,13 @@ fun ProfileScreen(
                 }
 
                 // Sun, Moon and Rising in English, as quiet chips.
-                val chips: List<Pair<String, String>> = bigThree?.let { b ->
-                    listOfNotNull("Sun" to b.sun, "Moon" to b.moon, b.rising?.let { "Rising" to it })
-                } ?: sign?.let { listOf("Sun" to it.name) } ?: emptyList()
+                val chips = storyChart?.let { western ->
+                    listOfNotNull(
+                        western.sunSign.takeIf { it.isNotBlank() }?.let { "Sun" to it },
+                        western.moonSign.takeIf { it.isNotBlank() }?.let { "Moon" to it },
+                        western.ascendant.takeIf { it.isNotBlank() }?.let { "Rising" to it },
+                    )
+                } ?: sign?.let { listOf("Sun" to it.name) }.orEmpty()
                 if (chips.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(22.dp))
                     ProfileBigThree(
@@ -525,9 +602,7 @@ fun ProfileScreen(
                         modifier = Modifier.padding(horizontal = 24.dp).entrance(1, entrance),
                         onAsk = { question ->
                             haptic.play(HapticFeedbackType.Light)
-                            // Filled in, not sent: the reader decides whether to spend a question.
-                            SubscriptionManager.prefillQuestion.value = question
-                            onNavigateToAsk()
+                            openChartDraft(question)
                         },
                     )
                 }
@@ -535,26 +610,15 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(20.dp))
                 ProfileMembershipCard(
                     isPro = isPremiumMember,
-                    signName = sign?.name,
+                    enabled = !membershipBusy,
                     modifier = Modifier.padding(horizontal = 16.dp).entrance(2, entrance),
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Medium)
-                        if (isPremiumMember) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
-                                })
-                            }
-                        } else {
-                            SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
-                        }
-                    },
+                    onClick = ::openMembership,
                 )
 
                 // ── Natal wheel card ──
                 if (sign != null) {
                     ProfileSectionHeader("Your birth chart", modifier = Modifier.padding(top = 32.dp).entrance(2, entrance))
-                    val chart = chartData
+                    val chart = readerChart
                     val failure = chartFailure
                     Box(
                         modifier = Modifier
@@ -567,13 +631,8 @@ fun ProfileScreen(
                             chart != null -> {
                                 com.orbitara.astrology.ui.natal.NatalChartExplorer(
                                     chart = chart,
-                                    birthDate = effectiveUserProfile.birthDateOrNull(),
-                                    birthTimeUnknown = effectiveUserProfile.hasUnknownBirthTime(),
-                                    onAskOracle = { prompt ->
-                                        SubscriptionManager.autoSubmitQuestion.value = prompt
-                                        onNavigateToAsk()
-                                    },
-                                    showStyleToggle = false,
+                                    birthDate = chartBirthDate,
+                                    onAskOracle = ::openChartDraft,
                                     showPlacements = false,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 20.dp),
                                 )
@@ -654,26 +713,6 @@ fun ProfileScreen(
                 // Below the fold: arrives when scrolled to, not while the page opens above it.
                 Column(modifier = Modifier.revealOnView()) {
                     ProfileGroup(title = "Account") {
-                        ProfileRow(
-                            title = if (isPremiumMember) "Orbitara Pro" else "Get Orbitara Pro",
-icon = OrbitaraIcons.Gem,
-                            value = if (isPremiumMember) "Manage" else null,
-                            accent = !isPremiumMember,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Light)
-                                if (isPremiumMember) {
-                                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                                        data = Uri.parse(
-                                            "https://play.google.com/store/account/subscriptions" +
-                                                "?package=${context.packageName}"
-                                        )
-                                    }
-                                    runCatching { context.startActivity(intent) }
-                                } else {
-                                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Profile Insights"))
-                                }
-                            },
-                        )
                         // One number: today's Pro questions plus any bought or earned ones.
                         val left = SubscriptionManager.questionsAvailable()
                         ProfileRow(
@@ -696,16 +735,40 @@ icon = OrbitaraIcons.Gem,
                             icon = OrbitaraIcons.Gift,
                             value = "+${ReferralManager.rewardQuestions} each",
                             onClick = { showInviteStudio = true },
-                            divider = false,
+                            divider = profileAccount != null,
                         )
+                        if (profileAccount != null) {
+                            ProfileRow(
+                                title = "Restore purchases",
+                                icon = OrbitaraIcons.Refresh,
+                                value = if (membershipBusy) "Checking…" else null,
+                                enabled = !membershipBusy,
+                                onClick = ::restoreMembership,
+                                divider = false,
+                            )
+                        }
                     }
 
                     ProfileGroup(title = "Library") {
+                        if (profileAccount != null) {
+                            ProfileRow(
+                                title = "Saved reports",
+                                icon = OrbitaraIcons.Book,
+                                onClick = { showSavedReports = true },
+                            )
+                        }
                         ProfileRow(
                             title = "Birth chart report",
                             icon = OrbitaraIcons.Document,
-                            value = if (SubscriptionManager.hasNatalChartAccess) "Download" else null,
-                            onClick = onDownloadReport,
+                            onClick = { showNatalReport = true },
+                        )
+                        ProfileRow(
+                            title = "Chart print studio",
+                            icon = OrbitaraIcons.Download,
+                            onClick = {
+                                if (readerChart != null) showPrintStudio = true
+                                else showNatalReport = true
+                            },
                         )
                         ProfileRow(
                             title = "Compatibility readings",
@@ -809,10 +872,11 @@ icon = OrbitaraIcons.Gem,
                         ProfileRow(
                             title = "Daily notifications",
                             icon = OrbitaraIcons.Bell,
-                            value = when (enabledSlotCount) {
-                                0 -> "Off"
-                                DailyNotificationManager.SLOTS.size -> "On"
-                                else -> "$enabledSlotCount on"
+                            value = when {
+                                notificationCap == 0 -> "Off"
+                                !notificationsAllowed -> "Off in Settings"
+                                notificationsQuietAllDay -> "Quiet all day"
+                                else -> "Up to $notificationCap daily"
                             },
                             onClick = { showNotificationsDialog = true },
                         )
@@ -889,14 +953,26 @@ icon = OrbitaraIcons.Gem,
         }
     }
 
+    if (showSavedReports) {
+        com.orbitara.astrology.ui.premium.SavedReportsDialog(onClose = { showSavedReports = false })
+    }
+
+    if (showNatalReport) {
+        com.orbitara.astrology.ui.premium.NatalReportReader(
+            profile = effectiveUserProfile,
+            chart = readerChart,
+            chartPending = chartData == null && chartFailure == null,
+            onRetryChart = { chartAttempt++ },
+            onClose = { showNatalReport = false },
+            onOpenStudio = { showNatalReport = false; showPrintStudio = true },
+        )
+    }
+
     if (showChartStory && chartStory != null) {
         com.orbitara.astrology.ui.natal.ChartStoryReader(
             story = chartStory,
             ownsReport = SubscriptionManager.hasNatalChartAccess,
-            onReport = {
-                if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
-                else SubscriptionManager.showNatalChartUnlock.value = true
-            },
+            onReport = { showNatalReport = true },
             onClose = { showChartStory = false },
         )
     }
@@ -1105,81 +1181,62 @@ icon = OrbitaraIcons.Gem,
         }
     }
 
-    // ── 2. NOTIFICATIONS DIALOG ──
-    //
-    // This dialog previously held two switches — "Daily Horoscopes" and "Planetary
-    // Transits" — backed by `var x by remember { mutableStateOf(true) }` and nothing else.
-    // They persisted nothing, were read by nothing, and cancelled no alarm. A user who
-    // turned notifications off watched the switch move and then kept receiving all five
-
-    // daily pushes. A control that visibly does nothing is worse than no control: it spends
-    // the user's trust and then leaves them with no remaining option but the OS-level mute,
-    // which takes the 9pm streak warning with it.
-    //
-    // These switches are real: each writes a preference and immediately schedules or cancels
-    // that slot's alarm. Per-slot rather than all-or-nothing, because the interruption budget
-    // is five a day and the reader who dislikes the 5.30pm nudge should not have to silence
-    // the morning reading to escape it.
     if (showNotificationsDialog) {
         NotificationSettingsSheet(
-            onDismissRequest = { showNotificationsDialog = false }
+            onDismissRequest = {
+                notificationCap = DailyLoop.dailyCap(context)
+                notificationsQuietAllDay = NotificationPreferenceManager.isQuietAllDay(context)
+                showNotificationsDialog = false
+            }
         )
     }
 
 
-    // ── 3. LANGUAGE DIALOG & CONFIRMATION ──
+    membershipMessage?.takeIf { profileAccount?.isCurrent() == true }?.let { message ->
+        AlertDialog(
+            onDismissRequest = { membershipMessage = null },
+            title = { Text("Store and purchases") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { membershipMessage = null }) { Text("OK") } },
+        )
+    }
+
+    // ── 3. ASK LANGUAGE ──
     if (showLanguageDialog) {
-        // Hinglish and Hindi are offered in India; a reader elsewhere who already chose one keeps it.
-        val inIndia = remember { UserManager.isInIndia(context) }
-        val languages = listOf("English", "Hinglish", "Hindi", "Spanish", "French", "German", "Portuguese")
-            .filter { inIndia || it !in setOf("Hinglish", "Hindi") || it == selectedLanguage }
         com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { showLanguageDialog = false },
             title = "Ask language",
-            message = "Readings and answers are written in the language you pick. Menus stay in English.",
+            message = "New Ask answers use the language you pick. Menus and daily readings stay in English.",
             actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("Close", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { showLanguageDialog = false }),
         ) {
             Column(Modifier.fillMaxWidth()) {
-                languages.forEachIndexed { i, lang ->
+                FeaturedQuestions.languages.forEachIndexed { i, lang ->
                     if (i > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(pHair))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 44.dp)
-                            .clickable {
-                                haptic.play(HapticFeedbackType.Light)
-                                showLanguageDialog = false
-                                if (lang != selectedLanguage) pendingLanguageToConfirm = lang
-                            }
+                            .selectable(
+                                selected = selectedLanguage == lang,
+                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    UserManager.setSelectedLanguage(context, lang)
+                                    selectedLanguage = lang
+                                },
+                            )
                             .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(lang, style = TodayBody.copy(fontSize = 16.sp), color = pInk)
                         if (selectedLanguage == lang) {
-                            Icon(OrbitaraIcons.Check, contentDescription = "Selected", tint = pGold, modifier = Modifier.size(18.dp))
+                            Icon(OrbitaraIcons.Check, contentDescription = null, tint = pGold, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
-    }
-
-    pendingLanguageToConfirm?.let { newLang ->
-        com.orbitara.astrology.ui.components.OrbitaraDialog(
-            onDismissRequest = { pendingLanguageToConfirm = null },
-            title = "Write in $newLang?",
-            message = "Answers and their follow-up questions will be in $newLang. Everything else in Orbitara stays in English.",
-            actions = listOf(
-                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Use $newLang") {
-                    haptic.play(HapticFeedbackType.Success)
-                    selectedLanguage = newLang
-                    UserManager.setSelectedLanguage(context, newLang)
-                    pendingLanguageToConfirm = null
-                },
-                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Cancel", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { pendingLanguageToConfirm = null },
-            ),
-        )
     }
 
     // ── 4. HELP & SUPPORT DIALOG ──
@@ -1394,8 +1451,7 @@ icon = OrbitaraIcons.Gem,
                         planet = planet,
                         onAskOracle = { prompt ->
                             selectedPlanet = null
-                            SubscriptionManager.autoSubmitQuestion.value = prompt
-                            onNavigateToAsk()
+                            openChartDraft(prompt + " Please use my Vedic sidereal chart with the Lahiri ayanamsa.")
                         },
                         onDismiss = { selectedPlanet = null },
                         // Profile's chart is the sidereal kundali chart.
@@ -1435,8 +1491,7 @@ icon = OrbitaraIcons.Gem,
                             },
                             onAskOracle = { prompt ->
                                 selectedHouse = null
-                                SubscriptionManager.autoSubmitQuestion.value = prompt
-                                onNavigateToAsk()
+                                openChartDraft(prompt + " Please use my Vedic sidereal chart with the Lahiri ayanamsa.")
                             },
                             onDismiss = { selectedHouse = null },
                             // Profile's chart is the sidereal kundali chart.
@@ -2490,9 +2545,9 @@ private fun SavedCompatibilityReportRow(
 
 /** A quiet membership entry; the full offer belongs on its own page. */
 @Composable
-private fun ProfileMembershipCard(isPro: Boolean, signName: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ProfileMembershipCard(isPro: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    Column(modifier.fillMaxWidth().pressable(haptic = HapticFeedbackType.Light, onClick = onClick)
+    Column(modifier.fillMaxWidth().pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 14.dp)) {
         com.orbitara.astrology.ui.home.today.TodayHairline()
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2502,7 +2557,7 @@ private fun ProfileMembershipCard(isPro: Boolean, signName: String?, modifier: M
             else Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.inkSecondary)
         }
         Text(if (isPro) "Your membership, all in one place."
-            else "${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions each day. Deep Readings. Your complete birth chart.",
+            else "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day. Deep Readings. Full planet and house readings in your birth chart.",
             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
         Text(if (isPro) "Manage plan" else "Explore Pro", style = TodayCaption.copy(fontSize = 13.sp), color = c.gold,

@@ -72,7 +72,7 @@ private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
  *  - questions a day: SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS, server metering
  *  - no wait, longer questions: AskViewModel.COOLDOWN_SECONDS, FREE_WORD_LIMIT
  *  - Deep Readings and Intimacy: AskScreen
- *  - birth chart: ChartAccess (NatalChartWheel); planet stories: PlanetStory.isPremium
+ *  - birth chart: ChartAccess (NatalChartWheel)
  *  - tarot: TarotScreen; palm: PalmReadingAccess; numerology: SoulMetricsScreen
  *  - sound: SanctuaryFreeTones; streak: StreakManager.restoreStreak
  * If a gate is removed, remove its line. Today's reading is free for everyone, so it is not here.
@@ -85,7 +85,6 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Deep Readings", ""),
         ProBenefit("Intimacy questions", ""),
         ProBenefit("Your whole birth chart, every planet and house", ""),
-        ProBenefit("Every planet's story", ""),
         ProBenefit("Three-card tarot", ""),
         ProBenefit("Full palm reading: life line and mounts", ""),
         ProBenefit("Numerology: Life Path, Soul Urge and Destiny", ""),

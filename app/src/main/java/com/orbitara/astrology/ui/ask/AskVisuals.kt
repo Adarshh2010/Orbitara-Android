@@ -433,6 +433,38 @@ internal fun AskCategoryRail(
 // ───────────────────────────────────────────────────────────────────────────── thinking
 
 /**
+ * The reading in progress: the thinking steps, then, once the request has waited about 12
+ * seconds ([com.orbitara.astrology.data.AskReadingProgress.slowReplyDelay]), one calm line saying it is
+ * taking longer, so a slow reply never looks frozen.
+ */
+@Composable
+internal fun AskReadingStatus(
+    progress: com.orbitara.astrology.data.AskReadingProgress,
+    isVisible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val a = rememberAskPalette()
+    var slow by remember(progress) { mutableStateOf(false) }
+    LaunchedEffect(progress, isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        val wait = progress.slowReplyDelay(android.os.SystemClock.elapsedRealtime()) ?: return@LaunchedEffect
+        delay(wait)
+        slow = true
+    }
+    Column(modifier = modifier.fillMaxWidth()) {
+        ThinkingRitual(question = "", hasChart = true)
+        if (slow) {
+            Text(
+                text = if (progress.deep) "A Deep Reading takes a little longer. Still writing."
+                else "Taking a little longer than usual. Still writing.",
+                style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = a.inkSecondary,
+            )
+        }
+    }
+}
+
+/**
  * What the reader sees between sending and the first word. Every step names real work: the chart
  * is cast and cached, the dasha is computed locally, the transit windows are real ingress dates.
  */

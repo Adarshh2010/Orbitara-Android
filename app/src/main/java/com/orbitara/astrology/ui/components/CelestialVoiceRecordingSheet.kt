@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +54,6 @@ import com.orbitara.astrology.theme.OrbitaraRitual
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.home.today.TodayBody
-import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
@@ -73,26 +71,23 @@ private sealed interface VoiceStage {
     data object Listening : VoiceStage
     data class Heard(val text: String) : VoiceStage
     data class Failed(val error: VoiceError) : VoiceStage
-    /** Handed off (edit); nothing more happens here. */
+    /** The transcript has been handed to the composer. */
     data object Closed : VoiceStage
 }
 
 /**
  * Ask with your voice, as the big assistants do it: the microphone opens straight away, the
  * words appear as they are spoken, the line follows your voice, and when you stop it shows what it
- * heard and waits. Nothing is ever sent on its own: the reader chooses Send, Retry or Edit, because
- * a question sent in someone's name has to be the one they meant.
+ * heard and waits. The reader can speak again or use the transcript as an editable draft.
  *
  * When the phone has no speech service the app can bind to, the system voice dialog (Google)
  * is offered instead of a dead button.
  */
 @Composable
 fun CelestialVoiceRecordingSheet(
-    onTranscriptionComplete: (String) -> Unit,
+    onUseQuestion: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Put the words in the composer without sending them. */
-    onEdit: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val c = rememberTodayColors()
@@ -164,12 +159,11 @@ fun CelestialVoiceRecordingSheet(
         }
     }
 
-    /** Sends once: the stage leaves Heard first, so a double tap cannot send twice. */
-    fun send(text: String) {
+    fun useQuestion(text: String) {
         if (stage !is VoiceStage.Heard) return
         stage = VoiceStage.Closed
         haptic.play(HapticFeedbackType.Medium)
-        onTranscriptionComplete(text)
+        onUseQuestion(text)
     }
 
     val level by animateFloatAsState(
@@ -272,36 +266,9 @@ fun CelestialVoiceRecordingSheet(
                     // Done asks the engine for the final words; they arrive as Heard.
                     TodayPrimaryPill(text = "Done", onClick = { engine.finish() }, modifier = Modifier.weight(1f))
                 }
-                is VoiceStage.Heard -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TodaySecondaryPill(
-                            text = "Retry",
-                            onClick = { haptic.play(HapticFeedbackType.Light); begin() },
-                            modifier = Modifier.weight(1f).semantics { contentDescription = "Retry. Speak the question again" },
-                        )
-                        TodayPrimaryPill(
-                            text = "Send",
-                            onClick = { send(s.text) },
-                            modifier = Modifier.weight(1f).semantics { contentDescription = "Send this question" },
-                        )
-                    }
-                    if (onEdit != null) {
-                        Text(
-                            "Edit before sending",
-                            style = TodayCaption.copy(fontSize = 15.sp),
-                            color = c.inkSecondary,
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .heightIn(min = 44.dp)
-                                .clickable {
-                                    val text = s.text
-                                    stage = VoiceStage.Closed
-                                    haptic.play(HapticFeedbackType.Light)
-                                    onEdit(text)
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
+                is VoiceStage.Heard -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TodayPrimaryPill(text = "Use question", onClick = { useQuestion(s.text) }, modifier = Modifier.fillMaxWidth())
+                    TodaySecondaryPill(text = "Try again", onClick = { begin() }, modifier = Modifier.fillMaxWidth())
                 }
                 VoiceStage.Closed -> Unit
                 is VoiceStage.Failed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

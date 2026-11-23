@@ -207,6 +207,35 @@ test('App Check is monitor-only until APPCHECK_REQUIRED is set', async (t) => {
     'the ID token is always required');
 });
 
+test('purchase sync returns exact delivery only for a valid receipt probe on the signed-in account', async (t) => {
+  const productId = require('./pricing').QUESTION_PACKS[0].productId;
+  const attempts = [];
+  const api = await boot(account(UID), { reconcile: async (uid, probe) => {
+    attempts.push({ uid, probe });
+    return probe ? { questionPurchaseConfirmed: probe.transactionIds.has('verified') } : true;
+  } });
+  t.after(api.close);
+
+  async function sync(transactionIds) {
+    return api.call('POST', '/sync-purchases', {
+      body: { questionPurchase: { productId, transactionIds } },
+    });
+  }
+  assert.equal((await sync([])).status, 400);
+  assert.equal(attempts.length, 0);
+  const legacy = await api.call('POST', '/sync-purchases', { body: {} });
+  assert.equal(legacy.status, 200);
+  assert.equal(legacy.body.questionPurchaseConfirmed, undefined);
+  const confirmed = await sync(['verified']);
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.questionPurchaseConfirmed, true);
+  assert.equal(confirmed.body.questions, legacy.body.questions);
+  assert.equal((await sync(['unrelated'])).body.questionPurchaseConfirmed, false);
+  assert.deepEqual(attempts[1], {
+    uid: UID, probe: { productId, transactionIds: new Set(['verified']) },
+  });
+});
+
 test('unknown routes and oversized or malformed bodies return JSON errors', async (t) => {
   const api = await boot(account(UID));
   t.after(api.close);
@@ -1181,6 +1210,28 @@ test('an app-initiated free reading does not pay the inviter; the first real que
   assert.ok(expiry >= earliestExpiry && expiry <= Math.floor(Date.now() / 1000) + 24 * 3600);
 });
 
+test('partner PUT restores an offline entry only for the signed-in account while empty', async (t) => {
+  const app = await boot();
+  t.after(app.close);
+  const otherToken = 'uid:user_b';
+  const first = { name: 'Sam', day: 4, month: 5, year: 1990 };
+  const queued = { name: 'Ravi', day: 8, month: 3, year: 1993 };
+
+  assert.equal((await app.call('GET', '/partner')).body.partner, null);
+  assert.equal((await app.call('POST', '/partner', { body: first })).status, 200);
+  const retained = await app.call('PUT', '/partner', { body: queued });
+  assert.equal(retained.status, 200);
+  assert.equal(retained.body.partner.name, 'Sam');
+  assert.equal(retained.body.changesLeft, 2);
+
+  const restored = await app.call('PUT', '/partner', { token: otherToken, body: queued });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.partner.name, 'Ravi');
+  assert.equal(restored.body.changesLeft, 2);
+  assert.equal((await app.call('GET', '/partner')).body.partner.name, 'Sam');
+  assert.equal((await app.call('PUT', '/partner', { token: null, body: queued })).status, 401);
+});
+
 test('account deletion erases the profile, subcollections, referral, owned codes and notification records', async (t) => {
   const api = await boot({
     ...account(UID),
@@ -1227,6 +1278,24 @@ test('Pro Ask replays the same answer and follow-ups without another quota unit 
   assert.equal(replay.body.responseText, first.body.responseText);
   assert.equal(api.aiCalls.length, 1);
   assert.equal(api.fake.read(`users/${UID}/daily_limits/${utcDateId()}`).aiCount, 1);
+});
+
+test('a paid reading reopens after Pro expires without spending a wallet question', async (t) => {
+  const api = await boot(account(UID, { isPremium: true, premiumPlan: 'monthly' }));
+  t.after(api.close);
+  const body = { prompt: 'What should I reflect on?', depth: 'deep', metered: true, requestId: REQUEST_1 };
+  const first = await api.call('POST', '/ask', { body });
+  assert.equal(first.status, 200);
+  await api.fake.module.getFirestore().collection('users').doc(UID)
+    .set({ isPremium: false, premiumPlan: null }, { merge: true });
+
+  const reopened = await api.call('POST', '/ask', { body });
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.body.replayed, true);
+  assert.equal(reopened.body.responseText, first.body.responseText);
+  assert.equal(reopened.body.account.isPremium, false);
+  assert.equal(reopened.body.account.questions, 5);
+  assert.equal(api.aiCalls.length, 1);
 });
 
 // ── Replay protection and per-minute bursts (October 2026) ─────────────────

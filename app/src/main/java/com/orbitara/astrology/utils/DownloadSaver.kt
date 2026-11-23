@@ -81,16 +81,25 @@ object DownloadSaver {
         source: File,
         displayName: String,
         mimeType: String = "application/pdf",
+    ): SaveResult = saveToDownloads(context, source, displayName, mimeType) { true }
+
+    internal fun saveToDownloads(
+        context: Context,
+        source: File,
+        displayName: String,
+        mimeType: String = "application/pdf",
+        allowPublish: () -> Boolean,
     ): SaveResult {
+        if (!allowPublish()) return accountChanged()
         if (!source.exists() || source.length() == 0L) {
             return SaveResult.Failed("The file couldn't be generated. Please try again.")
         }
 
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                saveViaMediaStore(context, source, displayName, mimeType)
+                saveViaMediaStore(context, source, displayName, mimeType, allowPublish)
             } else {
-                saveToPublicDirectory(context, source, displayName)
+                saveToPublicDirectory(context, source, displayName, allowPublish)
             }
         } catch (e: Exception) {
             // Past the guard above the rendered file provably exists, so failing to place
@@ -99,9 +108,11 @@ object DownloadSaver {
             // said "try sharing it instead" next to no share button. Declined storage
             // permission, a full volume and an unwritable volume all land here.
             android.util.Log.w("DownloadSaver", "Could not write to Downloads", e)
-            SaveResult.NeedsShareFallback(source)
+            if (allowPublish()) SaveResult.NeedsShareFallback(source) else accountChanged()
         }
     }
+
+    private fun accountChanged() = SaveResult.Failed("The account changed while preparing the PDF.")
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun saveViaMediaStore(
@@ -109,6 +120,7 @@ object DownloadSaver {
         source: File,
         displayName: String,
         mimeType: String,
+        allowPublish: () -> Boolean,
     ): SaveResult {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -123,24 +135,22 @@ object DownloadSaver {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: return SaveResult.NeedsShareFallback(source)
 
+        var published = false
         try {
             resolver.openOutputStream(uri)?.use { out ->
                 source.inputStream().use { it.copyTo(out) }
-            } ?: run {
-                resolver.delete(uri, null, null)
+            } ?: return SaveResult.NeedsShareFallback(source)
+
+            if (!allowPublish()) return accountChanged()
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            if (resolver.update(uri, values, null, null) == 0) {
                 return SaveResult.NeedsShareFallback(source)
             }
-        } catch (e: Exception) {
-            // A row abandoned at IS_PENDING = 1 keeps its bytes but stays invisible to
-            // every file manager, so a run of failed exports would eat storage the user
-            // cannot find or clear. Roll it back before handing the failure upwards.
-            runCatching { resolver.delete(uri, null, null) }
-            throw e
+            published = true
+        } finally {
+            if (!published) runCatching { resolver.delete(uri, null, null) }
         }
-
-        values.clear()
-        values.put(MediaStore.Downloads.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
 
         return SaveResult.Saved(uri, actualDisplayName(context, uri) ?: displayName)
     }
@@ -165,6 +175,7 @@ object DownloadSaver {
         context: Context,
         source: File,
         displayName: String,
+        allowPublish: () -> Boolean,
     ): SaveResult {
         // Checked rather than assumed. Without the grant the directory is not merely
         // unwritable, it is absent from this process's storage mount, so exists() and
@@ -178,11 +189,18 @@ object DownloadSaver {
             return SaveResult.NeedsShareFallback(source)
         }
 
-        val target = uniqueFile(downloads, displayName)
-        source.inputStream().use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
+        val pending = File.createTempFile(".orbitara-", ".pending", downloads)
+        try {
+            source.copyTo(pending, overwrite = true)
+            return synchronized(this) {
+                if (!allowPublish()) return@synchronized accountChanged()
+                val target = uniqueFile(downloads, displayName)
+                if (pending.renameTo(target)) SaveResult.Saved(Uri.fromFile(target), target.name)
+                else SaveResult.NeedsShareFallback(source)
+            }
+        } finally {
+            pending.delete()
         }
-        return SaveResult.Saved(Uri.fromFile(target), target.name)
     }
 
     /** "chart.pdf" -> "chart (1).pdf" when taken, matching what a browser download does. */

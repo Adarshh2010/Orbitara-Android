@@ -1,87 +1,91 @@
 package com.orbitara.astrology.ui.void_
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import java.text.BreakIterator
+import java.util.Locale
 
-/**
- * VOID state machine.
- *
- * Three phases, no side effects. The thought text lives in memory only —
- * it is never persisted, never logged, never sent to analytics, and never
- * included in crash reports. Privacy is structural, not policy.
- */
-class VoidViewModel : ViewModel() {
+/** Orba's private, in-memory state for one visit. */
+internal class VoidViewModel(private val isCurrent: () -> Boolean) {
+    enum class Phase { INPUT, IMMERSIVE, COMPLETE, CLOSED }
 
-    enum class Phase {
-        /** User is writing their thought. */
-        INPUT,
-        /** The immersive experience is running. */
-        IMMERSIVE,
-        /** Experience completed. User chooses next action. */
-        COMPLETE,
-    }
-
-    /** Current phase. */
-    var phase by mutableStateOf(Phase.INPUT)
-        private set
-
-    /** The user's private thought. Held in memory only. */
-    var thoughtText by mutableStateOf("")
-
-    /** Whether the user has muted audio. */
+    private var storedPhase by mutableStateOf(Phase.INPUT)
+    private var thought by mutableStateOf("")
+    private var elapsedMillis by mutableLongStateOf(0)
+    private var lastTick: Long? = null
+    private var foreground = false
     var isAudioMuted by mutableStateOf(false)
         private set
 
-    /** Experience progress, 0..1. Driven by the animation in VoidExperience. */
-    var progress by mutableFloatStateOf(0f)
+    val phase: Phase get() = if (isCurrent()) storedPhase else Phase.CLOSED
+    val progress: Float get() = if (phase == Phase.CLOSED) 0f else elapsedMillis / 60_000f
+    var thoughtText: String
+        get() = if (phase == Phase.CLOSED) "" else thought
+        set(value) {
+            if (phase != Phase.INPUT) return
+            if (value.length <= 400) {
+                thought = value
+                return
+            }
+            val characters = BreakIterator.getCharacterInstance(Locale.ROOT).apply { setText(value) }
+            var end = characters.first()
+            repeat(400) {
+                val next = characters.next()
+                if (next == BreakIterator.DONE) {
+                    thought = value
+                    return
+                }
+                end = next
+            }
+            thought = value.substring(0, end)
+        }
 
-    /**
-     * Index into the copy pools. Incremented each session so returning users
-     * see different messages from the curated pools.
-     */
-    var sessionSeed by mutableIntStateOf((System.currentTimeMillis() % 1000).toInt())
-        private set
-
-    fun beginExperience() {
-        if (thoughtText.isBlank()) return
-        phase = Phase.IMMERSIVE
+    fun beginExperience(now: Long): Boolean {
+        if (phase != Phase.INPUT || !foreground || thought.isBlank()) return false
+        elapsedMillis = 0
+        lastTick = now
+        storedPhase = Phase.IMMERSIVE
+        return true
     }
 
-    fun completeExperience() {
-        phase = Phase.COMPLETE
+    fun setForeground(active: Boolean) {
+        if (!isCurrent()) { close(); return }
+        foreground = active
+        lastTick = null
+    }
+
+    fun tick(now: Long) {
+        if (phase == Phase.CLOSED) { close(); return }
+        if (phase != Phase.IMMERSIVE || !foreground) return
+        val previous = lastTick
+        lastTick = now
+        if (previous == null) return
+        elapsedMillis = (elapsedMillis + (now - previous).coerceIn(0, 100)).coerceAtMost(60_000)
+        if (elapsedMillis == 60_000L) storedPhase = Phase.COMPLETE
     }
 
     fun toggleMute() {
-        isAudioMuted = !isAudioMuted
+        if (phase == Phase.IMMERSIVE) isAudioMuted = !isAudioMuted
     }
 
-    /**
-     * Resets for a new session. Called when the user re-enters VOID
-     * without having left the composable (e.g., "One more" flow).
-     */
-    fun reset() {
-        thoughtText = ""
-        progress = 0f
-        phase = Phase.INPUT
-        sessionSeed = (System.currentTimeMillis() % 1000).toInt()
+    fun mute() { isAudioMuted = true }
+
+    fun takePrompt(): String? {
+        if (phase != Phase.COMPLETE) return null
+        val prompt = "Something has been on my mind:\n\n${thought.trim()}\n\n" +
+            "Help me think this through calmly. Keep it kind and plain. If my chart is relevant, use it briefly; if not, leave astrology out."
+        close()
+        return prompt
     }
 
-    /**
-     * The thought, prepared for the Ask screen.
-     */
-    fun thoughtAsAskPrompt(): String {
-        val cleanProblem = thoughtText.trim()
-        return if (cleanProblem.isNotBlank()) {
-            "Something has been on my mind:\n\n$cleanProblem\n\n" +
-                "Help me think this through calmly. Keep it kind and plain. " +
-                "If my chart is relevant, use it briefly; if not, leave astrology out."
-        } else {
-            "I've been feeling heavy lately. Help me think this through calmly. " +
-                "Keep it kind and plain. If my chart is relevant, use it briefly; if not, leave astrology out."
-        }
+    fun close() {
+        storedPhase = Phase.CLOSED
+        thought = ""
+        elapsedMillis = 0
+        foreground = false
+        lastTick = null
+        isAudioMuted = false
     }
 }

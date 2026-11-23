@@ -83,6 +83,7 @@ import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.data.StreakManager
+import com.orbitara.astrology.viewmodel.AskRecoveryStatus
 import com.orbitara.astrology.viewmodel.AskState
 import com.orbitara.astrology.viewmodel.AskViewModel
 import com.orbitara.astrology.viewmodel.ChatMessage
@@ -106,11 +107,13 @@ fun AskScreen(
     userProfile: UserProfile,
     onNavigateToOrba: () -> Unit,
     modifier: Modifier = Modifier,
+    isVisible: Boolean = true,
     viewModel: AskViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
     val isPremium = SubscriptionManager.isPremiumUser.value
+    val accountEpoch = AccountScopedData.epoch.intValue
     val entrance = rememberEntranceProgress()
 
     /**
@@ -140,10 +143,11 @@ fun AskScreen(
     }
 
     // Deep Reading toggle defaults to OFF on every screen entry.
-    LaunchedEffect(com.orbitara.astrology.data.AccountScopedData.epoch.intValue) {
+    LaunchedEffect(accountEpoch) {
         SubscriptionManager.checkAndCreditDailyFreeQuestion(context)
         SubscriptionManager.setDeepAnalysisEnabled(false)
-        viewModel.loadHistories(context)
+        val goal = RecommendedQuestions.categoryForGoal(userProfile.coreFocus)
+        viewModel.loadHistories(context, AskQuestionBank.tabFor(goal.askTab))
     }
     
     var inputQuery by rememberSaveable { mutableStateOf("") }
@@ -161,13 +165,18 @@ fun AskScreen(
     val suggestPersonName = YourPerson.current.value?.name
     val discoveryLanguage = UserManager.getSelectedLanguage(context)
     val suggestPool = remember(suggestPersonName, isPremium, discoveryLanguage) {
-        AskQuestionBank.topics.filter { isPremium || !it.isPro }.flatMap {
-            com.orbitara.astrology.data.FeaturedQuestions.discovery(it, suggestPersonName, discoveryLanguage, 0)
-        }.distinct()
+        buildMap {
+            for (topic in AskQuestionBank.topics.filter { isPremium || !it.isPro }) {
+                for (question in FeaturedQuestions.discovery(topic, suggestPersonName, discoveryLanguage, 0)) {
+                    if (question !in this) put(question, topic)
+                }
+            }
+        }
     }
     val autoSuggestions = remember(inputQuery, suggestPool) {
         val trimmed = inputQuery.trim()
-        if (trimmed.length < 3) emptyList() else AskQuestionBank.suggest(trimmed, suggestPool)
+        if (trimmed.length < 3) emptyList()
+        else AskQuestionBank.suggest(trimmed, suggestPool.keys.filterNot { it.equals(trimmed, ignoreCase = true) })
     }
     val coroutineScope = rememberCoroutineScope()
     val journalRevision by JournalManager.revision.collectAsState()
@@ -185,6 +194,9 @@ fun AskScreen(
     
     val chatMessages by viewModel.messages.collectAsState()
     val askState by viewModel.askState.collectAsState()
+    val recoveryStatus by viewModel.recoveryStatus.collectAsState()
+    val needsRecovery = recoveryStatus in setOf(AskRecoveryStatus.PENDING, AskRecoveryStatus.RETURNED, AskRecoveryStatus.UNAVAILABLE)
+    var confirmDiscardRecovery by remember(AccountScopedData.epoch.intValue) { mutableStateOf(false) }
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
     // "Not sure what to ask?" (the popup above the composer) and the full question library.
@@ -196,6 +208,9 @@ fun AskScreen(
     // moment a person is saved.
     var awaitingPersonForLove by rememberSaveable { mutableStateOf(false) }
     var pendingLoveQuestion by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingLoveCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDeeperAnswerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPersonOwner by rememberSaveable { mutableStateOf<String?>(null) }
     val yourPerson = YourPerson.current.value
     val personEditorOpen = YourPerson.editorOpen.value
 
@@ -277,25 +292,29 @@ fun AskScreen(
         }
     }
 
-    // Whether the question being answered asked for Deep Reading (sets the timer's pace).
-    var sentDeep by remember { mutableStateOf(false) }
-
-    fun submitQuestion(questionText: String) {
-        if (questionText.trim().isEmpty() || askState != AskState.IDLE) return
+    fun submitQuestion(questionText: String, deeperAnswerId: String? = null) {
+        if (questionText.isBlank() || askState != AskState.IDLE || accountEpoch != AccountScopedData.epoch.intValue) return
+        if (recoveryStatus != AskRecoveryStatus.CLEAR) {
+            snackbarMessage = if (needsRecovery) "Continue or remove your saved question first." else "Checking for a saved question."
+            return
+        }
+        if (questionText.length > 6_000) {
+            snackbarMessage = "Keep your question under 6,000 characters."
+            return
+        }
+        if (deeperAnswerId != null &&
+            (!isPremium || viewModel.deepQuestionFor(deeperAnswerId) != questionText.trim())) return
         // Intimacy answers are part of Pro, whether the question was tapped or typed.
         if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true) && !isPremium) {
             SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
             return
         }
-        // Read before sending: the switch turns itself off as the question goes out.
-        sentDeep = isPremium && SubscriptionManager.isDeepAnalysisActive
-
         // Only unmistakable safety cases stop here. Nuanced questions continue to Orba so a
         // broad word such as "health" or "money" never blocks a genuine astrology question.
         if (viewModel.submitImmediateSafetyResponseIfNeeded(questionText)) {
             keyboardController?.hide()
             focusManager.clearFocus()
-            inputQuery = ""
+            if (deeperAnswerId == null) inputQuery = ""
             return
         }
 
@@ -332,6 +351,9 @@ fun AskScreen(
             haptic.play(HapticFeedbackType.Medium)
             awaitingPersonForLove = true
             pendingLoveQuestion = questionText.trim()
+            pendingLoveCategory = liveCategory
+            pendingDeeperAnswerId = deeperAnswerId
+            pendingPersonOwner = AuthManager.getCurrentUser()?.uid
             YourPerson.openEditor("love")
             return
         }
@@ -347,13 +369,12 @@ fun AskScreen(
             return
         }
 
-        AnalyticsManager.logQuestionAsked(liveCategory, questionText.length)
-
-        UserManager.appendChatHistory(context, questionText)
-
         haptic.play(HapticFeedbackType.Medium)
-        viewModel.submitQuestion(questionText, userProfile, context)
-        inputQuery = ""
+        if (viewModel.submitQuestion(questionText, userProfile, context, deeperAnswerId)) {
+            AnalyticsManager.logQuestionAsked(liveCategory, questionText.length)
+            UserManager.appendChatHistory(context, questionText)
+            if (deeperAnswerId == null) inputQuery = ""
+        }
 
         // Scrolling is handled by the follow effect below, which reacts to the message landing
         // in the list. A second scroll here raced it: this one ran on a 100ms timer against a
@@ -378,6 +399,9 @@ fun AskScreen(
             haptic.play(HapticFeedbackType.Medium)
             awaitingPersonForLove = true
             pendingLoveQuestion = question
+            pendingLoveCategory = "Love"
+            pendingDeeperAnswerId = null
+            pendingPersonOwner = AuthManager.getCurrentUser()?.uid
             YourPerson.openEditor("love")
             return
         }
@@ -385,11 +409,13 @@ fun AskScreen(
         if (!question.isNullOrBlank()) submitQuestion(question)
     }
 
-    /**
-     * Every tapped question from the popup, the library and the chips comes through here:
-     * switch to the tab its topic belongs to, then send it there.
-     */
-    fun askFromBank(question: String, topic: AskQuestionBank.Topic) {
+    fun offerComposerDraft(question: String, category: String) {
+        if (!isVisible || accountEpoch != AccountScopedData.epoch.intValue || question.isBlank()) return
+        val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid ?: return
+        AskDraftHandoff.offer(owner, question, category)
+    }
+
+    fun draftFromBank(question: String, topic: AskQuestionBank.Topic) {
         showNotSurePopup = false
         libraryTopicName = null
         if (topic.isPro && !isPremium) {
@@ -400,22 +426,30 @@ fun AskScreen(
             snackbarMessage = "One moment. Let this answer finish first."
             return
         }
-        if (topic == AskQuestionBank.Topic.LOVE) {
-            openLove(question)
-            return
-        }
-        viewModel.setCategory(topic.askCategory)
-        submitQuestion(question)
+        offerComposerDraft(question, topic.askCategory)
     }
 
-    // A person was saved while Love was waiting for one: carry on into Love.
+    fun clearHeldQuestion() {
+        awaitingPersonForLove = false
+        pendingLoveQuestion = null
+        pendingLoveCategory = null
+        pendingDeeperAnswerId = null
+        pendingPersonOwner = null
+    }
+
+    // Return to the original topic and preserve the depth requested before opening the editor.
     LaunchedEffect(yourPerson) {
         if (yourPerson != null && awaitingPersonForLove) {
-            awaitingPersonForLove = false
             val pending = pendingLoveQuestion
-            pendingLoveQuestion = null
-            viewModel.setCategory("Love")
-            if (!pending.isNullOrBlank()) submitQuestion(pending)
+            val category = pendingLoveCategory ?: "Love"
+            val deeperAnswerId = pendingDeeperAnswerId
+            val owner = pendingPersonOwner
+            clearHeldQuestion()
+            if (owner != null && owner == AuthManager.getCurrentUser()?.uid &&
+                accountEpoch == AccountScopedData.epoch.intValue) {
+                viewModel.setCategory(category)
+                if (!pending.isNullOrBlank()) submitQuestion(pending, deeperAnswerId)
+            }
         }
     }
 
@@ -425,8 +459,7 @@ fun AskScreen(
             // Give the save a frame to land before deciding nothing was saved.
             delay(300)
             if (YourPerson.current.value == null) {
-                awaitingPersonForLove = false
-                pendingLoveQuestion = null
+                clearHeldQuestion()
             }
         }
     }
@@ -434,7 +467,8 @@ fun AskScreen(
     // Discovery is already on the page. The full library opens when the reader asks for it;
     // an automatic sheet would cover both those questions and the composer.
 
-    LaunchedEffect(SubscriptionManager.autoSubmitQuestion.value, SubscriptionManager.autoCategory.value) {
+    LaunchedEffect(SubscriptionManager.autoSubmitQuestion.value, SubscriptionManager.autoCategory.value, recoveryStatus) {
+        if (recoveryStatus == AskRecoveryStatus.CHECKING) return@LaunchedEffect
         val autoCategory = AskQuestionBank.tabFor(SubscriptionManager.autoCategory.value)
         val autoQuery = SubscriptionManager.autoSubmitQuestion.value
         
@@ -463,6 +497,47 @@ fun AskScreen(
             submitQuestion(autoQuery)
             SubscriptionManager.autoSubmitQuestion.value = ""
         }
+    }
+
+    val offeredDraft by AskDraftHandoff.pending.collectAsState()
+    var replaceDraft by remember { mutableStateOf<AskDraftHandoff.Draft?>(null) }
+
+    fun acceptDraft(draft: AskDraftHandoff.Draft) {
+        val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+        val text = AskDraftHandoff.take(draft, owner) ?: return
+        viewModel.setCategory(draft.topic)
+        inputQuery = text
+    }
+
+    LaunchedEffect(offeredDraft, askState, isVisible) {
+        val draft = offeredDraft ?: return@LaunchedEffect
+        if (!isVisible || askState != AskState.IDLE) return@LaunchedEffect
+        val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+        if (draft.owner != owner) {
+            AskDraftHandoff.take(draft, owner)
+            return@LaunchedEffect
+        }
+        if (inputQuery.isBlank()) acceptDraft(draft) else replaceDraft = draft
+    }
+
+    replaceDraft?.takeIf { it === offeredDraft && isVisible &&
+        it.owner == AuthManager.getCurrentUser()?.uid }?.let { draft ->
+        fun keepCurrent() {
+            AskDraftHandoff.take(draft, AuthManager.getCurrentUser()?.uid)
+            replaceDraft = null
+        }
+        AlertDialog(
+            onDismissRequest = ::keepCurrent,
+            title = { Text("Replace your Ask draft?") },
+            text = { Text("Keep what you were writing or replace it with the suggested question.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (viewModel.askState.value == AskState.IDLE) acceptDraft(draft)
+                    replaceDraft = null
+                }) { Text("Use new question") }
+            },
+            dismissButton = { TextButton(onClick = ::keepCurrent) { Text("Keep current draft") } },
+        )
     }
 
     /*
@@ -565,7 +640,7 @@ fun AskScreen(
         }
     }
 
-    val activeRitualQuestion by viewModel.activeRitualQuestion.collectAsState()
+    val readingProgress by viewModel.readingProgress.collectAsState()
 
 
     // ───────────────────────────────────────────────────────────── the reading room (UI)
@@ -589,15 +664,25 @@ fun AskScreen(
         delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
         }
     }
-    val hasChart = remember(userProfile) {
-        runCatching { ChartCacheManager.getChart(context, userProfile)?.planets?.isNotEmpty() == true }
-            .getOrDefault(false)
-    }
 
     // Readings completed today, and the milestone acknowledgement.
     var readingsToday by remember { mutableIntStateOf(AskSessionStats.readingsToday(context)) }
     var showSharePrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (confirmDiscardRecovery && needsRecovery && askState == AskState.IDLE) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscardRecovery = false },
+            title = { Text("Remove saved question?") },
+            text = { Text("This removes the saved request from this phone. You may lose access to an outstanding reply here.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscardRecovery = false
+                    viewModel.discardRecovery(context)
+                }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscardRecovery = false }) { Text("Keep question") } },
+        )
+    }
     if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
     if (showSharePrompt) com.orbitara.astrology.ui.components.ShareMomentDialog(
         onShare = { showSharePrompt = false },
@@ -661,7 +746,7 @@ fun AskScreen(
                 // Invite at a high point: the second answer of the day, within the policy's limits.
                 if (n == 2) {
                     delay(1800)
-                    if (shareDraft == null && !showInviteStudio &&
+                    if (inputQuery.isBlank() && shareDraft == null && !showInviteStudio &&
                         !SubscriptionManager.showWalletDialog.value && !SubscriptionManager.showPaywallDialog.value &&
                         SharePromptPolicy.claimShowing(context)) showSharePrompt = true
                 }
@@ -807,7 +892,7 @@ fun AskScreen(
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                if (chatMessages.isEmpty() && askState == AskState.IDLE) {
+                if (chatMessages.isEmpty() && askState == AskState.IDLE && !needsRecovery) {
                     item(key = "hero") {
                         val isIntimacyTab = selectedCategory == AskQuestionBank.INTIMACY_TAB
                         var intimacyAll by remember(selectedCategory) { mutableStateOf(false) }
@@ -852,7 +937,7 @@ fun AskScreen(
                             text = msg.text,
                             balance = msg.noticeBalance,
                             onGetPro = { SubscriptionManager.showPaywall(PaywallContext.AskLimit) },
-                            onTopUp = { SubscriptionManager.showPaywall(PaywallContext.AskLimit) },
+                            onTopUp = { SubscriptionManager.showWalletDialog.value = true },
                             onRetry = if (viewModel.canRetry(msg.id)) {
                                 { viewModel.retryLastQuestion(msg.id, context) }
                             } else null,
@@ -932,9 +1017,23 @@ fun AskScreen(
                     }
                 }
 
-                if (askState == AskState.ANALYZING) {
+                readingProgress?.let { progress ->
                     item(key = "thinking") {
-                        ThinkingRitual(question = activeRitualQuestion, hasChart = hasChart)
+                        AskReadingStatus(progress = progress, isVisible = isVisible)
+                    }
+                }
+
+                if (needsRecovery && askState == AskState.IDLE) {
+                    item(key = "saved-ask-recovery") {
+                        SavedAskRecoveryCard(
+                            status = recoveryStatus,
+                            retryInSeconds = cooldownRemaining,
+                            onContinue = {
+                                if (recoveryStatus == AskRecoveryStatus.UNAVAILABLE) viewModel.readRecovery(context, retryWrite = true)
+                                else viewModel.resumeRecovery(userProfile, context)
+                            },
+                            onRemove = { confirmDiscardRecovery = true },
+                        )
                     }
                 }
 
@@ -942,9 +1041,7 @@ fun AskScreen(
                 // The newest answer can be read again as a Deep Reading: the same question, the
                 // fuller consultation. It leads "Keep going". Pro readers get it at once; free
                 // readers see what Pro adds. Never under an answer that was already a deep one.
-                val lastQuestion = chatMessages.lastOrNull { it.sender == "user" }?.text.orEmpty()
-                val canReadDeeper = lastMsg != null && lastMsg.sender != "user" && lastMsg.type == MessageType.TEXT &&
-                    !lastMsg.showTypewriter && lastMsg.text.length > 30 && lastQuestion.isNotBlank() && !sentDeep
+                val canReadDeeper = lastMsg?.let { viewModel.deepQuestionFor(it.id) != null } == true
                 if (askState == AskState.IDLE && lastMsg != null && lastMsg.sender != "user" &&
                     (lastMsg.followUps.isNotEmpty() || canReadDeeper) && !isKeyboardOpen
                 ) {
@@ -956,8 +1053,9 @@ fun AskScreen(
                             onLead = {
                                 AnalyticsManager.logFeatureUsed("ask_read_deeper")
                                 if (isPremium) {
-                                    SubscriptionManager.setDeepAnalysisEnabled(true)
-                                    submitQuestion(lastQuestion)
+                                    viewModel.deepQuestionFor(lastMsg.id)?.let { question ->
+                                        submitQuestion(question, lastMsg.id)
+                                    }
                                 } else {
                                     SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Deep Reading"))
                                 }
@@ -976,7 +1074,8 @@ fun AskScreen(
 
             // ── While typing: questions that match what they are writing ──
             AnimatedVisibility(
-                visible = autoSuggestions.isNotEmpty() && isKeyboardOpen,
+                visible = autoSuggestions.isNotEmpty() && isKeyboardOpen &&
+                    askState == AskState.IDLE && recoveryStatus == AskRecoveryStatus.CLEAR,
                 enter = expandVertically() + fadeIn(tween(180)),
                 exit = shrinkVertically() + fadeOut(tween(140)),
             ) {
@@ -994,8 +1093,12 @@ fun AskScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .pressable(haptic = HapticFeedbackType.Light) {
+                                    if (viewModel.askState.value != AskState.IDLE ||
+                                        viewModel.recoveryStatus.value != AskRecoveryStatus.CLEAR ||
+                                        accountEpoch != AccountScopedData.epoch.intValue) return@pressable
+                                    val topic = suggestPool[suggestion] ?: return@pressable
+                                    viewModel.setCategory(topic.askCategory)
                                     inputQuery = suggestion
-                                    submitQuestion(suggestion)
                                 }
                                 .padding(horizontal = 16.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1085,18 +1188,19 @@ fun AskScreen(
 
             // ── Composer ──
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val isInCooldown = !isPremium && cooldownRemaining > 0
+            val isInCooldown = cooldownRemaining > 0
             val busy = askState != AskState.IDLE
-            val canSend = inputQuery.trim().isNotEmpty() && !busy && !isInCooldown && !isOverWordLimit
+            val canSend = inputQuery.isNotBlank() && !busy && !isInCooldown && !isOverWordLimit &&
+                recoveryStatus == AskRecoveryStatus.CLEAR
             AskComposer(
                 value = inputQuery,
                 onValueChange = { inputQuery = it },
                 canSend = canSend,
                 busy = busy,
                 // About how long an answer takes, for the timer in the send button.
-                answerSeconds = if (sentDeep) 20 else 10,
+                answerSeconds = if (readingProgress?.deep == true) 20 else 10,
                 cooldownSeconds = if (isInCooldown) cooldownRemaining else 0,
-                cooldownProgress = if (isInCooldown) cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat() else 0f,
+                cooldownProgress = if (isInCooldown) (cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat()).coerceIn(0f, 1f) else 0f,
                 // The balance lives in the header meter; the composer only warns about length.
                 caption = if (showWordCount) "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words" else null,
                 captionIsWarning = isOverWordLimit,
@@ -1183,7 +1287,7 @@ fun AskScreen(
             initialTopic = AskQuestionBank.topicForTab(selectedCategory),
             bottomPadding = popupBottom,
             onDismiss = { showNotSurePopup = false },
-            onPick = { question, topic -> askFromBank(question, topic) },
+            onPick = { question, topic -> draftFromBank(question, topic) },
             onMore = { topic ->
                 showNotSurePopup = false
                 libraryTopicName = topic.name
@@ -1198,7 +1302,7 @@ fun AskScreen(
                 isPremium = isPremium,
                 initialTopic = topic,
                 onDismiss = { libraryTopicName = null },
-                onPick = { question, picked -> askFromBank(question, picked) },
+                onPick = { question, picked -> draftFromBank(question, picked) },
                 onLockedTopic = {
                     libraryTopicName = null
                     SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Intimacy"))
@@ -1208,18 +1312,13 @@ fun AskScreen(
 
         if (showVoiceRecordingSheet) {
             CelestialVoiceRecordingSheet(
-                onTranscriptionComplete = { transcribed ->
+                onUseQuestion = { transcribed ->
                     showVoiceRecordingSheet = false
-                    inputQuery = transcribed
-                    if (transcribed.isNotBlank() && askState == AskState.IDLE && !isOverWordLimit) {
-                        submitQuestion(transcribed)
+                    if (viewModel.recoveryStatus.value == AskRecoveryStatus.CLEAR) {
+                        offerComposerDraft(transcribed, viewModel.selectedCategory.value)
                     }
                 },
                 onDismiss = { showVoiceRecordingSheet = false },
-                onEdit = { heard ->
-                    showVoiceRecordingSheet = false
-                    inputQuery = heard
-                },
             )
         }
     }

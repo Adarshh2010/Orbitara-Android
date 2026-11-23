@@ -101,8 +101,7 @@ object PreGeneratedContent {
         sign: String,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ): CosmicOracleManager.DailyHoroscopeResult {
-        val atMs = if (date == java.time.LocalDate.now()) System.currentTimeMillis()
-            else date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val atMs = date.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val fallback = MoonDayReadings.fallback(sign, atMs, date.dayOfYear)
         return CosmicOracleManager.DailyHoroscopeResult(
             headline = fallback.headline, text = fallback.text, why = fallback.why, todo = fallback.todo,
@@ -1043,7 +1042,7 @@ object PreGeneratedContent {
     //  shows genuinely derived numerology instead of hashes.
     //
     //  `scoreFromProfile` below is still used by `dailyHoroscope`, where the numbers it produces
-    //  are overwritten with real ones by `DailyHoroscopeRepository.withLocalScoreFallback`
+    //  come from the published reading when available.
     //  (computed from the live sky by LocalEnergyScores) on every path that reaches the reader.
     //  It should not gain new callers.
     // ═══════════════════════════════════════════════════════════════════════════════════════

@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit
 data class GeoCoordinates(
     val latitude: Double,
     val longitude: Double,
-    val timezoneOffset: String
+    val timezoneOffset: String,
+    val zoneId: String? = null,
 )
 
 /**
@@ -189,7 +190,8 @@ object GeoLocationProvider {
                 GeoCoordinates(
                     latitude = localExact.latitude,
                     longitude = localExact.longitude,
-                    timezoneOffset = localExact.zoneId?.let { zoneOffsetFor(it, at) } ?: localExact.timezoneOffset
+                    timezoneOffset = localExact.zoneId?.let { zoneOffsetFor(it, at) } ?: localExact.timezoneOffset,
+                    zoneId = localExact.zoneId,
                 )
             )
         }
@@ -247,7 +249,8 @@ object GeoLocationProvider {
                 GeoCoordinates(
                     latitude = geoapifyResult.lat,
                     longitude = geoapifyResult.lon,
-                    timezoneOffset = resolvedOffset
+                    timezoneOffset = resolvedOffset,
+                    zoneId = tz?.takeIf { geoapifyOffset != null },
                 )
             )
         }
@@ -273,7 +276,10 @@ object GeoLocationProvider {
         if (openMeteoResult != null && (at == null || meteoOffset != null)) {
             val offset = meteoOffset ?: approximateOffsetFromLongitude(openMeteoResult.longitude)
             return@withContext cacheAndReturn(
-                GeoCoordinates(openMeteoResult.latitude, openMeteoResult.longitude, offset)
+                GeoCoordinates(
+                    openMeteoResult.latitude, openMeteoResult.longitude, offset,
+                    openMeteoResult.timezone?.takeIf { meteoOffset != null },
+                )
             )
         }
 

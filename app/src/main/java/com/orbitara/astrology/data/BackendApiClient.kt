@@ -1,5 +1,6 @@
 package com.orbitara.astrology.data
 
+import com.orbitara.astrology.data.reports.ReportWriting
 import com.orbitara.astrology.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,11 @@ class AskAuthConfigurationException(statusCode: Int, detail: String?) : AskBacke
     message = "Authentication failed for /ask (${detail ?: "unauthorized"})",
     statusCode = statusCode,
 )
-class AskUpstreamException(statusCode: Int, detail: String?) : AskBackendException(
+class AskUpstreamException(
+    statusCode: Int,
+    detail: String?,
+    val retryAfterSeconds: Int? = null,
+) : AskBackendException(
     message = "Upstream failure from /ask (${detail ?: "http $statusCode"})",
     statusCode = statusCode,
 )
@@ -95,6 +100,7 @@ data class AccountState(
     val dailyQuestionsRemaining: Int? = null,
     /** The one number to show: today's Pro questions left plus the wallet. */
     val questionsAvailable: Int = questions,
+    val questionPurchaseConfirmed: Boolean? = null,
 ) {
     /** Reports the user may still open. The only figure a gate should read. */
     val compatibilityReportsRemaining: Int
@@ -214,7 +220,10 @@ object BackendApiClient {
      * than faked when unavailable — an absent header is handled server-side, a
      * fabricated one would pool unrelated users under a single key.
      */
-    private suspend fun Request.Builder.withStandardHeaders(limitedUse: Boolean = false): Request.Builder {
+    private suspend fun Request.Builder.withStandardHeaders(
+        limitedUse: Boolean = false,
+        sessionToken: String? = null,
+    ): Request.Builder {
         if (API_KEY.isNotBlank() && API_KEY != "NO_API_KEY") {
             addHeader("x-backend-api-key", API_KEY)
         }
@@ -222,7 +231,7 @@ object BackendApiClient {
         // Calls that spend money also carry a single-use App Check token, which the backend
         // consumes, so a captured request cannot be replayed (replay protection).
         if (limitedUse) AppCheckProvider.limitedUseToken()?.let { addHeader("X-Firebase-AppCheck-Limited", it) }
-        FirebaseAuthTokenProvider.token()?.let { addHeader("Authorization", "Bearer $it") }
+        (sessionToken ?: FirebaseAuthTokenProvider.token())?.let { addHeader("Authorization", "Bearer $it") }
         ClientIdProvider.current()?.let { addHeader("x-client-id", it) }
         val offsetMinutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / (60 * 1000)
         addHeader("x-timezone-offset", offsetMinutes.toString())
@@ -255,6 +264,7 @@ object BackendApiClient {
         answerLanguage: String? = null,
         expectedAccountEpoch: Int? = null,
         expectedAccountUid: String? = null,
+        shouldSend: (() -> Boolean)? = null,
     ): String? = withContext(Dispatchers.IO) {
         fun checkAccount() {
             if (expectedAccountEpoch != null && (AccountScopedData.epoch.intValue != expectedAccountEpoch ||
@@ -334,6 +344,7 @@ object BackendApiClient {
         suspend fun executeAsk(): okhttp3.Response {
             val request = buildRequest(jsonBody)
             checkAccount()
+            if (shouldSend?.invoke() == false) throw IOException("Ask recovery changed")
             return askClient.newCall(request).execute()
         }
 
@@ -398,7 +409,12 @@ object BackendApiClient {
                             throw ProDailyCapException(backendError)
                         }
                         if (response.code == 429 || response.code >= 500) {
-                            throw AskUpstreamException(response.code, backendError)
+                            val wait = if (response.code == 429 || response.code == 503) {
+                                response.header("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+                                    ?: json?.optLong("retryAfterMs")?.takeIf { it > 0 }
+                                        ?.let { ((it - 1) / 1_000 + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+                            } else null
+                            throw AskUpstreamException(response.code, backendError, wait)
                         }
                         throw AskClientRequestException(response.code, backendError)
                     }
@@ -427,13 +443,26 @@ object BackendApiClient {
     }
 
     suspend fun refreshAccountState(reconcilePurchases: Boolean = false): AccountState? =
+        refreshAccountState(reconcilePurchases, expectedAccount = null)
+
+    internal suspend fun refreshAccountState(
+        reconcilePurchases: Boolean,
+        expectedAccount: BillingAccount?,
+        questionPurchase: JSONObject? = null,
+    ): AccountState? =
         withContext(Dispatchers.IO) {
             if (!isBackendAvailable()) return@withContext null
+            val token = if (expectedAccount != null) {
+                if (!expectedAccount.isCurrent()) return@withContext null
+                FirebaseAuthTokenProvider.tokenForAccount(expectedAccount.owner) ?: return@withContext null
+            } else null
             val builder = Request.Builder()
                 .url("$BACKEND_URL/${if (reconcilePurchases) "sync-purchases" else "account-state"}")
-                .withStandardHeaders()
+                .withStandardHeaders(sessionToken = token)
+            if (expectedAccount?.isCurrent() == false) return@withContext null
             val request = if (reconcilePurchases) {
-                builder.post("{}".toRequestBody("application/json".toMediaType())).build()
+                val body = JSONObject().put("questionPurchase", questionPurchase)
+                builder.post(body.toString().toRequestBody("application/json".toMediaType())).build()
             } else {
                 builder.get().build()
             }
@@ -443,7 +472,10 @@ object BackendApiClient {
                     if (!response.isSuccessful) return@withContext null
                     val json = response.body?.let(::readBounded)?.let(::JSONObject)
                         ?: return@withContext null
-                    applyAccountState(json)
+                    if (expectedAccount == null) applyAccountState(json)
+                    else withContext(Dispatchers.Main.immediate) {
+                        if (expectedAccount.isCurrent()) applyAccountState(json) else null
+                    }
                 }
             } catch (_: Exception) {
                 null
@@ -533,6 +565,7 @@ object BackendApiClient {
             compatibilityReportsGranted = json.optInt("compatibilityReportsRemaining", 0).coerceAtLeast(0),
             compatibilityReportsUsed = json.optInt("compatibilityUsed", 0).coerceAtLeast(0),
             adsRemainingToday = json.optInt("adsRemainingToday", 0).coerceAtLeast(0),
+            questionPurchaseConfirmed = json.opt("questionPurchaseConfirmed") as? Boolean,
             dailyQuestionsRemaining = if (json.has("dailyQuestionsRemaining") && !json.isNull("dailyQuestionsRemaining")) {
                 json.optInt("dailyQuestionsRemaining", 0).coerceAtLeast(0)
             } else null,
@@ -1077,70 +1110,67 @@ object BackendApiClient {
     }
 
     /** A short, read-only refresh. Never generates a report or spends an allowance. */
-    suspend fun cachedReport(kind: String, facts: JSONObject, revision: String?):
-        com.orbitara.astrology.data.reports.ReportWriting.Result.Written? =
+    internal suspend fun cachedReport(kind: String, facts: JSONObject, revision: String?,
+                                      session: ReportWriting.Session):
+        ReportWriting.Result.Written? =
         kotlinx.coroutines.withTimeoutOrNull(3500L) {
             withContext(Dispatchers.IO) {
                 if (!isBackendAvailable()) return@withContext null
                 try {
-                    val body = JSONObject().put("kind", kind).put("version", 1).put("mode", "cached")
-                        .put("facts", facts).put("knownRevision", revision)
-                    val request = Request.Builder().url("$BACKEND_URL/report-writing")
-                        .withStandardHeaders(limitedUse = true)
-                        .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+                    val request = reportRequest(kind, facts, "cached", session, revision) ?: return@withContext null
                     reportCacheClient.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use null
+                        if (!response.isSuccessful || !session.isCurrent()) return@use null
                         val json = response.body?.let(::readBounded)?.let { JSONObject(it) } ?: return@use null
                         val prose = json.optJSONObject("prose") ?: return@use null
                         if (prose.length() == 0) return@use null
-                        com.orbitara.astrology.data.reports.ReportWriting.Result.Written(
+                        ReportWriting.Result.Written(
                             prose, cached = true, revision = json.optString("revision").takeIf { it.isNotBlank() })
                     }
-                } catch (_: Exception) { null }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { null }
             }
         }
 
-    private fun reportWritingBody(kind: String, facts: JSONObject, mode: String): okhttp3.RequestBody =
-        JSONObject()
-            .put("kind", kind)
-            .put("version", 1)
-            .put("mode", mode)
-            .put("facts", facts)
-            .toString()
-            .toRequestBody("application/json".toMediaType())
+    private suspend fun reportRequest(
+        kind: String, facts: JSONObject, mode: String,
+        session: ReportWriting.Session, revision: String? = null,
+    ): Request? {
+        if (!session.isCurrent()) return null
+        val token = FirebaseAuthTokenProvider.tokenForAccount(session.owner) ?: return null
+        val body = JSONObject().put("kind", kind).put("version", 1).put("mode", mode)
+            .put("facts", facts).put("knownRevision", revision)
+        val request = Request.Builder().url("$BACKEND_URL/report-writing")
+            .withStandardHeaders(limitedUse = true, sessionToken = token)
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        return request.takeIf { session.isCurrent() }
+    }
 
-    /**
-     * The writing for a paid report ([kind] is "year2027" or "compatibility").
-     *
-     * The server checks the purchase and, for a compatibility couple not yet unlocked, spends
-     * exactly one allowance before writing. A report already written costs nothing. 402 means
-     * not entitled (the account state that rides along is applied); anything else that is not
-     * a 200 with prose is [com.orbitara.astrology.data.reports.ReportWriting.Result.Unavailable].
-     */
-    suspend fun writeReport(
-        kind: String,
-        facts: JSONObject,
-    ): com.orbitara.astrology.data.reports.ReportWriting.Result = withContext(Dispatchers.IO) {
-        val unavailable = com.orbitara.astrology.data.reports.ReportWriting.Result.Unavailable
+    /** A server-confirmed existing report reopens without another purchase. */
+    internal suspend fun writeReport(
+        kind: String, facts: JSONObject, session: ReportWriting.Session,
+    ): ReportWriting.Result = withContext(Dispatchers.IO) {
+        val unavailable = ReportWriting.Result.Unavailable
         if (!isBackendAvailable()) return@withContext unavailable
         try {
-            val request = Request.Builder()
-                .url("$BACKEND_URL/report-writing")
-                .withStandardHeaders(limitedUse = true)
-                .post(reportWritingBody(kind, facts, "write"))
-                .build()
+            val request = reportRequest(kind, facts, "write", session) ?: return@withContext unavailable
             reportWritingClient.newCall(request).execute().use { response ->
+                if (!session.isCurrent()) return@use unavailable
                 val json = response.body?.let(::readBounded)
                     ?.let { runCatching { JSONObject(it) }.getOrNull() }
-                json?.optJSONObject("account")?.let { applyAccountState(it) }
+                json?.optJSONObject("account")?.let { account ->
+                    withContext(Dispatchers.Main.immediate) {
+                        if (session.isCurrent()) applyAccountState(account)
+                    }
+                }
+                if (!session.isCurrent()) return@use unavailable
                 when {
-                    response.code == 402 ->
-                        com.orbitara.astrology.data.reports.ReportWriting.Result.NotEntitled
+                    response.code == 402 -> ReportWriting.Result.NotEntitled
                     !response.isSuccessful || json == null -> unavailable
                     else -> {
                         val prose = json.optJSONObject("prose")
                         if (prose == null || prose.length() == 0) unavailable
-                        else com.orbitara.astrology.data.reports.ReportWriting.Result.Written(
+                        else ReportWriting.Result.Written(
                             prose = prose,
                             cached = json.optBoolean("cached", false),
                             revision = json.optString("revision").takeIf { it.isNotBlank() },
@@ -1148,33 +1178,26 @@ object BackendApiClient {
                     }
                 }
             }
-        } catch (_: Exception) {
-            unavailable
-        }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { unavailable }
     }
 
-    /**
-     * Whether the server already counts this report as paid for. Never generates, never
-     * consumes, never charges. Null when the server could not be asked.
-     */
-    suspend fun reportStatus(kind: String, facts: JSONObject): Boolean? = withContext(Dispatchers.IO) {
+    /** Reads entitlement without generating a report or spending an allowance. */
+    internal suspend fun reportStatus(
+        kind: String, facts: JSONObject, session: ReportWriting.Session,
+    ): Boolean? = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext null
         try {
-            val request = Request.Builder()
-                .url("$BACKEND_URL/report-writing")
-                .withStandardHeaders(limitedUse = true)
-                .post(reportWritingBody(kind, facts, "status"))
-                .build()
+            val request = reportRequest(kind, facts, "status", session) ?: return@withContext null
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
+                if (!response.isSuccessful || !session.isCurrent()) return@use null
                 val json = response.body?.let(::readBounded)
                     ?.let { runCatching { JSONObject(it) }.getOrNull() }
                     ?: return@use null
-                if (!json.has("unlocked")) null else json.optBoolean("unlocked", false)
+                if (!json.has("unlocked") || !session.isCurrent()) null else json.optBoolean("unlocked", false)
             }
-        } catch (_: Exception) {
-            null
-        }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { null }
     }
 
     /**
@@ -1198,49 +1221,34 @@ object BackendApiClient {
         }
     }
 
-    /** GET /partner: the saved person and the change window. */
-    suspend fun fetchPartner(): PartnerCallResult = withContext(Dispatchers.IO) {
-        if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable
+    /** A partner request uses the captured account's token, even if auth changes during header construction. */
+    internal suspend fun requestPartner(
+        owner: String,
+        stillCurrent: () -> Boolean,
+        details: JSONObject? = null,
+        restoreOnly: Boolean = false,
+    ): PartnerCallResult = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable() || !stillCurrent()) return@withContext PartnerCallResult.Unavailable
         try {
-            val request = Request.Builder()
+            val token = FirebaseAuthTokenProvider.tokenForAccount(owner)
+                ?: return@withContext PartnerCallResult.Unavailable
+            val builder = Request.Builder()
                 .url("$BACKEND_URL/partner")
-                .withStandardHeaders()
-                .get()
-                .build()
-            client.newCall(request).execute().use { response -> partnerResult(response) }
+                .withStandardHeaders(sessionToken = token)
+            if (!stillCurrent()) return@withContext PartnerCallResult.Unavailable
+            val request = if (details == null) {
+                builder.get().build()
+            } else {
+                val body = details.toString().toRequestBody("application/json".toMediaType())
+                builder.method(if (restoreOnly) "PUT" else "POST", body).build()
+            }
+            client.newCall(request).execute().use(::partnerResult)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             PartnerCallResult.Unavailable
         }
     }
-
-    /** POST /partner: save "your person". The server enforces the change limit. */
-    suspend fun savePartner(
-        name: String, day: Int, month: Int, year: Int,
-        birthTime: String = "", birthPlace: String = "",
-    ): PartnerCallResult =
-        withContext(Dispatchers.IO) {
-            if (!isBackendAvailable()) return@withContext PartnerCallResult.Unavailable
-            try {
-                // Time and place are optional and never make it a different person.
-                val body = JSONObject()
-                    .put("name", name)
-                    .put("day", day)
-                    .put("month", month)
-                    .put("year", year)
-                    .put("birthTime", birthTime)
-                    .put("birthPlace", birthPlace)
-                    .toString()
-                    .toRequestBody("application/json".toMediaType())
-                val request = Request.Builder()
-                    .url("$BACKEND_URL/partner")
-                    .withStandardHeaders()
-                    .post(body)
-                    .build()
-                client.newCall(request).execute().use { response -> partnerResult(response) }
-            } catch (_: Exception) {
-                PartnerCallResult.Unavailable
-            }
-        }
 
     private fun partnerResult(response: okhttp3.Response): PartnerCallResult {
         val json = response.body?.let(::readBounded)?.let { runCatching { JSONObject(it) }.getOrNull() }

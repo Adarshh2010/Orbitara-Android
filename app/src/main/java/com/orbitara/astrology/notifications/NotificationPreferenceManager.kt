@@ -40,7 +40,9 @@ object NotificationPreferenceManager {
     private const val KEY_CAT_TAROT = "pref_cat_tarot"
     private const val KEY_CAT_CELESTIAL = "pref_cat_celestial"
     private const val KEY_CAT_ASK = "pref_cat_ask"
+    private const val KEY_CAT_STREAK = "pref_cat_streak"
     private const val KEY_CAT_OFFERS = "pref_cat_offers"
+    private const val KEY_ASK_REVISION = "pref_ask_revision"
 
     private const val KEY_MORNING_HOUR = "pref_morning_hour"
     private const val KEY_MORNING_MIN = "pref_morning_min"
@@ -58,12 +60,14 @@ object NotificationPreferenceManager {
     fun getMorningMinute(context: Context): Int =
         getPrefs(context).getInt(KEY_MORNING_MIN, 0)
 
+    fun hasMorningTime(context: Context): Boolean = getPrefs(context).contains(KEY_MORNING_HOUR)
+
     fun setMorningTime(context: Context, hour: Int, minute: Int) {
         getPrefs(context).edit()
             .putInt(KEY_MORNING_HOUR, hour)
             .putInt(KEY_MORNING_MIN, minute)
             .apply()
-        DailyNotificationManager.scheduleAllNotifications(context)
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     fun getEveningHour(context: Context): Int =
@@ -72,12 +76,21 @@ object NotificationPreferenceManager {
     fun getEveningMinute(context: Context): Int =
         getPrefs(context).getInt(KEY_EVENING_MIN, 0)
 
+    fun hasEveningTime(context: Context): Boolean = getPrefs(context).contains(KEY_EVENING_HOUR)
+
     fun setEveningTime(context: Context, hour: Int, minute: Int) {
         getPrefs(context).edit()
             .putInt(KEY_EVENING_HOUR, hour)
             .putInt(KEY_EVENING_MIN, minute)
             .apply()
-        DailyNotificationManager.scheduleAllNotifications(context)
+        DailyLoop.ensurePlanned(context, force = true)
+    }
+
+    fun useUsualTime(context: Context, morning: Boolean) {
+        val hour = if (morning) KEY_MORNING_HOUR else KEY_EVENING_HOUR
+        val minute = if (morning) KEY_MORNING_MIN else KEY_EVENING_MIN
+        getPrefs(context).edit().remove(hour).remove(minute).apply()
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     // ── Quiet Hours ─────────────────────────────────────────────────────────────
@@ -86,6 +99,7 @@ object NotificationPreferenceManager {
 
     fun setQuietHoursEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_QUIET_HOURS_ENABLED, enabled).apply()
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     fun getQuietStartHour(context: Context): Int =
@@ -100,6 +114,10 @@ object NotificationPreferenceManager {
     fun getQuietEndMinute(context: Context): Int =
         getPrefs(context).getInt(KEY_QUIET_END_MIN, 45)
 
+    fun isQuietAllDay(context: Context): Boolean =
+        isQuietHoursEnabled(context) && getQuietStartHour(context) == getQuietEndHour(context) &&
+            getQuietStartMinute(context) == getQuietEndMinute(context)
+
     fun setQuietHours(
         context: Context,
         startHour: Int,
@@ -113,6 +131,7 @@ object NotificationPreferenceManager {
             .putInt(KEY_QUIET_END_HOUR, endHour)
             .putInt(KEY_QUIET_END_MIN, endMinute)
             .apply()
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     /**
@@ -154,12 +173,25 @@ object NotificationPreferenceManager {
 
     // ── Modes ───────────────────────────────────────────────────────────────────
     fun getFrequencyMode(context: Context): NotificationFrequencyMode {
-        val name = getPrefs(context).getString(KEY_FREQUENCY_MODE, NotificationFrequencyMode.ALL.name)
-        return runCatching { NotificationFrequencyMode.valueOf(name ?: "") }.getOrDefault(NotificationFrequencyMode.ALL)
+        val fallback = NotificationFrequencyMode.PERSONALIZED_ONLY
+        val name = getPrefs(context).getString(KEY_FREQUENCY_MODE, fallback.name)
+        return runCatching { NotificationFrequencyMode.valueOf(name.orEmpty()) }.getOrDefault(fallback)
     }
 
     fun setFrequencyMode(context: Context, mode: NotificationFrequencyMode) {
-        getPrefs(context).edit().putString(KEY_FREQUENCY_MODE, mode.name).apply()
+        val prefs = getPrefs(context)
+        val wasOff = getFrequencyMode(context) == NotificationFrequencyMode.OFF
+        val edit = prefs.edit().putString(KEY_FREQUENCY_MODE, mode.name)
+        if (wasOff || mode == NotificationFrequencyMode.OFF) {
+            edit.putLong(KEY_ASK_REVISION, prefs.getLong(KEY_ASK_REVISION, 0) + 1)
+        }
+        if (wasOff) NotificationSignals.clearHistory(context)
+        edit.apply()
+        if (mode == NotificationFrequencyMode.OFF) {
+            NotificationSignals.clearHistory(context)
+            DailyLoop.cancelAll(context)
+        }
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     fun getPrivacyMode(context: Context): NotificationPrivacyMode {
@@ -169,6 +201,8 @@ object NotificationPreferenceManager {
 
     fun setPrivacyMode(context: Context, mode: NotificationPrivacyMode) {
         getPrefs(context).edit().putString(KEY_PRIVACY_MODE, mode.name).apply()
+        DailyLoop.cancelAll(context)
+        DailyLoop.ensurePlanned(context, force = true)
     }
 
     fun getSoundMode(context: Context): NotificationSoundMode {
@@ -182,7 +216,15 @@ object NotificationPreferenceManager {
 
     // ── Category Toggles ────────────────────────────────────────────────────────
     fun isCategoryEnabled(context: Context, category: NotificationCategory): Boolean {
-        if (getFrequencyMode(context) == NotificationFrequencyMode.OFF) return false
+        return getFrequencyMode(context) != NotificationFrequencyMode.OFF && isTopicSelected(context, category)
+    }
+
+    internal fun askConsent(context: Context): Long? =
+        getPrefs(context).getLong(KEY_ASK_REVISION, 0).takeIf {
+            isCategoryEnabled(context, NotificationCategory.ASK) && NotificationPermissionManager.hasNotificationPermission(context)
+        }
+
+    fun isTopicSelected(context: Context, category: NotificationCategory): Boolean {
         val prefs = getPrefs(context)
         return when (category) {
             NotificationCategory.HOROSCOPE,
@@ -195,13 +237,13 @@ object NotificationPreferenceManager {
             NotificationCategory.TAROT -> prefs.getBoolean(KEY_CAT_TAROT, true)
             NotificationCategory.CELESTIAL -> prefs.getBoolean(KEY_CAT_CELESTIAL, true)
             NotificationCategory.ASK -> prefs.getBoolean(KEY_CAT_ASK, true)
+            NotificationCategory.STREAK -> prefs.getBoolean(KEY_CAT_STREAK, true)
 
             NotificationCategory.PRO,
             NotificationCategory.NATAL_PDF,
             NotificationCategory.YOUR_2027 -> prefs.getBoolean(KEY_CAT_OFFERS, true)
 
             NotificationCategory.NATAL,
-            NotificationCategory.STREAK,
             NotificationCategory.REENGAGEMENT,
             NotificationCategory.DISCOVERY -> true
         }
@@ -217,11 +259,25 @@ object NotificationPreferenceManager {
             NotificationCategory.TAROT -> KEY_CAT_TAROT
             NotificationCategory.CELESTIAL -> KEY_CAT_CELESTIAL
             NotificationCategory.ASK -> KEY_CAT_ASK
+            NotificationCategory.STREAK -> KEY_CAT_STREAK
             NotificationCategory.PRO,
             NotificationCategory.NATAL_PDF,
             NotificationCategory.YOUR_2027 -> KEY_CAT_OFFERS
             else -> return
         }
-        getPrefs(context).edit().putBoolean(key, enabled).apply()
+        val prefs = getPrefs(context)
+        val changingAsk = category == NotificationCategory.ASK && enabled != isTopicSelected(context, category)
+        val edit = prefs.edit().putBoolean(key, enabled)
+        if (changingAsk) {
+            edit.putLong(KEY_ASK_REVISION, prefs.getLong(KEY_ASK_REVISION, 0) + 1)
+            if (enabled) NotificationSignals.clearAskHistory(context)
+        }
+        edit.apply()
+        if (category == NotificationCategory.ASK && !enabled) {
+            NotificationSignals.clearAskHistory(context)
+            DailyLoop.clearAskReminders(context)
+        }
+        if (category == NotificationCategory.STREAK && !enabled) DailyLoop.clearStreakReminder(context)
+        DailyLoop.ensurePlanned(context, force = true)
     }
 }

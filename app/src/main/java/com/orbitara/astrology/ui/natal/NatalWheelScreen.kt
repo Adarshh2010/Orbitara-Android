@@ -69,8 +69,12 @@ fun NatalWheelScreen(
     var focusPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
     var focusKey by remember { mutableIntStateOf(0) }
     var showPrintStudio by remember { mutableStateOf(false) }
+    var showNatalReport by remember { mutableStateOf(false) }
     var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
+    var vedic by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val birthDate = remember(userProfile) { userProfile.birthDateOrNull() }
+    val birthTimeUnknown = remember(userProfile) { userProfile.hasUnknownBirthTime() }
 
     LaunchedEffect(userProfile, loadAttempt) {
         if (chartResult !is NatalChartResult.Success) {
@@ -78,17 +82,27 @@ fun NatalWheelScreen(
             if (result is NatalChartResult.Success) {
                 chartResult = result
             } else {
-                val fallbackChart = LocalNatalChart.castForProfile(userProfile)
-                // Only a chart cast from their own details; otherwise keep the reason.
-                chartResult = if (fallbackChart.planets.isNotEmpty()) NatalChartResult.Success(fallbackChart) else result
+                val reference = birthDateReferenceChart(birthDate)
+                chartResult = reference?.let { NatalChartResult.Success(it) } ?: result
             }
         }
     }
 
-    val chartData = (chartResult as? NatalChartResult.Success)?.chart
+    val chartData = remember(chartResult, birthDate, birthTimeUnknown) {
+        (chartResult as? NatalChartResult.Success)?.chart?.forBirthChart(birthDate, birthTimeUnknown)
+    }
+    val hasHouses = chartData?.hasReaderHouses() == true
 
     // After the chart purchase: "See my chart" lands here and opens the PDF studio, whether it
     // was tapped on this screen or on the main screen (which opened this one).
+    val studioLink by DeepLinkRouter.openChartStudio
+    LaunchedEffect(studioLink, chartData != null) {
+        if (studioLink && chartData != null) {
+            DeepLinkRouter.openChartStudio.value = false
+            vedic = false
+            showPrintStudio = true
+        }
+    }
     val studioRequested = com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value ||
         com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value
     LaunchedEffect(studioRequested, chartData != null, SubscriptionManager.hasNatalChartAccess) {
@@ -96,16 +110,17 @@ fun NatalWheelScreen(
             com.orbitara.astrology.ui.premium.PurchaseSuccess.openPrintStudioRequested.value = false
             com.orbitara.astrology.ui.premium.PurchaseSuccess.openNatalChartRequested.value = false
             // A purchase made from Share resumes that intent, without opening two studios.
+            vedic = false
             if (!showShareStudio) showPrintStudio = true
         }
     }
     LaunchedEffect(chartData != null) {
         if (chartData != null) com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("chart_viewed")
     }
-    val westernChart = remember(chartData, userProfile) { chartData?.westernView(userProfile.birthDateOrNull()) }
+    val westernChart = remember(chartData, birthDate) { chartData?.westernView(birthDate) }
     if (showShareStudio && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
-        title = "Your sky, your signature", subtitle = "Let your friends meet your Sun, Moon and Rising.",
-        cardType = "natal_chart", caption = "My Sun, Moon and Rising. Send me yours so we can compare.",
+        title = "Your sky, your signature", subtitle = "Share the placements confirmed by your birth details.",
+        cardType = "natal_chart", caption = "My Western birth chart. Send me yours so we can compare.",
         renderKey = westernChart, onDismiss = { showShareStudio = false }, allowNames = true,
         render = { names -> com.orbitara.astrology.utils.ShareCards.natal(
             context, if (names) userProfile.name else "My birth chart",
@@ -121,18 +136,29 @@ fun NatalWheelScreen(
     var showWallpaper by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var openAngle by remember { mutableStateOf<Pair<String, String>?>(null) }
     openAngle?.let { (id, lead) ->
-        com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { openAngle = null }, lead = lead, onAsk = onAskOracle)
+        com.orbitara.astrology.ui.components.ReadableDialog(
+            startId = id, onDismiss = { openAngle = null }, lead = lead,
+            onAsk = { onAskOracle(it + " Please use my Western tropical chart.") },
+        )
     }
     var bigThreeStart by remember { mutableStateOf(SignReadings.Point.SUN) }
+    val linkedPoint by DeepLinkRouter.pendingBigThree
+    LaunchedEffect(linkedPoint, westernChart != null) {
+        val chart = westernChart ?: return@LaunchedEffect
+        val key = linkedPoint ?: return@LaunchedEffect
+        val point = SignReadings.Point.entries.firstOrNull { it.name.equals(key, true) }
+        DeepLinkRouter.pendingBigThree.value = null
+        if (point == null || (point == SignReadings.Point.MOON && chart.moonSign.isBlank()) ||
+            (point == SignReadings.Point.RISING && chart.ascendant.isBlank())
+        ) return@LaunchedEffect
+        bigThreeStart = point
+        vedic = false
+        showBigThree = true
+    }
     LaunchedEffect(westernChart != null) {
-        if (westernChart == null) return@LaunchedEffect
-        // A notification about the reader's Moon or Rising opens straight on that page.
-        val linked = DeepLinkRouter.pendingBigThree.value?.let { key -> SignReadings.Point.entries.firstOrNull { it.name.equals(key, true) } }
-        if (linked != null) {
-            DeepLinkRouter.pendingBigThree.value = null
-            bigThreeStart = linked
+        if (westernChart != null && !studioLink && linkedPoint == null && !vedic && !BigThreeIntroSeen.get(context)) {
             showBigThree = true
-        } else if (!BigThreeIntroSeen.get(context)) showBigThree = true
+        }
     }
     val risingSign = westernChart?.ascendant?.takeIf { !userProfile.hasUnknownBirthTime() && it.isNotBlank() }
     // "Read more about you": the big three as a free long read, ending on the rest of the chart.
@@ -143,12 +169,19 @@ fun NatalWheelScreen(
     if (showChartStory && chartStory != null) ChartStoryReader(
         story = chartStory,
         ownsReport = SubscriptionManager.hasNatalChartAccess,
-        onReport = {
-            if (SubscriptionManager.hasNatalChartAccess) showPrintStudio = true
-            else SubscriptionManager.showNatalChartUnlock.value = true
-        },
+        onReport = { showNatalReport = true },
         onClose = { showChartStory = false },
     )
+    if (showNatalReport) {
+        com.orbitara.astrology.ui.premium.NatalReportReader(
+            profile = userProfile,
+            chart = chartData,
+            chartPending = chartResult == null,
+            onRetryChart = { chartResult = null; loadAttempt++ },
+            onClose = { showNatalReport = false },
+            onOpenStudio = { showNatalReport = false; showPrintStudio = true },
+        )
+    }
     if (showWallpaper && westernChart != null) com.orbitara.astrology.ui.components.ShareStudio(
         title = "Your big three, on your lock screen", subtitle = "Wallpaper",
         cardType = "wallpaper", caption = "My big three.",
@@ -170,13 +203,12 @@ fun NatalWheelScreen(
     val ascendantBody = remember(westernChart) {
         westernChart?.planets?.firstOrNull { it.name.equals("Ascendant", ignoreCase = true) }
     }
-    val birthTimeUnknown = remember(userProfile) { userProfile.hasUnknownBirthTime() }
     val c = rememberTodayColors()
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     var chartActionsHeightPx by remember { mutableIntStateOf(0) }
     val chartActionsHeight = with(LocalDensity.current) { chartActionsHeightPx.toDp() }
-    val showChartActions = chartStory != null && !showBigThree && !showPrintStudio
+    val showChartActions = !vedic && chartStory != null && !showBigThree && !showPrintStudio
 
     // The rows below point at a body on the wheel. The North Indian chart has no planet
     // selection of its own, so switch to the wheel and bring it into view.
@@ -225,7 +257,7 @@ fun NatalWheelScreen(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                if (chartData != null) {
+                if (!vedic && chartData != null) {
                     // The big three on a story card is the most reposted thing in this
                     // category; it had a renderer and no button.
                     IconButton(
@@ -279,7 +311,7 @@ fun NatalWheelScreen(
                         ascendantBody?.takeIf { !birthTimeUnknown }?.let { "Rising ${it.englishSign()}" },
                     ).joinToString("  ·  ")
                 }
-                if (bigThree.isNotEmpty()) {
+                if (!vedic && bigThree.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = bigThree,
@@ -288,10 +320,16 @@ fun NatalWheelScreen(
                         modifier = Modifier.pressable { showBigThree = true }
                     )
                 }
-                if (chartData != null && birthTimeUnknown) {
+                if (!vedic && chartData != null && !hasHouses) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Add your birth time in Profile and your rising sign and houses settle to the minute.",
+                        text = when {
+                            !birthTimeUnknown && userProfile.birthPlace.isNotBlank() ->
+                                "Showing a birth-date reference while your birth moment is unavailable. Check your birth place in Profile."
+                            westernChart?.moonSign.isNullOrBlank() ->
+                                "Confirm your birth time and place in Profile to see your Moon, Rising and houses."
+                            else -> "Confirm your birth time and place in Profile to see your Rising sign and houses."
+                        },
                         style = TodayCaption,
                         color = c.inkMuted
                     )
@@ -352,9 +390,10 @@ fun NatalWheelScreen(
             } else {
                 NatalChartExplorer(
                     chart = chartData,
-                    birthDate = userProfile.birthDateOrNull(),
-                    birthTimeUnknown = birthTimeUnknown,
+                    birthDate = birthDate,
                     onAskOracle = onAskOracle,
+                    vedic = vedic,
+                    onVedicSelected = { vedic = it },
                     externalSelection = focusPlanet,
                     externalSelectionKey = focusKey,
                     modifier = Modifier.padding(horizontal = 20.dp)
@@ -363,10 +402,12 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    com.orbitara.astrology.ui.components.ObservatorySignature(
-                        calculation = chartData.calculation?.copy(referenceFrame = "tropical"),
-                    )
-                    if (closeAngles.isNotEmpty()) {
+                    if (!vedic || hasHouses) {
+                        com.orbitara.astrology.ui.components.ObservatorySignature(
+                            calculation = chartData.calculation?.copy(referenceFrame = if (vedic) "sidereal_lahiri" else "tropical"),
+                        )
+                    }
+                    if (!vedic && closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
                         Spacer(modifier = Modifier.height(6.dp))
@@ -414,12 +455,17 @@ fun NatalWheelScreen(
                         }
                     }
 
-                    com.orbitara.astrology.ui.components.ShareMomentCard(
-                        title = "More than just your Sun sign",
-                        body = "Share your Sun, Moon and Rising. Ask your friends to send theirs back.",
-                        action = if (SubscriptionManager.hasNatalChartAccess) "Make my chart card" else "Unlock chart sharing", onClick = { showShareStudio = true },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
-                    )
+                    if (!vedic) {
+                        com.orbitara.astrology.ui.components.ShareMomentCard(
+                            title = "More than just your Sun sign",
+                            body = if (!westernChart?.moonSign.isNullOrBlank() && risingSign != null) {
+                                "Share your Sun, Moon and Rising. Ask your friends to send theirs back."
+                            } else "Share the placements confirmed by your birth details.",
+                            action = if (SubscriptionManager.hasNatalChartAccess) "Make my chart card" else "Unlock chart sharing",
+                            onClick = { showShareStudio = true },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        )
+                    }
                     Spacer(modifier = Modifier.height(64.dp))
                 }
             }

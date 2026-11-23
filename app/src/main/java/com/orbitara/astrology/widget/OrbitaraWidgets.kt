@@ -55,6 +55,7 @@ import androidx.glance.unit.ColorProvider
 import com.orbitara.astrology.MainActivity
 import com.orbitara.astrology.data.AskQuestionBank
 import com.orbitara.astrology.data.LocalMoon
+import com.orbitara.astrology.data.MoonPhaseCopy
 import com.orbitara.astrology.data.NumerologyEngine
 import com.orbitara.astrology.data.UserManager
 import java.time.LocalDate
@@ -212,9 +213,9 @@ class MoonWidget : GlanceAppWidget() {
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val disc = sky?.let { moonBitmap(it.illuminatedFraction.toFloat(), it.isWaxing, 240, night) }
-        val next = sky?.let { nextPhaseLine(it.ageDays) }
+        val next = sky?.let { MoonPhaseCopy.nextPhaseLine(it.ageDays) }
         provideContent {
-            WidgetCard(openApp(context, "orbitara://today")) {
+            WidgetCard(openApp(context, "orbitara://moon")) {
                 Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     if (disc != null) Image(ImageProvider(disc), "Tonight's Moon", GlanceModifier.size(78.dp))
                     Spacer(GlanceModifier.width(12.dp))
@@ -234,20 +235,6 @@ class MoonWidget : GlanceAppWidget() {
                 }
             }
         }
-    }
-}
-
-/** "Full Moon in 3 days" from the Moon's age in the 29.53-day cycle. */
-internal fun nextPhaseLine(ageDays: Double): String {
-    val synodic = 29.530588853
-    val toFull = (synodic / 2.0 - ageDays).let { if (it < 0) it + synodic else it }
-    val toNew = synodic - ageDays
-    val (name, days) = if (toFull <= toNew) "Full Moon" to toFull else "New Moon" to toNew
-    val n = Math.round(days).toInt()
-    return when {
-        n <= 0 -> "$name today"
-        n == 1 -> "$name tomorrow"
-        else -> "$name in $n days"
     }
 }
 

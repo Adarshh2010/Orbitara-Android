@@ -27,6 +27,7 @@ import com.orbitara.astrology.R
 import com.orbitara.astrology.ui.components.CosmicRefreshIcon
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.viewmodel.AskRecoveryStatus
 import com.orbitara.astrology.viewmodel.SystemNoticeKind
 
 /**
@@ -181,6 +182,43 @@ fun SystemNoticeCard(
 
             SystemNoticeKind.SAFETY_BOUNDARY -> Unit
         }
+    }
+}
+
+@Composable
+internal fun SavedAskRecoveryCard(
+    status: AskRecoveryStatus,
+    retryInSeconds: Int = 0,
+    onContinue: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val (title, detail, action) = when (status) {
+        AskRecoveryStatus.PENDING -> Triple(
+            "Resume your question", "Your original request is saved on this phone. Choose when to continue.", "Continue",
+        )
+        AskRecoveryStatus.RETURNED -> Triple(
+            "Question returned", "Your question is available again. Continue to request a new reply.", "Continue",
+        )
+        AskRecoveryStatus.UNAVAILABLE -> Triple(
+            "Couldn’t open Ask recovery", "Try opening the saved request again.", "Try again",
+        )
+        AskRecoveryStatus.CHECKING, AskRecoveryStatus.CLEAR -> return
+    }
+    val a = rememberAskPalette()
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth().background(a.surface, shape).border(0.8.dp, a.hairline, shape)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, style = AskSerif.copy(fontSize = 21.sp, lineHeight = 26.sp), color = a.ink)
+        Text(detail, style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp), color = a.inkSecondary)
+        if (retryInSeconds > 0 && status == AskRecoveryStatus.PENDING) {
+            Text("Try again in ${retryInSeconds}s", style = AskSans.copy(fontSize = 15.sp), color = a.inkSecondary)
+        } else {
+            NoticeAction(label = action, filled = true, onClick = onContinue, modifier = Modifier.fillMaxWidth())
+        }
+        NoticeAction(label = "Remove saved question", filled = false, onClick = onRemove, modifier = Modifier.fillMaxWidth())
     }
 }
 

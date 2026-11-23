@@ -35,6 +35,20 @@ test('generation records survive missing token usage without pretending the toke
   assert.strictEqual(log.costSource, 'openrouter');
 });
 
+test('a rejected horoscope request does not retry settings or switch models', async (t) => {
+  const originalKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = originalKey;
+  });
+  const fetch = t.mock.method(global, 'fetch', async () => ({ ok: false, status: 400 }));
+  await assert.rejects(aiService.generateOracleResponse({
+    taskType: 'horoscope', prompt: 'Sample daily reading', systemOverride: 'Sample horoscope instructions',
+  }));
+  assert.strictEqual(fetch.mock.callCount(), 1);
+});
+
 // ── Model ladder ───────────────────────────────────────────────────────────────
 //
 // The ladder exists so that a retired model id degrades into a working reading

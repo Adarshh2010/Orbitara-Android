@@ -621,10 +621,16 @@ function createApp() {
   });
 
   app.post('/sync-purchases', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    const probe = req.body?.questionPurchase;
+    const questionPurchase = probe === undefined ? null : subscriptionService.parseQuestionPurchase(probe);
+    if (probe !== undefined && !questionPurchase) {
+      return res.status(400).json({ error: 'Invalid question purchase' });
+    }
     try {
-      await subscriptionService.reconcileRevenueCatUser(req.user.uid);
+      const delivery = await subscriptionService.reconcileRevenueCatUser(req.user.uid, questionPurchase);
       const tzOffset = req.headers['x-timezone-offset'];
-      res.json(await accountState(req.user.uid, tzOffset));
+      const state = await accountState(req.user.uid, tzOffset);
+      res.json(questionPurchase ? { ...state, questionPurchaseConfirmed: delivery.questionPurchaseConfirmed } : state);
     } catch (error) {
       console.error('Purchase reconciliation failed:', error.message);
       res.status(503).json({ error: 'Purchase verification unavailable' });
@@ -767,8 +773,7 @@ function createApp() {
 
   /**
    * "Your person": the one partner kept for love questions. GET returns the partner state;
-   * POST saves `{ name, day, month, year }` under partnerService's change rules (402
-   * `change_limit` when out of changes).
+   * POST applies the change window. PUT restores an offline first save only while empty.
    */
   app.get('/partner', ...userRoute, async (req, res) => {
     try {
@@ -779,18 +784,22 @@ function createApp() {
     }
   });
 
-  app.post('/partner', ...userRoute, async (req, res) => {
+  const writePartner = async (req, res) => {
     const checked = partnerService.validatePartnerInput(req.body);
     if (!checked.ok) return res.status(400).json({ error: checked.error });
     try {
-      const result = await partnerService.setPartner(req.user.uid, checked.value);
+      const result = await partnerService.setPartner(req.user.uid, checked.value, Date.now(), {
+        onlyIfEmpty: req.method === 'PUT',
+      });
       if (!result.ok) return res.status(402).json(result);
       res.json(result);
     } catch (error) {
       console.error('Partner save failed:', error.message);
       res.status(503).json({ error: 'Partner unavailable' });
     }
-  });
+  };
+  app.post('/partner', ...userRoute, writePartner);
+  app.put('/partner', ...userRoute, writePartner);
 
   /**
    * Paid report writing ("Your 2027" and Compatibility). Access, caching and the per-purchase
@@ -1600,11 +1609,6 @@ function buildHoroscopeDeps(extra = {}) {
     db: getFirestore(),
     fetchProkeralaJson: astrologyService.fetchProkeralaJson,
     generateOracleResponse: aiService.generateOracleResponse,
-    // The horoscope's second attempt: the Gemini failover, through OpenRouter (one key).
-    generateWithGemini: (prompt, systemOverride) => aiService.callOpenRouter(
-      pricing.FAILOVER_MODEL, prompt, systemOverride, pricing.MAX_OUTPUT_TOKENS.horoscope || 900,
-      { jsonMode: true, label: 'daily-horoscope-json' },
-    ),
     hasServiceKey,
     ...extra,
   };

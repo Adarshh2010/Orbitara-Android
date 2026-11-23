@@ -1,0 +1,56 @@
+package com.orbitara.astrology.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OnboardingProgressTest {
+    private val draft = UserManager.OnboardingDraft(
+        step = OnboardingProgress.PAGE_SIGNUP,
+        name = "Asha",
+        birthDay = 18,
+        birthMonth = 7,
+        birthYear = "1992",
+        birthTime = "",
+        birthPlace = "Delhi",
+        gender = "Female",
+        professionalStatus = "",
+        coreFocus = "Love",
+        selfRating = 4,
+        checkpointVersion = OnboardingProgress.DRAFT_VERSION,
+    )
+
+    @Test fun `a signed-in account resumes the offer or its next unfinished step`() {
+        assertEquals(OnboardingProgress.PAGE_DESTINY_PAYWALL, OnboardingProgress.resume(draft, true, false))
+        assertEquals(OnboardingProgress.PAGE_LIFE_RATING, OnboardingProgress.resume(draft, true, true))
+        assertEquals(OnboardingProgress.PAGE_LIFE_RATING,
+            OnboardingProgress.resume(draft.copy(step = OnboardingProgress.PAGE_LIFE_RATING), true, false))
+        assertEquals(OnboardingProgress.PAGE_NOTIFICATIONS,
+            OnboardingProgress.resume(draft.copy(step = OnboardingProgress.PAGE_NOTIFICATIONS), true, true))
+    }
+
+    @Test fun `guest and older checkpoints review the chart before the offer`() {
+        assertEquals(OnboardingProgress.PAGE_SKY_ASSEMBLY, OnboardingProgress.resume(draft, false, false))
+        assertEquals(OnboardingProgress.PAGE_SKY_ASSEMBLY,
+            OnboardingProgress.resume(draft.copy(checkpointVersion = 0), true, false))
+    }
+
+    @Test fun `a saved checkpoint cannot skip missing required details`() {
+        val later = draft.copy(step = OnboardingProgress.PAGE_NOTIFICATIONS)
+        assertEquals(OnboardingProgress.PAGE_BIRTH_DETAILS, OnboardingProgress.resume(later.copy(birthMonth = 13), true, true))
+        assertEquals(OnboardingProgress.PAGE_BIRTH_PLACE, OnboardingProgress.resume(later.copy(birthPlace = ""), true, true))
+        assertEquals(OnboardingProgress.PAGE_NOTIFICATIONS, OnboardingProgress.resume(later.copy(birthTime = ""), true, true))
+    }
+
+    @Test fun `resume returns to the saved birth question with its required answers`() {
+        assertEquals(2, OnboardingProgress.aboutStage(draft.copy(aboutStage = 2)))
+        assertEquals(1, OnboardingProgress.aboutStage(draft.copy(aboutStage = 2, birthYear = "")))
+        assertEquals(0, OnboardingProgress.aboutStage(draft.copy(aboutStage = 2, name = "")))
+    }
+
+    @Test fun `finishing a resumed draft keeps the rating and accepts an unknown birth time`() {
+        val profile = with(UserManager) { draft.toCompleteProfileOrNull() }
+        assertEquals(4, profile?.lifeScore)
+        assertEquals("", profile?.birthTime)
+        assertEquals("Delhi", profile?.birthPlace)
+    }
+}

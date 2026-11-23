@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +25,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,9 +39,8 @@ import com.orbitara.astrology.data.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 import com.orbitara.astrology.ui.components.sky.EngravedSky
@@ -66,84 +71,58 @@ fun TarotReadingScreen(
 ) {
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    val cardCount = if (spreadType == "daily") 1 else 3
-
-    // Today's card, not a new one.
-    //
-    // The daily spread is one pull per day. That rule used to be enforced on the *tap* in
-    // TarotScreen, which simply did nothing once the card was drawn — so the card was
-    // unreachable for the rest of the day and the screen looked broken. The tap now always
-    // navigates, which means the limit has to be enforced here, where the draw actually
-    // happens.
-    //
-    // TarotManager.initialize has already restored lastDrawnCard for today if there is one, so
-    // re-entering shows the same card with the same reading rather than silently replacing it.
-    // Without this the fix to the tap would have been a regression: every re-open would draw a
-    // fresh card and overwrite the one the user was told was theirs for the day.
-    val alreadyDrawnToday = remember(spreadType) {
-        if (spreadType == "daily") {
-            // Restore today's saved card even when this screen is opened without passing
-            // through TarotScreen first, so a re-open never draws a second daily card.
-            TarotManager.initialize(context)
-            TarotManager.lastDrawnCard.value
-        } else {
-            null
+    val isDaily = spreadType == "daily"
+    val day = com.orbitara.astrology.utils.rememberTodayKey()
+    val epoch = AccountScopedData.epoch.intValue
+    val session = remember(day, epoch) { TarotManager.session() }
+    val hasAccess = isDaily || SubscriptionManager.isPremiumUser.value
+    val catalog = remember { FULL_TAROT_DECK.associateBy(TarotCard::id) }
+    var storedSpread by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var draft by remember(session.spreadKey) { mutableStateOf("") }
+    val spread = if (hasAccess && !isDaily) TarotSpreadDraft.restore(storedSpread, session.spreadKey, catalog.keys) else null
+    var daily by remember(session) { mutableStateOf<TarotManager.DailyDraw?>(null) }
+    var dailyRevealed by remember(session) { mutableStateOf(false) }
+    var dailyFailed by remember(session) { mutableStateOf(false) }
+    var requestedDay by remember(session.spreadKey) { mutableStateOf(session.day) }
+    var attempt by remember(session) { mutableIntStateOf(0) }
+    LaunchedEffect(session.spreadKey, hasAccess) {
+        if (!hasAccess || storedSpread.firstOrNull() != session.spreadKey) storedSpread = arrayListOf()
+    }
+    LaunchedEffect(session, isDaily, attempt, requestedDay) {
+        if (!isDaily || requestedDay != session.day) return@LaunchedEffect
+        dailyFailed = false
+        val resolved = withContext(Dispatchers.IO) { runCatching { TarotManager.drawDaily(context, session) }.getOrNull() }
+        if (TarotManager.session() == session) {
+            daily = resolved
+            dailyRevealed = resolved?.restored == true
+            dailyFailed = resolved == null
         }
     }
-    val drawnCards = remember {
-        alreadyDrawnToday?.let { listOf(it) } ?: TarotManager.drawRandomCards(cardCount)
-    }
-
-    LaunchedEffect(Unit) {
-        // Only consume when this is genuinely a new pull. Re-recording an existing card would
-        // roll its date forward and hand out an extra pull tomorrow.
-        if (spreadType == "daily" && alreadyDrawnToday == null) {
-            drawnCards.firstOrNull()?.let { card ->
-                TarotManager.consumeDailyDraw(context, card)
-            }
-        }
-    }
-
-    val flippedStates = remember {
-        mutableStateListOf(*Array(drawnCards.size) { alreadyDrawnToday != null })
-    }
-    val allFlipped = flippedStates.all { it }
+    val drawnCards = if (isDaily) listOfNotNull(daily?.card) else spread?.cardIDs?.mapNotNull(catalog::get).orEmpty()
+    val revealMask = if (isDaily) (if (dailyRevealed) 1 else 0) else spread?.revealMask ?: 0
+    val allFlipped = drawnCards.isNotEmpty() && revealMask == (1 shl drawnCards.size) - 1
+    val question = spread?.question.orEmpty()
     val motion = LocalMotionPreferences.current
     val c = rememberTodayColors()
 
     // The spread is shown as three labelled sections, each headed by its card.
     val spreadSections = remember(drawnCards) {
         drawnCards.mapIndexed { index, card ->
+            val position = listOf("Past", "Present", "Future")[index]
             ReadingSection(
-                label = when (index) {
-                    0 -> "Past"
-                    1 -> "Present"
-                    else -> "Future"
-                },
-                body = TarotReadingsDatabase.getReading(card.id),
+                label = position,
+                body = TarotReadingsDatabase.getSpreadReading(card.id, position.lowercase()),
                 title = card.name,
             )
         }
     }
 
-    var readingText by remember { mutableStateOf<String?>(null) }
-
-    // Three cards start with the reader's question; the daily card needs none.
-    var question by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var asked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(spreadType == "daily") }
-    val moonSign = remember {
-        runCatching {
-            PlanetaryTransitEngine.tropicalLongitudes(PlanetaryTransitEngine.julianDay())["Moon"]
-                ?.let { com.orbitara.astrology.data.reports.WesternCharts.signOf(it) }
-        }.getOrNull()
+    val readingText = if (isDaily && allFlipped) daily?.let { TarotReadingsDatabase.getReading(it.card.id) } else null
+    val synthesis = remember(drawnCards, question, spread?.moonSign, allFlipped) {
+        if (isDaily || !allFlipped) "" else TarotSynthesis.synthesize(question, drawnCards, spread?.moonSign)
     }
-    val synthesis = remember(drawnCards, question, asked) {
-        if (spreadType == "daily") "" else TarotSynthesis.synthesize(question, drawnCards, moonSign)
-    }
-    var showShareStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showShareStudio && drawnCards.isNotEmpty()) com.orbitara.astrology.ui.components.ShareStudio(
+    var showShareStudio by remember(session) { mutableStateOf(false) }
+    if (showShareStudio && isDaily && allFlipped && drawnCards.isNotEmpty()) com.orbitara.astrology.ui.components.ShareStudio(
         title = "A card worth keeping", subtitle = "Send a little perspective to someone you love.",
         cardType = "tarot_story", caption = "My card today. What does it bring to mind for you?",
         renderKey = drawnCards.first().id to readingText, onDismiss = { showShareStudio = false },
@@ -155,20 +134,14 @@ fun TarotReadingScreen(
         },
     )
 
-    // Instant local reading — no network call, no loading spinner, no 8-second timeout.
     // Readings are pre-generated for all 78 cards in TarotReadingsDatabase.
     LaunchedEffect(allFlipped) {
-        if (allFlipped && readingText == null) {
+        if (allFlipped) {
             com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("tarot")
-            val isFreshReveal = alreadyDrawnToday == null
+            val isFreshReveal = daily?.restored != true
             if (isFreshReveal) {
                 com.orbitara.astrology.utils.SoundEffectEngine.playUnlock()
                 haptic.play(HapticFeedbackType.CelestialResonance)
-            }
-            readingText = if (spreadType == "daily") {
-                drawnCards.firstOrNull()?.let { TarotReadingsDatabase.getReading(it.id) } ?: ""
-            } else {
-                spreadSections.joinToString("\n\n") { "${it.label}: ${it.title}\n${it.body}" }
             }
             if (isFreshReveal) haptic.play(HapticFeedbackType.Success)
         }
@@ -203,14 +176,32 @@ fun TarotReadingScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (!asked) {
+            if (!hasAccess) {
+                Text("Three-card Tarot is part of Pro.", style = TodayBody, color = c.inkSecondary)
+                TodaySecondaryPill("Return to Tarot", onClick = onNavigateBack)
+            } else if (isDaily && drawnCards.isEmpty()) {
+                if (requestedDay != session.day) {
+                    TodaySecondaryPill("Draw today's card", onClick = { requestedDay = session.day })
+                } else if (dailyFailed) {
+                    Text("Couldn't keep today's card. Please try again.", style = TodayBody, color = c.inkSecondary)
+                    TodaySecondaryPill("Try drawing today's card again", onClick = { attempt++ })
+                } else {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = c.gold)
+                }
+            } else if (!isDaily && spread == null) {
                 TarotQuestionStep(
-                    question = question,
-                    onQuestionChange = { question = it.take(200) },
+                    question = draft,
+                    onQuestionChange = { draft = it.take(200) },
                     onDraw = {
-                        haptic.play(HapticFeedbackType.Medium)
-                        com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
-                        asked = true
+                        if (TarotManager.session() == session && SubscriptionManager.isPremiumUser.value &&
+                            TarotSpreadDraft.restore(storedSpread, session.spreadKey, catalog.keys) == null) {
+                            val moon = PlanetaryTransitEngine.tropicalLongitudeOf("Moon", PlanetaryTransitEngine.julianDay())
+                                ?.let(com.orbitara.astrology.data.reports.WesternCharts::signOf)
+                            val ids = TarotManager.drawRandomCards(3).map(TarotCard::id)
+                            storedSpread = TarotSpreadDraft(draft.trim(), ids, moon).save(session.spreadKey)
+                            haptic.play(HapticFeedbackType.Medium)
+                            com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
+                        }
                     },
                 )
             } else {
@@ -230,13 +221,12 @@ fun TarotReadingScreen(
 
 
             // ── Cards ──
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
+            val stacked = LocalDensity.current.fontScale >= 1.5f && !isDaily
+            val cardViews: @Composable (Modifier) -> Unit = { cardModifier ->
                 drawnCards.forEachIndexed { index, card ->
+                    val revealed = revealMask and (1 shl index) != 0
                     val rotation by animateFloatAsState(
-                        targetValue = if (flippedStates.getOrElse(index) { true }) 180f else 0f,
+                        targetValue = if (revealed) 180f else 0f,
                         animationSpec = tween(
                             durationMillis = motion.duration(700),
                             easing = FastOutSlowInEasing
@@ -254,23 +244,42 @@ fun TarotReadingScreen(
                             else -> "FUTURE"
                         },
                         onClick = {
-                            if (index < flippedStates.size && !flippedStates[index]) {
+                            if (!revealed && TarotManager.session() == session &&
+                                (isDaily || SubscriptionManager.isPremiumUser.value)) {
                                 com.orbitara.astrology.utils.HapticManager.performTarotDraw(context)
                                 com.orbitara.astrology.utils.SoundEffectEngine.playCardFlip()
-                                flippedStates[index] = true
+                                if (isDaily) {
+                                    dailyRevealed = true
+                                } else {
+                                    TarotSpreadDraft.restore(storedSpread, session.spreadKey, catalog.keys)?.let { current ->
+                                        storedSpread = current.copy(revealMask = current.revealMask or (1 shl index)).save(session.spreadKey)
+                                    }
+                                }
                             }
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp)
+                        modifier = cardModifier.padding(horizontal = 6.dp),
+                        revealed = revealed,
                     )
+                    if (stacked && revealed) {
+                        Text(card.name, style = TodayBody, color = c.ink, textAlign = TextAlign.Center)
+                        Text(card.shortMeaning, style = OrbitaraRitual, color = c.inkSecondary, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+            if (stacked) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    cardViews(Modifier.widthIn(max = 240.dp))
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    cardViews(Modifier.weight(1f))
                 }
             }
 
             Spacer(modifier = Modifier.height(40.dp))
 
             // ── Reading Reveal ──
-            if (allFlipped && readingText != null) {
+            if (allFlipped) {
                 if (spreadType == "daily" && drawnCards.isNotEmpty()) {
                     val card = drawnCards[0]
                     Text(
@@ -309,6 +318,26 @@ fun TarotReadingScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
+                    val card = drawnCards.first()
+                    if (card.howToUseToday.isNotBlank()) {
+                        Spacer(Modifier.height(22.dp))
+                        Text("Today", style = OrbitaraEyebrow, color = c.gold, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        Text(card.howToUseToday, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    }
+                    if (card.questionToSitWith.isNotBlank()) {
+                        Spacer(Modifier.height(22.dp))
+                        Text(card.questionToSitWith, style = OrbitaraRitual, color = c.ink,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    }
+                    if (onAskOracle != null) {
+                        Spacer(Modifier.height(22.dp))
+                        TodaySecondaryPill("Ask about it", onClick = {
+                            if (TarotManager.session() == session) {
+                                onAskOracle("I drew ${card.name} as my card for today. ${card.shortMeaning}. What does it bring up for me right now, based on my chart?")
+                            }
+                        })
+                    }
                 } else {
                     TarotReadingSections(
                         sections = spreadSections,
@@ -319,7 +348,11 @@ fun TarotReadingScreen(
                     if (synthesis.isNotBlank()) {
                         TarotTogether(
                             synthesis = synthesis,
-                            onAsk = onAskOracle?.let { ask -> { ask(TarotSynthesis.askPrompt(question, drawnCards)) } },
+                            onAsk = onAskOracle?.let { ask -> {
+                                if (TarotManager.session() == session && SubscriptionManager.isPremiumUser.value) {
+                                    ask(TarotSynthesis.askPrompt(question, drawnCards))
+                                }
+                            } },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
                     }
@@ -333,7 +366,7 @@ fun TarotReadingScreen(
                         title = "Who needs these words today?",
                         body = "Your card might start the conversation they needed. Make it a story or send it just to them.",
                         action = "Share a little perspective",
-                        onClick = { showShareStudio = true },
+                        onClick = { if (TarotManager.session() == session) showShareStudio = true },
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
@@ -355,7 +388,8 @@ fun PremiumTarotCard(
     rotation: Float,
     positionLabel: String?,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    revealed: Boolean = rotation > 90f,
 ) {
     val isFlipped = rotation > 90f
 
@@ -390,16 +424,23 @@ fun PremiumTarotCard(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clickable(
-                    interactionSource = interactionSource, 
-                    indication = null, 
-                    onClick = onClick
-                ),
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (revealed) "${card.name}. ${card.shortMeaning}"
+                    else "${positionLabel?.lowercase()?.replaceFirstChar(Char::uppercase) ?: "Daily"} card, face down"
+                }
+                .then(if (revealed) Modifier else Modifier.clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = "Reveal card",
+                    onClick = onClick,
+                )),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .clearAndSetSemantics { }
                     .graphicsLayer {
                         rotationY = rotation
                         cameraDistance = 14f * density

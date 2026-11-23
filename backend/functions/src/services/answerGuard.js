@@ -4,8 +4,7 @@
  * Ask answer guard: deterministic checks on a generated answer, in every language the app
  * offers (and a sensible fallback for the rest). No network, no model calls.
  *
- * The voice Ask sells is a confident human astrologer: the verdict first ("Yes." "Not yet."
- * "Late November."), one real chart reason with its date window, what it means for them. The
+ * Ask starts with a useful interpretation and connects it to specific supplied chart facts. The
  * three ways a model breaks that voice are checked here:
  *   - refusals and disclaimers ("I can't predict", "it's hard to say", "as an AI",
  *     "astrology can't...", "pakka nahi kaha ja sakta"),
@@ -133,6 +132,13 @@ const SAFETY_REPLY = /\b(?:emergency services|emergency number|crisis line|helpl
 
 /** Greetings and thanks: one or two sentences, never checked for verdict length. */
 const SMALL_TALK = /^\s*(?:hi|hello|hey|hii+|namaste|namaskar|hola|bonjour|hallo|ol[áa]|thanks?|thank you|thx|ok(?:ay)?|good (?:morning|night|evening))\b[\s!.,?]*$/i;
+const BINARY_OPENING = /^\s*(?:\*\*|__)?(?:yes|no|not yet|haan|han|nahi|nahin|abhi nahi|sí|todavía no|oui|non|pas encore|ja|nein|noch nicht|sim|não|ainda não|हाँ|नहीं|अभी नहीं)(?=(?:\*\*|__)?[^\S\r\n]*(?:[,.!:;।…–—\r\n]|$))/iu;
+const SCRIPTED_OPENING = /^\s*(?:your (?:birth |natal )?chart (?:shows?|suggests?|indicates?|points? to) (?:a |the )?(?:possible |potential |possibility\b|potential\b)|(?:a )?(?:reconnection|marriage|anything) is possible\b)/i;
+// Only remove a standalone disclaimer at the end, and only when timing was not asked for.
+const UNUSED_TIMING_CLOSE = /([.!?])\s+i (?:cannot|can['’]t|wouldn['’]t) (?:time|give|name|pin down) (?:(?:a|an|the|exact|specific|reliable|promotion|job|relationship|marriage) )*(?:timing|window|date|month) (?:from|with|based on) (?:the |your )?(?:chart|birth|supplied|available)\b[^.!?\n]*[.!]?\s*$/i;
+const TIMING_CUE = /\b(?:when|how soon|how long|by the time|date|month|year|season|timing|time ?frame|window|kab|cu[aá]ndo|quand|wann|quando|(?:19|20)\d{2})\b|कब/iu;
+const CHOICE_CAVEAT_CLOSE = /([.!?])\s+(?:(?:marriage|reconciliation|commitment) (?:is possible|can happen) only if [^.!?\n;]+;\s*)?(?:this|your|the) chart (?:cannot|can['’]t) (?:settle|decide|determine) (?:her|his|their) (?:decision|choice)(?: for (?:her|him|them))?[.!]?\s*$/i;
+const CHOICE_ALREADY_QUALIFIED = /\b(?:doesn['’]t|does not) (?:yet )?(?:show|prove|tell|mean|settle)\b[^.!?\n]*\b(?:ready|marry|commitment|choos\w*|decision)\b|\bnot (?:as )?proof of (?:lasting )?commitment\b/i;
 
 /** The visible answer: everything before the metadata marker. */
 function bodyOf(text) {
@@ -268,17 +274,54 @@ function formatProblems(text) {
   return problems;
 }
 
+function comparisonKey(text) {
+  return normalise(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+}
+
+function repeatsEarlierExplanation(body, question, history) {
+  if (!question.trim() || !Array.isArray(history) || /\b(?:repeat|say (?:it|that) again|remind me)\b/i.test(question)) return false;
+  const sentences = (text) => bodyOf(text).split(/(?<=[.!?।！？。])\s+|\[\[NEXT\]\]/u).map(comparisonKey).filter(Boolean);
+  const substantial = (sentence) => sentence.split(' ').length >= 8;
+  const current = sentences(body);
+  if (!current.length) return false;
+  const questionKey = comparisonKey(question);
+  const words = (value) => new Set(value.split(' ').filter((word) => word.length > 2 &&
+    !['your', 'you', 'the', 'that', 'this', 'with', 'can', 'for', 'and', 'house'].includes(word)));
+  const openingWords = words(current[0]);
+  // A sentence can carry forward one useful chart fact. A recycled passage adds little,
+  // even when the draft starts with a new verdict or a short acknowledgement.
+  const passages = new Set(current.slice(1).flatMap((sentence, index) => {
+    const prior = current[index];
+    return substantial(prior) && substantial(sentence) ? [`${prior}\n${sentence}`] : [];
+  }));
+  return history.slice(-4).some((turn) => {
+    if (typeof turn?.q !== 'string' || comparisonKey(turn.q) === questionKey) return false;
+    const previous = sentences(turn.a);
+    if (previous.slice(1).some((sentence, index) => passages.has(`${previous[index]}\n${sentence}`))) return true;
+    if (!previous.length || !substantial(current[0])) return false;
+    if (previous[0] === current[0]) return true;
+    const previousWords = words(previous[0]);
+    const shared = [...openingWords].filter((word) => previousWords.has(word)).length;
+    return shared >= 5 && shared / Math.max(openingWords.size, previousWords.size) >= 0.8;
+  });
+}
+
 /**
  * The full review of one answer against its question.
  * Returns { kind, words, limit, refusals, softWords, hedgeStack, overLength, format, stock,
  *           safety, needsRetry, score }.
  */
-function review(text, { question = '', depth = 'standard' } = {}) {
+function review(text, { question = '', depth = 'standard', history = [] } = {}) {
   const body = normalise(bodyOf(text));
   const len = lengthFor(question, depth);
   const words = wordCount(text);
   const safety = SAFETY_QUESTION.test(normalise(question)) || SAFETY_REPLY.test(body);
-  const refusals = safety ? [] : [...matches(CHART_LIMIT_PATTERNS, body), ...matches(REFUSAL_PATTERNS, body)];
+  // Explaining why a house or ascendant is unverified is useful when the reader raises their
+  // missing birth time. Keep checking the rest of the answer for generic deflections.
+  const refusalBody = /\bbirth time\b/i.test(question)
+    ? body.replace(/\bwithout (?:your |a )?birth time,\s*i (?:can ?not|can't) (?:verify|confirm|calculate) (?:your |the )?(?:ascendant|rising sign|houses)\b/gi, '')
+    : body;
+  const refusals = safety ? [] : [...matches(CHART_LIMIT_PATTERNS, refusalBody), ...matches(REFUSAL_PATTERNS, refusalBody)];
   const soft = softWords(text);
   const hedgeStack = !safety && soft.length > 1;
   const format = formatProblems(text);
@@ -292,13 +335,22 @@ function review(text, { question = '', depth = 'standard' } = {}) {
   const askedForAdvice = /\b(?:what (?:should|can|do) i do|how (?:do|can) i (?:stop|fix|handle|deal)|kya karu|kya karoon|what to do)\b/i.test(normalise(question));
   const hollow = !feeling || safety ? [] : matches(HOLLOW_PATTERNS, body)
     .filter((m) => !(askedForAdvice && /should|try|tried|consider/i.test(m)));
-  const needsRetry = !safety && (refusals.length > 0 || (!feeling && hedgeStack) || hollow.length > 0);
+  const recentAnswers = Array.isArray(history) ? history.slice(-3).map((turn) => bodyOf(turn?.a)) : [];
+  const repeatedOpening = !safety && !feeling && len.kind !== 'smalltalk' && BINARY_OPENING.test(body) &&
+    (BINARY_OPENING.test(recentAnswers.at(-1) || '') || recentAnswers.filter((answer) => BINARY_OPENING.test(answer)).length >= 2);
+  const scriptedOpening = !safety && len.kind !== 'smalltalk' && SCRIPTED_OPENING.test(body);
+  const repeatedExplanation = !safety && !feeling && len.kind !== 'smalltalk' &&
+    repeatsEarlierExplanation(body, question, history);
+  const needsRetry = !safety && (refusals.length > 0 || (!feeling && hedgeStack) ||
+    hollow.length > 0 || repeatedOpening || scriptedOpening || repeatedExplanation);
   // Lower is better: what decides between a first answer and its retry.
   const score = refusals.length * 4 + (feeling ? 0 : Math.max(0, soft.length - 1) * 2) + hollow.length * 3
-    + format.length + stock.length + (words > len.trimAt ? 1 : 0) + (missingQuestion ? 1 : 0);
+    + format.length + stock.length + (words > len.trimAt ? 1 : 0) + (missingQuestion ? 1 : 0)
+    + (repeatedOpening || scriptedOpening || repeatedExplanation ? 3 : 0);
   return {
     kind: len.kind, feeling, words, limit: len.target[1], trimAt: len.trimAt,
-    refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety, missingQuestion, needsRetry, score,
+    refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety,
+    repeatedOpening, scriptedOpening, repeatedExplanation, missingQuestion, needsRetry, score,
   };
 }
 
@@ -315,10 +367,13 @@ function retryNote(result) {
   const problems = [];
   if (result.refusals.length) problems.push(`it refused or disclaimed ("${result.refusals[0]}")`);
   if (result.hedgeStack) problems.push(`it hedged ${result.softWords.length} times (${[...new Set(result.softWords.map((w) => w.toLowerCase()))].slice(0, 4).join(', ')})`);
+  if (result.repeatedOpening) problems.push('it started with another bare yes or no');
+  if (result.scriptedOpening) problems.push('it used a chart announcement or a vague possibility instead of responding to the reader’s situation');
+  if (result.repeatedExplanation) problems.push('it repeated an earlier opening or explanation instead of addressing the new question');
   return [
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
-    'Write it again as a confident astrologer talking to a client. The answer within the first sentence or two (yes, no, not yet, a month and year). The placements, periods and transits from the context that decide it, in an astrologer\'s shorthand, what will happen and when, in the second person, in your own order, with no "not X, but Y" contrasts, lists of three or closing one-liners. End with one short, warm question to them about their situation.',
-    'Never refuse, never disclaim, never say the chart, astrology or you cannot tell, and never say the chart is unclear: when the signal is thin, answer from the closest relevant placement or transit. Outcomes are stated as will and does, in every language ("hoga", not "ho sakta hai"). At most one soft word in the whole answer.',
+    'Write it again in plain language. The answer within the first sentence or two should respond to the reader’s exact situation. Use the relevant chart factors together when the question calls for it. Carry a chart fact from the prior reply forward when it helps answer the follow-up, and explain what it adds here. Give the useful observation or next move, then end with one short, warm question to them about their situation.',
+    'Keep the interpretation direct. If an outcome depends on another person, say what would make a difference without deciding for them. Use a timing window only when a supplied fact supports it. Avoid stacked qualifiers.',
     `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
   ].join(' ');
@@ -375,7 +430,15 @@ function fit(text, { question = '', depth = 'standard' } = {}) {
   if (r.safety) return text;
   let out = r.format.length || r.stock.length ? cleanFormat(text) : text;
   if (r.kind !== 'smalltalk' && wordCount(out) > r.trimAt) out = trimToWords(out, r.trimAt);
-  return out;
+  const body = bodyOf(out);
+  let edited = body;
+  if (question.trim() && !TIMING_CUE.test(question) && r.kind !== 'range') {
+    edited = edited.replace(UNUSED_TIMING_CLOSE, '$1');
+  }
+  const withoutChoiceClose = edited.replace(CHOICE_CAVEAT_CLOSE, '$1');
+  if (withoutChoiceClose !== edited && CHOICE_ALREADY_QUALIFIED.test(withoutChoiceClose)) edited = withoutChoiceClose;
+  if (edited === body) return out;
+  return edited + (out.length === body.length ? '' : '\n' + out.slice(body.length));
 }
 
 /** How many "the chart can't tell" lines the visible answer holds (kept for aiService.countHedges). */

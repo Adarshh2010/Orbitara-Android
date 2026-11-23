@@ -142,9 +142,6 @@ class MainActivity : ComponentActivity() {
         // Attribute a notification-driven launch before anything consumes the Intent.
         runCatching { handleNotificationAttribution(intent) }
 
-        // Handle Auto Ask Deep Link from Notifications
-        runCatching { handleAutoAskIntent(intent) }
-
         // Handle an orbitara:// link that cold-started the app.
         runCatching { handleDeepLink(intent) }
 
@@ -201,7 +198,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNotificationAttribution(intent)
-        handleAutoAskIntent(intent)
         handleDeepLink(intent)
     }
 
@@ -215,12 +211,11 @@ class MainActivity : ComponentActivity() {
      * user back to a screen they had already left.
      */
     private fun handleDeepLink(intent: android.content.Intent?) {
-        // A tap on one of our own Ask notifications sends its question at once. Only a
-        // notification this app posted carries the matching token (NotificationSendGate).
-        com.orbitara.astrology.notifications.NotificationSendGate.questionFrom(this, intent)?.let { question ->
-            com.orbitara.astrology.notifications.NotificationSendGate.consume(intent)
-            intent?.data = null
-            com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = question
+        if (intent?.hasExtra(com.orbitara.astrology.notifications.NotificationDraftGate.EXTRA_QUESTION) == true) {
+            com.orbitara.astrology.data.DeepLinkRouter.clearPendingNavigation()
+        }
+        if (intent != null && com.orbitara.astrology.notifications.NotificationDraftGate.consume(this, intent)) {
+            intent.data = null
             com.orbitara.astrology.data.DeepLinkRouter.pendingTab.value = com.orbitara.astrology.data.DeepLinkTab.Ask
             return
         }
@@ -296,26 +291,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleAutoAskIntent(intent: android.content.Intent?) {
-        val question = intent?.getStringExtra("extra_auto_ask_question")
-            ?: intent?.getStringExtra("auto_ask_question")
-            ?: intent?.extras?.getString("auto_ask_question")
-            ?: intent?.extras?.getString("question")
-
-        if (!question.isNullOrBlank()) {
-            com.orbitara.astrology.data.SubscriptionManager.autoCategory.value = "Astrology"
-            com.orbitara.astrology.data.SubscriptionManager.autoSubmitQuestion.value = question
-
-            // Consume it. The launch Intent outlives the Activity instance, so leaving the
-            // extra in place makes every recreation — including the one after the process
-            // is reclaimed behind the camera — replay a notification the user already acted
-            // on, yanking them into Ask mid-task.
-            intent?.removeExtra("extra_auto_ask_question")
-            intent?.removeExtra("auto_ask_question")
-            intent?.removeExtra("question")
-        }
-    }
-    
     override fun onStop() {
         super.onStop()
         // Leaving the app: the next open is a new visit for the offer sheet.

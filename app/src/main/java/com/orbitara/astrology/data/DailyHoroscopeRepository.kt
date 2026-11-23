@@ -3,9 +3,8 @@ package com.orbitara.astrology.data
 import android.content.Context
 import com.orbitara.astrology.data.CosmicOracleManager.DailyHoroscopeResult
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -16,46 +15,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
-import kotlinx.datetime.toJavaLocalDate
-import kotlinx.datetime.toKotlinLocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * The daily reading, in two layers: a shared one and a free one.
- *
- * WHAT CHANGED AND WHY
- *
- * This used to be [CosmicOracleManager].generateDailyHoroscope: for every user, every day,
- * one Prokerala daily-horoscope call, one current-sky call for the ring scores, one live-
- * transits call for the prompt, and one AI completion. Four upstream calls per daily active
- * user to produce a sun-sign horoscope, which has exactly twelve possible values a day.
- *
- * It also made those twelve values inconsistent. Two Taurus users comparing phones saw
- * different predictions for the same day, because each phone had generated its own — which
- * reads as invented, and was.
- *
- * The reading is now generated twelve times a day, server-side, and shared. See
- * backend/functions/dailyHoroscope.js. Upstream cost is flat in the number of users.
- *
- * THE TWO LAYERS
- *
- * 1. Shared text and category bars, fetched from the backend, cached here under sign+date.
- *    Identical for every user of the sign, which is the honest thing for a sun-sign reading
- *    to be, and is what every publisher of one already does.
- *
- * 2. [personalNote] — the reader's actual Vimshottari period, computed on the device from the
- *    already-cached natal chart. This is the layer that was worth keeping personal, and it
- *    costs nothing: [VimshottariDasha] is pure arithmetic and [ChartCacheManager] is a
- *    SharedPreferences read. No network, no model, no credits.
- *
- * The note is deliberately factual rather than interpretive. Naming the period the reader is
- * actually in is something a newspaper column cannot do; inventing a sentence about what a
- * Saturn mahadasha "means" without a model would be canned copy dressed as a reading, which
- * is the thing this codebase refuses to do elsewhere and should not start doing here.
- */
+/** The published reading is shared by sign and civil date. An offline reflection stays local. */
 object DailyHoroscopeRepository {
 
     /** Date format the backend expects, and the same key the local cache uses. */
@@ -68,6 +32,10 @@ object DailyHoroscopeRepository {
      * simultaneously for instantaneous 0ms switching and midnight rollover.
      */
     private val inMemoryCache = ConcurrentHashMap<String, DailyHoroscopeResult>()
+    private val requests = DailySignRequests<DailyHoroscopeResult>(
+        CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        android.os.SystemClock::elapsedRealtime,
+    )
 
     private fun cacheKey(signName: String, dateKey: String): String =
         "${signName.lowercase(Locale.US)}_${dateKey}"
@@ -89,74 +57,28 @@ object DailyHoroscopeRepository {
     }
 
     /**
-     * Today's reading for [userProfile]'s sign, or null if it could not be obtained.
-     *
-     * Shared across all users with the same zodiac sign: exactly 12 horoscopes daily.
+     * The published reading for the selected sign, or an on-device reflection while it’s unavailable.
      */
     suspend fun reading(
         context: Context,
         userProfile: UserProfile,
         date: LocalDate = LocalDate.now(),
-        forceRefresh: Boolean = false,
     ): DailyHoroscopeResult? {
         val sign = userProfile.zodiacSign?.name ?: return null
         val dateKey = dateKeyOf(date)
 
-        if (!forceRefresh) {
-            cached(context, sign, dateKey)?.let { return it }
-        } else {
-            invalidateCache(context, sign)
-        }
-
-        // The shared reading is the only source of today's text. Every reader of a sign sees the
-        // same reading, and the server generates it once per sign per day.
-        //
-        // There used to be a second source here: when the backend was slow, the phone asked a
-        // model directly with its own prompt. That made two Pisces readers' days disagree, cost an
-        // AI call per device, and bypassed every rate limit and cache the backend enforces.
-        val fetched = fetch(sign, dateKey)?.takeIf { !isCorruptedOrPromptLeak(it.text) }
-        if (fetched == null) {
-            // Not ready yet, or offline. Show the curated general reading, labelled as such, for
-            // this moment only. It is deliberately NOT cached: caching it made the canned text
-            // "today's reading" for the rest of the day and the real one was never fetched.
-            val general = PreGeneratedContent.dailyHoroscopeForSign(sign, date)
-            return withLocalScoreFallback(
-                general.copy(
-                    isGeneralGuidance = true,
-                    headline = general.headline.ifBlank { PreGeneratedContent.defaultHeadlineForSign(sign) },
-                ),
-                sign,
-            )
-        }
-
-        // Corrupted, blank or mood-poetry headlines become a concrete one from today's Moon.
-        val cleanHeadline = if (isCorruptedOrPromptLeak(fetched.headline)) {
-            PreGeneratedContent.defaultHeadlineForSign(sign, date)
-        } else {
-            HeadlineGuard.ensureConcrete(fetched.headline, sign, date)
-        }
-
-        val withNote = fetched.copy(
-            headline = cleanHeadline,
-            personalNote = personalNote(context, userProfile, date)
-        )
-        // Always persist to local cache so switching tabs never triggers an empty reload spinner
-        UserManager.saveDailyHoroscope(context, sign, dateKey, withNote)
-        val result = withLocalScoreFallback(withNote, sign)
-        inMemoryCache[cacheKey(sign, dateKey)] = result
-        return result
-    }
-
-    /**
-     * Invalidate both in-memory and on-disk caches so the next read fetches freshly.
-     */
-    fun invalidateCache(context: Context, signName: String? = null) {
-        if (signName != null) {
-            val dateKey = dateKeyOf(LocalDate.now())
-            inMemoryCache.remove(cacheKey(signName, dateKey))
-            UserManager.clearDailyHoroscope(context, signName, dateKey)
-        } else {
-            inMemoryCache.clear()
+        return withContext(Dispatchers.IO) {
+            val app = context.applicationContext
+            val key = cacheKey(sign, dateKey)
+            val fresh = requests.read(key, cached = { cached(app, sign, dateKey) }) {
+                val fetched = fetch(sign, dateKey)?.takeIf(::isPublished) ?: return@read null
+                val headline = HeadlineGuard.ensureConcrete(fetched.headline, sign, date)
+                val published = fetched.copy(headline = headline)
+                inMemoryCache[key] = published
+                UserManager.saveDailyHoroscope(app, sign, dateKey, published)
+                published
+            }
+            fresh ?: cached(app, sign, dateKey) ?: PreGeneratedContent.dailyHoroscopeForSign(sign, date)
         }
     }
 
@@ -167,15 +89,7 @@ object DailyHoroscopeRepository {
         return profile.copy(zodiacSign = sign)
     }
 
-    /**
-     * Keeps this reader's own sign ready for today and tomorrow.
-     *
-     * Replaces a preload of all twelve signs for two days — 24 requests on every launch, every
-     * Home visit and every daily notification — against a rate limit shared with the rest of the
-     * app. A reader only ever sees their own sign; warming tomorrow as well is what makes the
-     * reading turn over at local midnight with nothing to wait for. At most two requests per
-     * reader per day, and none once both are cached.
-     */
+    /** Warm the selected sign for the current and following civil days. */
     suspend fun warmOwnReadingWindow(context: Context) = withContext(Dispatchers.IO) {
         val saved = UserManager.loadProfile(context) ?: return@withContext
         val profile = selectedReadingProfile(context, saved)
@@ -193,39 +107,22 @@ object DailyHoroscopeRepository {
      */
     fun cached(context: Context, signName: String, dateKey: String): DailyHoroscopeResult? {
         val key = cacheKey(signName, dateKey)
-        val inRam = inMemoryCache[key]
-        if (inRam != null && !isCorruptedOrPromptLeak(inRam.text) && !isCorruptedOrPromptLeak(inRam.headline)) {
-            return inRam
-        }
+        inMemoryCache[key]?.takeIf(::isPublished)?.let { return it }
+        val saved = UserManager.getDailyHoroscope(context, signName, dateKey) ?: return null
+        if (!isPublished(saved)) return null
 
-        val fromDisk = UserManager.getDailyHoroscope(context, signName, dateKey)
-            ?.let { withLocalScoreFallback(it, signName) }
-        if (fromDisk != null) {
-            if (!isCorruptedOrPromptLeak(fromDisk.text) && !isCorruptedOrPromptLeak(fromDisk.headline)) {
-                // Readings cached before the headline guard may carry mood-poetry titles.
-                val date = runCatching { LocalDate.parse(dateKey) }.getOrNull() ?: LocalDate.now()
-                val repaired = fromDisk.copy(headline = HeadlineGuard.ensureConcrete(fromDisk.headline, signName, date))
-                inMemoryCache[key] = repaired
-                return repaired
-            } else {
-                // Wipe corrupted reading from disk and replace with safe clean fallback
-                val clean = PreGeneratedContent.dailyHoroscopeForSign(signName)
-                UserManager.saveDailyHoroscope(context, signName, dateKey, clean)
-                inMemoryCache[key] = clean
-                return clean
-            }
-        }
-        return null
+        val date = runCatching { LocalDate.parse(dateKey) }.getOrNull() ?: return null
+        val reading = saved.copy(headline = HeadlineGuard.ensureConcrete(saved.headline, signName, date))
+        return inMemoryCache.putIfAbsent(key, reading) ?: reading
     }
+
+    private fun isPublished(reading: DailyHoroscopeResult): Boolean =
+        !reading.isGeneralGuidance && reading.text.isNotBlank() &&
+            !isCorruptedOrPromptLeak(reading.text) && !isCorruptedOrPromptLeak(reading.headline)
 
     fun getLatestOrCached(context: Context, userProfile: UserProfile, date: LocalDate = LocalDate.now()): DailyHoroscopeResult {
         val sign = userProfile.zodiacSign?.name ?: "Aries"
-        val dateKey = dateKeyOf(date)
-        cached(context, sign, dateKey)?.let { return it }
-        val fallback = PreGeneratedContent.dailyHoroscopeForSign(sign, date)
-        val withFallback = withLocalScoreFallback(fallback, sign)
-        inMemoryCache[cacheKey(sign, dateKey)] = withFallback
-        return withFallback
+        return cached(context, sign, dateKeyOf(date)) ?: PreGeneratedContent.dailyHoroscopeForSign(sign, date)
     }
 
     /**
@@ -309,7 +206,8 @@ object DailyHoroscopeRepository {
         }
         val payload = runCatching { Json.parseToJsonElement(cleanJson).jsonObject }.getOrNull()
             ?: return null
-        val rawText = payload["text"]?.jsonPrimitive?.contentOrNull
+        if ((payload["isGeneralGuidance"] as? JsonPrimitive)?.contentOrNull == "true") return null
+        val rawText = (payload["text"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             ?.takeIf { it.isNotBlank() }
             ?: return null
         val text = sanitizeText(rawText)
@@ -374,88 +272,11 @@ object DailyHoroscopeRepository {
             embrace = embrace,
             release = release,
             bestTime = payload["bestTime"]?.jsonPrimitive?.contentOrNull.orEmpty().take(24),
+            sunLead = listOf("sunLead", "risingLead").firstNotNullOfOrNull { key ->
+                (payload[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()
+                    ?.takeIf { it.isNotEmpty() && !isCorruptedOrPromptLeak(it) }
+            }.orEmpty(),
         )
     }
 
-    /**
-     * Fill any missing life-area score from the on-device ephemeris.
-     *
-     * The server's numbers win wherever it supplied them — it reads a fuller sky, including the
-     * lunar nodes. This only covers the gaps, which is every score on three paths that would
-     * otherwise show three bars instead of six: an older backend payload or a reading cached by a
-     * build that predates the category scores. With no reading, Home renders unavailable instead.
-     *
-     * ## Not free, despite what this used to say
-     *
-     * The previous KDoc claimed: *"Costs nothing to call. [LocalEnergyScores] is arithmetic over
-     * [PlanetaryTransitEngine], with no I/O of any kind, so this runs on whatever thread asked for
-     * it."* The absence of I/O was the only true part. `LocalEnergyScores.forSign` calls
-     * `PlanetaryTransitEngine.currentPositions`, which solves Kepler's equation iteratively for
-     * seven bodies and for Earth's own orbit — around twenty-one solves, plus a sidereal
-     * conversion per body. That is small, but it is not nothing, and "runs on whatever thread
-     * asked for it" turned it into a main-thread cost at the one call site that was not already
-     * inside a dispatcher: Home's reveal tap ran it through `offline()` inside a
-     * `rememberCoroutineScope().launch`, which is the main dispatcher, so the tap that reveals the
-     * reading paid for the whole ephemeris on the frame thread.
-     *
-     * [offline] is now `suspend` and moves this to [Dispatchers.Default]. This function stays
-     * synchronous because its other caller, [reading], is already off the main thread.
-     */
-    private fun withLocalScoreFallback(
-        result: DailyHoroscopeResult,
-        signName: String,
-    ): DailyHoroscopeResult {
-        // Percentages come from the shared reading only. Filling gaps from LocalEnergyScores
-        // computed them on each phone from its own clock, so two readers of the same sign could
-        // see different numbers for the same day. No shared scores means no bars, not local ones.
-        return result
-    }
-
-    /**
-     * "Saturn mahadasha, Mercury antardasha until Mar 2029. Birth Moon in Pushya."
-     *
-     * Empty string when there is no usable chart or the birth time is unknown —
-     * [VimshottariDasha.fromChart] already returns null in both cases, and it is right to:
-     * a dasha computed from a noon Moon can name the wrong lord entirely, and the whole point
-     * of this line is that it states a fact.
-     *
-     * Runs off cached data only. If the chart has not been cast yet this returns nothing
-     * rather than casting one, because this is called on the path to displaying a horoscope
-     * and a geocode plus an ephemeris round trip is not a thing to hide behind a reveal
-     * animation.
-     */
-    private fun personalNote(context: Context, userProfile: UserProfile, date: LocalDate): String {
-        val chart = try {
-            ChartCacheManager.getChart(context, userProfile)
-        } catch (e: Exception) {
-            null
-        } ?: return ""
-        if (chart.planets.isEmpty()) return ""
-
-        val timeline = VimshottariDasha.fromChart(chart, userProfile) ?: return ""
-        val periodDate = date.toKotlinLocalDate()
-        val maha = timeline.mahadashaOn(periodDate) ?: return ""
-        val antar = timeline.antardashaOn(periodDate)
-
-        return buildString {
-            append("${maha.lord} mahadasha")
-            if (antar != null) {
-                append(", ${antar.lord} antardasha until ${monthYear(antar.end.toJavaLocalDate())}")
-            } else {
-                append(" until ${monthYear(maha.end.toJavaLocalDate())}")
-            }
-            append(". Birth Moon in ${timeline.nakshatra}.")
-        }
-    }
-
-    /**
-     * "Mar 2029".
-     *
-     * [Locale.US] for the month abbreviation, matching every other formatted date this app
-     * puts in front of a model or into a cache. The reading itself is translated by the
-     * language rule in the prompt; a period boundary is a date, and a date that changes
-     * spelling between devices is a cache key hazard.
-     */
-    private fun monthYear(date: LocalDate): String =
-        "${date.month.getDisplayName(TextStyle.SHORT, Locale.US)} ${date.year}"
 }

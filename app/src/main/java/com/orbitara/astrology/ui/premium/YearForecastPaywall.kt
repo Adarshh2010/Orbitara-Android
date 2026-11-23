@@ -20,7 +20,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -52,6 +51,7 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.*
 import kotlin.math.cos
 import kotlin.math.sin
+import com.orbitara.astrology.data.reports.ReportArchive
 import com.orbitara.astrology.data.reports.ReportWriting
 import com.orbitara.astrology.data.reports.WesternCharts
 import com.orbitara.astrology.data.reports.YearFacts
@@ -75,6 +75,8 @@ private sealed interface YearChartState {
 
 /** The personal writing, after purchase. */
 private enum class YearWriting { Idle, Writing, Failed }
+
+private data class YearEdition(val document: ReportDocument, val includesWriting: Boolean)
 
 /**
  * The facts block sent to /report-writing, plus a small "reader" object (age, gender, goal,
@@ -112,12 +114,19 @@ private fun yearFactsJson(facts: YearFacts, profile: UserProfile): JSONObject {
 @Composable
 fun YearForecastPaywall(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val reportSession = remember { ReportWriting.session() }
+    val epoch = remember { AccountScopedData.epoch.intValue }
+    val currentEpoch = AccountScopedData.epoch.intValue
+    if (epoch != currentEpoch || reportSession?.isCurrent?.invoke() == false) {
+        LaunchedEffect(currentEpoch) { onDismiss() }
+        return
+    }
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val tc = rememberTodayColors()
     val isDarkTheme = OrbitaraTheme.colors.isDark
 
-    val isUnlocked = SubscriptionManager.hasForecast2027Access
+    val isUnlocked = reportSession != null && SubscriptionManager.hasForecast2027Access
 
     // Checkout goes through the store; the report unlocks from the receipt, never the tap.
     val billingManager = SubscriptionManager.billingManager
@@ -127,12 +136,12 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
     val isProcessing = purchaseState.result is PurchaseResult.InProgress &&
         purchaseState.surface == AnalyticsManager.PaywallSurface.YearForecast
-    // No price on the button: Google Play shows it on the confirmation sheet.
-    val unlockCta = "Get my 2027"
+    val unlockCta = forecastPackage?.price?.formatted?.let { "Unlock Your 2027 · $it" } ?: "Unlock Your 2027"
 
     // Paper follows the app theme until the reader picks one.
     var selectedStock by remember { mutableStateOf(if (isDarkTheme) PosterStock.Midnight else PosterStock.Ivory) }
     var isDownloading by remember { mutableStateOf(false) }
+    var showTextReader by remember { mutableStateOf(false) }
     var showCelebration by remember { mutableStateOf(false) }
 
     // Fetch the store price if it was missing when the sheet opened.
@@ -190,26 +199,29 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
     LaunchedEffect(isUnlocked, ready, writingAttempt) {
         val r = ready ?: return@LaunchedEffect
+        val session = reportSession ?: return@LaunchedEffect
         if (!isUnlocked || prose != null) return@LaunchedEffect
         writing = YearWriting.Writing
         val factsJson = withContext(Dispatchers.Default) { yearFactsJson(r.facts, userProfile) }
         var result = withContext(Dispatchers.IO) {
-            ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson)
+            ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson, session)
         }
-        if (result is ReportWriting.Result.NotEntitled) {
+        if (result is ReportWriting.Result.NotEntitled && session.isCurrent()) {
             // Straight after a purchase the server may not have seen the receipt yet.
-            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = BillingAccount(session.owner, epoch))
             delay(3_000)
             result = withContext(Dispatchers.IO) {
-                ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson)
+                ReportWriting.fetch(context, ReportWriting.Kind.YEAR_2027, factsJson, session)
             }
         }
+        if (!session.isCurrent()) return@LaunchedEffect
         val outcome = result
         if (outcome is ReportWriting.Result.Written) {
             val written = outcome.prose
             val parsed = withContext(Dispatchers.Default) {
                 runCatching { ReportWriting.parseYear(written) }.getOrNull()
             }
+            if (!session.isCurrent()) return@LaunchedEffect
             prose = parsed
             writing = if (parsed != null) YearWriting.Idle else YearWriting.Failed
         } else {
@@ -219,12 +231,23 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
     // ── The document: facts plus writing when there is some, otherwise the template ──
     val currentProse = prose
-    val doc by produceState<ReportDocument?>(initialValue = null, ready, currentProse) {
+    val edition by produceState<YearEdition?>(initialValue = null, ready, currentProse) {
         val r = ready
-        value = if (r == null) null else withContext(Dispatchers.Default) {
-            runCatching { YearForecastPrintRenderer.document(r.facts, currentProse, r.birthLabel) }.getOrNull()
+        val prepared = if (r == null) null else withContext(Dispatchers.Default) {
+            runCatching {
+                YearEdition(YearForecastPrintRenderer.document(r.facts, currentProse, r.birthLabel), currentProse != null)
+            }.getOrNull()
         }
+        if (prepared?.includesWriting == true && r != null && reportSession != null) {
+            withContext(Dispatchers.IO) {
+                val id = ReportWriting.keyFor(ReportWriting.Kind.YEAR_2027, yearFactsJson(r.facts, userProfile))
+                ReportArchive.save(context, reportSession, id, prepared.document, YearReportBuilder.availableData())
+            }
+        }
+        value = prepared
     }
+    val doc = edition?.document
+    val canPreparePdf = edition?.includesWriting == true
     val docVersion = remember(doc) { doc?.let { System.identityHashCode(it) } ?: 0 }
 
     val totalPages by produceState(initialValue = 1, doc, selectedStock) {
@@ -234,7 +257,12 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }.coerceAtLeast(1)
     }
 
-    val pagerState = rememberPagerState(pageCount = { if (doc == null) 1 else totalPages })
+    val pagesShown = when {
+        doc == null -> 1
+        isUnlocked -> totalPages
+        else -> totalPages.coerceAtMost(YearReportBuilder.FREE_PAGES + 1)
+    }
+    val pagerState = rememberPagerState(pageCount = { pagesShown })
 
     // Rendered pages, per (page, stock, document version). Bounded in bytes: a page is ~2.7 MB.
     val previewCache = remember {
@@ -247,39 +275,60 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
         }
     }
 
+    fun shareFile(file: java.io.File) {
+        if (!DownloadSaver.share(context, file, title = "Your 2027")) {
+            Toast.makeText(context, "Couldn't open the share sheet. Please try again.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun saveOrShare(share: Boolean) {
-        val d = doc ?: return
-        if (isDownloading) return
+        val document = doc ?: return
+        val session = reportSession ?: return
+        fun canExport() = session.isCurrent() && SubscriptionManager.hasForecast2027Access
+        if (isDownloading || !canExport() || !canPreparePdf) return
+        val stock = selectedStock
         isDownloading = true
         coroutineScope.launch {
-            if (share) {
+            try {
                 val file = withContext(Dispatchers.IO) {
-                    YearForecastPrintRenderer.exportPdf(context = context, doc = d, stock = selectedStock)
+                    YearForecastPrintRenderer.exportPdf(context, document, stock)?.takeIf {
+                        if (canExport()) true else { it.delete(); false }
+                    }
                 }
-                isDownloading = false
-                if (file != null) {
-                    DownloadSaver.share(context = context, file = file, title = "Your 2027")
-                } else {
+                if (!canExport()) {
+                    file?.delete()
+                    return@launch
+                }
+                if (file == null) {
                     Toast.makeText(context, "Couldn't prepare the PDF. Please try again.", Toast.LENGTH_LONG).show()
+                } else if (share) {
+                    shareFile(file)
+                } else {
+                    val res = withContext(Dispatchers.IO) {
+                        DownloadSaver.saveToDownloads(context, file, document.fileTitle, allowPublish = ::canExport)
+                    }
+                    if (!canExport()) {
+                        file.delete()
+                        return@launch
+                    }
+                    when (res) {
+                        is SaveResult.Saved -> {
+                            haptic.play(HapticFeedbackType.Success)
+                            Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
+                        }
+                        is SaveResult.NeedsShareFallback -> shareFile(res.file)
+                        is SaveResult.Failed -> Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                    }
                 }
-            } else {
-                val res = withContext(Dispatchers.IO) {
-                    YearForecastPrintRenderer.downloadPdf(context = context, doc = d, stock = selectedStock)
-                }
+            } finally {
                 isDownloading = false
-                when (res) {
-                    is SaveResult.Saved -> {
-                        haptic.play(HapticFeedbackType.Success)
-                        Toast.makeText(context, "Saved to Downloads: ${res.displayName}", Toast.LENGTH_LONG).show()
-                    }
-                    is SaveResult.NeedsShareFallback -> {
-                        DownloadSaver.share(context, res.file, title = "Your 2027")
-                    }
-                    is SaveResult.Failed -> {
-                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                    }
-                }
             }
+        }
+    }
+
+    if (showTextReader) {
+        doc?.let { document ->
+            ReportChapterReader(document, unlocked = isUnlocked, onClose = { showTextReader = false })
         }
     }
 
@@ -451,8 +500,8 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                 val cacheKey = "${pageNum}_${selectedStock.name}_$docVersion"
 
                 var previewBitmap by remember(cacheKey) { mutableStateOf<Bitmap?>(previewCache.get(cacheKey)) }
-                LaunchedEffect(cacheKey, pageDoc) {
-                    if (previewBitmap != null || pageDoc == null) return@LaunchedEffect
+                LaunchedEffect(cacheKey, pageDoc, isPageLocked) {
+                    if (isPageLocked || previewBitmap != null || pageDoc == null) return@LaunchedEffect
                     val stock = selectedStock
                     val rendered = withContext(Dispatchers.Default) {
                         runCatching {
@@ -483,32 +532,22 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                             .border(0.8.dp, tc.hairline, RoundedCornerShape(16.dp))
                     ) {
                         val currentPreview = previewBitmap
-                        if (currentPreview != null) {
+                        if (!isPageLocked && currentPreview != null) {
                             Image(
                                 bitmap = currentPreview.asImageBitmap(),
                                 contentDescription = "Page $pageNum of your 2027",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(if (isPageLocked) Modifier.blur(14.dp) else Modifier),
+                                modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit
                             )
-                        } else {
+                        } else if (!isPageLocked) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 com.orbitara.astrology.ui.components.ActivityIndicator(color = tc.gold, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                             }
                         }
 
-                        // Locked pages sit under a canvas-coloured veil. It is near-opaque below
-                        // API 31, where Modifier.blur does nothing and the page would otherwise show.
                         if (isPageLocked) {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        OrbitaraTheme.colors.canvas.copy(
-                                            alpha = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) 0.96f else 0.78f
-                                        )
-                                    ),
+                                modifier = Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(
@@ -576,13 +615,15 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
             }
 
             // Carousel Progress Track
-            val pagesShown = if (doc == null) 1 else totalPages
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (doc != null) {
+                    TextButton(onClick = { showTextReader = true }) { Text("Read as text", color = tc.gold) }
+                }
                 Text(
                     text = "Page ${pagerState.currentPage + 1} of $pagesShown",
                     style = MaterialTheme.typography.labelSmall.copy(
@@ -639,15 +680,24 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        StorePurchaseButton(
-                            available = forecastPackage != null,
-                            text = unlockCta,
-                            loading = isProcessing,
-                            onClick = {
-                                haptic.play(HapticFeedbackType.Medium)
-                                billingManager?.purchaseForecast2027()
-                            }
-                        )
+                        if (reportSession == null) {
+                            Text(
+                                "Log in from Profile to open and keep the full report.",
+                                style = TodayCaption,
+                                color = tc.inkSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            StorePurchaseButton(
+                                available = forecastPackage != null && reportSession.isCurrent(),
+                                text = unlockCta,
+                                loading = isProcessing,
+                                onClick = {
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    if (reportSession.isCurrent()) billingManager?.purchaseForecast2027()
+                                }
+                            )
+                        }
 
                     } else {
                         when (writing) {
@@ -673,7 +723,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Your personal writing isn't ready yet",
+                                        text = "Your year is unlocked. The personal writing isn’t ready yet.",
                                         style = TodayCaption,
                                         color = tc.inkSecondary,
                                         modifier = Modifier.weight(1f)
@@ -698,7 +748,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
 
                         // Hold the PDF while the writing is on its way, so nobody saves the
                         // template copy thinking it is the finished report.
-                        val canSave = doc != null && writing != YearWriting.Writing
+                        val canSave = doc != null && canPreparePdf && !isDownloading
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)

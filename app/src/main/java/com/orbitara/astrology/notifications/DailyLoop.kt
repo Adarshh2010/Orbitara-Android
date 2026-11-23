@@ -107,7 +107,7 @@ object DailyLoop {
     private const val KEY_YESTERDAY_BEATS = "yesterday_beats"
     /** Raised when the day's shape changes, so a plan saved by an older version is redone. */
     private const val KEY_SHAPE = "plan_shape"
-    private const val SHAPE = 2
+    private const val SHAPE = 3
 
     const val ACTION_LOOP = "com.orbitara.astrology.action.LOOP_BEAT"
     const val EXTRA_INDEX = "loop_index"
@@ -123,13 +123,10 @@ object DailyLoop {
 
     /** Beats whose words are tied to what the tap does; the server never rewrites them. */
     private val HandWritten = setOf(
-        LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.JOURNAL,
+        LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD, LoopBeat.MATCH, LoopBeat.JOURNAL,
         // Built from the reader's own facts; a rewrite could drop the fact that is the hook.
         LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.SELF, LoopBeat.TENSE, LoopBeat.READ,
     )
-
-    /** Beats whose tap opens Ask and sends the question straight away. */
-    private val SendsOnTap = setOf(LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD, LoopBeat.PERSON, LoopBeat.WEEK_AHEAD)
 
     data class Item(
         val beat: LoopBeat,
@@ -162,7 +159,7 @@ object DailyLoop {
         }
     }
 
-    data class Plan(val date: LocalDate, val items: List<Item>)
+    data class Plan(val date: LocalDate, val items: List<Item>, val askOwner: String? = null, val askConsent: Long? = null)
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -176,7 +173,10 @@ object DailyLoop {
         val today = LocalDate.now()
         val existing = loadPlan(context)
         val current = existing?.takeIf { it.date == today && prefs(context).getInt(KEY_SHAPE, 0) == SHAPE }
-        val plan = if (!force && current != null) current else buildPlan(context, today).let { fresh ->
+        val plan = if (!force && current != null) current else {
+            val owner = com.orbitara.astrology.data.AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+            val consent = owner?.let { NotificationPreferenceManager.askConsent(context) }
+            val fresh = buildPlan(context, today).copy(askOwner = owner.takeIf { consent != null }, askConsent = consent)
             // Replanning mid-day (a new app version, a changed setting) never repeats a slot that has passed.
             val now = LocalTime.now()
             val passed = if (existing?.date == today) fresh.copy(items = fresh.items.map { if (LocalTime.of(it.hour, it.minute).isAfter(now)) it else it.copy(fired = true) }) else fresh
@@ -188,12 +188,16 @@ object DailyLoop {
     fun loadPlan(context: Context): Plan? = runCatching {
         val o = JSONObject(prefs(context).getString(KEY_PLAN, null) ?: return null)
         val arr = o.getJSONArray("items")
-        Plan(LocalDate.parse(o.getString("date")), List(arr.length()) { arr.getJSONObject(it) }.mapNotNull(Item::from))
+        Plan(LocalDate.parse(o.getString("date")), List(arr.length()) { arr.getJSONObject(it) }.mapNotNull(Item::from),
+            o.optString("askOwner").takeIf { it.isNotBlank() }, o.optLong("askConsent", -1).takeIf { it >= 0 })
     }.getOrNull()
 
     private fun savePlan(context: Context, plan: Plan) {
         val arr = JSONArray().apply { plan.items.forEach { put(it.toJson()) } }
-        prefs(context).edit().putString(KEY_PLAN, JSONObject().put("date", plan.date.toString()).put("items", arr).toString()).apply()
+        val json = JSONObject().put("date", plan.date.toString()).put("items", arr)
+        plan.askOwner?.let { json.put("askOwner", it) }
+        plan.askConsent?.let { json.put("askConsent", it) }
+        prefs(context).edit().putString(KEY_PLAN, json.toString()).apply()
     }
 
     /**
@@ -223,7 +227,7 @@ object DailyLoop {
      * The day's shape: today's reading in the morning, one note about this reader in the
      * evening, and a third only when something real is waiting for them: their unfinished
      * question, a genuine event in the sky, their person, or the journal they actually keep.
-     * Nothing else arrives before noon.
+     * Usual times keep the later notes after noon. Explicit choices can use any local time.
      */
     private fun buildPlan(context: Context, date: LocalDate): Plan {
         val budget = budget(context, date)
@@ -240,7 +244,7 @@ object DailyLoop {
             LoopBeat.SKY -> facts.eventToday != null || facts.eventTomorrow != null
             LoopBeat.TENSE -> facts.tension != null
             LoopBeat.PERSON -> facts.person != null
-            LoopBeat.ASK_THREAD -> facts.openLoop != null || facts.recentQuestion != null
+            LoopBeat.ASK_THREAD -> facts.openLoop != null || facts.recentQuestion != null || facts.memoryNote != null
             else -> true
         } && NotificationPreferenceManager.isCategoryEnabled(context, beat.category) && LoopCopy.lines(beat, facts).isNotEmpty()
 
@@ -248,7 +252,7 @@ object DailyLoop {
         fun reason(beat: LoopBeat): Double = when (beat) {
             LoopBeat.WEEK_AHEAD -> 2.0
             LoopBeat.SKY -> if (facts.eventToday != null) 1.2 else 0.0
-            LoopBeat.ASK_THREAD -> if (facts.openLoop != null) 1.0 else 0.0
+            LoopBeat.ASK_THREAD -> if (facts.openLoop != null || facts.memoryNote != null) 1.0 else 0.0
             LoopBeat.TENSE -> 0.8
             LoopBeat.PERSON -> 0.5
             else -> 0.0
@@ -265,7 +269,8 @@ object DailyLoop {
         val times = slotTimes(context, rng)
         val chosen = mutableListOf<Pair<LoopBeat, LocalTime>>()
         fun add(beat: LoopBeat?, time: LocalTime) {
-            if (beat != null && chosen.size < budget) {
+            if (beat != null && chosen.size < budget &&
+                chosen.none { (_, planned) -> kotlin.math.abs(planned.toSecondOfDay() - time.toSecondOfDay()) < 90 * 60 }) {
                 chosen += beat to time
                 used += beat
             }
@@ -280,7 +285,12 @@ object DailyLoop {
         //    else the 9pm journal line for someone who writes, or whose streak it can keep.
         val third = pick(EveningPool.filter { reason(it) > 0.0 })
         if (third != null) add(third, if (third == LoopBeat.TENSE) times.afternoon else times.midday)
-        else if (keepsJournal(context, facts.streak) && available(LoopBeat.JOURNAL)) add(LoopBeat.JOURNAL, times.night)
+        else {
+            val enabledStreak = facts.streak.takeIf {
+                NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.STREAK)
+            } ?: 0
+            if (keepsJournal(context, enabledStreak) && available(LoopBeat.JOURNAL)) add(LoopBeat.JOURNAL, times.night)
+        }
 
         val items = chosen.sortedBy { it.second }.map { (beat, time) ->
             val line = chooseLine(context, beat, facts)
@@ -318,21 +328,20 @@ object DailyLoop {
         val learnedMorning = NotificationSignals.typicalOpenHour(context, 6..11)?.let { LocalTime.of(it, 0).minusMinutes(20) }
         // 7am by default, so it is waiting when they wake; earlier only for early risers, and
         // never before quiet hours end (6:45 by default), jitter included.
-        val morning = (if (prefMorning == LocalTime.of(8, 0)) learnedMorning?.let { minOf(it, LocalTime.of(7, 0)) } ?: LocalTime.of(7, 0) else prefMorning)
+        val morning = (learnedMorning?.let { minOf(it, LocalTime.of(7, 0)) } ?: LocalTime.of(7, 0))
             .coerceIn(LocalTime.of(6, 55), LocalTime.of(10, 45))
         val prefEvening = LocalTime.of(NotificationPreferenceManager.getEveningHour(context), NotificationPreferenceManager.getEveningMinute(context))
         val learnedEvening = NotificationSignals.typicalOpenHour(context, 17..21)?.let { LocalTime.of(it, 0).minusMinutes(15) }
-        // 18:00 is the stored default, so it means "not chosen": learn, else 19:00.
-        val evening = (if (prefEvening == LocalTime.of(18, 0)) learnedEvening ?: LocalTime.of(19, 0) else prefEvening)
+        val evening = (learnedEvening ?: LocalTime.of(19, 0))
             // Ends by 19:20 so a 9pm journal line stays more than 90 minutes after it.
             .coerceIn(LocalTime.of(18, 45), LocalTime.of(19, 20))
         return SlotTimes(
-            morning = jitter(morning, 4),
+            morning = jitter(morning, 4).let { if (NotificationPreferenceManager.hasMorningTime(context)) prefMorning else it },
             // The third, when there is one, waits until after lunch: never a second ping before noon.
             midday = jitter(LocalTime.of(13, 30), 8),
             // A tense sky is read for 3pm, so it arrives just before.
             afternoon = jitter(LocalTime.of(14, 50), 6),
-            evening = jitter(evening, 8),
+            evening = jitter(evening, 8).let { if (NotificationPreferenceManager.hasEveningTime(context)) prefEvening else it },
             // The journal line lands at 9pm, within its first five minutes.
             night = LocalTime.of(21, 0).plusMinutes(rng.nextInt(5).toLong()),
         )
@@ -418,6 +427,7 @@ object DailyLoop {
             bigMoon = big?.moon,
             bigRising = big?.rising,
             tension = tensionOn(date),
+            memoryNote = runCatching { com.orbitara.astrology.data.AskMemoryManager.topNote(context) }.getOrNull(),
         )
     }
 
@@ -498,7 +508,12 @@ object DailyLoop {
         val planned = plan.items.getOrNull(index) ?: return
         if (planned.fired) return
 
-        var skip = skipReason(context, planned)
+        val currentAskOwner = com.orbitara.astrology.data.AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+        val canUseQuestion = plan.askOwner != null && plan.askOwner == currentAskOwner && plan.askConsent != null &&
+            plan.askConsent == NotificationPreferenceManager.askConsent(context)
+        var skip = if ((planned.beat == LoopBeat.ASK_THREAD || planned.beat == LoopBeat.ASK_HOOK) && !canUseQuestion) {
+            "Ask consent changed"
+        } else skipReason(context, planned)
         // The streak is only worth a notification when it is really about to end. If it is
         // safe tonight, the night slot carries a journal prompt instead.
         val nightJournal = skip == "streak safe" &&
@@ -510,7 +525,8 @@ object DailyLoop {
         } else if (planned.beat == LoopBeat.JOURNAL) {
             // The streak rides on the journal: on a night it would end, one line keeps it.
             val streak = StreakManager.peekStreak(context)
-            val atRisk = streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
+            val atRisk = NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.STREAK) &&
+                streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
             if (atRisk) planned.copy(
                 title = "One line keeps your ${streak.currentStreak}-day streak",
                 body = "Write tonight's line before midnight. Ten seconds is enough.",
@@ -532,7 +548,7 @@ object DailyLoop {
             } else item
         } else item
 
-        if (post(context, final)) {
+        if (post(context, final, plan.takeIf { canUseQuestion })) {
             prefs(context).edit().putLong(KEY_LAST_SENT, System.currentTimeMillis()).apply()
             NotificationSignals.recordBeatSent(context, item.beat)
         }
@@ -558,7 +574,8 @@ object DailyLoop {
             // it; but with no streak at stake and no recent entry, tonight stays quiet.
             LoopBeat.JOURNAL -> {
                 val streak = StreakManager.peekStreak(context)
-                val atRisk = streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
+                val atRisk = NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.STREAK) &&
+                    streak.currentStreak >= 2 && !streak.isAppOpenedToday && !NotificationSignals.openedToday(context)
                 if (atRisk || keepsJournal(context, streak = 0)) null else "nothing to keep"
             }
             else -> if (NotificationSignals.minutesSinceLastOpen(context) < 60) "opened recently" else null
@@ -571,21 +588,23 @@ object DailyLoop {
     }
 
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, item: Item): Boolean {
+    private fun post(context: Context, item: Item, askPlan: Plan?): Boolean {
         NotificationChannels.createAllChannels(context)
         val id = NOTIFICATION_BASE + item.beat.ordinal
         val templateId = TEMPLATE_PREFIX + item.beat.name.lowercase() + "_" + item.source
 
         val open = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse(item.link)
+            val target = Uri.parse(item.link)
+            val question = target.getQueryParameter("prefill")
+            data = if (question == null) target else Uri.parse("orbitara://ask")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("notification_template_id", templateId)
             putExtra("notification_category", item.beat.category.name)
             putExtra("source_slot", TEMPLATE_PREFIX + item.beat.name.lowercase())
-            // Ask notifications send their question on tap; see NotificationSendGate.
-            if (item.beat in SendsOnTap) {
-                Uri.parse(item.link).getQueryParameter("prefill")?.let { NotificationSendGate.attach(context, this, it) }
+            if (askPlan != null && question != null) {
+                NotificationDraftGate.attach(context, this, question, if (item.beat == LoopBeat.PERSON) "Love" else "Growth",
+                    expectedOwner = askPlan.askOwner, expectedConsent = askPlan.askConsent)
             }
         }
         val openPi = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -658,6 +677,17 @@ object DailyLoop {
         LoopBeat.entries.forEach { runCatching { nm?.cancel(NOTIFICATION_BASE + it.ordinal) } }
     }
 
+    fun clearAskReminders(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        listOf(LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD).forEach { manager.cancel(NOTIFICATION_BASE + it.ordinal) }
+    }
+
+    fun clearStreakReminder(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.cancel(NOTIFICATION_BASE + LoopBeat.STREAK.ordinal)
+        manager.cancel(NOTIFICATION_BASE + LoopBeat.JOURNAL.ordinal)
+    }
+
     /** Opening the app answers the glance, the win-back and the streak reminder; clear them. */
     fun clearAnswered(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -680,11 +710,11 @@ object DailyLoop {
      * in place; nothing waits on this.
      */
     suspend fun enrich(context: Context) {
+        val epoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
         val plan = loadPlan(context) ?: return
         if (plan.date != LocalDate.now() || plan.items.none { !it.fired && it.source == "preset" }) return
         val profile = runCatching { UserManager.loadProfile(context) }.getOrNull() ?: return
         val facts = gatherFacts(context, plan.date)
-        val privateMode = facts.privateMode
 
         val body = JSONObject().apply {
             put("date", plan.date.toString())
@@ -701,16 +731,6 @@ object DailyLoop {
             put("daysAway", facts.daysAway)
             facts.person?.let { put("person", it) }
             facts.headline?.let { put("headline", it) }
-            // Only questions that are safe to echo on a lock screen ever leave the device here.
-            if (!privateMode) {
-                val qs = JSONArray()
-                NotificationSignals.recentQuestions(context)
-                    .filterNot { NotificationSignals.isSensitive(it.text, it.category) }
-                    .take(2)
-                    .forEach { qs.put(JSONObject().put("text", it.text.take(200)).put("category", it.category)) }
-                put("recentQuestions", qs)
-                facts.openLoop?.takeIf { !NotificationSignals.isSensitive(it, "") }?.let { put("openLoop", it) }
-            }
             fun ev(e: CosmicEventsRepository.CelestialEvent) = JSONObject().put("title", e.title).put("subtitle", e.subtitle).put("impact", e.impact.take(240))
             facts.eventToday?.let { put("eventToday", ev(it)) }
             facts.eventTomorrow?.let { put("eventTomorrow", ev(it)) }
@@ -719,6 +739,7 @@ object DailyLoop {
             })
         }
 
+        if (epoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue || loadPlan(context) != plan) return
         val response = runCatching { com.orbitara.astrology.data.BackendApiClient.notificationCopy(body) }.getOrNull() ?: return
         val written = runCatching {
             val arr = response.getJSONArray("items")
@@ -726,7 +747,7 @@ object DailyLoop {
         }.getOrNull() ?: return
 
         val latest = loadPlan(context) ?: return
-        if (latest.date != plan.date) return
+        if (epoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue || latest != plan) return
         val updated = latest.items.map { item ->
             if (item.beat in HandWritten) return@map item
             val (title, text) = written[item.beat.name] ?: return@map item

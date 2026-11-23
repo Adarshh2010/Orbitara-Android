@@ -64,7 +64,7 @@ class JournalExperienceTest {
         var offset by remember { mutableIntStateOf(0) }
         JournalHomeContent(entries, today, theme, JournalPrompts.forTheme(theme, today, offset), hasDraft = false,
             onTheme = { theme = it; offset = 0 }, onAnotherPrompt = { offset++ }, onWrite = {},
-            onRead = onRead, onOptions = {}, onShare = {}, onRetry = {})
+            onRead = { entry, _ -> onRead(entry) }, onOptions = { _, _ -> }, onShare = {}, onRetry = {})
     }
 
     @Test fun anotherQuestionChangesTheWritingInvitation() {

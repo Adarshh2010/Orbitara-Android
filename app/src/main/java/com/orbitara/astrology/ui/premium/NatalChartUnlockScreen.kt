@@ -85,7 +85,10 @@ import kotlinx.coroutines.withContext
  * grants access.
  */
 @Composable
-fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
+fun NatalChartUnlockScreen(
+    onDismiss: () -> Unit,
+    onPurchased: (() -> Unit)? = null,
+) {
     BackHandler(onBack = onDismiss)
 
     val billingManager = SubscriptionManager.billingManager
@@ -133,8 +136,12 @@ fun NatalChartUnlockScreen(onDismiss: () -> Unit) {
             return@LaunchedEffect
         }
         billingManager?.consumePurchaseResult()
-        PurchaseSuccess.show(UnlockedProduct.NatalChart)
-        onDismiss()
+        if (onPurchased == null) {
+            PurchaseSuccess.show(UnlockedProduct.NatalChart)
+            onDismiss()
+        } else {
+            onPurchased()
+        }
     }
 
     // ── The reader: profile off the main thread, chart from the cache only ──

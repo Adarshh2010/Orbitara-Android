@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,12 +34,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -65,7 +69,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
+import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.RemoteAppConfig
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.ui.components.CompatibilityMatcher
+import com.orbitara.astrology.ui.explore.ExploreToolPage
 import com.orbitara.astrology.data.partner.YourPerson
 import com.orbitara.astrology.data.reports.WesternCharts
 import com.orbitara.astrology.theme.OrbitaraSansFamily
@@ -103,7 +111,7 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  * [YourPerson.editorOpen] is true, and claims every touch so nothing below is tapped.
  */
 @Composable
-fun YourPersonOverlay(userProfile: UserProfile) {
+fun YourPersonOverlay(userProfile: UserProfile, onAsk: () -> Unit) {
     val context = LocalContext.current
     remember(context) { YourPerson.load(context); true }
     val open by YourPerson.editorOpen
@@ -118,7 +126,14 @@ fun YourPersonOverlay(userProfile: UserProfile) {
             .zIndex(90f)
             .blockTouchesBelow(),
     ) {
-        YourPersonScreen(userProfile = userProfile, onClose = { YourPerson.closeEditor() })
+        YourPersonScreen(
+            userProfile = userProfile,
+            onClose = { YourPerson.closeEditor() },
+            onAsk = {
+                YourPerson.closeEditor()
+                onAsk()
+            },
+        )
     }
 }
 
@@ -162,7 +177,7 @@ private fun pairingLine(userSun: String, theirSun: String, name: String): String
 }
 
 @Composable
-fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
+fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit, onAsk: (() -> Unit)? = null) {
     val context = LocalContext.current
     val c = rememberTodayColors()
     val palette = OrbitaraTheme.colors
@@ -173,6 +188,11 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
     val changesLeft by YourPerson.changesLeft
     val credits by YourPerson.credits
     val nextFree by YourPerson.nextFreeChangeAt
+    val lookup by YourPerson.lookup
+    val signedIn = runCatching { AuthManager.isLoggedIn() }.getOrDefault(false)
+    val editorSession = remember { YourPerson.editorSession() }
+    var editBase by remember { mutableStateOf(YourPerson.current.value) }
+    var checkingAgain by remember { mutableStateOf(false) }
 
     var editing by remember { mutableStateOf(YourPerson.current.value == null) }
     var draftName by remember { mutableStateOf(YourPerson.current.value?.name ?: "") }
@@ -183,12 +203,23 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
     var showConfirm by remember { mutableStateOf(false) }
     var showPaywall by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var matchPerson by remember { mutableStateOf<YourPerson.Person?>(null) }
+    val appConfig by RemoteAppConfig.state.collectAsState()
+    val compatibilityEnabled = appConfig.isEnabled("compatibility")
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { YourPerson.refresh(context) }
-    LaunchedEffect(person) { if (person == null) editing = true }
+    LaunchedEffect(person) {
+        if (person == null) editing = true
+        else if (editing && editBase == null && !saving) {
+            editing = false
+            if (YourPerson.editorReason.value == "love") onClose()
+        }
+        if (matchPerson != person) matchPerson = null
+    }
 
     fun beginEdit() {
+        editBase = person
         draftName = person?.name ?: ""
         draftDate = person?.birthDate
         draftTime = person?.birthTime ?: ""
@@ -214,7 +245,12 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
         error = null
         saving = true
         scope.launch {
-            val r = YourPerson.save(context, YourPerson.Person(name, date.dayOfMonth, date.monthValue, date.year, draftTime, draftPlace))
+            val r = YourPerson.save(
+                context,
+                YourPerson.Person(name, date.dayOfMonth, date.monthValue, date.year, draftTime, draftPlace),
+                expectedPerson = editBase,
+                expectedSession = editorSession,
+            )
             saving = false
             when (r) {
                 YourPerson.SaveResult.Saved -> {
@@ -225,6 +261,19 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                 is YourPerson.SaveResult.Failed -> error = r.message
             }
         }
+    }
+
+    val requestedMatch = matchPerson
+    if (compatibilityEnabled && requestedMatch != null && requestedMatch == person) {
+        BackHandler { matchPerson = null }
+        ExploreToolPage(title = "Your match", onClose = { matchPerson = null }) {
+            CompatibilityMatcher(
+                userProfile = userProfile,
+                initialPerson = requestedMatch,
+                onNavigateToAsk = { onAsk?.invoke() },
+            )
+        }
+        return
     }
 
     BackHandler(enabled = true) {
@@ -239,8 +288,11 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
 
     // Their fullest chart: cast for the minute and place when both are known (rising, exact
     // Moon), from the date alone until then. The date-only chart shows at once.
-    val theirChart by androidx.compose.runtime.produceState(YourPerson.chartOf(person), person) {
-        value = YourPerson.fullChartOf(person)
+    val theirChart by key(person) {
+        val dateChart = remember { YourPerson.chartOf(person) }
+        produceState(dateChart) {
+            if (person?.hasMoment == true) value = YourPerson.fullChartOf(person) ?: dateChart
+        }
     }
     val theirSun = theirChart?.sun?.sign
     val userSun by produceState<String?>(initialValue = null, userProfile) {
@@ -317,7 +369,29 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
             ) {
                 Spacer(Modifier.height(28.dp))
                 val shown = person
-                if (editing || shown == null) {
+                if (shown == null && signedIn && lookup != YourPerson.Lookup.READY) {
+                    TodayEyebrow("Your person")
+                    Spacer(Modifier.height(16.dp))
+                    if (lookup == YourPerson.Lookup.CHECKING || checkingAgain) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.gold)
+                            Text("Checking for saved details…", style = TodayBody, color = c.inkSecondary)
+                        }
+                    } else {
+                        Text("Couldn't check for saved details.", style = TodayBody, color = c.inkSecondary)
+                        Spacer(Modifier.height(14.dp))
+                        TodaySecondaryPill("Try again", onClick = {
+                            checkingAgain = true
+                            scope.launch {
+                                try {
+                                    YourPerson.refresh(context)
+                                } finally {
+                                    checkingAgain = false
+                                }
+                            }
+                        })
+                    }
+                } else if (editing || shown == null) {
                     EditBody(
                         c = c,
                         isChange = shown != null,
@@ -343,13 +417,36 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit) {
                         moon = theirChart?.moon?.sign,
                         rising = theirChart?.rising?.sign,
                         userSun = userSun,
+                        onAsk = onAsk?.let { navigate ->
+                            { if (YourPerson.prepareAskDraft(shown)) navigate() }
+                        },
+                        onReadMatch = if (compatibilityEnabled) ({ matchPerson = shown }) else null,
+                        error = error,
                         changesLeft = changesLeft,
                         credits = credits,
                         nextFree = nextFree,
                         // Adding or correcting their time and place is not a change of person:
                         // it saves straight away, with no confirmation and no change used.
                         onMoment = { time, place ->
-                            scope.launch { YourPerson.save(context, shown.copy(birthTime = time, birthPlace = place)) }
+                            if (!saving && YourPerson.current.value == shown) {
+                                saving = true
+                                error = null
+                                scope.launch {
+                                    val result = YourPerson.save(
+                                        context, shown.copy(birthTime = time, birthPlace = place),
+                                        expectedPerson = shown,
+                                        expectedSession = editorSession,
+                                    )
+                                    saving = false
+                                    when (result) {
+                                        YourPerson.SaveResult.Saved -> Unit
+                                        is YourPerson.SaveResult.LimitReached -> {
+                                            error = "Your person changed while you edited these details. Try again."
+                                        }
+                                        is YourPerson.SaveResult.Failed -> error = result.message
+                                    }
+                                }
+                            }
                         },
                     )
                 }
@@ -535,6 +632,9 @@ private fun SavedBody(
     credits: Int,
     nextFree: Long?,
     rising: String? = null,
+    onAsk: (() -> Unit)?,
+    onReadMatch: (() -> Unit)?,
+    error: String?,
     onMoment: (time: String, place: String) -> Unit = { _, _ -> },
 ) {
     TodayEyebrow("Your person")
@@ -585,7 +685,23 @@ private fun SavedBody(
         )
     }
 
-    Spacer(Modifier.height(40.dp))
+    if (error != null) {
+        Spacer(Modifier.height(16.dp))
+        Text(error, style = TodayCaption, color = c.inkSecondary)
+    }
+    if (onAsk != null || onReadMatch != null) {
+        Spacer(Modifier.height(32.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onAsk != null) {
+                TodayPrimaryPill("Ask about ${person.firstName} and me", onAsk, Modifier.fillMaxWidth())
+            }
+            if (onReadMatch != null) {
+                TodaySecondaryPill("Read your match", onReadMatch, Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    Spacer(Modifier.height(32.dp))
     val windowLine = when {
         changesLeft >= YourPerson.MAX_FREE_CHANGES ->
             "You can change your person twice in any ${YourPerson.WINDOW_DAYS} days."

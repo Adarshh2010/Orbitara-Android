@@ -68,11 +68,11 @@ import com.orbitara.astrology.ui.components.ReadingFeedback
 
 /** The free match read, full screen. Opening or finishing it never spends a report. */
 @Composable
-internal fun MatchStoryReader(story: MatchStory.Story, hasReport: Boolean, onClose: () -> Unit, onReport: () -> Unit) {
+internal fun MatchStoryReader(story: MatchStory.Story, onClose: () -> Unit, onReport: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler(onBack = onClose)
         FullBleedDialogBars()
-        MatchStoryContent(story, hasReport, onClose, onReport)
+        MatchStoryContent(story, onClose, onReport)
     }
 }
 
@@ -81,10 +81,9 @@ internal fun MatchStoryReader(story: MatchStory.Story, hasReport: Boolean, onClo
  * folded part of the story waiting at the end.
  */
 @Composable
-internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onClose: () -> Unit, onReport: () -> Unit) {
+internal fun MatchStoryContent(story: MatchStory.Story, onClose: () -> Unit, onReport: () -> Unit) {
     val c = rememberTodayColors()
     val love = rememberLovePalette(c)
-    val cta = if (hasReport) "Read our full report" else "Unlock our full report"
     StoryBook(
         eyebrow = "The two of you",
         minutes = story.minutes,
@@ -101,7 +100,15 @@ internal fun MatchStoryContent(story: MatchStory.Story, hasReport: Boolean, onCl
         ending = {
             Text(story.closing, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp), color = c.ink)
             Spacer(Modifier.height(32.dp))
-            FoldedReportCard(you = story.you, them = story.them, cta = cta, note = null, onUnlock = onReport, teaser = true, firstChapter = story.chapters.size + 1)
+            FoldedReportCard(
+                you = story.you,
+                them = story.them,
+                cta = "Read the free report preview",
+                note = null,
+                onUnlock = onReport,
+                teaser = true,
+                firstChapter = story.chapters.size + 1,
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 "Back to our match", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary,

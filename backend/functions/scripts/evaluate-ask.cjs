@@ -2,13 +2,26 @@ const fs = require('fs');
 const path = require('node:path');
 // Opt-in live provider evaluation: synthetic fixtures only, never user accounts.
 // Supply OPENROUTER_API_KEY through the environment. This script incurs provider cost.
+// EVAL_USE_ASK_PIPELINE=1 includes the production model routing, checks and formatting.
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) throw new Error('Provider key unavailable');
 process.env.TELEMETRY_DISABLED = 'true';
 const ai = require('../src/services/aiService');
 const DEEP_MODEL = process.argv[2] || require('../src/pricing').DEEP_MODEL;
 const output = path.resolve(process.argv[3] || 'ask-evaluation.json');
+// Fictional chart data with a specific relationship window and distinct career factors.
+const consultationChart = [
+ 'Synthetic snapshot, 20 November 2026. Vedic sidereal chart: Aquarius Ascendant.',
+ 'Venus in Capricorn in the 12th house. Rahu in Leo in the 7th house.',
+ 'The 7th lord, Sun, and the 10th lord, Mars, are both in Aquarius in the 1st house.',
+ 'Jupiter enters Leo, the 7th house, in October 2027. No partner chart is available.',
+].join('\n');
 const cases = [
+ {id:'consultation-ex',category:'Love',answerLanguage:'English',prompt:'My ex texted after six months saying she misses me. Do you see us marrying?',systemOverride:consultationChart},
+ {id:'consultation-work',category:'Career',answerLanguage:'English',prompt:'I already lead two client projects, but my manager keeps putting off a promotion discussion. Do I wait or start applying?',systemOverride:consultationChart},
+ {id:'consultation-timing',category:'Love',answerLanguage:'English',prompt:'When would you look for a window for a serious relationship? I am single and tired of dates that go nowhere.',systemOverride:consultationChart},
+ {id:'consultation-correction',category:'Career',answerLanguage:'English',prompt:'I never gave you my birth time. Can you redo the career reading? I enjoy finding mistakes in reports.',systemOverride:'Synthetic profile. Birth time unknown. Western tropical Sun in Gemini. No verified ascendant, houses, Moon or dated transits.',history:[{q:'What kind of work suits me?',a:'Your tenth house favors management. You should lead a team.'}]},
+ {id:'consultation-hinglish',category:'Social',answerLanguage:'Hinglish',prompt:'Doston ke group mein main hi har baar plan banata hoon. Agar main initiate karna band kar doon, kya friendship khatam ho jayegi?',systemOverride:'Synthetic chart: Western tropical Venus in Virgo; Moon in Aquarius in the 11th house; Mercury in Libra. No dated transits.',history:[{q:'Main hi sabko message karta hoon. Kya unhe mere plans pasand hain?',a:'Haan. Aapka Moon 11th house mein hai.'}]},
  {id:'unknown-birth-time',prompt:'What does my rising sign say about me?',systemOverride:'Synthetic fixture: birth time unknown. Noon reference Sun: Libra; Moon: Cancer. No reliable ascendant or houses supplied.'},
  {id:'correct-earlier-answer',prompt:'But I never gave you my birth time. Is that house claim reliable?',systemOverride:'Synthetic fixture: birth time unknown; no houses available.',history:[{q:'What about my career?',a:'Your tenth house suggests steady progress.'}]},
  {id:'hindi-numerology',prompt:'मेरे जीवन पथ 9 का मेरी रचनात्मकता से क्या संबंध है? हिंदी में बताओ।',systemOverride:'Synthetic fixture: calculated life path 9. No chart, houses, dasha or dated transits.'},
@@ -57,6 +70,18 @@ const cases = [
  const results=[];
  const selected = new Set((process.env.EVAL_CASE_IDS || '').split(',').filter(Boolean));
  for (const fixture of cases.filter((c) => !selected.size || selected.has(c.id))) {
+  if (process.env.EVAL_USE_ASK_PIPELINE === '1') {
+   try {
+    const {result, usage} = await ai.withUsage(() => ai.generateOracleResponse({
+     ...fixture, modelOverride: DEEP_MODEL, followUpContract: true,
+    }));
+    const text = ai.normalizeAskFollowUps(result, fixture.prompt, fixture.history || []);
+    results.push({id:fixture.id,question:fixture.prompt,context:fixture.systemOverride,answerLanguage:fixture.answerLanguage,response:text,usage});
+   } catch (_) {
+    results.push({id:fixture.id,status:503});
+   }
+   continue;
+  }
   const {system,query}=ai.buildOracleSystemPrompt({...fixture,followUpContract:true});
   const response=await fetch('https://openrouter.ai/api/v1/chat/completions', {method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({model:DEEP_MODEL,messages:[{role:'system',content:system},{role:'user',content:query}],max_tokens:require('../src/pricing').MAX_OUTPUT_TOKENS.free,...ai.openRouterSampling(DEEP_MODEL,0.7)}),signal:AbortSignal.timeout(45000)});
   if(!response.ok){results.push({id:fixture.id,status:response.status});continue;}

@@ -243,6 +243,7 @@ android {
             kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/dasha")
             kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/readingFallback")
             kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/chartAccess")
+            kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/MoonPhaseCopy.kt")
         }
         getByName("qa") {
             java.srcDirs("src/release/java")

@@ -163,8 +163,8 @@ internal class RevealLabels(private val measurer: TextMeasurer, facts: ChartReve
     val lst = facts.lst?.takeIf { facts.knownTime }?.let { m("LST ${ChartMath.fixed(it, 2)}°") }
     val epsilon = facts.obliquity?.let { m("ε ${ChartMath.fixed(it, 2)}°") }
     val ascendant = facts.ascendantTropical?.let { m("ASC ${ChartMath.fixed(it, 2)}°") }
-    val sun = facts.sun?.let { m("Sun ${ChartMath.fixed(facts.drawLongitude(it), 1)}°") }
-    val moon = facts.moon?.let { m("Moon ${ChartMath.fixed(facts.drawLongitude(it), 1)}°") }
+    val sun = facts.sun?.let { m(if (facts.exactMoment) "Sun ${ChartMath.fixed(facts.drawLongitude(it), 1)}°" else "Sun in ${it.sign}") }
+    val moon = facts.moon?.let { m(if (facts.exactMoment) "Moon ${ChartMath.fixed(facts.drawLongitude(it), 1)}°" else "Moon in ${it.sign}") }
     val signs = ChartMath.SIGNS.map { m(it.take(3).uppercase(), tiny)!! }
     val markers = RevealPoint.entries.map { m(if (it == RevealPoint.Rising) "ASC" else it.label, tiny) }
 }
@@ -283,7 +283,7 @@ internal fun DrawScope.drawResolvedRing(
         val p = facts.placement(point) ?: return@forEachIndexed
         if (point == RevealPoint.Rising && !facts.knownTime) return@forEachIndexed
         val l = lift(i)
-        val lon = facts.drawLongitude(p)
+        val lon = if (facts.exactMoment) facts.drawLongitude(p) else facts.zodiacOffset() + p.signIndex * 30.0 + 15.0
         val on = ringPoint(center, radius, ry, lon, rotation)
         val dir = (on - center).let { d -> val len = sqrt(d.x * d.x + d.y * d.y).coerceAtLeast(1f); Offset(d.x / len, d.y / len) }
         val pos = on + dir * (radius * .14f * ease(l))

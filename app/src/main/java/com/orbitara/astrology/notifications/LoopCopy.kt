@@ -64,6 +64,12 @@ internal object LoopCopy {
         val bigRising: String? = null,
         /** A tense sky today, in plain words (SkyTension), or null on an ordinary day. */
         val tension: String? = null,
+        /**
+         * The freshest non-sensitive thing the reader told Ask ("job interview on 4 Dec"), from
+         * [com.orbitara.astrology.data.AskMemoryManager]. Lets an evening note sound like Orbitara
+         * remembers them. Never a sensitive fact, and dropped in private mode.
+         */
+        val memoryNote: String? = null,
     )
 
     /**
@@ -220,6 +226,15 @@ internal object LoopCopy {
             }
 
             LoopBeat.ASK_THREAD -> buildList {
+                // Something they told Orbitara, picked back up. First because it is the most
+                // personal line in the loop; skipped entirely in private mode or if it reads
+                // sensitive. The tap opens Ask with a gentle follow-up ready.
+                val note = f.memoryNote
+                if (note != null && !f.privateMode && !NotificationSignals.isSensitive(note, "")) {
+                    val n = clip(note, 90)
+                    add(Line(if (name != null) "$name, about what you told me" else "About what you told me",
+                        "“$n” Today's sky adds something.", ask = "How does today affect this: $n?"))
+                }
                 val loop = f.openLoop
                 if (loop != null && !f.privateMode && !NotificationSignals.isSensitive(loop, "")) {
                     add(Line("You left one question open", "“${clip(loop, 90)}”"))

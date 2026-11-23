@@ -41,7 +41,16 @@ class AskErrorMappingTest {
         )
 
         assertEquals(SystemNoticeKind.UPSTREAM_UNAVAILABLE, notice.kind)
-        assertTrue(notice.text.contains("complete the reply", ignoreCase = true))
+        assertEquals("The reply service is busy. Your question is saved.", notice.text)
+    }
+
+    @Test
+    fun `rate limiting shows reader-facing copy and preserves the retry interval`() {
+        val error = AskUpstreamException(429, "Too many requests, please try again later.", 12)
+        val notice = mapAskFailureToNotice(error, walletBalance = 2)
+        assertEquals("A few requests came in close together. Your question is saved.", notice.text)
+        assertEquals(2, notice.balance)
+        assertEquals(12, error.retryAfterSeconds)
     }
 
     @Test

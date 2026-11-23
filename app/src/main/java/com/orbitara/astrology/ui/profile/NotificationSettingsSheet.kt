@@ -1,8 +1,7 @@
 package com.orbitara.astrology.ui.profile
 
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,11 +22,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.orbitara.astrology.data.ObserverLocation
 import com.orbitara.astrology.notifications.*
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.IosSwitch
-import java.time.ZoneId
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
 @Composable
@@ -52,43 +51,46 @@ fun NotificationSettingsSheet(
         mutableStateOf(NotificationPreferenceManager.isQuietHoursEnabled(context))
     }
 
-    val localZoneId = remember { ZoneId.systemDefault().id }
-    val localUtcOffset = remember { ObserverLocation.utcOffset() }
-
-    var morningHour by remember {
-        mutableStateOf(NotificationPreferenceManager.getMorningHour(context))
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        hasPermission = NotificationPermissionManager.hasNotificationPermission(context)
     }
-    var morningMinute by remember {
-        mutableStateOf(NotificationPreferenceManager.getMorningMinute(context))
+    val preferences = NotificationPreferenceManager
+    var morning by remember {
+        mutableStateOf(LocalTime.of(preferences.getMorningHour(context), preferences.getMorningMinute(context))
+            .takeIf { preferences.hasMorningTime(context) })
     }
-    var eveningHour by remember {
-        mutableStateOf(NotificationPreferenceManager.getEveningHour(context))
+    var evening by remember {
+        mutableStateOf(LocalTime.of(preferences.getEveningHour(context), preferences.getEveningMinute(context))
+            .takeIf { preferences.hasEveningTime(context) })
     }
-    var eveningMinute by remember {
-        mutableStateOf(NotificationPreferenceManager.getEveningMinute(context))
+    var quietStart by remember {
+        mutableStateOf(LocalTime.of(preferences.getQuietStartHour(context), preferences.getQuietStartMinute(context)))
+    }
+    var quietEnd by remember {
+        mutableStateOf(LocalTime.of(preferences.getQuietEndHour(context), preferences.getQuietEndMinute(context)))
     }
 
     // Per-category states
     var celestialEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.CELESTIAL))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.CELESTIAL))
     }
     var dailyCardEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.DAILY_CARD))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.DAILY_CARD))
     }
     var streakEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.STREAK))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.STREAK))
     }
     var relationshipEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.RELATIONSHIP))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.RELATIONSHIP))
     }
     var tarotEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.TAROT))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.TAROT))
     }
     var askEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.ASK))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.ASK))
     }
     var promoEnabled by remember {
-        mutableStateOf(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.PRO))
+        mutableStateOf(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.PRO))
     }
 
     Dialog(
@@ -129,7 +131,7 @@ fun NotificationSettingsSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Two or three a day, timed to when you usually check in",
+                                text = "Manage timing, topics and Lock Screen previews.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelSecondary
                             )
@@ -199,158 +201,20 @@ fun NotificationSettingsSheet(
                             Spacer(modifier = Modifier.height(16.dp))
                         }
 
-                        // Section 0: Local Timezone & Delivery Schedule
-                        Text(
-                            text = "LOCAL TIMEZONE & SCHEDULE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AccentGold,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = CardBackgroundElevated),
-                            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Your time zone",
-                                            color = LabelPrimary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.sp
-                                        )
-                                        Text(
-                                            text = "$localZoneId ($localUtcOffset)",
-                                            color = AccentGold,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .background(AccentGold.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Synchronized",
-                                            color = AccentGold,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "All notifications are strictly synchronized to your local wall clock and timezone.",
-                                    color = LabelSecondary,
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp
-                                )
-
-                                Spacer(modifier = Modifier.height(14.dp))
-                                HorizontalDivider(color = SeparatorColor)
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                // Morning delivery slot
-                                Text(
-                                    text = "Morning glance",
-                                    color = LabelPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf(
-                                        Pair(7, 0) to "7:00 AM",
-                                        Pair(8, 0) to "8:00 AM",
-                                        Pair(9, 0) to "9:00 AM"
-                                    ).forEach { (time, label) ->
-                                        val isSelected = morningHour == time.first && morningMinute == time.second
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) AccentGold else CardBackgroundSubtle)
-                                                .border(0.5.dp, if (isSelected) AccentGold else SeparatorColor, RoundedCornerShape(8.dp))
-                                                .clickable {
-                                                    morningHour = time.first
-                                                    morningMinute = time.second
-                                                    NotificationPreferenceManager.setMorningTime(context, time.first, time.second)
-                                                    com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
-                                                    Toast.makeText(context, "Morning guidance set to $label local time", Toast.LENGTH_SHORT).show()
-                                                }
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                color = if (isSelected) Color.Black else LabelSecondary,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                // Evening delivery slot
-                                Text(
-                                    text = "Evening note",
-                                    color = LabelPrimary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf(
-                                        Pair(18, 0) to "6:00 PM",
-                                        Pair(19, 30) to "7:30 PM",
-                                        Pair(21, 0) to "9:00 PM"
-                                    ).forEach { (time, label) ->
-                                        val isSelected = eveningHour == time.first && eveningMinute == time.second
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isSelected) AccentGold else CardBackgroundSubtle)
-                                                .border(0.5.dp, if (isSelected) AccentGold else SeparatorColor, RoundedCornerShape(8.dp))
-                                                .clickable {
-                                                    eveningHour = time.first
-                                                    eveningMinute = time.second
-                                                    NotificationPreferenceManager.setEveningTime(context, time.first, time.second)
-                                                    com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
-                                                    Toast.makeText(context, "Evening reflection set to $label local time", Toast.LENGTH_SHORT).show()
-                                                }
-                                                .padding(vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                color = if (isSelected) Color.Black else LabelSecondary,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                fontSize = 12.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        Text("Preferred times", style = MaterialTheme.typography.titleSmall, color = LabelPrimary)
+                        ReminderTimeRow("Morning", morning, LocalTime.of(8, 0)) { chosen ->
+                            morning = chosen
+                            if (chosen == null) preferences.useUsualTime(context, morning = true)
+                            else preferences.setMorningTime(context, chosen.hour, chosen.minute)
                         }
-
-                        Spacer(modifier = Modifier.height(18.dp))
+                        ReminderTimeRow("Evening", evening, LocalTime.of(18, 0)) { chosen ->
+                            evening = chosen
+                            if (chosen == null) preferences.useUsualTime(context, morning = false)
+                            else preferences.setEveningTime(context, chosen.hour, chosen.minute)
+                        }
+                        Text("Quiet hours can prevent delivery at a preferred time.", color = LabelSecondary,
+                            style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(18.dp))
 
                         // Section 1: Frequency Mode
                         Text(
@@ -384,7 +248,6 @@ fun NotificationSettingsSheet(
                                         .clickable {
                                             frequencyMode = mode
                                             NotificationPreferenceManager.setFrequencyMode(context, mode)
-                                            com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                                         }
                                         .padding(vertical = 8.dp),
                                     contentAlignment = Alignment.Center
@@ -400,10 +263,10 @@ fun NotificationSettingsSheet(
                         }
                         Text(
                             text = when (frequencyMode) {
-                                NotificationFrequencyMode.ALL -> "Usually 3. Up to 5 on days you're using Orbitara a lot. Never more."
-                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Your morning glance, one midday pick, and the evening one."
-                                NotificationFrequencyMode.MINIMAL -> "Just the morning glance."
-                                NotificationFrequencyMode.OFF -> "Nothing at all."
+                                NotificationFrequencyMode.ALL -> "Up to three personalized reminders a day."
+                                NotificationFrequencyMode.PERSONALIZED_ONLY -> "Up to two personalized reminders a day."
+                                NotificationFrequencyMode.MINIMAL -> "Up to one personalized reminder a day."
+                                NotificationFrequencyMode.OFF -> "Daily reminders are off. Your topics and times are saved."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = LabelTertiary,
@@ -426,7 +289,6 @@ fun NotificationSettingsSheet(
                             onCheckedChange = {
                                 celestialEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.CELESTIAL, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
@@ -437,8 +299,6 @@ fun NotificationSettingsSheet(
                             onCheckedChange = {
                                 dailyCardEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.DAILY_CARD, it)
-                                NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.HOROSCOPE, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
@@ -449,7 +309,6 @@ fun NotificationSettingsSheet(
                             onCheckedChange = {
                                 streakEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.STREAK, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
@@ -460,8 +319,6 @@ fun NotificationSettingsSheet(
                             onCheckedChange = {
                                 relationshipEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.RELATIONSHIP, it)
-                                NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.COMPATIBILITY, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
@@ -472,18 +329,16 @@ fun NotificationSettingsSheet(
                             onCheckedChange = {
                                 tarotEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.TAROT, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
                         CategoryToggleRow(
                             title = "Your questions",
-                            desc = "A nudge back to something you asked, when today adds to it",
+                            desc = "Use recent questions for reminders on this phone. Turning this off clears that reminder history.",
                             checked = askEnabled,
                             onCheckedChange = {
                                 askEnabled = it
                                 NotificationPreferenceManager.setCategoryEnabled(context, NotificationCategory.ASK, it)
-                                com.orbitara.astrology.notifications.DailyLoop.ensurePlanned(context, force = true)
                             }
                         )
 
@@ -629,11 +484,6 @@ fun NotificationSettingsSheet(
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 15.sp
                                     )
-                                    Text(
-                                        text = "Silent from 10:00 PM to 07:30 AM local time",
-                                        color = LabelSecondary,
-                                        fontSize = 12.sp
-                                    )
                                 }
                                 IosSwitch(
                                     checked = quietHoursEnabled,
@@ -642,6 +492,21 @@ fun NotificationSettingsSheet(
                                         NotificationPreferenceManager.setQuietHoursEnabled(context, it)
                                     }
                                 )
+                            }
+                        }
+
+                        if (quietHoursEnabled) {
+                            ReminderTimeRow("From", quietStart) { chosen ->
+                                quietStart = chosen ?: return@ReminderTimeRow
+                                preferences.setQuietHours(context, chosen.hour, chosen.minute, quietEnd.hour, quietEnd.minute)
+                            }
+                            ReminderTimeRow("Until", quietEnd) { chosen ->
+                                quietEnd = chosen ?: return@ReminderTimeRow
+                                preferences.setQuietHours(context, quietStart.hour, quietStart.minute, chosen.hour, chosen.minute)
+                            }
+                            if (quietStart == quietEnd) {
+                                Text("Daily notifications are quiet all day.", color = LabelSecondary,
+                                    style = MaterialTheme.typography.bodySmall)
                             }
                         }
 
@@ -689,5 +554,30 @@ private fun CategoryToggleRow(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
+    }
+}
+
+@Composable
+private fun ReminderTimeRow(
+    label: String,
+    value: LocalTime?,
+    suggestedTime: LocalTime? = null,
+    onChange: (LocalTime?) -> Unit,
+) {
+    val context = LocalContext.current
+    val use24Hour = DateFormat.is24HourFormat(context)
+    val format = DateTimeFormatter.ofPattern(if (use24Hour) "HH:mm" else "h:mm a")
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), color = LabelPrimary)
+        if (value != null && suggestedTime != null) {
+            TextButton(onClick = { onChange(null) }) { Text("Use usual time") }
+        }
+        TextButton(onClick = {
+            val initial = value ?: suggestedTime ?: LocalTime.NOON
+            TimePickerDialog(context, { _, hour, minute -> onChange(LocalTime.of(hour, minute)) },
+                initial.hour, initial.minute, use24Hour).show()
+        }) {
+            Text(value?.format(format) ?: "Usual time")
+        }
     }
 }

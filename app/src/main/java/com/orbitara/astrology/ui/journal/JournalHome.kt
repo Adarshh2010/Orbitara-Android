@@ -14,8 +14,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +42,7 @@ import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.rememberSkyPlate
 import com.orbitara.astrology.ui.home.today.*
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -54,14 +62,18 @@ internal fun JournalHomeContent(
     onTheme: (JournalTheme) -> Unit,
     onAnotherPrompt: () -> Unit,
     onWrite: () -> Unit,
-    onRead: (JournalEntry) -> Unit,
-    onOptions: (JournalEntry) -> Unit,
+    onRead: (JournalEntry, JournalPageFilter) -> Unit,
+    onOptions: (JournalEntry, JournalPageFilter) -> Unit,
     onShare: (JournalEntry) -> Unit,
     onRetry: () -> Unit,
+    orphanedDraftIds: List<String> = emptyList(),
+    onRecoverDraft: (String) -> Unit = {},
 ) {
     val c = rememberTodayColors()
     val p = OrbitaraTheme.colors
     var allEntries by rememberSaveable { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(JournalPageFilter()) }
+    val matches = remember(entries, filter) { filter.entriesIn(entries) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Journal) { listState.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize().background(p.canvas)) {
@@ -81,6 +93,12 @@ internal fun JournalHomeContent(
                     TodayPrimaryPill("Try again", onClick = onRetry)
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = com.orbitara.astrology.ui.main.mainDockClearance())) {
+                    items(orphanedDraftIds, key = { "orphan_$it" }) { id ->
+                        TextButton(onClick = { onRecoverDraft(id) }, enabled = !openingComposer,
+                            modifier = Modifier.padding(horizontal = 18.dp)) {
+                            Text("Recover an unfinished edit")
+                        }
+                    }
                     item("daily_prompt") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp, bottom = 30.dp)) {
                             Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption, color = c.inkSecondary)
@@ -137,9 +155,20 @@ internal fun JournalHomeContent(
                                 }
                             }
                         }
-                        if (allEntries) items(entries, key = { "entry_${it.id}" }, contentType = { "entry" }) { entry ->
-                            JournalEntryRow(entry, { onRead(entry) }, { onOptions(entry) })
-                        } else item("spotlight") { JournalSpotlightCarousel(entries, onRead, onShare) }
+                        if (allEntries) {
+                            item("journal_filter") {
+                                JournalFilterBar(filter, onChange = { filter = it })
+                            }
+                            if (matches.isEmpty()) item("no_journal_results") {
+                                Text("No entries match your search.", style = TodayBody, color = c.inkSecondary,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp))
+                            }
+                            items(matches, key = { "entry_${it.id}" }, contentType = { "entry" }) { entry ->
+                                JournalEntryRow(entry, { onRead(entry, filter) }, { onOptions(entry, filter) })
+                            }
+                        } else item("spotlight") {
+                            JournalSpotlightCarousel(entries, { onRead(it, JournalPageFilter()) }, onShare)
+                        }
                     }
                     item("page_end") {
                         com.orbitara.astrology.ui.home.today.PageEndMark(Modifier.padding(top = 56.dp))
@@ -151,15 +180,77 @@ internal fun JournalHomeContent(
 }
 
 @Composable
+private fun JournalFilterBar(filter: JournalPageFilter, onChange: (JournalPageFilter) -> Unit) {
+    val c = rememberTodayColors()
+    var showTypes by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 6.dp)) {
+        OutlinedTextField(
+            value = filter.query,
+            onValueChange = { onChange(filter.copy(query = it)) },
+            label = { Text("Search journal") },
+            leadingIcon = { Icon(OrbitaraIcons.Search, null) },
+            trailingIcon = if (filter.query.isNotEmpty()) {
+                { IconButton(onClick = { onChange(filter.copy(query = "")) }) {
+                    Icon(OrbitaraIcons.Close, "Clear journal search")
+                } }
+            } else null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box {
+            TextButton(onClick = { showTypes = true }) {
+                Text("Entry type · ${filter.kind.label}", color = c.inkSecondary)
+            }
+            DropdownMenu(expanded = showTypes, onDismissRequest = { showTypes = false }) {
+                JournalEntryKind.entries.forEach { kind ->
+                    DropdownMenuItem(text = { Text(kind.label) }, onClick = {
+                        showTypes = false
+                        onChange(filter.copy(kind = kind))
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun JournalSpotlightCarousel(entries: List<JournalEntry>, onRead: (JournalEntry) -> Unit, onShare: (JournalEntry) -> Unit) {
     val c = rememberTodayColors()
     val pager = rememberPagerState(pageCount = { entries.size })
+    val scope = rememberCoroutineScope()
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val singleCard = LocalDensity.current.fontScale >= 1.4f
+    fun move(offset: Int) {
+        val next = (pager.currentPage + offset).coerceIn(0, entries.lastIndex)
+        scope.launch {
+            if (reduceMotion) pager.scrollToPage(next) else pager.animateScrollToPage(next)
+        }
+    }
     Column {
-        HorizontalPager(state = pager, key = { entries[it].id }, contentPadding = PaddingValues(start = 24.dp, end = 36.dp), pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
+        HorizontalPager(
+            state = pager,
+            key = { entries[it].id },
+            contentPadding = PaddingValues(start = 24.dp, end = if (singleCard) 24.dp else 36.dp),
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
             val entry = entries[page]
             JournalSpotlightCard(entry, { onRead(entry) }, { onShare(entry) })
         }
-        if (entries.size > 1) Text("${pager.currentPage + 1} of ${entries.size}", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp))
+        if (entries.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { move(-1) }, enabled = pager.currentPage > 0) {
+                    Icon(OrbitaraIcons.ChevronLeft, "Previous Spotlight entry")
+                }
+                Text("${pager.currentPage + 1} of ${entries.size}", style = TodayCaption,
+                    color = c.inkSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.weight(1f))
+                IconButton(onClick = { move(1) }, enabled = pager.currentPage < entries.lastIndex) {
+                    Icon(OrbitaraIcons.ChevronRight, "Next Spotlight entry")
+                }
+            }
+        }
     }
 }
 
@@ -192,7 +283,7 @@ private fun JournalEntryRow(entry: JournalEntry, onRead: () -> Unit, onOptions: 
         }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(entry.content, style = com.orbitara.astrology.theme.ReadingTypography.forText(entry.content, JournalReading.copy(fontSize = 18.sp, lineHeight = 27.sp)), color = c.ink, maxLines = 3, overflow = TextOverflow.Clip)
-            Text(if (entry.id.startsWith("ask:")) "Saved reading" else entry.mood.label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.padding(top = 8.dp))
+            Text(if (entry.isSavedReading) "Saved reading" else entry.mood.label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.padding(top = 8.dp))
             TodayHairline(Modifier.padding(top = 18.dp))
         }
         IconButton(onClick = onOptions, modifier = Modifier.size(48.dp)) { Text("More", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold) }
@@ -201,7 +292,7 @@ private fun JournalEntryRow(entry: JournalEntry, onRead: () -> Unit, onOptions: 
 
 @Composable
 internal fun JournalMoodLabel(entry: JournalEntry, accent: Color = rememberTodayColors().inkSecondary) {
-    Text(if (entry.id.startsWith("ask:")) "Saved reading" else entry.mood.label, style = TodayCaption.copy(fontSize = 12.sp), color = accent)
+    Text(if (entry.isSavedReading) "Saved reading" else entry.mood.label, style = TodayCaption.copy(fontSize = 12.sp), color = accent)
 }
 
 internal fun journalMoodAccent(mood: CosmicMood, dark: Boolean): Color = if (dark) Color(0xFFC8A96E) else Color(0xFF9A7B38)

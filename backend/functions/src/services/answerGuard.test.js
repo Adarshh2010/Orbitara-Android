@@ -2,6 +2,110 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const guard = require('./answerGuard');
+
+test('a vague chart announcement earns a rewrite while a situational opening can stand', () => {
+  const options = { question: 'My ex texted after six months. Do you see us marrying?' };
+  const draft = guard.review('Your chart shows a possible reconnection. Her message has opened the door.', options);
+  assert.equal(draft.scriptedOpening, true);
+  assert.equal(draft.needsRetry, true);
+  assert.match(guard.retryNote(draft), /responding to the reader’s situation/);
+  const direct = guard.review('I’d treat her first message in six months as an invitation to talk. Rahu in your 7th gives old ties a strong pull, so I’d give more weight to what she says about the breakup next.', options);
+  assert.equal(direct.needsRetry, false);
+});
+
+test('several chart factors can stand when the reply explains a tension', () => {
+  const question = 'Why do I want closeness and then ask for space?';
+  const reply = 'Venus in your 7th house reaches for closeness. The Moon in your 11th house wants room for friendships, and Saturn in the 1st makes it important to set your own pace. That tension can show up when dating starts to take over time you used to spend with friends.';
+  assert.equal(guard.review(reply, { question }).needsRetry, false);
+});
+
+test('a new question gets a new opening even when the chart stays relevant', () => {
+  const firstQuestion = 'Is there a reason I keep thinking about my ex?';
+  const opening = 'Rahu in your 7th makes old relationships feel hard to put down.';
+  const history = [{ q: firstQuestion, a: opening + ' Missing someone can come in waves.' }];
+  const repeated = guard.review(opening, { question: 'She just texted. How should I reply?', history });
+  assert.equal(repeated.repeatedExplanation, true);
+  assert.match(guard.retryNote(repeated), /the new question/);
+  assert.equal(guard.review(opening, { question: firstQuestion, history }).repeatedExplanation, false);
+  const next = 'Ask what prompted her to reach out. ' + opening;
+  assert.equal(guard.review(next, { question: 'She just texted. How should I reply?', history }).repeatedExplanation, false);
+});
+
+test('binary phrasing cannot repeat through bold text or a dash', () => {
+  const options = { question: 'Should I wait for her to send another message?', history: [{ a: '**Haan.** Ask her what she wants to talk about.' }] };
+  assert.equal(guard.review('Nahi — answer when you have a moment.', options).repeatedOpening, true);
+  assert.equal(guard.review('No pressure to answer while you are at work.', options).repeatedOpening, false);
+});
+
+test('five consultation drafts distinguish recycled language from a fresh reading', () => {
+  const former = { q: 'Why do I keep thinking about my ex?', a: 'Rahu in your 7th makes old relationships feel hard to put down.' };
+  const cases = [
+    {
+      question: 'She just texted. Do you see us marrying?',
+      reply: 'In your 7th house, Rahu makes old relationships feel hard to put down.',
+      history: [former], issue: 'repeatedExplanation',
+    },
+    {
+      question: 'How should I answer her text?',
+      reply: 'Ask what made her reach out now. Rahu in your 7th can make the familiar feel urgent, so I’d give her room to be specific before making a plan.',
+      history: [former], issue: null,
+    },
+    {
+      question: 'Should I start applying for other jobs?',
+      reply: 'Yes. You already lead two projects, so start applying while you ask for a decision date.',
+      history: [{ a: 'Yes. That would help.' }, { a: 'No. Wait until Friday.' }, { a: 'Your workload deserves a clear plan.' }],
+      issue: 'repeatedOpening',
+    },
+    {
+      question: 'When is a stronger window to meet someone?',
+      reply: 'October 2027 is the stronger window in the dates you supplied. Jupiter enters your 7th house then, so I would make space for settings where you can meet the same people more than once.',
+      history: [former], issue: null,
+    },
+    {
+      question: 'I never gave you my birth time. Can you redo the career reading?',
+      reply: 'Without your birth time, I can’t verify your houses. Start with the work you already enjoy: editing and quality review both give your Gemini Sun a concrete problem to sort through.',
+      history: [{ a: 'Your tenth house favors management.' }], issue: null,
+    },
+  ];
+  for (const { question, reply, history, issue } of cases) {
+    const review = guard.review(reply, { question, history });
+    assert.equal(review.needsRetry, issue != null, question);
+    if (issue) assert.equal(review[issue], true, question);
+  }
+});
+
+test('an unsolicited timing disclaimer is removed without changing the advice or metadata', () => {
+  const advice = 'Start applying while you keep leading the projects.';
+  const metadata = '\n[[ORBITARA_META]]\n{"followUps":[]}';
+  const answer = advice + ' I can’t time a promotion window from the chart details provided.' + metadata;
+  assert.equal(guard.fit(answer, { question: 'Do I keep waiting or start applying?' }), advice + metadata);
+  assert.equal(guard.fit(answer, { question: 'When should I expect the promotion?' }), answer);
+});
+
+test('only a repeated caveat about a partner’s choice is removed', () => {
+  const options = { question: 'My ex texted. Do you see us marrying?' };
+  const useful = 'Her message doesn’t yet show she is ready to rebuild. I’d give more weight to what she says about the breakup.';
+  const caveat = ' Marriage is possible only if you both choose that work; this chart can’t settle her decision for her.';
+  const metadata = '\n[[ORBITARA_META]]\n{"followUps":["What should we talk about?"]}';
+  assert.equal(guard.fit(useful + caveat + metadata, options), useful + metadata);
+  const soleCaveat = 'Rahu in your 7th can make a reunion feel compelling.' + caveat;
+  assert.equal(guard.fit(soleCaveat, options), soleCaveat);
+});
+
+test('a second bare binary opening earns a rewrite even when the verdict changes', () => {
+  const options = { question: 'Will we get back together?', history: [{ a: 'Yes. There is still room to talk.' }] };
+  const repeated = guard.review('Not yet. Venus in Aquarius puts the friendship first.', options);
+  assert.equal(repeated.needsRetry, true);
+  assert.match(guard.retryNote(repeated), /another bare yes or no/);
+  assert.equal(guard.review('I would give the relationship time to rebuild.', options).repeatedOpening, false);
+});
+
+test('a correction can acknowledge an unverified house without triggering a generic refusal rewrite', () => {
+  const question = 'I never gave you my birth time. Can you redo the career reading?';
+  const correction = "Without your birth time, I can't verify your ascendant or houses. Your Gemini Sun gives a broad clue toward editing and research.";
+  assert.equal(guard.review(correction, { question }).needsRetry, false);
+  assert.equal(guard.review(correction + " I can't tell if you'll find a job.", { question }).needsRetry, true);
+});
 const aiService = require('./aiService');
 const pricing = require('../pricing');
 
@@ -150,7 +254,7 @@ test('the retry note is firmer and names what went wrong', () => {
   const note = guard.retryNote(r);
   assert.match(note, /^REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed .* and it hedged \d times/);
   assert.match(note, /The answer within the first sentence or two/);
-  assert.match(note, /"hoga", not "ho sakta hai"/);
+  assert.match(note, /timing window only when a supplied fact supports it/);
   assert.match(note, /At most 90 words/);
   assert.match(note, /Use only placements, periods and dates present in the context/);
 });
@@ -171,6 +275,49 @@ function mockModels(t, replies, usage = { prompt_tokens: 10, completion_tokens: 
   });
   return calls;
 }
+
+test('Ask sends a connected reading with several relevant factors after one model call', async (t) => {
+  const reply = 'You want warmth and enough room to keep your own life. Venus in your 7th house reaches for closeness, your Moon in the 11th makes time with friends matter, and Saturn in the 1st puts you in charge of the pace. Try keeping a regular evening with friends as a relationship gets more serious.';
+  const calls = mockModels(t, [reply]);
+  const text = await aiService.generateOracleResponse({
+    prompt: 'Why do I want closeness and then ask for space?',
+    systemOverride: 'Fictional chart: Venus in the 7th, Moon in the 11th, Saturn in the 1st.',
+    answerLanguage: 'English',
+  });
+  assert.equal(text, reply);
+  assert.equal(calls.length, 1);
+});
+
+test('Ask uses its existing retry when a follow-up repeats the prior opening', async (t) => {
+  const opening = 'Rahu in your 7th makes old relationships feel hard to put down.';
+  const revised = 'Ask what prompted her to reach out after six months. With Rahu in the 7th, an old bond can feel urgent, so give yourself time to hear what she actually wants before you make plans.';
+  const calls = mockModels(t, [opening, revised]);
+  const text = await aiService.generateOracleResponse({
+    prompt: 'She just texted after six months. How should I reply?',
+    history: [{ q: 'Why do I still think about my ex?', a: opening }],
+    systemOverride: 'Fictional chart: Rahu in the 7th house.',
+    answerLanguage: 'English',
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].system, /REWRITE NOTE: .*repeated an earlier opening/);
+  assert.equal(text, revised);
+});
+
+test('Ask rewrites an old interpretation even when the verdict sentence changed', async (t) => {
+  const interpretation = 'Rahu in your 7th makes old relationships feel hard to put down. Venus in your 12th can make a private connection feel stronger than the time you spend together.';
+  const revised = 'Ask whether she wants to talk through why things ended and suggest a time for that conversation. Her message brings the connection out of the private space shown by Venus in your 12th. Give more weight to whether she follows through on the call.';
+  const calls = mockModels(t, [`I'd reply. ${interpretation}`, revised]);
+  const args = {
+    prompt: 'She texted that she misses me, but hasn’t offered to talk. What should I say?',
+    history: [{ q: 'Why do I keep thinking about my ex?', a: interpretation }],
+    systemOverride: 'Fictional chart: Rahu in the 7th house and Venus in the 12th house.',
+    answerLanguage: 'English',
+  };
+  assert.equal(await aiService.generateOracleResponse(args), revised);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].system, /repeated an earlier opening or explanation/);
+  assert.equal(guard.review(interpretation, { question: 'Can you remind me what you said?', history: args.history }).repeatedExplanation, false);
+});
 
 test('a Hinglish hedge stack gets one firmer retry and the decisive answer wins', async (t) => {
   const calls = mockModels(t, [

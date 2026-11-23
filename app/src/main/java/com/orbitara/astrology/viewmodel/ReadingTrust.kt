@@ -36,6 +36,8 @@ internal data class ParsedAskResponse(
     val body: String,
     val followUps: List<String> = emptyList(),
     val basis: ReadingBasis? = null,
+    /** Short durable life facts the reading chose to remember; see [com.orbitara.astrology.data.AskMemoryManager]. */
+    val remember: List<String> = emptyList(),
 )
 
 internal data class ImmediateSafetyResponse(
@@ -89,7 +91,13 @@ internal fun immediateSafetyResponse(raw: String): ImmediateSafetyResponse? {
     return null
 }
 
-private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>, ReadingBasis?> {
+private data class ExtractedMetadata(
+    val followUps: List<String>,
+    val basis: ReadingBasis?,
+    val remember: List<String>,
+)
+
+private fun extractMetadataFromElement(metadata: JsonObject): ExtractedMetadata {
     // Read separately, each forgiving: the follow-ups are the way into the next question, and
     // they used to be lost whenever the reading notes came back in an unexpected shape (a plain
     // string for an evidence item, or a sentence for the whole basis), because both were read
@@ -98,6 +106,14 @@ private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>,
         (metadata["followUps"] as? JsonArray).orEmpty().mapNotNull { value ->
             (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
         }
+    }.getOrDefault(emptyList())
+
+    // Durable life facts the reading chose to remember. Forgiving and separate for the same
+    // reason: a malformed `remember` must never cost the reader their follow-ups or basis.
+    val remember = runCatching {
+        (metadata["remember"] as? JsonArray).orEmpty().mapNotNull { value ->
+            (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+        }.take(4)
     }.getOrDefault(emptyList())
 
     val basis = runCatching {
@@ -118,7 +134,7 @@ private fun extractMetadataFromElement(metadata: JsonObject): Pair<List<String>,
             )
         }
     }.getOrNull()
-    return Pair(followUps, basis)
+    return ExtractedMetadata(followUps, basis, remember)
 }
 
 /** Separates the visible answer from its model-generated explanation metadata. */
@@ -126,6 +142,7 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
     var text = raw.trim()
     var followUps = emptyList<String>()
     var basis: ReadingBasis? = null
+    var remember = emptyList<String>()
 
     // 1. Explicit [[ORBITARA_META]] marker
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
@@ -135,22 +152,24 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         text = text.substring(0, markerIndex).trim()
         runCatching {
             val metadata = Json.parseToJsonElement(metaStr).jsonObject
-            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
-            followUps = extractedFollowUps
-            basis = extractedBasis
+            val extracted = extractMetadataFromElement(metadata)
+            followUps = extracted.followUps
+            basis = extracted.basis
+            remember = extracted.remember
         }
     }
 
     // 2. Trailing or isolated JSON object (e.g. {"followUps":[]}) even if [[ORBITARA_META]] was omitted by model
-    val jsonObjectRegex = Regex("""(?s)\{\s*"(?:followUps|basis)".*?\}\s*$""")
+    val jsonObjectRegex = Regex("""(?s)\{\s*"(?:followUps|basis|remember)".*?\}\s*$""")
     val objMatch = jsonObjectRegex.find(text)
     if (objMatch != null) {
         val matchedJson = objMatch.value.trim()
         runCatching {
             val metadata = Json.parseToJsonElement(matchedJson).jsonObject
-            val (extractedFollowUps, extractedBasis) = extractMetadataFromElement(metadata)
-            if (followUps.isEmpty()) followUps = extractedFollowUps
-            if (basis == null) basis = extractedBasis
+            val extracted = extractMetadataFromElement(metadata)
+            if (followUps.isEmpty()) followUps = extracted.followUps
+            if (basis == null) basis = extracted.basis
+            if (remember.isEmpty()) remember = extracted.remember
         }
         text = text.substring(0, objMatch.range.first).trim()
     }
@@ -187,5 +206,5 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         .replace(CosmicOracleManager.MESSAGE_BREAK_META, "")
         .trim()
 
-    return ParsedAskResponse(text, followUps, basis)
+    return ParsedAskResponse(text, followUps, basis, remember)
 }

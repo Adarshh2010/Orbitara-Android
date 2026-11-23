@@ -10,6 +10,7 @@ import android.util.Log
 import com.orbitara.astrology.utils.PosterStock
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 
 /**
  * Renders any [ReportDocument] to a PDF.
@@ -93,9 +94,15 @@ object ReportPdfRenderer {
             // cacheDir/prints: the folder res/xml/file_paths.xml exposes to the FileProvider
             // (as the natal chart print does). The old cacheDir/reports was covered by no
             // declared path, so sharing a report PDF failed before the share sheet could open.
-            val dir = File(context.cacheDir, "prints").apply { mkdirs() }
+            val dir = File(context.cacheDir, "prints/${UUID.randomUUID()}")
+            check(dir.mkdirs())
             val file = File(dir, doc.fileTitle)
-            FileOutputStream(file).use { pdf.writeTo(it) }
+            try {
+                FileOutputStream(file).use { pdf.writeTo(it) }
+            } catch (error: Throwable) {
+                dir.deleteRecursively()
+                throw error
+            }
 
             Result.Success(Output(file, pages.size + 2, validation))
         } catch (t: Throwable) {

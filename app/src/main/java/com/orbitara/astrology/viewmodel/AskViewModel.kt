@@ -5,17 +5,25 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.notifications.NotificationPreferenceManager
+import com.orbitara.astrology.notifications.NotificationSignals
+import com.orbitara.astrology.data.AskReadingProgress
+import com.orbitara.astrology.data.AskRecoveryStore
+import com.orbitara.astrology.data.AuthManager
+import com.orbitara.astrology.data.SavedAsk
 import com.orbitara.astrology.data.AstrologerPersona
 import com.orbitara.astrology.data.AskAuthConfigurationException
 import com.orbitara.astrology.data.AskClientRequestException
 import com.orbitara.astrology.data.AskNetworkException
 import com.orbitara.astrology.data.AskReleasedException
-import com.orbitara.astrology.data.FirebaseAuthTokenProvider
 import com.orbitara.astrology.data.AskSignInRequiredException
 import com.orbitara.astrology.data.AskUpstreamException
 import com.orbitara.astrology.data.CosmicOracleManager
@@ -170,13 +178,13 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
             if (error.statusCode == 429) {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                    text = error.message ?: "That's a lot at once. Try again in a minute.",
+                    text = "A few requests came in close together. Your question is saved.",
                     balance = walletBalance,
                 )
             } else {
                 AskFailureNotice(
                     kind = SystemNoticeKind.UPSTREAM_UNAVAILABLE,
-                    text = "Orbitara couldn’t complete the reply. Try again in a moment.",
+                    text = "The reply service is busy. Your question is saved.",
                     balance = walletBalance,
                 )
             }
@@ -220,7 +228,10 @@ data class ChatMessage(
     val noticeTitle: String? = null,
     /** Checkable chart and sky inputs, attached only to the final reading bubble. */
     val readingBasis: ReadingBasis? = null,
+    val deepReading: Boolean = false,
 )
+
+internal enum class AskRecoveryStatus { CHECKING, CLEAR, PENDING, RETURNED, UNAVAILABLE }
 
 enum class AskState {
     IDLE,
@@ -249,15 +260,17 @@ class AskViewModel : ViewModel() {
     /** The account epoch the in-memory history was loaded under; see AccountScopedData. */
     private var loadedEpoch = -1
 
-    fun loadHistories(context: android.content.Context) {
-        val epoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
+    fun loadHistories(context: android.content.Context, defaultCategory: String) {
+        val epoch = AccountScopedData.epoch.intValue
         // This ViewModel outlives sign-out. A history loaded for another account is dropped.
         if (isHistoryLoaded && loadedEpoch == epoch) return
         requestJob?.cancel()
+        recoveryJob?.cancel()
+        savedAsk = null
         cooldownJob?.cancel()
         releaseJob?.cancel()
         _askState.value = AskState.IDLE
-        _activeRitualQuestion.value = ""
+        _readingProgress.value = null
         _cooldownRemaining.value = 0
         lastUserMessageText = ""
         pendingAsk = null
@@ -265,7 +278,10 @@ class AskViewModel : ViewModel() {
         isHistoryLoaded = true
         loadedEpoch = epoch
         messageHistories = com.orbitara.astrology.data.UserManager.getFullChatHistory(context).toMutableMap()
+        // Keep the old general conversation reachable on accounts that already have one.
+        _selectedCategory.value = if (messageHistories["Astrology"].isNullOrEmpty()) defaultCategory else "Astrology"
         _messages.value = messageHistories[_selectedCategory.value] ?: emptyList()
+        readRecovery(context)
     }
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
@@ -274,15 +290,116 @@ class AskViewModel : ViewModel() {
     private val _askState = MutableStateFlow(AskState.IDLE)
     val askState: StateFlow<AskState> = _askState.asStateFlow()
 
-    private val _activeRitualQuestion = MutableStateFlow("")
-    val activeRitualQuestion: StateFlow<String> = _activeRitualQuestion.asStateFlow()
+    private val _readingProgress = MutableStateFlow<AskReadingProgress?>(null)
+    internal val readingProgress = _readingProgress.asStateFlow()
+
+    private val _recoveryStatus = MutableStateFlow(AskRecoveryStatus.CHECKING)
+    internal val recoveryStatus = _recoveryStatus.asStateFlow()
+    private var savedAsk: SavedAsk? = null
+    private var recoveryJob: Job? = null
+
+    private fun owner() = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+
+    private fun current(owner: String, epoch: Int): Boolean =
+        owner() == owner && AccountScopedData.epoch.intValue == epoch
+
+    private fun publishRecovery(record: SavedAsk?) {
+        savedAsk = record
+        _recoveryStatus.value = when (record?.stage) {
+            SavedAsk.Stage.AWAITING_REPLY -> AskRecoveryStatus.PENDING
+            SavedAsk.Stage.RELEASED -> AskRecoveryStatus.RETURNED
+            SavedAsk.Stage.ANSWERED, null -> AskRecoveryStatus.CLEAR
+        }
+    }
+
+    internal fun readRecovery(context: android.content.Context, retryWrite: Boolean = false) {
+        if (_askState.value != AskState.IDLE) return
+        recoveryJob?.cancel()
+        val uid = owner()
+        if (uid == null) {
+            publishRecovery(null)
+            return
+        }
+        val epoch = AccountScopedData.epoch.intValue
+        _recoveryStatus.value = AskRecoveryStatus.CHECKING
+        recoveryJob = viewModelScope.launch {
+            try {
+                val record = withContext(Dispatchers.IO) {
+                    val store = AskRecoveryStore.onDevice(context)
+                    if (retryWrite) store.retryStorage(uid) { current(uid, epoch) }
+                    else store.read(uid)
+                }
+                if (!current(uid, epoch)) return@launch
+                if (record != null) openSavedQuestion(record)
+                publishRecovery(record)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (current(uid, epoch)) _recoveryStatus.value = AskRecoveryStatus.UNAVAILABLE
+            }
+        }
+    }
+
+    private fun openSavedQuestion(record: SavedAsk) {
+        val history = messageHistories[record.category].orEmpty()
+        val parsed = record.answer?.let(::parseAskResponse)
+        val beats = parsed?.let { splitIntoBeats(it.body) }.orEmpty()
+        if (record.stage == SavedAsk.Stage.ANSWERED) check(beats.isNotEmpty())
+        _selectedCategory.value = record.category
+        _messages.value = history
+        if (history.none { it.id == record.id } && history.lastOrNull { it.sender == "user" }?.text != record.question) {
+            appendMessage(record.category, ChatMessage(record.id, "user", record.question))
+        }
+        beats.forEachIndexed { index, beat ->
+            if (history.any { it.id == answerMessageId(record.id, index) }) return@forEachIndexed
+            val isLast = index == beats.lastIndex
+            appendMessage(record.category, ChatMessage(
+                id = answerMessageId(record.id, index),
+                sender = AstrologerPersona.SENDER_ID,
+                text = beat,
+                followUps = if (isLast) trimFollowUps(checkNotNull(parsed).followUps) else emptyList(),
+                readingBasis = if (isLast) parsed?.basis else null,
+                deepReading = record.deep,
+            ))
+        }
+    }
+
+    private fun answerMessageId(requestId: String, index: Int) = "$requestId:$index"
+
+    internal fun discardRecovery(context: android.content.Context) {
+        if (_askState.value != AskState.IDLE || _recoveryStatus.value !in
+            setOf(AskRecoveryStatus.PENDING, AskRecoveryStatus.RETURNED, AskRecoveryStatus.UNAVAILABLE)) return
+        val uid = owner() ?: return
+        val epoch = AccountScopedData.epoch.intValue
+        val expected = savedAsk?.takeIf { it.owner == uid }
+        val unreadable = _recoveryStatus.value == AskRecoveryStatus.UNAVAILABLE
+        _recoveryStatus.value = AskRecoveryStatus.CHECKING
+        recoveryJob = viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    if (!current(uid, epoch)) return@withContext
+                    val store = AskRecoveryStore.onDevice(context)
+                    val hasUnreadableRecord = unreadable && runCatching { store.read(uid) }.isFailure
+                    store.remove(uid, if (hasUnreadableRecord) null else expected) { current(uid, epoch) }
+                }
+                if (!current(uid, epoch)) return@launch
+                clearRetryNotice()
+                pendingAsk = null
+                publishRecovery(null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (current(uid, epoch)) _recoveryStatus.value = AskRecoveryStatus.UNAVAILABLE
+            }
+        }
+    }
 
     private val _selectedCategory = MutableStateFlow("Astrology")
     val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
 
     // ── Rate limiting state ──────────────────────────────────────────────────
     private val _cooldownRemaining = MutableStateFlow(0)
-    /** Seconds remaining in the free-user cooldown; 0 when no cooldown is active. */
+    /** Seconds until the reply service accepts another attempt. */
     val cooldownRemaining: StateFlow<Int> = _cooldownRemaining.asStateFlow()
 
     private data class PendingAsk(
@@ -290,14 +407,14 @@ class AskViewModel : ViewModel() {
         val question: String,
         val profile: UserProfile,
         val category: String,
-        val metered: Boolean,
         val deep: Boolean,
         val history: List<Pair<String, String>>,
         val accountEpoch: Int,
-        val accountUid: String?,
+        val accountUid: String,
+        val notificationConsent: Long? = null,
         val prepared: CosmicOracleManager.AskContextSnapshot? = null,
         val noticeId: String? = null,
-        val released: Boolean = false,
+        val saved: SavedAsk? = null,
     )
 
     private var pendingAsk: PendingAsk? = null
@@ -305,6 +422,20 @@ class AskViewModel : ViewModel() {
     private var lastUserMessageText: String = ""
     private var lastSubmitTimeMs: Long = 0L
     private var cooldownJob: Job? = null
+
+    private fun waitToRetry(seconds: Int) {
+        if (seconds <= 0) return
+        cooldownJob?.cancel()
+        val deadline = android.os.SystemClock.elapsedRealtime() + seconds * 1_000L
+        _cooldownRemaining.value = seconds
+        cooldownJob = viewModelScope.launch {
+            while (_cooldownRemaining.value > 0) {
+                val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                _cooldownRemaining.value = ((remaining + 999) / 1_000L).toInt()
+                if (remaining > 0) delay((remaining - 1L) % 1_000L + 1L)
+            }
+        }
+    }
     private var releaseJob: Job? = null
     private var requestJob: Job? = null
 
@@ -377,43 +508,6 @@ class AskViewModel : ViewModel() {
 
         /** Ceiling on one pause. Past this the reader stops believing and starts waiting. */
         private const val MAX_COMPOSE_PAUSE_MS = 400L
-
-        /**
-         * Least time that may pass between sending a question and the first word back.
-         *
-         * The network is often faster than plausibility. Haiku returns a short reading in
-         * around a second, and a reply that instant contradicts the thing the screen just
-         * said it was doing — reading a chart. This is not padding for its own sake: the
-         * app makes a real claim about consulting live planetary positions, and the
-         * interaction should not undercut the claim it is built on.
-         *
-         * Only ever waits out the *remainder*. A slow response already exceeds the floor
-         * and is never delayed further, so this costs nothing on the requests that are
-         * already slow and everything on the ones that are suspiciously quick.
-         */
-        private const val MIN_TIME_TO_FIRST_WORD_MS = 450L
-
-        /**
-         * Upper end of the randomised floor, so two identical questions never match.
-         *
-         * Was 2.4-3.6 seconds. That floor was added on the reasoning that an instant reply
-         * undercuts the claim that a chart is being read — but it was buying plausibility with
-         * the one currency users actually feel. Stacked on top of the network call, the
-         * typewriter and the between-bubble pauses, it made a short reading take about ten
-         * seconds of pure presentation before the reader had the answer they asked for.
-         *
-         * The credibility argument was also weaker than it looked: the work being claimed is
-         * real and already visible. The chart is cast and cached before the question is asked,
-         * the dasha is local arithmetic, and the thinking indicator names the actual steps. A
-         * fast answer to a question about data the app already holds is not implausible — it
-         * is what having the data should feel like.
-         *
-         * Kept as a short floor rather than removed. Under about half a second the answer
-         * lands in the same frame as the tap, which reads as a canned response rather than a
-         * quick one, and it gives the thinking indicator time to draw one frame instead of
-         * flashing.
-         */
-        private const val MAX_TIME_TO_FIRST_WORD_MS = 1_100L
 
         /** Proportional jitter applied to every pause. 0.18 = plus or minus 18 percent. */
         private const val PAUSE_JITTER = 0.18
@@ -685,24 +779,65 @@ class AskViewModel : ViewModel() {
 
     fun canRetry(noticeId: String): Boolean {
         val pending = pendingAsk ?: return false
-        return pending.noticeId == noticeId && pending.category == _selectedCategory.value &&
-            pending.accountEpoch == com.orbitara.astrology.data.AccountScopedData.epoch.intValue &&
-            pending.accountUid == FirebaseAuthTokenProvider.currentUid()
+        // Durable questions use the recovery card. This retry is for failures before a save.
+        return _cooldownRemaining.value == 0 && _recoveryStatus.value == AskRecoveryStatus.CLEAR && pending.saved == null &&
+            pending.noticeId == noticeId && pending.category == _selectedCategory.value &&
+            current(pending.accountUid, pending.accountEpoch)
     }
 
-    fun retryLastQuestion(noticeId: String, context: android.content.Context? = null) {
+    private fun clearRetryNotice() {
+        val pending = pendingAsk ?: return
+        val notice = pending.noticeId ?: return
+        val messages = messageHistories[pending.category].orEmpty().filterNot { it.id == notice }
+        messageHistories[pending.category] = messages
+        if (_selectedCategory.value == pending.category) _messages.value = messages
+    }
+
+    fun retryLastQuestion(noticeId: String, context: android.content.Context) {
         val pending = pendingAsk ?: return
         if (!canRetry(noticeId) || _askState.value != AskState.IDLE) return
-        val remaining = messageHistories[pending.category].orEmpty().filterNot { it.id == noticeId }
-        messageHistories[pending.category] = remaining
-        _messages.value = remaining
-        context?.let { com.orbitara.astrology.data.UserManager.saveFullChatHistory(it, messageHistories) }
-        val id = if (pending.released) UUID.randomUUID().toString() else pending.id
-        sendAsk(pending.copy(id = id, noticeId = null, released = false), context)
+        clearRetryNotice()
+        sendAsk(pending.copy(noticeId = null), context)
     }
 
-    fun submitQuestion(questionText: String, userProfile: UserProfile, context: android.content.Context? = null) {
-        if (questionText.trim().isEmpty() || _askState.value != AskState.IDLE) return
+    internal fun resumeRecovery(profile: UserProfile, context: android.content.Context) {
+        val record = savedAsk ?: return
+        val uid = owner() ?: return
+        if (_askState.value != AskState.IDLE || _cooldownRemaining.value > 0 || _recoveryStatus.value !in
+            setOf(AskRecoveryStatus.PENDING, AskRecoveryStatus.RETURNED) || record.owner != uid) return
+        clearRetryNotice()
+        openSavedQuestion(record)
+        sendAsk(PendingAsk(
+            id = record.id,
+            question = record.question,
+            profile = profile,
+            category = record.category,
+            deep = record.deep,
+            history = record.history,
+            accountEpoch = AccountScopedData.epoch.intValue,
+            accountUid = uid,
+            prepared = CosmicOracleManager.AskContextSnapshot(record.context, record.language),
+            saved = record,
+        ), context)
+    }
+
+    internal fun deepQuestionFor(answerId: String): String? {
+        if (owner() == null || loadedEpoch != AccountScopedData.epoch.intValue ||
+            _askState.value != AskState.IDLE || _recoveryStatus.value != AskRecoveryStatus.CLEAR) return null
+        return questionForDeeperReading(_messages.value, answerId)
+    }
+
+    fun submitQuestion(
+        questionText: String,
+        userProfile: UserProfile,
+        context: android.content.Context,
+        deeperAnswerId: String? = null,
+    ): Boolean {
+        val uid = owner() ?: return false
+        if (questionText.isBlank() || questionText.length > 6_000 || _askState.value != AskState.IDLE ||
+            _cooldownRemaining.value > 0 || _recoveryStatus.value != AskRecoveryStatus.CLEAR) return false
+        if (deeperAnswerId != null &&
+            (!SubscriptionManager.isPremiumUser.value || deepQuestionFor(deeperAnswerId) != questionText.trim())) return false
 
         val userMessage = ChatMessage(
             id = UUID.randomUUID().toString(),
@@ -711,67 +846,84 @@ class AskViewModel : ViewModel() {
         )
 
         val currentCategory = _selectedCategory.value
-        // What is on this reader's mind feeds tomorrow's notifications (NotificationSignals).
-        context?.let { com.orbitara.astrology.notifications.NotificationSignals.recordQuestion(it, questionText, currentCategory) }
         val rawList = (messageHistories[currentCategory] ?: emptyList()) + userMessage
         val updatedList = if (rawList.size > MAX_VISIBLE_MESSAGES) rawList.takeLast(MAX_VISIBLE_MESSAGES) else rawList
         messageHistories[currentCategory] = updatedList
         _messages.value = updatedList
 
-        context?.let { ctx ->
-            com.orbitara.astrology.data.UserManager.saveFullChatHistory(ctx, messageHistories)
-        }
+        com.orbitara.astrology.data.UserManager.saveFullChatHistory(context, messageHistories)
 
         lastUserMessageText = questionText.trim()
-        val deep = SubscriptionManager.isDeepAnalysisActive
-        if (deep) SubscriptionManager.setDeepAnalysisEnabled(false)
+        val deep = deeperAnswerId != null || SubscriptionManager.isDeepAnalysisActive
+        if (deeperAnswerId == null && deep) SubscriptionManager.setDeepAnalysisEnabled(false)
         sendAsk(PendingAsk(
             id = userMessage.id,
             question = questionText,
             profile = userProfile,
             category = currentCategory,
-            metered = !SubscriptionManager.isPremiumUser.value,
             deep = deep,
             history = recentTurns(updatedList, userMessage.id),
-            accountEpoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue,
-            accountUid = FirebaseAuthTokenProvider.currentUid(),
+            accountEpoch = AccountScopedData.epoch.intValue,
+            accountUid = uid,
+            notificationConsent = NotificationPreferenceManager.askConsent(context),
         ), context)
+        return true
     }
 
-    private fun sendAsk(attempt: PendingAsk, context: android.content.Context?) {
+    private fun sendAsk(attempt: PendingAsk, context: android.content.Context) {
         pendingAsk = attempt
-        _activeRitualQuestion.value = attempt.question
+        val preparing = AskReadingProgress(attempt.deep)
+        _readingProgress.value = preparing
         _askState.value = AskState.ANALYZING
         requestJob = viewModelScope.launch {
-            val reduceMotion = context?.let { com.orbitara.astrology.utils.readMotionPreferences(it).reduceMotion } ?: false
+            val reduceMotion = com.orbitara.astrology.utils.readMotionPreferences(context).reduceMotion
             val categorySnapshot = attempt.category
             val accountEpoch = attempt.accountEpoch
             var active = attempt
 
-            // Wall clock at the moment the question was sent, and the floor this particular
-            // answer must not beat. Randomised per question so repeated asks never land on
-            // the same beat. See MIN_TIME_TO_FIRST_WORD_MS for why a floor exists at all.
-            val askedAtMs = System.currentTimeMillis()
-            val timeToFirstWordFloorMs = MIN_TIME_TO_FIRST_WORD_MS +
-                (Math.random() * (MAX_TIME_TO_FIRST_WORD_MS - MIN_TIME_TO_FIRST_WORD_MS)).toLong()
-
+            var progress = preparing
+            var writingRequest = false
             try {
                 val shape = if (attempt.deep) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT
                 val prepared = attempt.prepared ?: CosmicOracleManager.prepareAskContext(
                     attempt.profile, context, categorySnapshot, shape, structured = true,
                 )
-                if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
-                active = attempt.copy(prepared = prepared)
+                if (!current(attempt.accountUid, accountEpoch)) return@launch
+                val previous = attempt.saved
+                val record = previous?.retry() ?: SavedAsk(
+                    owner = attempt.accountUid, id = attempt.id, question = attempt.question,
+                    category = categorySnapshot, deep = attempt.deep,
+                    history = attempt.history.map { (q, a) -> q.take(300) to a.take(500) },
+                    context = prepared.systemPrompt.trim().take(24_000), language = prepared.language,
+                )
+                writingRequest = true
+                val store = withContext(Dispatchers.IO) {
+                    if (!current(attempt.accountUid, accountEpoch)) throw CancellationException()
+                    AskRecoveryStore.onDevice(context).also {
+                        when {
+                            previous == null -> it.begin(record) { current(record.owner, accountEpoch) }
+                            previous != record -> it.replace(previous, record) { current(record.owner, accountEpoch) }
+                            else -> check(it.matches(record))
+                        }
+                    }
+                }
+                if (!current(attempt.accountUid, accountEpoch)) return@launch
+                writingRequest = false
+                active = attempt.copy(id = record.id, prepared = prepared, saved = record)
                 pendingAsk = active
+                publishRecovery(record)
+                progress = AskReadingProgress(record.deep, android.os.SystemClock.elapsedRealtime())
+                _readingProgress.value = progress
                 val answer = CosmicOracleManager.generateAskResponse(
-                    attempt.question, attempt.profile, categorySnapshot, attempt.deep, "", context, shape,
-                    metered = attempt.metered,
-                    requestId = attempt.id,
+                    record.question, attempt.profile, record.category, record.deep, "", context, shape,
+                    metered = true,
+                    requestId = record.id,
                     structuredResponse = true,
-                    history = attempt.history,
-                    preparedContext = prepared,
+                    history = record.history,
+                    preparedContext = CosmicOracleManager.AskContextSnapshot(record.context, record.language),
                     expectedAccountEpoch = accountEpoch,
                     expectedAccountUid = attempt.accountUid,
+                    shouldSend = { current(record.owner, accountEpoch) && runCatching { store.matches(record) }.getOrDefault(false) },
                 )
 
                 // A blank answer is a failure, not a reading. `generateAskResponse` throws for
@@ -787,7 +939,7 @@ class AskViewModel : ViewModel() {
                 val parsedFollowUps = trimFollowUps(parsed.followUps)
                 // Empty means no suggestions, including small talk and malformed metadata.
                 // Never invent a generic list or regenerate on screen entry.
-                if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
+                if (!current(attempt.accountUid, accountEpoch)) return@launch
 
                 val beats = splitIntoBeats(cleanedAnswer)
                 if (beats.isEmpty()) {
@@ -797,15 +949,21 @@ class AskViewModel : ViewModel() {
                     throw IllegalStateException("Empty answer from astrologer")
                 }
 
-                // Hold the analysing state until the floor is met, so the first word never
-                // arrives faster than the chart-reading the UI is claiming to do. Only the
-                // remainder is waited out: a response that already took longer than the
-                // floor proceeds immediately, so this never makes a slow answer slower.
-                val elapsedMs = System.currentTimeMillis() - askedAtMs
-                if (!reduceMotion && elapsedMs < timeToFirstWordFloorMs) {
-                    delay(timeToFirstWordFloorMs - elapsedMs)
+                val completed = record.completed(answer)
+                _readingProgress.compareAndSet(progress, null)
+                try {
+                    withContext(Dispatchers.IO) {
+                        if (!current(record.owner, accountEpoch)) throw CancellationException()
+                        store.replace(record, completed) { current(record.owner, accountEpoch) }
+                    }
+                    if (!current(record.owner, accountEpoch)) return@launch
+                    publishRecovery(completed)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    if (!current(record.owner, accountEpoch)) return@launch
+                    _recoveryStatus.value = AskRecoveryStatus.UNAVAILABLE
                 }
-
                 pendingAsk = null
                 _askState.value = AskState.RESPONDING
 
@@ -818,20 +976,32 @@ class AskViewModel : ViewModel() {
                 // than the one that just finished, because that is the quantity a real
                 // pause correlates with: someone about to say something long takes longer
                 // to begin. See composingPauseMs.
-                // The first follow-up is the question left open; if it is never tapped, it is
-                // the most natural reason to come back tomorrow.
-                parsedFollowUps.firstOrNull()?.let { loop ->
-                    context?.let { com.orbitara.astrology.notifications.NotificationSignals.recordOpenLoop(it, loop) }
+                NotificationSignals.recordQuestion(context, record.question, categorySnapshot,
+                    parsedFollowUps.firstOrNull(), attempt.notificationConsent)
+
+                // Keep the durable life facts this reading chose, so the next answer, opener and
+                // notification can pick up where the reader left off. Encrypted and
+                // account-scoped. Guarded so a write never lands under another
+                // account, and never fatal to the reading if the store fails.
+                if (parsed.remember.isNotEmpty() && current(record.owner, accountEpoch)) {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            if (current(record.owner, accountEpoch)) {
+                                com.orbitara.astrology.data.AskMemoryManager.remember(context, parsed.remember)
+                            }
+                        }
+                    }
                 }
                 beats.forEachIndexed { index, beat ->
-                    if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
+                    if (!current(record.owner, accountEpoch)) return@launch
                     val isLast = index == beats.lastIndex
                     appendMessage(
                         categorySnapshot,
                         ChatMessage(
-                            id = UUID.randomUUID().toString(),
+                            id = answerMessageId(record.id, index),
                             sender = AstrologerPersona.SENDER_ID,
                             text = beat,
+                            deepReading = record.deep,
                             showTypewriter = !reduceMotion,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
                             readingBasis = if (isLast) parsed.basis else null,
@@ -862,16 +1032,36 @@ class AskViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (accountEpoch != com.orbitara.astrology.data.AccountScopedData.epoch.intValue) return@launch
+                if (!current(attempt.accountUid, accountEpoch)) return@launch
+                if (writingRequest) _recoveryStatus.value = AskRecoveryStatus.UNAVAILABLE
+                val saved = active.saved
+                if (saved != null && e is AskReleasedException) {
+                    val returned = saved.copy(stage = SavedAsk.Stage.RELEASED)
+                    try {
+                        withContext(Dispatchers.IO) {
+                            if (!current(saved.owner, accountEpoch)) throw CancellationException()
+                            AskRecoveryStore.onDevice(context).replace(saved, returned) { current(saved.owner, accountEpoch) }
+                        }
+                        if (!current(saved.owner, accountEpoch)) return@launch
+                        publishRecovery(returned)
+                        active = active.copy(saved = returned)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        if (!current(saved.owner, accountEpoch)) return@launch
+                        _recoveryStatus.value = AskRecoveryStatus.UNAVAILABLE
+                    }
+                }
                 // A notice, not a chat bubble. These are statements about the account or the
                 // connection, and routing them through the astrologer's voice made billing look
                 // like part of the reading. See MessageType.SYSTEM_NOTICE.
-                val notice = mapAskFailureToNotice(
-                    error = e,
-                    walletBalance = SubscriptionManager.questionsRemaining.intValue,
-                )
+                val balance = SubscriptionManager.questionsRemaining.intValue
+                val notice = if (writingRequest) {
+                    AskFailureNotice(SystemNoticeKind.REQUEST_FAILED, "Orbitara couldn’t save this question. It hasn’t been sent.", balance)
+                } else mapAskFailureToNotice(e, balance)
+                (e as? AskUpstreamException)?.retryAfterSeconds?.let(::waitToRetry)
                 val noticeId = UUID.randomUUID().toString()
-                pendingAsk = active.copy(noticeId = noticeId, released = e is AskReleasedException)
+                pendingAsk = active.copy(noticeId = noticeId)
                 appendMessage(
                     categorySnapshot,
                     ChatMessage(
@@ -886,8 +1076,9 @@ class AskViewModel : ViewModel() {
                     )
                 )
                 _askState.value = AskState.IDLE
+            } finally {
+                _readingProgress.compareAndSet(progress, null)
             }
-            _activeRitualQuestion.value = ""
         }
     }
 
@@ -924,6 +1115,17 @@ private val RETIRED_FOLLOW_UPS = setOf(
     "how does my dasha influence this", "what is the best timing to act",
     "what hidden lesson is in my chart", "what astrological remedy helps most",
 )
+
+/** The question paired with the latest completed brief reading, including multi-part readings. */
+internal fun questionForDeeperReading(messages: List<ChatMessage>, answerId: String): String? {
+    val answer = messages.lastOrNull() ?: return null
+    if (answer.id != answerId || answer.sender == "user" || answer.type != MessageType.TEXT ||
+        answer.showTypewriter || answer.deepReading || answer.text.isBlank()) return null
+    val question = messages.asReversed().asSequence().drop(1).firstOrNull {
+        it.sender == "user" || it.type != MessageType.TEXT
+    } ?: return null
+    return question.text.trim().takeIf { question.sender == "user" && it.isNotEmpty() }
+}
 
 /**
  * The last few (question, answer) pairs before [currentId], oldest first.

@@ -54,6 +54,7 @@ internal fun SoundSanctuaryContent(
     phase: Int, breath: () -> Float, volume: Float, premium: Boolean,
     onClose: () -> Unit, onSelect: (Int) -> Unit, onPlayPause: () -> Unit,
     onTimer: (Int) -> Unit, onVolume: (Float) -> Unit, modifier: Modifier = Modifier,
+    playbackError: String? = null,
 ) {
     val c = OrbitaraTheme.colors
     val tone = SanctuaryTones[selected]
@@ -146,6 +147,7 @@ internal fun SoundSanctuaryContent(
                 }
                 Spacer(Modifier.height(10.dp))
                 val status = when {
+                        playbackError != null -> playbackError
                         finished -> "Session complete"
                         playing -> SanctuaryBreathPhases[phase]
                         elapsed > 0 -> "Paused"

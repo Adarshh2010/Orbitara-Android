@@ -2,7 +2,10 @@ package com.orbitara.astrology.data
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import com.revenuecat.purchases.CustomerInfo
+import com.revenuecat.purchases.EntitlementInfo
+import com.revenuecat.purchases.EntitlementInfos
 import com.revenuecat.purchases.Package
 import com.revenuecat.purchases.ProductType
 import com.revenuecat.purchases.interfaces.GetStoreProductsCallback
@@ -25,8 +28,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
+
+internal data class BillingAccount(val owner: String, val epoch: Int) {
+    fun isCurrent(): Boolean =
+        AccountScopedData.epoch.intValue == epoch && AuthManager.getCurrentUser()?.uid == owner
+}
+
+internal enum class QuestionBalanceCheck { READY, PENDING, UNAVAILABLE }
+
+internal fun activeProEntitlement(entitlements: EntitlementInfos, identifiers: List<String>): EntitlementInfo? =
+    identifiers.firstNotNullOfOrNull { entitlements.active[it] }
+        ?: entitlements.active.values.firstOrNull { it.expirationDate != null }
 
 /**
  * Outcome of the most recent billing operation, so the UI can report success and
@@ -140,6 +156,8 @@ class BillingManager(context: Context) {
     data class PurchaseState(
         val surface: AnalyticsManager.PaywallSurface? = null,
         val result: PurchaseResult = PurchaseResult.Idle,
+        val owner: String? = null,
+        val ownerEpoch: Int? = null,
     )
 
     private val _purchaseState = MutableStateFlow(PurchaseState())
@@ -189,7 +207,7 @@ class BillingManager(context: Context) {
     private fun currentActivity(): Activity? = activityRef.get()?.takeIf { !it.isFinishing }
 
     fun consumePurchaseResult() {
-        _purchaseState.value = PurchaseState()
+        if (_purchaseState.value.result != PurchaseResult.InProgress) _purchaseState.value = PurchaseState()
     }
 
     /**
@@ -198,8 +216,8 @@ class BillingManager(context: Context) {
      * The surface is recorded before the result so that a collector reading both in one
      * recomposition can never see `InProgress` attributed to the previous surface.
      */
-    private fun beginPurchase(surface: AnalyticsManager.PaywallSurface) {
-        _purchaseState.value = PurchaseState(surface, PurchaseResult.InProgress)
+    private fun beginPurchase(surface: AnalyticsManager.PaywallSurface, account: BillingAccount? = null) {
+        _purchaseState.value = PurchaseState(surface, PurchaseResult.InProgress, account?.owner, account?.epoch)
     }
 
     /** Report a failure that happened before the store was ever reached. */
@@ -207,7 +225,8 @@ class BillingManager(context: Context) {
         surface: AnalyticsManager.PaywallSurface,
         message: String,
     ) {
-        _purchaseState.value = PurchaseState(surface, PurchaseResult.Error(message))
+        val account = if (surface == AnalyticsManager.PaywallSurface.CreditPack) billingAccount() else null
+        _purchaseState.value = PurchaseState(surface, PurchaseResult.Error(message), account?.owner, account?.epoch)
     }
 
     /**
@@ -793,22 +812,22 @@ class BillingManager(context: Context) {
     // SubscriptionManager.grantMonthlyPremiumCredits for the grant history.
 
     fun handleCustomerInfo(customerInfo: CustomerInfo) {
+        val holdsPartnerChange = applyCustomerInfo(customerInfo)
+        scope.launch {
+            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            if (holdsPartnerChange) {
+                com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
+            }
+        }
+    }
+
+    private fun applyCustomerInfo(customerInfo: CustomerInfo, updateInactivePro: Boolean = true): Boolean {
         // The per-account ledgers (granted period, credited transactions, reports used)
         // are namespaced by Firebase uid, and that uid can have changed since these values
         // were last read — this callback is the first thing to run after a sign-in. Reload
         // before granting anything, or the grant is decided against the previous account's
         // ledger.
         SubscriptionManager.reloadAccountLedger()
-
-        // First allow-listed identifier this customer actually holds. The list comes from
-        // PREMIUM_ENTITLEMENT_ID in local.properties, so a dashboard that names the
-        // entitlement "Astrocat Pro" resolves without a code change — previously this was a
-        // hardcoded "pro" lookup that returned null for exactly that case, and a paying
-        // customer's Pro depended entirely on the loose fallback below.
-        val configuredEntitlement = SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
-            .firstNotNullOfOrNull { id -> customerInfo.entitlements[id]?.takeIf { it.isActive } }
-            ?: SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
-                .firstNotNullOfOrNull { id -> customerInfo.entitlements[id] }
 
         // Recover a subscription whose entitlement is named something other than "pro".
         //
@@ -824,21 +843,18 @@ class BillingManager(context: Context) {
         // one — while the chart unlock and the consumable reports can never satisfy it. That is
         // why this cannot accidentally promote a chart-only buyer to Pro, which a looser
         // "any active entitlement" check would.
-        val fallbackEntitlement = if (configuredEntitlement?.isActive == true) null else {
-            customerInfo.entitlements.active.values.firstOrNull { it.expirationDate != null }
-        }
+        val identifiers = SubscriptionManager.PREMIUM_ENTITLEMENT_IDS
+        val entitlement = activeProEntitlement(customerInfo.entitlements, identifiers)
+        val hasPremium = entitlement != null
 
-        val entitlement = configuredEntitlement ?: fallbackEntitlement
-        val hasPremium = entitlement?.isActive == true
-
-        if (fallbackEntitlement != null) {
+        if (entitlement != null && entitlement.identifier !in identifiers) {
             // Loud, because the dashboard still needs correcting. Recovering the purchase must
             // not make the misconfiguration invisible — silently papering over it is how the
             // wrong identifier survives to the next release and to every other client.
             val message = "premium granted via fallback: expected " +
                 "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}', found " +
-                "'${fallbackEntitlement.identifier}' " +
-                "(product '${fallbackEntitlement.productIdentifier}'). " +
+                "'${entitlement.identifier}' " +
+                "(product '${entitlement.productIdentifier}'). " +
                 "Rename the RevenueCat entitlement to " +
                 "'${SubscriptionManager.PREMIUM_ENTITLEMENT_ID}'."
             if (com.orbitara.astrology.BuildConfig.DEBUG) {
@@ -892,13 +908,13 @@ class BillingManager(context: Context) {
             // why it depended on how quickly Firebase Auth restored the session and was
             // therefore intermittent.
             SubscriptionManager.grantMonthlyPremiumCredits()
-        } else {
+        } else if (updateInactivePro) {
             SubscriptionManager.setPremium(false)
         }
 
         // Refresh the property every analytics event is segmented by. Passing a null sign
         // leaves zodiac_sign untouched — it is owned by the profile, not by billing.
-        AnalyticsManager.setUserProperties(zodiacSign = null, isPremium = hasPremium)
+        AnalyticsManager.setUserProperties(zodiacSign = null, isPremium = SubscriptionManager.isPremiumUser.value)
 
         // The lifetime chart unlock is independent of the subscription: a lapsed
         // subscriber who also bought the chart keeps the chart. Only ever grants —
@@ -942,14 +958,8 @@ class BillingManager(context: Context) {
         )
         // Partner changes are consumables granted only by the server's reconciliation, so
         // when the customer holds any, the partner state is re-read once that has run.
-        val holdsPartnerChange = customerInfo.nonSubscriptionTransactions.any {
+        return customerInfo.nonSubscriptionTransactions.any {
             it.productIdentifier.substringBefore(':') == SubscriptionManager.PARTNER_CHANGE_PRODUCT_ID
-        }
-        scope.launch {
-            BackendApiClient.refreshAccountState(reconcilePurchases = true)
-            if (holdsPartnerChange) {
-                com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
-            }
         }
     }
 
@@ -1032,90 +1042,160 @@ class BillingManager(context: Context) {
         )
     }
 
-    /**
-     * Buy a credit pack and grant `amount + bonus`.
-     *
-     * The granted total comes from [CreditCatalog], which is the same data the purchase
-     * card renders. The previous implementation derived the amount by parsing the
-     * product id, so the advertised bonus was never delivered.
-     */
+    private val questionCheckout = QuestionCheckout(java.io.File(appContext.noBackupFilesDir, QuestionCheckout.FOLDER))
+
+    private suspend fun packTransactions(account: BillingAccount, productId: String): Set<String>? {
+        if (!isBound(account)) return null
+        val info = customerInfo { Purchases.sharedInstance.getCustomerInfo(com.revenuecat.purchases.CacheFetchPolicy.FETCH_CURRENT, it) }
+        if (!isBound(account)) return null
+        return info?.nonSubscriptionTransactions?.filter { it.productIdentifier.substringBefore(':') == productId }
+            ?.map { it.transactionIdentifier }?.toSet()
+    }
+
+    internal suspend fun checkQuestionBalance(): QuestionBalanceCheck = withContext(Dispatchers.Main.immediate) {
+        val account = billingAccount() ?: return@withContext QuestionBalanceCheck.UNAVAILABLE
+        if (_purchaseState.value.result == PurchaseResult.InProgress) return@withContext QuestionBalanceCheck.PENDING
+        val receipt = try {
+            withContext(Dispatchers.IO) { questionCheckout.read(account.owner) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return@withContext QuestionBalanceCheck.UNAVAILABLE
+        }
+        if (!isBound(account)) {
+            bindToUser(account.owner)
+            return@withContext QuestionBalanceCheck.UNAVAILABLE
+        }
+        if (receipt == null) {
+            val balance = BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = account)
+            return@withContext if (isBound(account) && balance != null) QuestionBalanceCheck.READY else QuestionBalanceCheck.UNAVAILABLE
+        }
+        val pack = CreditCatalog.findByProductId(receipt.productId) ?: return@withContext QuestionBalanceCheck.UNAVAILABLE
+        if (settleQuestionCheckout(account, pack, receipt)) QuestionBalanceCheck.READY else QuestionBalanceCheck.PENDING
+    }
+
+    private suspend fun settleQuestionCheckout(
+        account: BillingAccount,
+        pack: CreditPack,
+        receipt: QuestionCheckout.Receipt,
+    ): Boolean {
+        val transactions = packTransactions(account, pack.productId) ?: return false
+        val candidates = receipt.newTransactions(transactions).take(32)
+        val probe = candidates.takeIf { it.isNotEmpty() }?.let {
+            org.json.JSONObject().put("productId", pack.productId).put("transactionIds", org.json.JSONArray(it))
+        }
+        val state = BackendApiClient.refreshAccountState(
+            reconcilePurchases = true, expectedAccount = account, questionPurchase = probe,
+        ) ?: return false
+        if (!receipt.delivered(state.questions, transactions, pack.questions, state.questionPurchaseConfirmed) ||
+            !isBound(account)
+        ) return false
+        return withContext(Dispatchers.IO) {
+            runCatching { questionCheckout.finish(receipt) }.getOrDefault(false)
+        }
+    }
+
+    private data class PackResult(val customer: CustomerInfo? = null, val cancelled: Boolean = false, val error: PurchasesError? = null)
+
+    private suspend fun openQuestionPack(activity: Activity, pkg: StoreProduct): PackResult =
+        suspendCancellableCoroutine { continuation ->
+            Purchases.sharedInstance.purchase(
+                purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
+                callback = object : PurchaseCallback {
+                    override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
+                        if (continuation.isActive) continuation.resume(PackResult(customer = customerInfo))
+                    }
+
+                    override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                        if (continuation.isActive) continuation.resume(PackResult(cancelled = userCancelled, error = error))
+                    }
+                },
+            )
+        }
+
+    /** The next purchase remains blocked until this pack is reconciled or checkout was cancelled. */
     fun purchaseCredits(pack: CreditPack) {
         val surface = AnalyticsManager.PaywallSurface.CreditPack
-        val activity = currentActivity()
-        if (activity == null) {
-            failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
+        if (_purchaseState.value.result == PurchaseResult.InProgress || restoreInProgress.isLocked) return
+        val activity = currentActivity() ?: run {
+            failBeforeCheckout(surface, "Couldn’t open checkout. Please reopen the app and try again.")
             return
         }
-
-        // Resolved from the catalogue already loaded, instead of a second getOfferings on
-        // every tap. Besides the round trip, the old nested-callback shape searched only
-        // `offerings.current`, so consumables configured in their own offering — the normal
-        // arrangement — never resolved at all.
-        val pkg = _creditPackages.value[pack.productId]
-        if (pkg == null) {
+        val account = billingAccount() ?: run {
+            failBeforeCheckout(surface, "Log in before buying questions.")
+            return
+        }
+        if (!isBound(account)) {
+            bindToUser(account.owner)
+            failBeforeCheckout(surface, "Couldn’t connect to your account. Please try again.")
+            return
+        }
+        val pkg = _creditPackages.value[pack.productId] ?: run {
             refreshOfferings()
-            failBeforeCheckout(surface, "That credit pack isn't available right now.")
+            failBeforeCheckout(surface, "That question pack isn’t available right now.")
             return
         }
 
-        // Read on the caller's thread, which is the main thread.
-        //
-        // `walletTokens` is Compose snapshot state, and this was previously read inside
-        // `scope.launch` on Dispatchers.IO — a snapshot read from a thread with no snapshot
-        // context, which is unsupported and can observe a torn value. It is also the baseline
-        // the granted amount is computed against, so a wrong read here silently reports the
-        // wrong number of credits to somebody who just paid.
-        val balanceBefore = SubscriptionManager.questionsRemaining.intValue
-
-        beginPurchase(surface)
-        AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
-
-        Purchases.sharedInstance.purchase(
-            purchaseParams = PurchaseParams.Builder(activity, pkg).build(),
-            callback = object : PurchaseCallback {
-                override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
-                    handleCustomerInfo(customerInfo)
-                    AnalyticsManager.logPurchaseCompleted(
-                        pkg.id, pkg.majorUnitAmount, pkg.currencyCode
-                    )
-                    AnalyticsManager.logTokenPurchase(
-                        pack.total, pkg.majorUnitAmount, pkg.currencyCode
-                    )
-                    scope.launch {
-                        // Credits are granted server-side, so the balance has to be read back
-                        // rather than added locally. `reconcilePurchases` is the call that
-                        // makes the server aware of the receipt in the first place.
-                        val state = BackendApiClient.refreshAccountState(reconcilePurchases = true)
-                        val granted = state?.let { (it.questions - balanceBefore).coerceAtLeast(0) }
-                        val result = when {
-                            // A verified receipt with an unreachable backend is a success
-                            // whose effect has not landed yet, not a failure. It used to be
-                            // reported as an Error, which puts a red banner in front of
-                            // someone who has just been charged.
-                            state == null -> PurchaseResult.Success(
-                                message = "Payment confirmed. Your credits will appear as soon " +
-                                    "as you're back online.",
-                                creditsGranted = 0,
-                                deliveryPending = true,
-                            )
-                            granted != null && granted > 0 -> PurchaseResult.Success(
-                                message = "$granted credits added to your balance.",
-                                creditsGranted = granted,
-                            )
-                            else -> PurchaseResult.Success(
-                                message = "Purchase verified. Your credit balance is up to date.",
-                                creditsGranted = 0,
-                            )
-                        }
-                        _purchaseState.value = _purchaseState.value.copy(result = result)
-                    }
+        beginPurchase(surface, account)
+        val operation = _purchaseState.value
+        scope.launch(Dispatchers.Main.immediate) {
+            var saved: QuestionCheckout.Receipt? = null
+            var result: PurchaseResult = PurchaseResult.Cancelled
+            fun pending() = PurchaseResult.Success("Check your balance before buying another pack.", deliveryPending = true)
+            try {
+                val previous = withContext(Dispatchers.IO) { questionCheckout.read(account.owner) }
+                if (previous != null) {
+                    result = pending()
+                    return@launch
+                }
+                val balance = BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = account)
+                val transactions = packTransactions(account, pack.productId)
+                if (!isBound(account)) return@launch
+                if (balance == null || transactions == null) {
+                    result = PurchaseResult.Error("Couldn’t check your balance. Try again when you’re online.")
+                    return@launch
+                }
+                val receipt = QuestionCheckout.Receipt(account.owner, pack.productId, balance.questions, transactions)
+                withContext(Dispatchers.IO) { questionCheckout.begin(receipt) }
+                saved = receipt
+                if (!isBound(account) || activity.isFinishing || activity.isDestroyed) {
+                    withContext(Dispatchers.IO) { questionCheckout.finish(receipt) }
+                    return@launch
                 }
 
-                override fun onError(error: PurchasesError, userCancelled: Boolean) {
-                    reportPurchaseFailure(pack.productId, error, userCancelled)
+                AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
+                val purchase = openQuestionPack(activity, pkg)
+                if (!isBound(account)) return@launch
+                if (purchase.cancelled) {
+                    val cleared = withContext(Dispatchers.IO) { questionCheckout.finish(receipt) }
+                    result = if (cleared) PurchaseResult.Cancelled else pending()
+                } else if (purchase.customer != null) {
+                    handleCustomerInfo(purchase.customer)
+                    AnalyticsManager.logPurchaseCompleted(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
+                    AnalyticsManager.logTokenPurchase(pack.total, pkg.majorUnitAmount, pkg.currencyCode)
+                    result = if (settleQuestionCheckout(account, pack, receipt)) {
+                        PurchaseResult.Success("Your questions are ready.", creditsGranted = pack.questions)
+                    } else pending()
+                } else {
+                    val noCharge = purchase.error?.code in setOf(
+                        com.revenuecat.purchases.PurchasesErrorCode.PurchaseNotAllowedError,
+                        com.revenuecat.purchases.PurchasesErrorCode.PurchaseInvalidError,
+                        com.revenuecat.purchases.PurchasesErrorCode.ProductNotAvailableForPurchaseError,
+                    ) && packTransactions(account, pack.productId)?.all { it in receipt.previousTransactions } == true
+                    val cleared = noCharge && withContext(Dispatchers.IO) { questionCheckout.finish(receipt) }
+                    result = if (cleared) PurchaseResult.Error(purchase.error?.let(::describe) ?: "The store declined the purchase.")
+                    else pending()
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                result = if (saved != null) pending() else PurchaseResult.Error("Couldn’t check saved purchases. Please check your balance or contact support.")
+            } finally {
+                if (_purchaseState.value === operation) {
+                    _purchaseState.value = if (account.isCurrent()) operation.copy(result = result) else PurchaseState()
                 }
             }
-        )
+        }
     }
 
     /** Overload kept so existing callers that only have a product id keep compiling. */
@@ -1150,54 +1230,67 @@ class BillingManager(context: Context) {
     private val StoreProduct.currencyCode: String
         get() = price.currencyCode
 
-    /**
-     * Restore purchases from the store.
-     *
-     * Useful when a user has already purchased the natal chart on another device or
-     * after reinstalling. RevenueCat re-verifies receipts with the store and replays
-     * the full entitlement set through [handleCustomerInfo].
-     */
-    fun restorePurchases() {
-        if (!Purchases.isConfigured) {
-            _purchaseState.value = PurchaseState(
-                surface = null,
-                result = PurchaseResult.Error("The store isn't available right now.")
-            )
-            return
-        }
-        _purchaseState.value = PurchaseState(
-            surface = null,
-            result = PurchaseResult.InProgress
-        )
-        Purchases.sharedInstance.restorePurchases(object : ReceiveCustomerInfoCallback {
-            override fun onReceived(customerInfo: CustomerInfo) {
-                handleCustomerInfo(customerInfo)
-                val chartRestored = SubscriptionManager.hasNatalChartAccess
-                val proRestored = SubscriptionManager.isPremiumUser.value
-                val message = when {
-                    chartRestored && proRestored -> "Your chart and Pro subscription have been restored."
-                    chartRestored -> "Your natal chart has been restored."
-                    proRestored -> "Your Pro subscription has been restored."
-                    else -> "No previous purchases were found on this account."
-                }
-                _purchaseState.value = PurchaseState(
-                    surface = null,
-                    result = if (chartRestored || proRestored)
-                        PurchaseResult.Success(message)
-                    else
-                        PurchaseResult.Error(message)
-                )
-            }
+    private val restoreInProgress = Mutex()
 
-            override fun onError(error: PurchasesError) {
-                _purchaseState.value = PurchaseState(
-                    surface = null,
-                    result = PurchaseResult.Error(
-                        "Couldn't restore purchases: ${describe(error)}"
-                    )
-                )
+    private fun billingAccount(): BillingAccount? =
+        AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }
+            ?.let { BillingAccount(it.uid, AccountScopedData.epoch.intValue) }
+
+    private fun isBound(account: BillingAccount): Boolean =
+        account.isCurrent() && Purchases.isConfigured && Purchases.sharedInstance.appUserID == account.owner
+
+    private suspend fun customerInfo(request: (ReceiveCustomerInfoCallback) -> Unit): CustomerInfo? =
+        suspendCancellableCoroutine { continuation ->
+            request(object : ReceiveCustomerInfoCallback {
+                override fun onReceived(customerInfo: CustomerInfo) {
+                    if (continuation.isActive) continuation.resume(customerInfo)
+                }
+
+                override fun onError(error: PurchasesError) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            })
+        }
+
+    internal suspend fun managementUrl(): Uri? = withContext(Dispatchers.Main.immediate) {
+        val account = billingAccount() ?: return@withContext null
+        if (!isBound(account)) return@withContext null
+        val info = customerInfo { Purchases.sharedInstance.getCustomerInfo(it) }
+        info?.managementURL?.takeIf { isBound(account) && it.scheme == "https" && !it.host.isNullOrBlank() }
+    }
+
+    internal suspend fun restorePurchases(): PurchaseResult = withContext(Dispatchers.Main.immediate) {
+        if (!Purchases.isConfigured) return@withContext PurchaseResult.Error("The store isn't available right now.")
+        val account = billingAccount() ?: return@withContext PurchaseResult.Error("Sign in before restoring purchases.")
+        if (!isBound(account)) {
+            bindToUser(account.owner)
+            return@withContext PurchaseResult.Error("Couldn't connect to your account. Please try again.")
+        }
+        if (_purchaseState.value.result == PurchaseResult.InProgress || !restoreInProgress.tryLock()) {
+            return@withContext PurchaseResult.Error("A store request is already open.")
+        }
+        try {
+            val info = customerInfo { Purchases.sharedInstance.restorePurchases(it) }
+            if (!isBound(account)) return@withContext PurchaseResult.Cancelled
+            if (info == null) return@withContext PurchaseResult.Error("Couldn't reach the store. Please try again.")
+            val holdsPartnerChange = applyCustomerInfo(info, updateInactivePro = false)
+            val synced = BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = account)
+            if (!isBound(account)) return@withContext PurchaseResult.Cancelled
+            if (holdsPartnerChange && synced != null) {
+                com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
             }
-        })
+            if (info.entitlements.active.isEmpty() && info.activeSubscriptions.isEmpty() &&
+                info.nonSubscriptionTransactions.isEmpty()) {
+                return@withContext PurchaseResult.Error("No Orbitara purchases were found for this Google Play account.")
+            }
+            if (synced == null) {
+                PurchaseResult.Success("The store found your purchases. Your account is still syncing.", deliveryPending = true)
+            } else {
+                PurchaseResult.Success("Your purchases have been restored.")
+            }
+        } finally {
+            restoreInProgress.unlock()
+        }
     }
 
     fun terminate() {

@@ -142,12 +142,17 @@ internal fun TonightCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        live?.moon?.let { m ->
-                            Text(moonLine(m), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
-                        }
-                        if (live?.ascendant != null) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(upNowLine(live.upNow), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                        live?.let { sample ->
+                            sample.moon?.let { m ->
+                                Text(moonLine(m, sample.now.toLocalTime()), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                            }
+                            upNowLine(sample.upNow)?.let { line ->
+                                Spacer(Modifier.height(2.dp))
+                                Text(line, style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
+                            }
+                            sample.horizonLabel?.let { city ->
+                                Text("Horizon estimated near $city", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
+                            }
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("All planets", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
@@ -251,7 +256,7 @@ internal fun TonightCard(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = (live?.let { liveWhen(nextEvent, it.now) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }),
+                    text = (live?.let { liveWhen(nextEvent, it.clock) } ?: eventWhen(nextEvent).replaceFirstChar { it.lowercase() }),
                     style = TodayCaption.copy(fontSize = 12.sp),
                     color = c.inkMuted,
                 )
@@ -290,13 +295,14 @@ internal fun OrbitRing(
     // daily wrap from 359° to 0° never spins it backwards.
     val turn = remember { Animatable(ascendant?.toFloat() ?: 0f) }
     LaunchedEffect(ascendant) {
-        val target = ascendant?.toFloat() ?: return@LaunchedEffect
+        val target = ascendant?.toFloat() ?: 0f
         val delta = ((target - turn.value) % 360f + 540f) % 360f - 180f
         if (motion.reduceMotion) turn.snapTo(turn.value + delta)
         else turn.animateTo(turn.value + delta, tween(if (abs(delta) > 20f) 1200 else 900, easing = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)))
     }
     val bodies = remember(planets) {
-        WesternSky.ordered(planets).mapNotNull { p -> WesternSky.tropical(p)?.let { p to it } }
+        WesternSky.ordered(planets).filter { it.name.lowercase() in CLASSICAL_SKY_BODIES }
+            .mapNotNull { p -> WesternSky.tropical(p)?.let { p to it } }
     }
     val knowHorizon = ascendant != null
     val glyphStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 11.sp, color = c.ink)
@@ -305,7 +311,7 @@ internal fun OrbitRing(
         val r = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
         val hair = 0.8.dp.toPx()
-        val asc = turn.value.toDouble()
+        val asc = if (knowHorizon) turn.value.toDouble() else 0.0
         fun at(lon: Double) = angleFor(lon - asc)
         drawCircle(c.ink.copy(alpha = 0.55f), r - hair, center, style = Stroke(hair))
         drawCircle(c.ink.copy(alpha = 0.22f), r * 0.62f, center, style = Stroke(hair))
@@ -357,9 +363,16 @@ private fun DateBlock(date: LocalDate) {
     }
 }
 
-internal fun eventWhen(event: CosmicEventsRepository.CelestialEvent): String {
-    if (event.isActive) return "Happening now"
-    val days = ChronoUnit.DAYS.between(LocalDate.now(), event.date)
+internal fun eventWhen(
+    event: CosmicEventsRepository.CelestialEvent,
+    today: LocalDate = LocalDate.now(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+): String {
+    val start = event.dateIn(zone)
+    if (today in start..(event.endDateIn(zone) ?: start)) {
+        return if (event.type == CosmicEventsRepository.EventType.RETROGRADE) "In progress" else "Today"
+    }
+    val days = ChronoUnit.DAYS.between(today, start)
     return when {
         days == 1L -> "Tomorrow"
         days in 2..13 -> "In $days days"

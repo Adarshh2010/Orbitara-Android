@@ -10,7 +10,7 @@ class EmojiAuditTest {
         '♈'.code, '♉'.code, '♊'.code, '♋'.code, '♌'.code, '♍'.code, '♎'.code, '♏'.code, '♐'.code, '♑'.code, '♒'.code, '♓'.code,
         '☉'.code, '☽'.code, '☾'.code, '☿'.code, '♀'.code, '♂'.code, '♃'.code, '♄'.code, '♅'.code, '♆'.code, '♇'.code, '♁'.code, '⛢'.code, '☄'.code, '☊'.code, '☋'.code,
         '☌'.code, '⚹'.code, '☍'.code, '△'.code, '□'.code,
-        '•'.code, '✧'.code, 0x26B7 /* Chiron ⚷ */, 0x26B8 /* Lilith ⚸ */,
+        '•'.code, '✧'.code, '★'.code /* Black star ★ for beta reader rating line & provenance */, 0x26B7 /* Chiron ⚷ */, 0x26B8 /* Lilith ⚸ */,
         0x1F311, 0x1F312, 0x1F313, 0x1F314, 0x1F315, 0x1F316, 0x1F317, 0x1F318, // Astronomical moon phases for widget & lunar sheet
         '↑'.code, '─'.code, '═'.code, '✕'.code
     )

@@ -23,7 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +53,7 @@ import com.orbitara.astrology.utils.rememberEntranceProgress
 import com.orbitara.astrology.utils.entrance
 import com.orbitara.astrology.utils.revealOnView
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 @androidx.compose.material3.ExperimentalMaterial3Api
@@ -103,42 +109,10 @@ fun ExploreScreen(
         if (!soundOn) showSoundSanctuary = false
         if (!compatibilityOn) showCompatibility = false
     }
-    // A long read asked for by a notification.
-    val pendingRead by com.orbitara.astrology.data.DeepLinkRouter.pendingReadable
-    var linkedRead by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(pendingRead) {
-        if (pendingRead != null) {
-            linkedRead = pendingRead
-            com.orbitara.astrology.data.DeepLinkRouter.pendingReadable.value = null
-        }
-    }
-    linkedRead?.let { com.orbitara.astrology.ui.components.ReadableDialog(startId = it, onDismiss = { linkedRead = null }) }
-    if (showLibrary) LibraryDialog(onDismiss = { showLibrary = false }, userProfile = userProfile)
-
-    // A tool asked for from elsewhere (an Ask suggestion, a link): palm or numerology.
-    val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
-    LaunchedEffect(pendingTool) {
-        when (pendingTool) {
-            "palm" -> if (palmistryOn) showPalmistry = true
-            "numerology" -> showSoulMetrics = true
-        }
-        if (pendingTool != null) com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool.value = null
-    }
-    // "Open Compatibility" from the report paywall when no partner was entered yet.
-    val openCompatRequested by com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested
-    LaunchedEffect(openCompatRequested) {
-        if (openCompatRequested) {
-            showCompatibility = true
-            com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested.value = false
-        }
-    }
     var showSkySheet by remember { mutableStateOf(false) }
-    var liveUpNow by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var liveKnowsHorizon by remember { mutableStateOf(false) }
     var showEventsSheet by remember { mutableStateOf(false) }
 
     // ── Celestial Events state ──
-    val celestialEvents = remember { CosmicEventsRepository.displayEvents() }
     var selectedCelestialEvent by remember {
         mutableStateOf<CosmicEventsRepository.CelestialEvent?>(null)
     }
@@ -146,13 +120,68 @@ fun ExploreScreen(
     var activeFeatureDetail by remember { mutableStateOf<ExploreFeatureDetail?>(null) }
     var bigThreeAt by remember { mutableStateOf<com.orbitara.astrology.data.SignReadings.Point?>(null) }
 
+    var linkedRead by remember { mutableStateOf<String?>(null) }
+
+    fun closeExploreOverlays() {
+        linkedRead = null
+        showSkySheet = false
+        showEventsSheet = false
+        selectedCelestialEvent = null
+        activeFeatureDetail = null
+        bigThreeAt = null
+        showSoulMetrics = false
+        showLibrary = false
+        showSoundSanctuary = false
+        showPalmistry = false
+        showCompatibility = false
+        showIntimacy = false
+        showIntimacyAgeGate = false
+    }
+
+    // A long read asked for by a notification.
+    val pendingRead by com.orbitara.astrology.data.DeepLinkRouter.pendingReadable
+    LaunchedEffect(pendingRead) {
+        if (pendingRead != null) {
+            closeExploreOverlays()
+            linkedRead = pendingRead
+            com.orbitara.astrology.data.DeepLinkRouter.pendingReadable.value = null
+        }
+    }
+
+    // Tools opened from Ask, notifications and shared links.
+    val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
+    LaunchedEffect(pendingTool) {
+        if (pendingTool != null) closeExploreOverlays()
+        when (pendingTool) {
+            "palm" -> if (palmistryOn) showPalmistry = true
+            "numerology" -> showSoulMetrics = true
+            "orba" -> if (orbaOn) onNavigateToOrba()
+            "sound" -> if (soundOn) showSoundSanctuary = true
+        }
+        if (pendingTool != null) com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool.value = null
+    }
+    // "Open Compatibility" from the report paywall when no partner was entered yet.
+    val openCompatRequested by com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested
+    LaunchedEffect(openCompatRequested) {
+        if (openCompatRequested) {
+            if (compatibilityOn) {
+                closeExploreOverlays()
+                showCompatibility = true
+            }
+            com.orbitara.astrology.data.CompatibilityReportSubject.openToolRequested.value = false
+        }
+    }
     // A notification about the sky lands on the sky: one event when it names one, else the list.
     val openSky by com.orbitara.astrology.data.DeepLinkRouter.openSky
     LaunchedEffect(openSky) {
         if (!openSky) return@LaunchedEffect
+        closeExploreOverlays()
         val eventId = com.orbitara.astrology.data.DeepLinkRouter.pendingSkyEventId.value
         val event = eventId?.let { CosmicEventsRepository.findById(it) }
-        if (event != null) selectedCelestialEvent = event else showEventsSheet = true
+        if (com.orbitara.astrology.data.DeepLinkRouter.openLiveSky.value) showSkySheet = true
+        else if (event != null) selectedCelestialEvent = event
+        else showEventsSheet = true
+        com.orbitara.astrology.data.DeepLinkRouter.openLiveSky.value = false
         com.orbitara.astrology.data.DeepLinkRouter.openSky.value = false
         com.orbitara.astrology.data.DeepLinkRouter.pendingSkyEventId.value = null
     }
@@ -167,40 +196,46 @@ fun ExploreScreen(
         longDate(java.time.LocalDate.now())
     }
 
-    var liveTransitStories by remember { mutableStateOf<List<PlanetTransitStory>>(emptyList()) }
-
-    // Empty, not fabricated.
-    //
-    // This was seeded with `PreGeneratedContent.weatherPlanets(userProfile)` — five bodies all
-    // in the user's own sun sign at longitude 0.0. See the deletion note in PreGeneratedContent
-    // and the KDoc on LiveSkyState. An empty list is the truthful starting point, and every
-    // consumer of `rawPlanets` already has to handle a body being absent.
-    var rawPlanets by remember { mutableStateOf<List<PlanetPosition>>(emptyList()) }
-    var hasLiveTransitData by remember { mutableStateOf(false) }
-    var transitError by remember { mutableStateOf<String?>(null) }
-    
+    var live by remember { mutableStateOf<LiveSky?>(null) }
+    val eventZone = live?.clock?.zone ?: java.time.ZoneId.systemDefault()
+    val celestialEvents = remember(todayKey, eventZone) { CosmicEventsRepository.displayEvents() }
+    val rawPlanets = live?.planets.orEmpty()
+    val liveTransitStories = remember(rawPlanets) { WesternSky.stories(rawPlanets) }
+    val transitError = if (live != null && rawPlanets.isEmpty()) liveSkyUnavailable else null
     var isRefreshing by remember { mutableStateOf(false) }
     var refreshGeneration by remember { mutableStateOf(0) }
 
-    LaunchedEffect(todayKey, refreshGeneration) {
-        // Positions arrive immediately from the mathematical engine. Refresh on the minute
-        // while this screen is composed; a service request never holds the sky behind a spinner.
-        while (true) {
-            when (val sky = LiveSkyRepository.currentSky(userProfile)) {
-                is LiveSkyState.Live -> {
-                    rawPlanets = sky.planets
-                    hasLiveTransitData = true
-                    transitError = null
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    fun openAskDraft(question: String) {
+        SubscriptionManager.autoSubmitQuestion.value = ""
+        SubscriptionManager.autoCategory.value = ""
+        SubscriptionManager.prefillQuestion.value = ""
+        AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid?.let { owner ->
+            AskDraftHandoff.offer(owner, question)
+        }
+        onNavigateToAsk()
+    }
+
+    linkedRead?.let { id ->
+        com.orbitara.astrology.ui.components.ReadableDialog(startId = id, onDismiss = { linkedRead = null }, onAsk = ::openAskDraft)
+    }
+    if (showLibrary) LibraryDialog(onDismiss = { showLibrary = false }, userProfile = userProfile, onAsk = {
+        showLibrary = false
+        openAskDraft(it)
+    })
+
+    LaunchedEffect(lifecycle, context.assets, refreshGeneration) {
+        val horizons = withContext(Dispatchers.IO) { SkyHorizon.catalog(context.assets) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val clock = ZonedDateTime.now()
+                live = withContext(Dispatchers.Default) {
+                    sampleLiveSky(clock, horizons[clock.zone.id])
                 }
-                else -> {
-                    rawPlanets = emptyList()
-                    hasLiveTransitData = false
-                    transitError = liveSkyUnavailable
-                }
+                isRefreshing = false
+                kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
             }
-            liveTransitStories = WesternSky.stories(rawPlanets)
-            isRefreshing = false
-            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
         }
     }
 
@@ -233,26 +268,17 @@ fun ExploreScreen(
             Spacer(Modifier.height(24.dp))
 
             // ── Tonight: the orbit ring and the next sky event ──
-            val upcoming = remember(celestialEvents) {
-                celestialEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date }
-            }
             val bigThree by produceState<BigThree?>(initialValue = null, userProfile) {
                 value = runCatching { computeBigThree(userProfile) }.getOrNull()
             }
             val mercury by produceState<MercuryStatus?>(initialValue = null, todayKey) {
                 value = runCatching { mercuryStatus() }.getOrNull()
             }
-            val livePlanets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null
-            val live = rememberLiveSky(userProfile.birthPlace, livePlanets)
-            LaunchedEffect(live.upNow, live.ascendant) {
-                liveUpNow = live.upNow
-                liveKnowsHorizon = live.ascendant != null
-            }
             TonightCard(
-                planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else if (transitError != null) emptyList() else null,
+                planets = live?.planets,
                 unavailableReason = transitError,
-                nextEvent = upcoming.firstOrNull(),
-                eventCount = upcoming.size,
+                nextEvent = celestialEvents.firstOrNull(),
+                eventCount = celestialEvents.size,
                 onOpenSky = { showSkySheet = true },
                 onOpenEvents = { showEventsSheet = true },
                 onRetry = { if (!isRefreshing) { isRefreshing = true; refreshGeneration++ } },
@@ -360,15 +386,15 @@ fun ExploreScreen(
                     signs = zodiacSigns,
                     userSignName = sign?.name,
                     onOpen = { selectedZodiacIndex = it },
-                    moonSign = live.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
-                        ?: livePlanets?.firstOrNull { it.name.equals("Moon", ignoreCase = true) }?.let { WesternSky.sign(it) },
-                    sunSign = livePlanets?.firstOrNull { it.name.equals("Sun", ignoreCase = true) }?.let { WesternSky.sign(it) },
+                    moonSign = live?.moon?.moonSignWestern?.takeIf { it.isNotBlank() }
+                        ?: rawPlanets.firstOrNull { it.name == "Moon" }?.let(WesternSky::sign),
+                    sunSign = rawPlanets.firstOrNull { it.name == "Sun" }?.let(WesternSky::sign),
                 )
             }
 
             // ── Long reads: the stories behind the sky, three new ones a day ──
             Spacer(Modifier.height(44.dp))
-            LongReadsSection(sign = sign?.name, modifier = Modifier.revealOnView(), userProfile = userProfile)
+            LongReadsSection(sign = sign?.name, modifier = Modifier.revealOnView(), userProfile = userProfile, onAsk = ::openAskDraft)
 
             Spacer(Modifier.height(56.dp))
             com.orbitara.astrology.ui.home.today.PageEndMark(Modifier.revealOnView())
@@ -390,8 +416,7 @@ fun ExploreScreen(
                     onDismiss = { selectedZodiacIndex = -1 },
                     onAskAboutSign = { question ->
                         selectedZodiacIndex = -1
-                        SubscriptionManager.autoSubmitQuestion.value = question
-                        onNavigateToAsk()
+                        openAskDraft(question)
                     },
                 )
             }
@@ -403,18 +428,12 @@ fun ExploreScreen(
                 stories = liveTransitStories,
                 planets = rawPlanets,
                 startIndex = storyIndex,
-                isPremium = isPremium,
                 userSign = sign?.name,
-                upNow = liveUpNow,
-                knowHorizon = liveKnowsHorizon,
+                upNow = live?.upNow.orEmpty(),
+                horizonLabel = live?.horizonLabel,
                 onAsk = { question ->
                     activeStoryIndex = null
-                    SubscriptionManager.autoSubmitQuestion.value = question
-                    onNavigateToAsk()
-                },
-                onUnlock = {
-                    activeStoryIndex = null
-                    SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.FeatureGate("Planetary Story"))
+                    openAskDraft(question)
                 },
                 onDismiss = { activeStoryIndex = null },
             )
@@ -424,11 +443,11 @@ fun ExploreScreen(
         selectedCelestialEvent?.let { event ->
             CelestialEventDetailSheet(
                 event = event,
+                zone = eventZone,
                 onDismiss = { selectedCelestialEvent = null },
                 onAskAboutImpact = { question ->
                     selectedCelestialEvent = null
-                    SubscriptionManager.autoSubmitQuestion.value = question
-                    onNavigateToAsk()
+                    openAskDraft(question)
                 },
             )
         }
@@ -505,8 +524,7 @@ fun ExploreScreen(
                     onBack = { showSoulMetrics = false },
                     onAskQuestion = {
                         showSoulMetrics = false
-                        SubscriptionManager.autoSubmitQuestion.value = it
-                        onNavigateToAsk()
+                        openAskDraft(it)
                     }
                 )
             }
@@ -523,7 +541,7 @@ fun ExploreScreen(
                     ExploreLabel("The sky now")
                     Spacer(Modifier.height(14.dp))
                     SkyNowCard(
-                        planets = if (hasLiveTransitData && rawPlanets.isNotEmpty()) rawPlanets else null,
+                        planets = rawPlanets.takeIf { it.isNotEmpty() },
                         unavailableReason = transitError,
                         onRetry = { if (!isRefreshing) { isRefreshing = true; refreshGeneration++ } },
                         onSelect = { p ->
@@ -551,7 +569,7 @@ fun ExploreScreen(
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.padding(horizontal = 20.dp)) {
                         EventsList(
-                            events = celestialEvents.filter { it.isActive || it.isUpcoming }.sortedBy { it.date },
+                            events = celestialEvents,
                             isUnread = { UserManager.isCelestialEventUnread(context, it.id) },
                             onOpen = { event ->
                                 UserManager.markCelestialEventRead(context, event.id)

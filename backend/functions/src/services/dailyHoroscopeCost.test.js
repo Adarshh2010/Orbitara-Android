@@ -49,6 +49,7 @@ const PLANETS = {
 const GOOD = JSON.stringify({
   headline: 'A message worth sending',
   text: 'The Moon sits in your 9th house today. Plans feel bigger than your calendar. A work email may need a clearer answer than you want to give. Someone close could use a call back this evening. Careful with late decisions tonight.',
+  sunLead: 'having more plans than time to make them.',
   embrace: ['Ask for advice'],
   release: ['Scrolling in bed'],
   why: 'Moon in your 9th house: learning and advice.',
@@ -114,34 +115,23 @@ test('every field a reader sees is stored once and served identically', async ()
   assert.equal(r.bestTime, '', 'best time is not shown until it can be computed');
   const stored = (await d.db.collection('dailyHoroscopes').doc(`${DATE}_leo`).get()).data();
   assert.equal(r.luckyNumber, dailyLuckyNumber('leo', DATE, stored.moonHouse));
+  assert.equal(r.sunLead, stored.sunLead);
+  assert.equal(r.sunLead, 'having more plans than time to make them.');
   assert.deepEqual(r.embrace, ['Ask for advice']);
   assert.ok(r.scores && typeof r.scores.relationship === 'number', 'percentages come from the shared sky');
 });
 
-test('an incomplete OpenRouter reply falls back to Gemini once', async () => {
-  const d = deps({ openRouter: () => '{"text": "cut off mid'.concat('') });
-  const r = await getSharedHoroscope('aries', DATE, d);
-  assert.equal(r.headline, 'A message worth sending');
-  assert.equal(d.calls.openRouter, 1);
-  assert.equal(d.calls.gemini, 1);
-});
-
-test('an OpenRouter outage falls back to Gemini', async () => {
-  const d = deps({ openRouter: () => { throw new Error('429 rate limited'); } });
-  const r = await getSharedHoroscope('taurus', DATE, d);
-  assert.ok(r && r.text);
-  assert.equal(d.calls.gemini, 1);
-});
-
-test('when every model fails, readers are not turned into a retry storm', async () => {
-  const fail = () => { throw new Error('provider down'); };
-  const d = deps({ openRouter: fail, gemini: fail });
-  assert.equal(await getSharedHoroscope('virgo', DATE, d), null);
-  const callsAfterFailure = d.calls.openRouter + d.calls.gemini;
-  for (let i = 0; i < 50; i += 1) {
-    assert.equal(await getSharedHoroscope('virgo', DATE, d), null);
+test('invalid output or provider failure never sends a second request for the date', async () => {
+  for (const openRouter of [() => '{"text": "cut off mid', () => { throw new Error('429 rate limited'); }]) {
+    const d = deps({ openRouter });
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(await getSharedHoroscope('aries', DATE, d), null);
+    }
+    assert.equal(d.calls.openRouter, 1);
+    assert.equal(d.calls.gemini, 0);
+    assert.equal(await getSharedHoroscope('aries', '2026-09-24', d), null);
+    assert.equal(d.calls.openRouter, 2, 'the next date has its own generation');
   }
-  assert.equal(d.calls.openRouter + d.calls.gemini, callsAfterFailure, 'backoff: no new model calls');
 });
 
 test('the day\'s number and colour follow the Vedic day lord, never a hash or a constant', () => {

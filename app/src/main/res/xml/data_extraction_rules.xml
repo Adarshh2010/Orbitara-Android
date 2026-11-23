@@ -5,6 +5,8 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="report_writing"/>
+        <exclude domain="file" path="report_editions"/>
         <!-- Device-bound encryption keys cannot be restored. Use the account cloud restore. -->
         <exclude domain="sharedpref" path="journal_prefs.xml"/>
         <exclude domain="sharedpref" path="journal_prefs_fallback.xml"/>
@@ -14,10 +16,13 @@
         <exclude domain="sharedpref" path="cosmic_subscription_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="chart_cache_prefs.xml"/>
         <exclude domain="sharedpref" path="chart_cache_prefs_fallback.xml"/>
+        <exclude domain="sharedpref" path="orbitara_ask_recovery.xml"/>
         <exclude domain="sharedpref" path="orbitara_client_identity.xml"/>
         <exclude domain="sharedpref" path="orbitara_referral_prefs.xml"/>
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="report_writing"/>
+        <exclude domain="file" path="report_editions"/>
         <!-- Device-bound encryption keys cannot be restored. Use the account cloud restore. -->
         <exclude domain="sharedpref" path="journal_prefs.xml"/>
         <exclude domain="sharedpref" path="journal_prefs_fallback.xml"/>
@@ -27,6 +32,7 @@
         <exclude domain="sharedpref" path="cosmic_subscription_prefs_fallback.xml"/>
         <exclude domain="sharedpref" path="chart_cache_prefs.xml"/>
         <exclude domain="sharedpref" path="chart_cache_prefs_fallback.xml"/>
+        <exclude domain="sharedpref" path="orbitara_ask_recovery.xml"/>
         <exclude domain="sharedpref" path="orbitara_client_identity.xml"/>
         <exclude domain="sharedpref" path="orbitara_referral_prefs.xml"/>
     </device-transfer>

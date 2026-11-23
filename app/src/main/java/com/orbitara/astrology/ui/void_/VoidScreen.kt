@@ -3,6 +3,7 @@ package com.orbitara.astrology.ui.void_
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -46,8 +47,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.orbitara.astrology.R
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.theme.*
+import com.orbitara.astrology.ui.components.WellnessAudio
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
@@ -80,12 +84,8 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 fun VoidScreen(
     onDismiss: () -> Unit,
     onLookCloser: (String) -> Unit,
-    onSaveToJournal: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onDismiss)
-
-    val vm: VoidViewModel = viewModel()
     val context = LocalContext.current
     val firstName = remember {
         runCatching { com.orbitara.astrology.data.UserManager.loadProfile(context)?.name }.getOrNull()
@@ -95,65 +95,63 @@ fun VoidScreen(
     val focusManager = LocalFocusManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Audio manager — wrapped in try/catch for devices that throw on MediaPlayer state issues
-    val audioManager = remember { VoidAudioManager(context) }
+    val owner = remember { AuthManager.getCurrentUser()?.uid }
+    val epoch = remember { AccountScopedData.epoch.intValue }
+    val vm = remember { VoidViewModel { AccountScopedData.epoch.intValue == epoch && AuthManager.getCurrentUser()?.uid == owner } }
+    val audio = remember(context) { WellnessAudio(context).apply { setVolume(.35f) } }
     val view = androidx.compose.ui.platform.LocalView.current
+    var foreground by remember { mutableStateOf(false) }
 
-    // Auto-reset when screen is dismissed or navigated away + isolate Orba audio
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
-        try {
-            com.orbitara.astrology.ui.components.CelestialAudioOracle.stop()
-            com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
-            com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
-        } catch (_: Exception) {}
-        try {
-            if (!vm.isAudioMuted) {
-                audioManager.start()
-            }
-        } catch (_: Exception) {}
-        onDispose {
-            vm.reset()
-            try { audioManager.release() } catch (_: Exception) {}
-            try {
-                com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
-            } catch (_: Exception) {}
-            view.keepScreenOn = false
-        }
+    fun close() {
+        vm.close()
+        audio.release()
+        onDismiss()
     }
+    BackHandler(onBack = ::close)
 
-    // Lifecycle handling — pause/resume audio
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(vm, lifecycleOwner, audio) {
+        audio.onStopped = { vm.mute() }
+        fun setActive(active: Boolean) {
+            foreground = active
+            vm.setForeground(active)
+            if (!active) audio.pause()
+        }
+        setActive(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_STOP -> {
-                    try { audioManager.pause() } catch (_: Exception) {}
-                }
-                Lifecycle.Event.ON_START -> {
-                    try {
-                        com.orbitara.astrology.utils.AmbientAudioEngine.isSuppressed = true
-                        com.orbitara.astrology.utils.AmbientAudioEngine.pauseImmediately()
-                    } catch (_: Exception) {}
-                    try {
-                        if (!vm.isAudioMuted) {
-                            audioManager.resume()
-                        }
-                    } catch (_: Exception) {}
-                }
-                else -> {}
+                Lifecycle.Event.ON_RESUME -> setActive(true)
+                Lifecycle.Event.ON_PAUSE -> setActive(false)
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            vm.close()
+            audio.onStopped = null
+            audio.release()
         }
     }
-
-    // React to mute toggle
-    LaunchedEffect(vm.isAudioMuted) {
-        try {
-            if (vm.isAudioMuted) audioManager.mute() else audioManager.unmute()
-        } catch (_: Exception) {}
+    val phase = vm.phase
+    LaunchedEffect(phase, vm.isAudioMuted, foreground) {
+        if (phase == VoidViewModel.Phase.IMMERSIVE && foreground && !vm.isAudioMuted) {
+            if (!audio.play(R.raw.orba_piano)) vm.mute()
+        } else if (phase == VoidViewModel.Phase.IMMERSIVE) {
+            audio.pause()
+        } else {
+            if (phase == VoidViewModel.Phase.CLOSED) vm.close()
+            audio.release()
+        }
+    }
+    if (phase == VoidViewModel.Phase.IMMERSIVE && foreground) {
+        DisposableEffect(view) {
+            val wasKeptOn = view.keepScreenOn
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = wasKeptOn }
+        }
+    }
+    LaunchedEffect(phase) {
+        if (phase == VoidViewModel.Phase.COMPLETE) haptic.play(HapticFeedbackType.Success)
     }
 
     // Orba is always dark: a meditative reset needs the contrast of a night sky.
@@ -205,43 +203,26 @@ fun VoidScreen(
                             vm = vm,
                             firstName = firstName,
                             onContinue = {
-                                focusManager.clearFocus()
-                                haptic.play(HapticFeedbackType.Selection)
-                                vm.beginExperience()
-                                try { audioManager.start() } catch (_: Exception) {}
+                                if (vm.beginExperience(SystemClock.elapsedRealtime())) {
+                                    focusManager.clearFocus()
+                                    haptic.play(HapticFeedbackType.Selection)
+                                }
                             },
-                            onBack = {
-                                vm.reset()
-                                onDismiss()
-                            },
+                            onBack = ::close,
                         )
-                        VoidViewModel.Phase.IMMERSIVE -> VoidImmersivePhase(
-                            vm = vm,
-                            onComplete = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                vm.completeExperience()
-                                try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
-                            },
-                            onEarlyExit = {
-                                try { audioManager.fadeOutAndRelease() } catch (_: Exception) {}
-                                vm.reset()
-                                onDismiss()
-                            },
-                        )
+                        VoidViewModel.Phase.IMMERSIVE -> VoidImmersivePhase(vm = vm, onEarlyExit = ::close)
                         VoidViewModel.Phase.COMPLETE -> VoidCompletePhase(
                             vm = vm,
-                            onLeave = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                vm.reset()
-                                onDismiss()
-                            },
+                            onLeave = ::close,
                             onLookCloser = {
-                                haptic.play(HapticFeedbackType.Selection)
-                                val prompt = vm.thoughtAsAskPrompt()
-                                vm.reset()
-                                onLookCloser(prompt)
+                                vm.takePrompt()?.let { prompt ->
+                                    audio.release()
+                                    haptic.play(HapticFeedbackType.Selection)
+                                    onLookCloser(prompt)
+                                }
                             },
                         )
+                        VoidViewModel.Phase.CLOSED -> Unit
                     }
                 }
 
@@ -420,7 +401,7 @@ private fun VoidInputPhase(
         ) {
             BasicTextField(
                 value = vm.thoughtText,
-                onValueChange = { if (it.length <= 400) vm.thoughtText = it },
+                onValueChange = { vm.thoughtText = it },
                 textStyle = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontSize = 16.sp,
@@ -573,33 +554,17 @@ private fun OrbaDisc(
 @Composable
 private fun VoidImmersivePhase(
     vm: VoidViewModel,
-    onComplete: () -> Unit,
     onEarlyExit: () -> Unit,
 ) {
     val palette = OrbitaraTheme.colors
     val motion = LocalMotionPreferences.current
 
-    // The single timeline: 0 to 1 over 60 seconds.
-    //
-    // Driven by the frame clock rather than a tween: a tween is scaled by the system's
-    // animator duration setting, so with animations turned off it would finish instantly and
-    // skip the whole minute. Frame deltas are capped so a pause (app in background, where no
-    // frames arrive) holds the timer instead of jumping ahead.
-    var progress by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(Unit) {
-        var last = withFrameMillis { it }
-        var elapsed = 0L
-        while (elapsed < 60_000L) {
-            val now = withFrameMillis { it }
-            elapsed += (now - last).coerceIn(0L, 100L)
-            last = now
-            progress = (elapsed / 60_000f).coerceAtMost(1f)
-            vm.progress = progress
+    LaunchedEffect(vm) {
+        while (vm.phase == VoidViewModel.Phase.IMMERSIVE) {
+            withFrameMillis { vm.tick(SystemClock.elapsedRealtime()) }
         }
-        onComplete()
     }
-
+    val progress = vm.progress
     val currentMessage = VoidCopy.messageForProgress(progress)
 
     Box(modifier = Modifier.fillMaxSize()) {

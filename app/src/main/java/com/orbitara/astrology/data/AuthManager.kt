@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.resume
@@ -43,6 +44,7 @@ object AuthManager {
     fun getCurrentUser(): FirebaseUser? = auth.currentUser
 
     private fun onAuthenticated(user: FirebaseUser) {
+        com.orbitara.astrology.data.partner.YourPerson.accountAuthenticated(user.uid)
         AnalyticsManager.setUserId(user.uid)
         SubscriptionManager.billingManager?.bindToUser(user.uid)
         FCMManager.syncCurrentToken()
@@ -51,11 +53,10 @@ object AuthManager {
                 val data = hashMapOf<String, Any>(
                     "uid" to user.uid,
                     "userId" to user.uid,
-                    "email" to (user.email ?: ""),
+                    "email" to user.email.orEmpty().take(320),
                     "lastActiveAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                     "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                 )
-                user.displayName?.takeIf { it.isNotBlank() }?.let { data["name"] = it }
                 com.google.firebase.firestore.FirebaseFirestore.getInstance()
                     .collection("users").document(user.uid)
                     .set(data, com.google.firebase.firestore.SetOptions.merge())
@@ -78,7 +79,7 @@ object AuthManager {
     fun hasGoogleProvider(): Boolean =
         auth.currentUser?.providerData?.any { it.providerId == GoogleAuthProvider.PROVIDER_ID } == true
 
-    suspend fun signIn(email: String, password: String): AuthResult {
+    suspend fun signIn(context: Context, email: String, password: String): AuthResult {
         val cleanEmail = email.trim()
         if (cleanEmail.isBlank() || password.isBlank()) {
             return AuthResult.Error("Please enter both your email and password.")
@@ -91,8 +92,9 @@ object AuthManager {
         // protection (on by default for new projects) it always returns an empty list,
         // which told every real user "no account found". Firebase's own answer is the truth.
         return try {
-            auth.signInWithEmailAndPassword(cleanEmail, password).await()
-            val user = auth.currentUser
+            UserManager.closeLegacyProfileMigration(context)
+            val result = auth.signInWithEmailAndPassword(cleanEmail, password).await()
+            val user = result.user?.takeIf { it.uid == auth.currentUser?.uid && !it.isAnonymous }
                 ?: return AuthResult.Error(GENERIC_EMAIL_ERROR)
             AnalyticsManager.logLogin("email")
             onAuthenticated(user)
@@ -105,7 +107,7 @@ object AuthManager {
         }
     }
 
-    suspend fun signUp(email: String, password: String): AuthResult {
+    suspend fun signUp(context: Context, email: String, password: String): AuthResult {
         val cleanEmail = email.trim()
         if (cleanEmail.isBlank() || password.isBlank()) {
             return AuthResult.Error("Please enter both your email and password.")
@@ -118,17 +120,25 @@ object AuthManager {
         }
 
         return try {
-            val anonymousUser = auth.currentUser?.takeIf { it.isAnonymous }
-            if (anonymousUser != null) {
+            UserManager.closeLegacyProfileMigration(context)
+            val previous = auth.currentUser
+            val anonymousUser = previous?.takeIf { it.isAnonymous }
+            val result = if (anonymousUser != null) {
                 // Upgrading the anonymous session keeps the questions already used.
                 anonymousUser.linkWithCredential(EmailAuthProvider.getCredential(cleanEmail, password)).await()
             } else {
                 auth.createUserWithEmailAndPassword(cleanEmail, password).await()
             }
-            val user = auth.currentUser
+            val user = result.user?.takeIf { it.uid == auth.currentUser?.uid && !it.isAnonymous }
                 ?: return AuthResult.Error("Your account was created. Please log in to continue.")
+            UserManager.beginProfileSetup(context, user.uid)
             AnalyticsManager.logSignUp("email")
             onAuthenticated(user)
+            if (previous?.isAnonymous != false) {
+                runCatching {
+                    com.orbitara.astrology.data.partner.YourPerson.claimGuestForSignup(context, anonymousUser?.uid, user.uid)
+                }.onFailure { Log.w(TAG, "Could not transfer saved person after signup", it) }
+            }
             AuthResult.Success
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -153,7 +163,7 @@ object AuthManager {
         e is FirebaseAuthInvalidUserException && e.errorCode == "ERROR_USER_DISABLED" ->
             "This account has been disabled. Please contact support."
         e is FirebaseAuthInvalidUserException && !isSignup ->
-            "We couldn't find an Orbitara account with that email. New here? Go back and slide to begin."
+            "We couldn’t sign you in with that email. Check the address or use the method you originally used."
         e is FirebaseAuthInvalidCredentialsException && !isSignup ->
             "That email and password don't match. If you joined with Google, tap Continue with Google."
         e is FirebaseAuthInvalidCredentialsException ->
@@ -180,14 +190,21 @@ object AuthManager {
     }
 
     suspend fun logout(context: Context) {
+        val uid = auth.currentUser?.uid
         com.orbitara.astrology.notifications.FCMManager.detachFromAccount()
         UserManager.clear(context)
+        if (uid != null) eraseAskRecovery(context, uid)
         ReferralManager.onSignedOut(context)
         com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)
         SubscriptionManager.billingManager?.logOutCurrentUser()
         auth.signOut()
         AnalyticsManager.clearUserId()
         clearGoogleCredentialState(context)
+    }
+
+    private suspend fun eraseAskRecovery(context: Context, uid: String) = withContext(Dispatchers.IO) {
+        runCatching { AskRecoveryStore.onDevice(context).erase(uid) }
+            .onFailure { Log.w(TAG, "Could not remove the saved Ask request") }
     }
 
     /**
@@ -226,7 +243,10 @@ object AuthManager {
             // account that still exists.
             JournalCloudSync.detach()
             JournalManager.eraseAccount(context, uid)
+            UserManager.clearPendingProfileSetup(context, uid)
             UserManager.clear(context)
+            eraseAskRecovery(context, uid)
+            runCatching { QuestionCheckout(java.io.File(context.noBackupFilesDir, QuestionCheckout.FOLDER)).erase(uid) }
             ReferralManager.onSignedOut(context)
         com.orbitara.astrology.ui.components.sky.SkyRotation.onSignedOut(context)
             SubscriptionManager.billingManager?.logOutCurrentUser()
@@ -324,13 +344,15 @@ object AuthManager {
         return digest.joinToString(":") { "%02X".format(it) }
     }
 
-    private suspend fun firebaseSignInWithGoogleToken(idToken: String, isSignup: Boolean): AuthResult {
+    private suspend fun firebaseSignInWithGoogleToken(context: Context, idToken: String, isSignup: Boolean): AuthResult {
         val authCredential = GoogleAuthProvider.getCredential(idToken, null)
         return try {
             // Log in never links the anonymous session: linking would quietly turn a
             // brand-new Google account into an Orbitara account, and isNewUser is not
             // reliable after a link. Sign up links it so questions already used carry over.
-            val anonymousUser = auth.currentUser?.takeIf { it.isAnonymous && isSignup }
+            UserManager.closeLegacyProfileMigration(context)
+            val previous = auth.currentUser
+            val anonymousUser = previous?.takeIf { it.isAnonymous && isSignup }
             val result = if (anonymousUser != null) {
                 try {
                     anonymousUser.linkWithCredential(authCredential).await()
@@ -344,10 +366,10 @@ object AuthManager {
                 auth.signInWithCredential(authCredential).await()
             }
 
-            val user = auth.currentUser
+            val user = result.user?.takeIf { it.uid == auth.currentUser?.uid && !it.isAnonymous }
                 ?: return AuthResult.Error(GENERIC_GOOGLE_ERROR)
 
-            val isNewUser = result.additionalUserInfo?.isNewUser == true
+            val isNewUser = anonymousUser != null || result.additionalUserInfo?.isNewUser == true
 
             // Strict Login vs Signup enforcement:
             // If user clicked "Continue with Google" on the LOGIN screen (isSignup = false)
@@ -375,16 +397,22 @@ object AuthManager {
             }
 
             if (isNewUser) {
+                UserManager.beginProfileSetup(context, user.uid)
                 AnalyticsManager.logSignUp("google")
             } else {
                 AnalyticsManager.logLogin("google")
             }
             onAuthenticated(user)
+            if (isSignup && isNewUser && previous?.isAnonymous != false) {
+                runCatching {
+                    com.orbitara.astrology.data.partner.YourPerson.claimGuestForSignup(context, anonymousUser?.uid, user.uid)
+                }.onFailure { Log.w(TAG, "Could not transfer saved person after signup", it) }
+            }
             AuthResult.Success
         } catch (e: FirebaseAuthUserCollisionException) {
             Log.e(TAG, "Google account collides with a password account", e)
             AuthResult.Error(
-                "This email is already registered with a password. Please log in with your email and password."
+                "This email already belongs to an account. Log in using the method you used to create it."
             )
         } catch (e: FirebaseNetworkException) {
             Log.e(TAG, "Firebase signInWithCredential network failure", e)
@@ -453,7 +481,7 @@ object AuthManager {
      * Completes the legacy flow from the Intent returned by the account picker.
      * Extracts the Google id token and exchanges it for a Firebase session.
      */
-    suspend fun handleLegacyGoogleResult(data: Intent?, isSignup: Boolean = false): AuthResult {
+    suspend fun handleLegacyGoogleResult(context: Context, data: Intent?, isSignup: Boolean = false): AuthResult {
         if (data == null) return AuthResult.Cancelled
         return try {
             val account = GoogleSignIn.getSignedInAccountFromIntent(data).await()
@@ -461,7 +489,7 @@ object AuthManager {
             if (idToken.isNullOrBlank()) {
                 AuthResult.Error(GENERIC_GOOGLE_ERROR)
             } else {
-                firebaseSignInWithGoogleToken(idToken, isSignup)
+                firebaseSignInWithGoogleToken(context, idToken, isSignup)
             }
         } catch (e: ApiException) {
             // 12501 = user explicitly closed/dismissed the account picker

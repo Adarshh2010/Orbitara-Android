@@ -69,7 +69,6 @@ data class ComparisonFeature(
  *  - Palm reading: everyone sees the signature; heart and head chapters are free.
  *  - Numerology: all three numbers and opening stories are free; Pro opens the rest.
  *  - Tarot: TarotScreen's three-card spread.
- *  - Planet stories: PlanetStoryDialog `story.isPremium`.
  *  - Today in full: HomeScreen's daily reading and career/money guides.
  *  - Sound: SoundSanctuaryScreen FREE_TONES.
  *  - Streak repair: StreakManager.restoreStreak is free for Pro.
@@ -129,13 +128,6 @@ val PAYWALL_COMPARISON_FEATURES = listOf(
         description = "Past, present and future, each card read in its place.",
         freeTier = "Daily card",
         proTier = "Three cards",
-        isFreeSupported = true
-    ),
-    ComparisonFeature(
-        title = "Planet stories",
-        description = "Each planet's story, chapter by chapter.",
-        freeTier = "Some",
-        proTier = "All",
         isFreeSupported = true
     ),
     ComparisonFeature(

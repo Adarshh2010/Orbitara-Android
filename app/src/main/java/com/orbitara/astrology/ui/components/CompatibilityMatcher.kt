@@ -2,12 +2,10 @@ package com.orbitara.astrology.ui.components
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,75 +15,39 @@ import com.orbitara.astrology.data.CompatibilityReportSubject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.draw.blur
-import androidx.compose.foundation.Image
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.orbitara.astrology.R
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AskDraftHandoff
+import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.CompatibilityEngine
-import com.orbitara.astrology.data.CompatibilityReading
-import com.orbitara.astrology.data.CosmicOracleManager
-import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.RemoteAppConfig
+import com.orbitara.astrology.data.partner.YourPerson
+import com.orbitara.astrology.ui.compatibility.CompatibilityResultPane
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.getZodiacByMonth
 import com.orbitara.astrology.theme.*
-import com.orbitara.astrology.data.zodiacSigns
 import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.ui.home.today.TodayEyebrow
 import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
-import com.orbitara.astrology.utils.LocalMotionPreferences
 import androidx.compose.ui.text.TextStyle
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
-import androidx.compose.foundation.BorderStroke
-import com.orbitara.astrology.data.CompatibilityReportData
 import com.orbitara.astrology.data.CompatibilityReportService
 import com.orbitara.astrology.data.SavedReport
-import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.utils.CompatibilityPrintRenderer
-import com.orbitara.astrology.utils.DownloadSaver
-import com.orbitara.astrology.utils.PosterStock
-import com.orbitara.astrology.utils.SaveResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import java.time.LocalDate
 
-/**
- * Four stages, not three.
- *
- * [READY] is the one that earns its place: the reading has finished, the score is on
- * screen, and the report is one tap away behind its own button. Dropping straight from
- * the animation into the report would mean either metering an allowance the user never
- * asked to spend, or showing a paywall the instant a progress bar finishes — which reads
- * as a bait. This way the free part ends on something satisfying and the paid part is
- * something the user reaches for.
- */
 enum class CompatibilityStage {
-    INPUT, ANALYZING, READY, REPORT
+    INPUT, READY, REPORT
 }
 
 /**
@@ -98,7 +60,10 @@ enum class CompatibilityStage {
  */
 private val CompatibilityStageSaver = Saver<CompatibilityStage, String>(
     save = { it.name },
-    restore = { saved -> runCatching { CompatibilityStage.valueOf(saved) }.getOrNull() },
+    restore = { saved ->
+        if (saved == "ANALYZING") CompatibilityStage.READY
+        else runCatching { CompatibilityStage.valueOf(saved) }.getOrNull()
+    },
 )
 
 private val monthsList = listOf(
@@ -106,20 +71,7 @@ private val monthsList = listOf(
     "July", "August", "September", "October", "November", "December",
 )
 
-private val daysList = (1..31).map { it.toString() }
-private val yearsList = (2012 downTo 1930).map { it.toString() }
-
-/**
- * The compatibility checker, end to end.
- *
- * Running a match is free and unmetered — anyone can check anyone, watch the reading
- * happen and see the score. Opening the written report spends one allowance
- * ([SubscriptionManager.consumeCompatibilityReport]), and when there is none left the
- * synastry paywall opens instead. That split is deliberate: the free half is the part
- * people share and come back for, and it is also the honest way to sell the paid half,
- * because by the time the price appears the user is looking at a real score for a real
- * person rather than a hypothetical feature.
- */
+/** A free Sun-sign match, with a separate preview of the full report. */
 @Composable
 fun CompatibilityMatcher(
     userProfile: UserProfile,
@@ -127,10 +79,13 @@ fun CompatibilityMatcher(
     modifier: Modifier = Modifier,
     /** A saved reading to reopen on arrival (the Profile library hands one over). */
     initialSaved: SavedReport? = null,
+    initialPerson: YourPerson.Person? = null,
 ) {
-    val userSign = userProfile.zodiacSign?.name
     val context = LocalContext.current
-    if (userSign == null) {
+    val today = LocalDate.now()
+    val readerYear = userProfile.birthYear.toIntOrNull() ?: 2000
+    val readerDate = runCatching { LocalDate.of(readerYear, userProfile.birthMonth, userProfile.birthDay) }.getOrNull()
+    if (readerDate == null || readerYear !in 1900..today.year) {
         Box(
             modifier = modifier.fillMaxSize().padding(24.dp),
             contentAlignment = Alignment.Center,
@@ -144,120 +99,57 @@ fun CompatibilityMatcher(
         }
         return
     }
+    val userSign = userProfile.zodiacSign?.name ?: getZodiacByMonth(readerDate.monthValue, readerDate.dayOfMonth).name
+    fun currentOwner() = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+    val owner = remember { currentOwner() }
+    val accountEpoch = remember { AccountScopedData.epoch.intValue }
+    if (accountEpoch != AccountScopedData.epoch.intValue || owner != currentOwner()) return
+
     var stage by rememberSaveable(stateSaver = CompatibilityStageSaver) {
-        mutableStateOf(CompatibilityStage.INPUT)
+        mutableStateOf(if (initialPerson == null) CompatibilityStage.INPUT else CompatibilityStage.READY)
     }
     // The partner is entered here, for this reading only. It is never taken from or written
     // to "Your person": the founder keeps the two completely separate.
-    var partnerName by rememberSaveable { mutableStateOf("") }
+    var partnerName by rememberSaveable { mutableStateOf(initialPerson?.name.orEmpty()) }
     // -1 until a month is chosen: a pre-selected January would be a birth date nobody entered.
-    var partnerMonthIndex by rememberSaveable { mutableIntStateOf(-1) }
-    var partnerDay by rememberSaveable { mutableStateOf("") }
-    var partnerYear by rememberSaveable { mutableStateOf("") }
+    var partnerMonthIndex by rememberSaveable { mutableIntStateOf((initialPerson?.month ?: 0) - 1) }
+    var partnerDay by rememberSaveable { mutableStateOf(initialPerson?.day?.toString().orEmpty()) }
+    var partnerYear by rememberSaveable { mutableStateOf(initialPerson?.year?.toString().orEmpty()) }
     // Optional: with both, the full report reads their exact Moon.
-    var partnerTime by rememberSaveable { mutableStateOf("") }
-    var partnerPlace by rememberSaveable { mutableStateOf("") }
+    var partnerTime by rememberSaveable { mutableStateOf(initialPerson?.birthTime.orEmpty()) }
+    var partnerPlace by rememberSaveable { mutableStateOf(initialPerson?.birthPlace.orEmpty()) }
     var insightText by rememberSaveable { mutableStateOf("") }
-    var statusIndex by rememberSaveable { mutableIntStateOf(0) }
-    var awaitingUnlock by rememberSaveable { mutableStateOf(false) }
-    var isUnlockingReport by rememberSaveable { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-
-    var monthMenuExpanded by remember { mutableStateOf(false) }
-    var dayMenuExpanded by remember { mutableStateOf(false) }
-    var yearMenuExpanded by remember { mutableStateOf(false) }
-
-    val coroutineScope = rememberCoroutineScope()
-    val accessUnavailableMessage = stringResource(R.string.compatibility_access_unavailable)
-    val compatibilityTextUnavailable = stringResource(R.string.compatibility_text_unavailable)
     val haptic = rememberHapticFeedback()
-    val reduceMotion = LocalMotionPreferences.current.reduceMotion
 
-    val partnerMonth = (partnerMonthIndex + 1).coerceAtLeast(1)
-    val partnerDayValue = partnerDay.toIntOrNull() ?: 15
-    val partnerSign = remember(partnerMonth, partnerDayValue) {
-        getZodiacByMonth(partnerMonth, partnerDayValue).name
+    val partnerMonth = partnerMonthIndex + 1
+    val partnerDayValue = partnerDay.toIntOrNull() ?: 0
+    val partnerYearValue = partnerYear.toIntOrNull() ?: 0
+    val name = remember(partnerName) { YourPerson.cleanName(partnerName) }
+    val partnerDate = remember(partnerYearValue, partnerMonth, partnerDayValue) {
+        runCatching { LocalDate.of(partnerYearValue, partnerMonth, partnerDayValue) }.getOrNull()
+    }
+    val hasMatch = name.isNotEmpty() && partnerDate != null &&
+        partnerDate.year >= 1900 && !partnerDate.isAfter(today)
+    val displayedStage = if (hasMatch) stage else CompatibilityStage.INPUT
+    val partnerSign = remember(partnerDate) {
+        if (partnerDate != null) getZodiacByMonth(partnerMonth, partnerDayValue).name else ""
     }
 
-    // Derived, never saved. The engine is deterministic, so restoring the four inputs
-    // restores an identical reading — which is what stops a report reopened after process
-    // death from disagreeing with the score the user was already shown.
-    val reading = remember(
-        userSign, partnerSign, userProfile.birthDay, userProfile.birthMonth,
-        partnerDayValue, partnerMonth,
-    ) {
-        CompatibilityEngine.read(
+    val reading = remember(displayedStage, userSign, readerDate, partnerSign, partnerDate) {
+        if (displayedStage == CompatibilityStage.INPUT || partnerDate == null) null
+        else CompatibilityEngine.read(
             userSign = userSign,
             partnerSign = partnerSign,
-            userDay = userProfile.birthDay,
-            userMonth = userProfile.birthMonth,
-            partnerDay = partnerDayValue,
-            partnerMonth = partnerMonth,
+            userDay = readerDate.dayOfMonth,
+            userMonth = readerDate.monthValue,
+            partnerDay = partnerDate.dayOfMonth,
+            partnerMonth = partnerDate.monthValue,
         )
-    }
-
-    val statusLines = remember(partnerName, userSign, partnerSign, reading) {
-        analysisLines(partnerName, userSign, partnerSign, reading)
     }
 
     var savedReports by remember {
         mutableStateOf(CompatibilityReportService.loadReports(context))
-    }
-
-    val userBirthDate = remember(userProfile.birthDay, userProfile.birthMonth, userProfile.birthYear) {
-        val m = monthsList.getOrNull(userProfile.birthMonth - 1) ?: ""
-        "${userProfile.birthDay} $m ${userProfile.birthYear}".trim()
-    }
-    val partnerBirthDate = remember(partnerDayValue, partnerMonth, partnerYear) {
-        val m = monthsList.getOrNull(partnerMonth - 1) ?: ""
-        "$partnerDayValue $m $partnerYear".trim()
-    }
-
-    val reportData = remember(
-        userProfile.name, partnerName, userSign, partnerSign,
-        userBirthDate, partnerBirthDate, reading, insightText
-    ) {
-        val effectiveInsight = insightText.ifBlank {
-            CompatibilityEngine.generateDeterministicInsight(
-                userSign = userSign,
-                partnerSign = partnerSign,
-                userName = userProfile.name,
-                partnerName = partnerName,
-                reading = reading,
-            )
-        }
-        CompatibilityReportService.assemble(
-            userName = userProfile.name,
-            partnerName = partnerName,
-            userSign = userSign,
-            partnerSign = partnerSign,
-            userBirthDate = userBirthDate,
-            partnerBirthDate = partnerBirthDate,
-            reading = reading,
-            aiInsight = effectiveInsight,
-        )
-    }
-
-    // Auto-save to library whenever the report is viewed
-    LaunchedEffect(stage, reportData) {
-        if (stage == CompatibilityStage.REPORT) {
-            CompatibilityReportService.saveReport(context, reportData)
-            savedReports = CompatibilityReportService.loadReports(context)
-        }
-    }
-
-    /**
-     * Hands the partner entered here to the report paywall, which reads nothing else. An
-     * incomplete date clears the holder, so the paywall asks for it instead of guessing.
-     */
-    fun passSubjectToReport() {
-        val d = partnerDay.toIntOrNull()
-        val y = partnerYear.trim().toIntOrNull()
-        if (d != null && y != null && partnerMonthIndex in 0..11) {
-            CompatibilityReportSubject.set(partnerName, d, partnerMonthIndex + 1, y, partnerTime, partnerPlace)
-        } else {
-            CompatibilityReportSubject.clear()
-        }
     }
 
     fun openSavedReport(saved: SavedReport) {
@@ -269,27 +161,19 @@ fun CompatibilityMatcher(
         // Saved dates come in more than one shape ("15 July 1994", "15 Jul 1994", ISO), so the
         // report renderer's tolerant parser reads them. A strict full-month match left the month
         // unset for short names, which cleared the report subject and made the tap look dead.
-        com.orbitara.astrology.utils.CompatibilityPrintRenderer.parseBirthDate(saved.partnerBirthDate)
-            ?.let { (d, m, y) ->
-                partnerDay = d.toString()
-                partnerMonthIndex = m - 1
-                partnerYear = y.toString()
-            }
+        val date = CompatibilityPrintRenderer.parseBirthDate(saved.partnerBirthDate)?.let { (d, m, y) ->
+            runCatching { LocalDate.of(y, m, d) }.getOrNull()
+        }
+        partnerDay = date?.dayOfMonth?.toString() ?: ""
+        partnerMonthIndex = date?.monthValue?.minus(1) ?: -1
+        partnerYear = date?.year?.toString() ?: ""
         insightText = saved.aiInsight
         errorMessage = null
-        // Only a complete saved date reaches the report. No stand-in day or year: a default
-        // would become a birth date the user never gave.
-        passSubjectToReport()
-        // Show the saved reading itself (score, verdict and its insight), with the report one
-        // tap away. Jumping straight to the report paywall left a tap on a saved reading
-        // looking like it did nothing whenever that page could not come up over this one.
-        val complete = partnerDay.toIntOrNull() != null && partnerYear.trim().toIntOrNull() != null &&
-            partnerMonthIndex in 0..11
-        if (complete && partnerName.isNotBlank()) {
-            statusIndex = 0
+        if (date != null && date.year >= 1900 && !date.isAfter(today) && partnerName.isNotBlank()) {
             stage = CompatibilityStage.READY
         } else {
-            errorMessage = "This saved reading is missing their birth date. Enter it to see the reading again."
+            stage = CompatibilityStage.INPUT
+            errorMessage = "This saved reading is missing a valid birth date. Enter it to see the reading again."
         }
     }
 
@@ -297,97 +181,28 @@ fun CompatibilityMatcher(
         initialSaved?.let { openSavedReport(it) }
     }
 
-    // Keyed on the stage alone, so a process reclaimed mid-analysis resumes the reading by
-    // itself instead of stranding the user on a frozen progress ring.
-    LaunchedEffect(stage) {
-        if (stage != CompatibilityStage.ANALYZING) return@LaunchedEffect
-
-        // Fetched on the outer scope on purpose: this effect cancels itself the moment it
-        // sets the stage to READY, which would kill a child job mid-request.
-        if (insightText.isBlank()) {
-            coroutineScope.launch {
-                val deterministicFallback = CompatibilityEngine.generateDeterministicInsight(
-                    userSign = userSign,
-                    partnerSign = partnerSign,
-                    userName = userProfile.name,
-                    partnerName = partnerName,
-                    reading = reading,
-                )
-                try {
-                    val prompt = "Write two sentences of warm, grounded relationship astrology for " +
-                        "${userProfile.name.ifBlank { "this person" }} ($userSign) and " +
-                        "${partnerName.ifBlank { "their partner" }} ($partnerSign). " +
-                        "This is a SIGN-LEVEL reading only: the two sun signs stand " +
-                        "${reading.aspect.lowercase()} apart, scoring ${reading.overall} " +
-                        "overall: passion ${reading.facets[0].score}, trust " +
-                        "${reading.facets[1].score}, communication " +
-                        "${reading.facets[2].score}, longevity ${reading.facets[3].score}. " +
-                        "You do NOT have either person's birth time, ascendant, houses, or any " +
-                        "planet other than the Sun. Never mention a specific placement, degree, " +
-                        "house or planetary contact. You would be inventing it. Work only from " +
-                        "the two signs, their elements and the angle between them. Name one real " +
-                        "strength and one thing they will have to work at. No emojis."
-
-                    val generated = CosmicOracleManager.generateResponseRaw(
-                        prompt = prompt,
-                        fallbackResponse = deterministicFallback,
-                        category = "compat_insight",
-                    )
-                    insightText = generated.ifBlank { deterministicFallback }
-                } catch (e: Exception) {
-                    insightText = deterministicFallback
-                }
-            }
-        }
-
-        while (statusIndex < statusLines.lastIndex) {
-            delay(if (reduceMotion) 300L else 760L)
-            statusIndex += 1
-        }
-        delay(if (reduceMotion) 200L else 600L)
-        stage = CompatibilityStage.READY
-        com.orbitara.astrology.utils.SoundEffectEngine.playChime()
-        haptic.play(HapticFeedbackType.Success)
-    }
-
-    // Returning from the paywall with an allowance in hand opens the report immediately.
-    // Making the user find the button again after paying is how a purchase starts to feel
-    // like it did not register.
-    val paywallOpen by SubscriptionManager.showCompatibilityPaywall
-    LaunchedEffect(awaitingUnlock, paywallOpen, SubscriptionManager.canOpenCompatibilityReport) {
-        if (!awaitingUnlock) return@LaunchedEffect
-        if (SubscriptionManager.canOpenCompatibilityReport) {
-            awaitingUnlock = false
-            when (SubscriptionManager.consumeCompatibilityReportAuthoritative()) {
-                SubscriptionManager.CompatibilityConsumeStatus.CONSUMED -> {
-                    haptic.play(HapticFeedbackType.Success)
-                    passSubjectToReport()
-                    SubscriptionManager.showCompatibilityPaywall.value = true
-                }
-                SubscriptionManager.CompatibilityConsumeStatus.NO_ALLOWANCE -> {
-                    if (!paywallOpen) {
-                        passSubjectToReport()
-                        SubscriptionManager.showCompatibilityPaywall.value = true
-                    }
-                }
-                SubscriptionManager.CompatibilityConsumeStatus.TEMPORARY_FAILURE -> {
-                    errorMessage = accessUnavailableMessage
-                }
-            }
-        } else if (!paywallOpen) {
-            // Closed without buying. The intent is dropped rather than left armed, or a
-            // subscription bought an hour later somewhere else in the app would fire this
-            // and spend an allowance on a report nobody asked for again.
-            awaitingUnlock = false
-        }
-    }
-
     fun openReport() {
-        if (isUnlockingReport) return
+        if (!hasMatch || reading == null || partnerDate == null ||
+            accountEpoch != AccountScopedData.epoch.intValue || owner != currentOwner()
+        ) return
         haptic.play(HapticFeedbackType.Medium)
         errorMessage = null
 
-        passSubjectToReport()
+        val reportData = CompatibilityReportService.assemble(
+            userName = userProfile.name,
+            partnerName = name,
+            userSign = userSign,
+            partnerSign = partnerSign,
+            userBirthDate = "${readerDate.dayOfMonth} ${monthsList[readerDate.monthValue - 1]} ${userProfile.birthYear}".trim(),
+            partnerBirthDate = "${partnerDate.dayOfMonth} ${monthsList[partnerDate.monthValue - 1]} ${partnerDate.year}",
+            reading = reading,
+            aiInsight = insightText.ifBlank {
+                CompatibilityEngine.generateDeterministicInsight(userSign, partnerSign, userProfile.name, name, reading)
+            },
+        )
+        CompatibilityReportSubject.set(
+            name, partnerDate.dayOfMonth, partnerDate.monthValue, partnerDate.year, partnerTime, partnerPlace,
+        )
         CompatibilityReportService.saveReport(context, reportData)
         savedReports = CompatibilityReportService.loadReports(context)
         SubscriptionManager.showCompatibilityPaywall.value = true
@@ -397,28 +212,44 @@ fun CompatibilityMatcher(
         haptic.play(HapticFeedbackType.Light)
         stage = CompatibilityStage.INPUT
         partnerName = ""
+        partnerMonthIndex = -1
+        partnerDay = ""
+        partnerYear = ""
         partnerTime = ""
         partnerPlace = ""
         insightText = ""
-        statusIndex = 0
-        awaitingUnlock = false
-        isUnlockingReport = false
         errorMessage = null
     }
 
-    // Back from the result or the reading returns to the form, keeping what was typed.
-    androidx.activity.compose.BackHandler(
-        enabled = stage == CompatibilityStage.READY || stage == CompatibilityStage.ANALYZING,
-    ) {
+    fun askAboutMatch() {
+        if (!hasMatch || owner == null || currentOwner() != owner ||
+            accountEpoch != AccountScopedData.epoch.intValue || !RemoteAppConfig.isEnabled("compatibility")
+        ) return
+        if (initialPerson != null) {
+            if (YourPerson.prepareAskDraft(initialPerson)) onNavigateToAsk()
+            return
+        }
+        SubscriptionManager.autoSubmitQuestion.value = ""
+        SubscriptionManager.autoCategory.value = ""
+        SubscriptionManager.prefillQuestion.value = ""
+        AskDraftHandoff.offer(
+            owner,
+            "My Sun sign is $userSign and theirs is $partnerSign. Where might we understand each other easily, and what’s one difference worth talking through?",
+            topic = "Love",
+        )
+        onNavigateToAsk()
+    }
+
+    // Back keeps the form intact so a reader can correct a date.
+    androidx.activity.compose.BackHandler(enabled = initialPerson == null && displayedStage == CompatibilityStage.READY) {
         stage = CompatibilityStage.INPUT
-        statusIndex = 0
     }
 
     // No card of its own: ExploreToolPage already supplies the canvas, title and Done button.
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth()) {
             AnimatedContent(
-                targetState = stage,
+                targetState = displayedStage,
                 transitionSpec = {
                     fadeIn(animationSpec = tween(420)) togetherWith
                         fadeOut(animationSpec = tween(240))
@@ -428,85 +259,63 @@ fun CompatibilityMatcher(
                 when (target) {
                     CompatibilityStage.INPUT -> MatcherInput(
                         partnerName = partnerName,
-                        onPartnerNameChange = { partnerName = it },
-                        existingPartnerName = null,
-                        monthLabel = monthsList.getOrNull(partnerMonthIndex) ?: "Month",
-                        dayLabel = partnerDay,
-                        yearLabel = partnerYear,
-                        monthMenuExpanded = monthMenuExpanded,
-                        dayMenuExpanded = dayMenuExpanded,
-                        yearMenuExpanded = yearMenuExpanded,
-                        onMonthMenu = { monthMenuExpanded = it },
-                        onDayMenu = { dayMenuExpanded = it },
-                        onYearMenu = { yearMenuExpanded = it },
-                        onMonthPick = { partnerMonthIndex = it },
-                        onDayPick = { partnerDay = it },
-                        onYearPick = { partnerYear = it },
+                        onPartnerNameChange = {
+                            partnerName = it
+                            errorMessage = null
+                        },
+                        month = partnerMonth,
+                        day = partnerDayValue,
+                        year = partnerYear.toIntOrNull(),
+                        onMonthPick = {
+                            partnerMonthIndex = it - 1
+                            errorMessage = null
+                        },
+                        onDayPick = {
+                            partnerDay = it.takeIf { day -> day > 0 }?.toString().orEmpty()
+                            errorMessage = null
+                        },
+                        onYearPick = {
+                            partnerYear = it?.toString().orEmpty()
+                            errorMessage = null
+                        },
                         partnerTime = partnerTime,
                         partnerPlace = partnerPlace,
                         onPartnerTime = { partnerTime = it },
                         onPartnerPlace = { partnerPlace = it },
-                        reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
-                        reportsTotal = SubscriptionManager.compatibilityReportsTotal,
                         savedReports = savedReports,
                         onOpenSavedReport = { openSavedReport(it) },
                         onCheck = {
-                            haptic.play(HapticFeedbackType.Medium)
-
-                            // Validate before analysing. Now that the date fields start empty
-                            // rather than pre-filled with "15"/"1998", proceeding on an
-                            // incomplete date would fall back to partnerDayValue = 15 and
-                            // produce a confident reading for a date the user never entered —
-                            // which is the same defect the pre-fill caused, just later.
-                            //
-                            // A real calendar date, not three numbers in range: 31 February
-                            // would otherwise yield a sign and a score for a day that does not
-                            // exist.
-                            val day = partnerDay.toIntOrNull()
-                            val year = partnerYear.toIntOrNull()
-                            val validDate = day != null && year != null && runCatching {
-                                java.time.LocalDate.of(year, partnerMonthIndex + 1, day)
-                            }.isSuccess
-
-                            when {
-                                partnerName.isBlank() ->
-                                    errorMessage = "Add their name so the reading knows who it is for."
-                                !validDate ->
-                                    errorMessage = "Enter their full date of birth. The reading is calculated from it."
-                                else -> {
-                                    errorMessage = null
-                                    statusIndex = 0
-                                    insightText = ""
-                                    stage = CompatibilityStage.ANALYZING
-                                    com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("compatibility")
-                                }
+                            val problem = when {
+                                name.isBlank() -> "Add their name."
+                                partnerMonth == 0 || partnerDayValue == 0 || partnerYearValue == 0 ->
+                                    "Enter their full date of birth."
+                                else -> YourPerson.validate(name, partnerDayValue, partnerMonth, partnerYearValue)
+                            }
+                            errorMessage = problem
+                            if (problem == null) {
+                                partnerName = name
+                                insightText = ""
+                                stage = CompatibilityStage.READY
+                                haptic.play(HapticFeedbackType.Success)
+                                com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("compatibility")
                             }
                         },
                     )
 
-                    CompatibilityStage.ANALYZING -> AnalyzingPane(
-                        lines = statusLines,
-                        index = statusIndex,
-                    )
-
-                    CompatibilityStage.READY -> com.orbitara.astrology.ui.compatibility.CompatibilityResultPane(
+                    CompatibilityStage.READY -> if (reading != null) CompatibilityResultPane(
                         userName = userProfile.name,
-                        partnerName = partnerName,
+                        partnerName = name,
                         userSign = userSign,
                         partnerSign = partnerSign,
                         reading = reading,
-                        insightText = insightText,
-                        reportsRemaining = SubscriptionManager.compatibilityReportsRemaining,
-                        reportsUsed = SubscriptionManager.compatibilityReportsUsed.intValue,
-                        reportsTotal = SubscriptionManager.compatibilityReportsTotal,
                         onShowReport = { openReport() },
-                        onStartOver = { reset() },
+                        onStartOver = if (initialPerson == null) ({ reset() }) else null,
+                        onAskAboutMatch = if (owner != null) ({ askAboutMatch() }) else null,
                     )
 
                     CompatibilityStage.REPORT -> {
                         LaunchedEffect(Unit) {
-                            passSubjectToReport()
-                            SubscriptionManager.showCompatibilityPaywall.value = true
+                            openReport()
                             stage = CompatibilityStage.READY
                         }
                     }
@@ -530,79 +339,27 @@ fun CompatibilityMatcher(
     }
 }
 
-/**
- * The transition script.
- *
- * Each beat names a step the engine really takes: the partner's sun sign from their date of
- * birth, the angle between the two signs, their elements, their modalities. It ends on the
- * result. Nothing here mentions planets or houses, because none are computed.
- */
-private fun analysisLines(
-    partnerName: String,
-    userSign: String,
-    partnerSign: String,
-    reading: CompatibilityReading,
-): List<String> {
-    val name = partnerName.trim()
-    val theirSign = if (name.isBlank()) "Their sun sign is $partnerSign." else "$name's sun sign is $partnerSign."
-    return listOf(
-        theirSign,
-        "Measuring the angle between $userSign and $partnerSign.",
-        "Comparing elements: ${compatElementOf(userSign)} and ${compatElementOf(partnerSign)}.",
-        "Comparing modalities: ${compatModalityOf(userSign)} and ${compatModalityOf(partnerSign)}.",
-        "${reading.aspect}. ${reading.verdict}.",
-    )
-}
-
-private val CompatSignOrder = listOf(
-    "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
-    "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
-)
-
-private fun compatElementOf(sign: String): String =
-    zodiacSigns.firstOrNull { it.name == sign }?.element ?: sign
-
-/** Same rule as CompatibilityEngine: cardinal, fixed, mutable in turn from Aries. */
-private fun compatModalityOf(sign: String): String {
-    val index = CompatSignOrder.indexOf(sign)
-    if (index < 0) return sign
-    return when (index % 3) {
-        0 -> "cardinal"
-        1 -> "fixed"
-        else -> "mutable"
-    }
-}
-
 @Composable
 private fun MatcherInput(
     partnerName: String,
     onPartnerNameChange: (String) -> Unit,
-    existingPartnerName: String? = null,
-    monthLabel: String,
-    dayLabel: String,
-    yearLabel: String,
-    monthMenuExpanded: Boolean,
-    dayMenuExpanded: Boolean,
-    yearMenuExpanded: Boolean,
-    onMonthMenu: (Boolean) -> Unit,
-    onDayMenu: (Boolean) -> Unit,
-    onYearMenu: (Boolean) -> Unit,
+    month: Int,
+    day: Int,
+    year: Int?,
     onMonthPick: (Int) -> Unit,
-    onDayPick: (String) -> Unit,
-    onYearPick: (String) -> Unit,
+    onDayPick: (Int) -> Unit,
+    onYearPick: (Int?) -> Unit,
     partnerTime: String = "",
     partnerPlace: String = "",
     onPartnerTime: (String) -> Unit = {},
     onPartnerPlace: (String) -> Unit = {},
-    reportsUsed: Int,
-    reportsTotal: Int,
     savedReports: List<SavedReport> = emptyList(),
     onOpenSavedReport: (SavedReport) -> Unit = {},
     onCheck: () -> Unit,
 ) {
     Column {
         Text(
-            text = "Add their birthday to see how the two of you fit.",
+            text = "See where your Sun signs connect and where you might approach things differently.",
             style = TodayBody,
             color = rememberTodayColors().ink,
         )
@@ -647,13 +404,13 @@ private fun MatcherInput(
 
         // The app's one date picker, the same everywhere a date is asked for.
         DateDropdowns(
-            day = dayLabel.toIntOrNull() ?: 0,
-            month = (monthsList.indexOf(monthLabel) + 1).coerceAtLeast(0),
-            year = yearLabel.toIntOrNull(),
-            onDay = { onDayPick(it.toString()) },
-            onMonth = { onMonthPick(it - 1) },
-            onYear = { y -> if (y != null) onYearPick(y.toString()) },
-            years = remember(yearsList) { yearsList.mapNotNull { it.toIntOrNull() } },
+            day = day,
+            month = month,
+            year = year,
+            onDay = onDayPick,
+            onMonth = onMonthPick,
+            onYear = onYearPick,
+            years = remember { (LocalDate.now().year downTo 1900).toList() },
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -665,6 +422,7 @@ private fun MatcherInput(
             onBirthPlace = onPartnerPlace,
             labelStyle = TodayCaption,
             valueStyle = TodayBody,
+            forFullReportOnly = true,
         )
 
         Spacer(modifier = Modifier.height(22.dp))
@@ -675,8 +433,7 @@ private fun MatcherInput(
             enabled = true,
         )
 
-        // Reports are now unmetered and fully unlocked. No usage text is shown.
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
         if (savedReports.isNotEmpty()) {
             Spacer(modifier = Modifier.height(24.dp))
@@ -706,130 +463,6 @@ private fun MatcherInput(
                 }
             }
         }
-    }
-}
-
-/**
- * The reading, while it happens.
- *
- * The two orbs start on opposite sides of the wheel and close on each other as the beats
- * advance, so the animation is saying the same thing the copy is. It ends on the teaser
- * line, held for a beat before the score appears.
- */
-@Composable
-private fun AnalyzingPane(lines: List<String>, index: Int) {
-    val safeIndex = index.coerceIn(0, lines.lastIndex)
-    val progress by animateFloatAsState(
-        targetValue = (safeIndex + 1).toFloat() / lines.size.toFloat(),
-        animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing),
-        label = "synastry_progress",
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(268.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        SynastryOrbit(converge = progress)
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        AnimatedContent(
-            targetState = safeIndex,
-            transitionSpec = {
-                (fadeIn(animationSpec = tween(360)) +
-                    slideInVertically(animationSpec = tween(360)) { it / 3 }) togetherWith
-                    (fadeOut(animationSpec = tween(220)) +
-                        slideOutVertically(animationSpec = tween(220)) { -it / 3 })
-            },
-            label = "synastry_line",
-        ) { lineIndex ->
-            val isFinal = lineIndex == lines.lastIndex
-            Text(
-                text = lines[lineIndex],
-                style = if (isFinal) {
-                    MaterialTheme.typography.titleSmall
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                color = if (isFinal) LabelPrimary else LabelSecondary,
-                fontFamily = if (isFinal) OrbitaraSerifFamily else null,
-                fontWeight = if (isFinal) FontWeight.Normal else FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                lineHeight = 22.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.55f)
-                .height(2.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(rememberTodayColors().hairline),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.textPrimary),
-            )
-        }
-    }
-}
-
-/**
- * Two small bodies closing on one point as the reading advances. [converge] runs 0..1.
- *
- * A hairline ring and two dots: no glow, no halo. The slow turn stops when the system asks
- * for reduced motion or the device is low-powered.
- */
-@Composable
-private fun SynastryOrbit(converge: Float) {
-    val c = rememberTodayColors()
-    val motion = LocalMotionPreferences.current
-    val rotation: State<Float> = if (motion.allowAmbientMotion) {
-        rememberInfiniteTransition(label = "orbit").animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 12000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "orbit_rotation",
-        )
-    } else {
-        remember { mutableFloatStateOf(-30f) }
-    }
-
-    Canvas(modifier = Modifier.size(132.dp)) {
-        val centre = Offset(size.width / 2f, size.height / 2f)
-        val maxRadius = size.minDimension / 2f - 6.dp.toPx()
-
-        drawCircle(
-            color = c.inkMuted.copy(alpha = 0.35f),
-            radius = maxRadius,
-            center = centre,
-            style = Stroke(width = 0.8.dp.toPx()),
-        )
-
-        val radians = rotation.value * PI.toFloat() / 180f
-        val orbitRadius = maxRadius * (1f - 0.85f * converge)
-        val dx = orbitRadius * cos(radians)
-        val dy = orbitRadius * sin(radians)
-        val a = Offset(centre.x + dx, centre.y + dy)
-        val b = Offset(centre.x - dx, centre.y - dy)
-
-        drawLine(color = c.gold.copy(alpha = 0.5f), start = a, end = b, strokeWidth = 0.8.dp.toPx())
-        drawCircle(color = c.ink, radius = 3.5.dp.toPx(), center = a)
-        drawCircle(color = c.gold, radius = 3.5.dp.toPx(), center = b)
     }
 }
 

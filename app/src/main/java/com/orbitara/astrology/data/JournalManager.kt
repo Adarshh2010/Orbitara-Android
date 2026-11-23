@@ -28,20 +28,52 @@ object JournalManager {
         com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid
     }.getOrNull()
 
+    internal class EntryChanged : IllegalStateException("The saved entry changed")
+    internal data class Session(val owner: String?, val epoch: Int)
+
+    internal fun session() = Session(accountId(), AccountScopedData.epoch.intValue)
+    internal fun isCurrent(session: Session): Boolean =
+        AccountScopedData.epoch.intValue == session.epoch && accountId() == session.owner
+
+    private fun requireSession(session: Session) {
+        check(isCurrent(session)) { "Journal account changed" }
+    }
+
     @Serializable
-    data class Draft(val content: String, val moodName: String, val prompt: String)
+    data class Draft(
+        val content: String,
+        val moodName: String,
+        val prompt: String,
+        val originalFingerprint: String? = null,
+    )
 
     private fun draftKey(entryId: String?) = "draft_${entryId ?: "new"}"
 
-    @Synchronized
-    fun getDraft(context: Context, entryId: String? = null): Draft? =
-        getPrefs(context).getString(draftKey(entryId), null)?.let { Json.decodeFromString<Draft>(it) }
+    internal fun entryFingerprint(entry: JournalEntry): String = JournalPayload.hash(encodeEntries(listOf(entry)))
 
     @Synchronized
-    fun saveDraft(context: Context, draft: Draft, entryId: String? = null) {
-        val edit = getPrefs(context).edit()
+    internal fun orphanedDraftIds(context: Context, existingIds: Set<String>, session: Session): List<String> {
+        requireSession(session)
+        return getPrefs(context, session.owner).all.keys.asSequence()
+            .filter { it.startsWith("draft_") && it != draftKey(null) }
+            .map { it.removePrefix("draft_") }
+            .filter { it !in existingIds && !it.startsWith("ask:") }
+            .sorted().toList()
+    }
+
+    @Synchronized
+    internal fun getDraft(context: Context, entryId: String? = null, session: Session = session()): Draft? {
+        requireSession(session)
+        return getPrefs(context, session.owner).getString(draftKey(entryId), null)?.let { Json.decodeFromString<Draft>(it) }
+    }
+
+    @Synchronized
+    internal fun saveDraft(context: Context, draft: Draft, entryId: String? = null, session: Session = session()) {
+        requireSession(session)
+        val edit = getPrefs(context, session.owner).edit()
         if (draft.content.isBlank()) edit.remove(draftKey(entryId))
         else edit.putString(draftKey(entryId), Json.encodeToString(draft))
+        requireSession(session)
         check(edit.commit()) { "Draft could not be saved" }
     }
 
@@ -58,16 +90,12 @@ object JournalManager {
     private var cachedPrefs: SharedPreferences? = null
     private var cachedUid: String? = null
 
-    private fun getPrefs(context: Context): SharedPreferences {
-        val uid = accountId()
-        cachedPrefs?.takeIf { cachedUid == uid }?.let { return it }
-        return synchronized(this) {
-            cachedPrefs?.takeIf { cachedUid == uid } ?: createPrefs(context, uid).also {
-                cachedUid = uid
-                cachedPrefs = it
-            }
+    @Synchronized
+    private fun getPrefs(context: Context, uid: String? = accountId()): SharedPreferences =
+        cachedPrefs?.takeIf { cachedUid == uid } ?: createPrefs(context, uid).also {
+            cachedUid = uid
+            cachedPrefs = it
         }
-    }
 
     private fun createPrefs(context: Context, uid: String?): SharedPreferences {
         // A keystore failure must never delete the journal or downgrade its privacy.
@@ -112,35 +140,68 @@ object JournalManager {
 
     @Synchronized
     fun saveEntry(context: Context, entry: JournalEntry) {
-        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
-        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, mutation = JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))))
-        JournalCloudSync.request(context)
+        val session = session()
+        val prefs = getPrefs(context, session.owner)
+        val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
+        saveAll(prefs, upsertJournalEntry(readEntries(prefs), entry), deleted,
+            mutation = JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))), session = session)
+        if (isCurrent(session)) JournalCloudSync.request(context)
     }
 
     /** The entry and removal of its draft commit together; a failed save keeps the draft. */
     @Synchronized
-    fun saveWrittenEntry(context: Context, entry: JournalEntry, originalId: String?) {
-        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
-        saveAll(context, upsertJournalEntry(getEntries(context), entry), deleted, draftKey(originalId), JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))))
+    internal fun saveWrittenEntry(
+        context: Context,
+        entry: JournalEntry,
+        originalId: String?,
+        expectedOriginal: JournalEntry? = null,
+        session: Session = session(),
+        asCopy: Boolean = false,
+    ) {
+        requireSession(session)
+        val prefs = getPrefs(context, session.owner)
+        val before = readEntries(prefs)
+        if (asCopy) {
+            check(originalId != null && !originalId.startsWith("ask:") && entry.id != originalId &&
+                before.none { it.id == entry.id }) { "Could not write a separate journal copy" }
+        } else if (originalId != null) {
+            val current = before.firstOrNull { it.id == originalId }
+            if (current == null || current.isSavedReading || entry.id != originalId ||
+                (expectedOriginal != null && current != expectedOriginal)
+            ) throw EntryChanged()
+        }
+        val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() - entry.id
+        saveAll(prefs, upsertJournalEntry(before, entry), deleted, draftKey(originalId),
+            JournalMutation(entryId = entry.id, payload = encodeEntries(listOf(entry))), session = session)
         // A cloud scheduling failure must not turn a committed local entry into a failed save.
-        runCatching { JournalCloudSync.request(context) }
+        if (isCurrent(session)) runCatching { JournalCloudSync.request(context) }
     }
 
     @Synchronized
-    fun deleteEntry(context: Context, entryId: String) {
-        val before = getEntries(context)
+    internal fun deleteEntry(context: Context, entryId: String, session: Session = session()) {
+        requireSession(session)
+        val prefs = getPrefs(context, session.owner)
+        val before = readEntries(prefs)
         val entries = before.filter { it.id != entryId }
-        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() + entryId
-        saveAll(context, entries, deleted, draftKey(entryId), JournalMutation(entryId = entryId, payload = encodeEntries(before.filter { it.id == entryId }), deleted = true))
-        JournalCloudSync.request(context)
+        if (entries.size == before.size) return
+        val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty() + entryId
+        saveAll(prefs, entries, deleted, draftKey(entryId),
+            JournalMutation(entryId = entryId, payload = encodeEntries(before.filter { it.id == entryId }), deleted = true), session)
+        if (isCurrent(session)) runCatching { JournalCloudSync.request(context) }
     }
 
+    // Used by other surfaces that read the current account as part of an immediate action.
     @Synchronized
-    fun getEntries(context: Context): List<JournalEntry> {
-        val prefs = getPrefs(context)
-        val jsonStr = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
-        return decodeEntries(jsonStr)
+    fun getEntries(context: Context): List<JournalEntry> = getEntries(context, session())
+
+    @Synchronized
+    internal fun getEntries(context: Context, session: Session): List<JournalEntry> {
+        requireSession(session)
+        return readEntries(getPrefs(context, session.owner))
     }
+
+    private fun readEntries(prefs: SharedPreferences): List<JournalEntry> =
+        prefs.getString(KEY_ENTRIES, null)?.let(::decodeEntries).orEmpty()
 
     internal fun decodeEntries(json: String): List<JournalEntry> =
         Json.decodeFromString<List<SerializableJournalEntry>>(json).map { s ->
@@ -158,12 +219,20 @@ object JournalManager {
             e.content, e.mood.name, e.astrologicalContext)
     })
 
-    private fun saveAll(context: Context, entries: List<JournalEntry>, deletedIds: Set<String>? = null, draftKeyToClear: String? = null, mutation: JournalMutation? = null) {
+    private fun saveAll(
+        prefs: SharedPreferences,
+        entries: List<JournalEntry>,
+        deletedIds: Set<String>? = null,
+        draftKeyToClear: String? = null,
+        mutation: JournalMutation? = null,
+        session: Session? = null,
+    ) {
         val jsonStr = encodeEntries(entries)
-        val edit = getPrefs(context).edit().putString(KEY_ENTRIES, jsonStr)
+        val edit = prefs.edit().putString(KEY_ENTRIES, jsonStr)
         if (deletedIds != null) edit.putStringSet(KEY_DELETED_IDS, deletedIds)
         if (draftKeyToClear != null) edit.remove(draftKeyToClear)
-        if (mutation != null) edit.putString(KEY_PENDING, Json.encodeToString(pending(context) + mutation))
+        if (mutation != null) edit.putString(KEY_PENDING, Json.encodeToString(pending(prefs) + mutation))
+        if (session != null) requireSession(session)
         check(edit.commit()) { "Journal could not be saved" }
         _revision.value += 1
     }
@@ -223,10 +292,11 @@ object JournalManager {
     /** A recovery retry preserves entries and edits created on this device in the meantime. */
     @Synchronized
     fun mergeRestoredJson(context: Context, json: String) {
-        val deleted = getPrefs(context).getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty()
+        val prefs = getPrefs(context)
+        val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty()
         val restored = decodeEntries(json).filterNot { it.id in deleted }
-        val local = getEntries(context)
-        saveAll(context, (local + restored).distinctBy { it.id }.sortedByDescending { it.date })
+        val local = readEntries(prefs)
+        saveAll(prefs, (local + restored).distinctBy { it.id }.sortedByDescending { it.date })
     }
 
     /**
@@ -245,16 +315,18 @@ object JournalManager {
         _revision.value += 1
     }
     @Synchronized
-    internal fun pending(context: Context): List<JournalMutation> =
-        getPrefs(context).getString(KEY_PENDING, null)?.let { Json.decodeFromString<List<JournalMutation>>(it) }.orEmpty()
+    internal fun pending(context: Context): List<JournalMutation> = pending(getPrefs(context))
+
+    private fun pending(prefs: SharedPreferences): List<JournalMutation> =
+        prefs.getString(KEY_PENDING, null)?.let { Json.decodeFromString<List<JournalMutation>>(it) }.orEmpty()
 
     @Synchronized
     internal fun prepareMigration(context: Context) {
         val prefs = getPrefs(context)
         if (prefs.getBoolean(KEY_MIGRATED, false)) return
-        val existing = pending(context)
+        val existing = pending(prefs)
         val queued = existing.map { it.entryId }.toSet()
-        val migrations = getEntries(context).filterNot { it.id in queued }.map {
+        val migrations = readEntries(prefs).filterNot { it.id in queued }.map {
             JournalMutation(entryId = it.id, payload = encodeEntries(listOf(it)), migration = true)
         }
         val deletions = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty().filterNot { it in queued }.map {
@@ -268,7 +340,7 @@ object JournalManager {
     internal fun acknowledge(context: Context, mutation: JournalMutation, headRevision: String) {
         val prefs = getPrefs(context)
         val acks = prefs.getString(KEY_ACKS, null)?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()
-        check(prefs.edit().putString(KEY_PENDING, Json.encodeToString(pending(context).filterNot { it.revisionId == mutation.revisionId }))
+        check(prefs.edit().putString(KEY_PENDING, Json.encodeToString(pending(prefs).filterNot { it.revisionId == mutation.revisionId }))
             .putString(KEY_ACKS, Json.encodeToString(acks + (mutation.entryId to headRevision))).commit()) {
             "Journal cloud acknowledgement could not be saved"
         }
@@ -276,9 +348,9 @@ object JournalManager {
 
     @Synchronized
     internal fun applyCloud(context: Context, id: String, revision: String, entry: JournalEntry?) {
-        if (pending(context).any { it.entryId == id }) return // A newer local save is still queued.
         val prefs = getPrefs(context)
-        val current = getEntries(context)
+        if (pending(prefs).any { it.entryId == id }) return // A newer local save is still queued.
+        val current = readEntries(prefs)
         val entries = if (entry == null) current.filterNot { it.id == id } else upsertJournalEntry(current, entry)
         val deleted = prefs.getStringSet(KEY_DELETED_IDS, emptySet()).orEmpty().let { if (entry == null) it + id else it - id }
         val acks = prefs.getString(KEY_ACKS, null)?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty()

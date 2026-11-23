@@ -46,6 +46,7 @@ import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.hasUnknownBirthTime
+import com.orbitara.astrology.data.forBirthChart
 import com.orbitara.astrology.data.birthDateOrNull
 import com.orbitara.astrology.data.westernView
 import com.orbitara.astrology.theme.*
@@ -168,15 +169,19 @@ fun ChartPrintStudioSheet(
 
     // A noon reference is useful, but neither the Moon nor a sign-boundary placement
     // is certain without a birth time. Disclose this before purchase and on the PDF.
-    val hasExactBirthTime = remember(userProfile) { !userProfile.hasUnknownBirthTime() }
+    val birthLocalDate = remember(userProfile) { userProfile.birthDateOrNull() }
+    val printableChart = remember(userProfile, chart, birthLocalDate) {
+        chart.forBirthChart(birthLocalDate, userProfile.hasUnknownBirthTime())
+    }
+    val hasExactBirthTime = !userProfile.hasUnknownBirthTime() && printableChart.calculation?.usedNoonReference != true
 
     val spec = remember(
-        userProfile, chart, chartStyle, size, stock, birthDate, latitude, longitude,
+        userProfile, printableChart, chartStyle, size, stock, birthDate, latitude, longitude,
         hasExactBirthTime,
     ) {
         PosterSpec(
             name = userProfile.name,
-            chart = chart,
+            chart = printableChart,
             style = chartStyle,
             size = size,
             stock = stock,
@@ -186,7 +191,7 @@ fun ChartPrintStudioSheet(
             latitude = latitude,
             longitude = longitude,
             hasExactBirthTime = hasExactBirthTime,
-            birthLocalDate = userProfile.birthDateOrNull(),
+            birthLocalDate = birthLocalDate,
         )
     }
 
@@ -232,7 +237,7 @@ fun ChartPrintStudioSheet(
                 workingLabel = "Writing your reading…"
                 val reading = withContext(Dispatchers.IO) {
                     runCatching {
-                        com.orbitara.astrology.utils.NatalReportExport.buildReading(context, userProfile, chart, stock)
+                        com.orbitara.astrology.utils.NatalReportExport.buildReading(context, userProfile, printableChart, stock)
                     }.getOrNull()
                 }
                 workingLabel = "Preparing your PDF…"

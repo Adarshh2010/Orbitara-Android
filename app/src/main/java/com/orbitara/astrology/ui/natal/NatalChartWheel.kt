@@ -34,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,9 @@ import com.orbitara.astrology.data.NatalChartData
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.VimshottariDasha
+import com.orbitara.astrology.data.ascendantLongitudeOrNull
+import com.orbitara.astrology.data.hasReaderHouses
 import com.orbitara.astrology.data.plottableBodies
 import com.orbitara.astrology.data.westernView
 import com.orbitara.astrology.data.reports.NatalSigns
@@ -78,6 +82,7 @@ import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.TodaySecondaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
+import com.orbitara.astrology.utils.rememberTodayKey
 import com.orbitara.astrology.utils.LocalMotionPolicy
 import com.orbitara.astrology.utils.NatalWheelRenderer
 import com.orbitara.astrology.utils.rememberHapticFeedback
@@ -156,7 +161,7 @@ fun NatalChartWheel(
         append("Birth chart wheel.")
         sun?.let { append(" Sun in ${it.englishSign()}.") }
         moon?.let { append(" Moon in ${it.englishSign()}.") }
-        append(" Tap a planet or a house to read it.")
+        append(if (chart.ascendantLongitudeOrNull() != null) " Tap a planet or a house to read it." else " Tap a planet to read it.")
     }
 
     Canvas(
@@ -206,30 +211,32 @@ fun NatalChartWheel(
 fun NatalChartExplorer(
     chart: NatalChartData,
     birthDate: java.time.LocalDate?,
-    birthTimeUnknown: Boolean,
     onAskOracle: (String) -> Unit,
     modifier: Modifier = Modifier,
-    showStyleToggle: Boolean = true,
     showPlacements: Boolean = true,
+    vedic: Boolean = false,
+    onVedicSelected: ((Boolean) -> Unit)? = null,
     externalSelection: PlanetPosition? = null,
     externalSelectionKey: Int = 0,
 ) {
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
     val unlocked = ChartAccess.unlocked
-    // The wheel, the list and the reading sheets use the seasonal zodiac, so their signs
-    // match the rest of the app; the North Indian chart keeps the frame it is drawn in.
     val western = remember(chart, birthDate) { chart.westernView(birthDate) }
-    val bodies = remember(western) { western.plottableBodies().filter { it.longitude != 0.0 } }
-    val kundaliBodies = remember(chart) { chart.plottableBodies().filter { it.longitude != 0.0 } }
-    val locked = remember(western, unlocked) { ChartAccess.lockedBodies(western, unlocked) }
+    val frame = if (vedic) chart else western
+    val hasHouses = frame.hasReaderHouses()
+    val activeVedic by rememberUpdatedState(vedic)
+    val bodies = remember(frame) { frame.plottableBodies().filter { it.longitude.isFinite() && it.longitude != 0.0 } }
+    val locked = remember(frame, unlocked) { ChartAccess.lockedBodies(frame, unlocked) }
+    val frameAskSuffix = if (vedic) " Please use my Vedic sidereal chart with the Lahiri ayanamsa."
+        else " Please use my Western tropical chart."
 
-    var style by rememberSaveable { mutableStateOf("wheel") }
-    var selectedName by remember { mutableStateOf<String?>(null) }
-    var openPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
-    var openHouse by remember { mutableStateOf<Int?>(null) }
-    var lockedPlanet by remember { mutableStateOf<PlanetPosition?>(null) }
-    var lockedHouse by remember { mutableStateOf<Int?>(null) }
+    var selectedName by remember(frame, vedic) { mutableStateOf<String?>(null) }
+    var openPlanet by remember(frame, vedic) { mutableStateOf<PlanetPosition?>(null) }
+    var openHouse by remember(frame, vedic) { mutableStateOf<Int?>(null) }
+    var lockedPlanet by remember(frame, vedic) { mutableStateOf<PlanetPosition?>(null) }
+    var lockedHouse by remember(frame, vedic) { mutableStateOf<Int?>(null) }
+    var housesExpanded by rememberSaveable(vedic) { mutableStateOf(false) }
 
     val onPlanet: (PlanetPosition) -> Unit = { p ->
         haptic.play(HapticFeedbackType.Selection)
@@ -244,69 +251,76 @@ fun NatalChartExplorer(
 
     LaunchedEffect(externalSelection, externalSelectionKey) {
         val wanted = externalSelection ?: return@LaunchedEffect
-        style = "wheel"
-        onPlanet(bodies.firstOrNull { it.name.equals(wanted.name, true) } ?: wanted)
+        if (!vedic) bodies.firstOrNull { it.name.equals(wanted.name, true) }?.let(onPlanet)
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        if (showStyleToggle) {
-            ChartStyleToggle(style = style, onStyle = {
-                haptic.play(HapticFeedbackType.Light)
-                style = it
-            })
+        if (onVedicSelected != null) {
+            com.orbitara.astrology.ui.home.today.TodayWordTabs(
+                labels = listOf("Western", "Vedic"),
+                selectedIndex = if (vedic) 1 else 0,
+                onSelect = {
+                    haptic.play(HapticFeedbackType.Light)
+                    onVedicSelected(it == 1)
+                },
+            )
             Spacer(modifier = Modifier.height(10.dp))
         }
 
         AnimatedContent(
-            targetState = style,
+            targetState = vedic,
             transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(200)) },
-            label = "chartStyle",
-        ) { s ->
-            if (s == "kundali") {
-                NorthIndianKundaliChart(
-                    chartData = chart,
-                    ascendantIsApproximate = birthTimeUnknown,
-                    onHouseSelected = onHouse,
-                )
+            label = "chartFrame",
+        ) { showVedic ->
+            if (showVedic) {
+                if (chart.hasReaderHouses()) {
+                    NorthIndianKundaliChart(chartData = chart, onHouseSelected = { if (activeVedic) onHouse(it) })
+                } else {
+                    Text(
+                        text = "Add a confirmed birth time and birth place to see your kundali with its lagna.",
+                        style = TodayBody,
+                        color = c.inkSecondary,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    )
+                }
             } else {
                 NatalChartWheel(
                     chart = western,
                     selected = selectedName,
                     locked = locked,
-                    onPlanetTap = onPlanet,
-                    onHouseTap = onHouse,
+                    onPlanetTap = { if (!activeVedic) onPlanet(it) },
+                    onHouseTap = { if (!activeVedic) onHouse(it) },
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        // Name the zodiac: the kundali is sidereal and usually sits about one sign earlier
-        // than the wheel, which would otherwise read as the app contradicting itself.
-        Text(
-            text = if (style == "kundali") {
-                "${NatalSigns.SYSTEM_VEDIC} signs. Often one sign earlier than Western."
-            } else {
-                "${NatalSigns.SYSTEM_WESTERN} signs, the ones you already know."
-            },
-            style = TodayCaption.copy(fontSize = 12.sp),
-            color = c.inkSecondary,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        WheelLegend()
+        if (!vedic || hasHouses) {
+            val system = if (vedic) "Vedic (sidereal Lahiri)" else NatalSigns.SYSTEM_WESTERN
+            val label = if (hasHouses) "$system zodiac · whole-sign houses" else "$system zodiac"
+            Text(
+                text = label,
+                style = TodayCaption.copy(fontSize = 12.sp),
+                color = c.inkSecondary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+            )
+            if (!vedic) WheelLegend()
+        }
+        if (vedic && hasHouses && birthDate != null) {
+            VimshottariPeriods(chart, birthDate)
+        }
 
-        if (showPlacements && bodies.isNotEmpty()) {
+        if ((!vedic || hasHouses) && showPlacements && bodies.isNotEmpty()) {
             Spacer(modifier = Modifier.height(28.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                TodayEyebrow(text = "Your placements")
+                TodayEyebrow(text = if (vedic) "Vedic placements" else "Western placements")
                 Spacer(modifier = Modifier.weight(1f))
                 if (!unlocked) {
                     Text(
-                        text = "${bodies.size - locked.size} of ${bodies.size} open",
+                        text = "${bodies.count { it.name !in locked }} of ${bodies.size} open",
                         style = TodayCaption.copy(fontSize = 12.sp),
                         color = c.inkMuted,
                     )
@@ -314,14 +328,30 @@ fun NatalChartExplorer(
             }
             Spacer(modifier = Modifier.height(10.dp))
             TodayHairline()
-            bodies.forEach { p ->
+            bodies.forEach { planet ->
                 PlacementRow(
-                    planet = p,
-                    locked = p.name in locked,
-                    showHouse = !birthTimeUnknown,
-                    onClick = { onPlanet(p) },
+                    planet = planet,
+                    locked = planet.name in locked,
+                    showHouse = hasHouses,
+                    onClick = { onPlanet(planet) },
                 )
                 TodayHairline()
+            }
+            if (hasHouses) {
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { housesExpanded = !housesExpanded }) {
+                    val system = if (vedic) "Vedic" else "Western"
+                    Text(if (housesExpanded) "Hide $system houses" else "Show $system houses")
+                }
+                if (housesExpanded) {
+                    (1..12).forEach { house ->
+                        val overview = com.orbitara.astrology.data.PlanetHouseInterpretations.getHouseOverview(house)
+                        val title = if (vedic) overview.sanskrit else overview.title
+                        TextButton(onClick = { onHouse(house) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("House $house · $title", modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
             }
         }
     }
@@ -337,9 +367,9 @@ fun NatalChartExplorer(
         ) {
             PlanetPlacementSheet(
                 planet = planet,
-                onAskOracle = { prompt -> openPlanet = null; onAskOracle(prompt) },
+                onAskOracle = { prompt -> openPlanet = null; onAskOracle(prompt + frameAskSuffix) },
                 onDismiss = { openPlanet = null; selectedName = null },
-                vedic = style == "kundali",
+                vedic = vedic,
             )
         }
     }
@@ -353,11 +383,11 @@ fun NatalChartExplorer(
         ) {
             HousePlacementSheet(
                 house = house,
-                planetsInHouse = (if (style == "kundali") kundaliBodies else bodies).filter { it.house == house },
+                planetsInHouse = bodies.filter { it.house == house },
                 onSelectPlanet = { openHouse = null; onPlanet(it) },
-                onAskOracle = { prompt -> openHouse = null; onAskOracle(prompt) },
+                onAskOracle = { prompt -> openHouse = null; onAskOracle(prompt + frameAskSuffix) },
                 onDismiss = { openHouse = null },
-                vedic = style == "kundali",
+                vedic = vedic,
             )
         }
     }
@@ -386,13 +416,30 @@ fun NatalChartExplorer(
 }
 
 @Composable
-private fun ChartStyleToggle(style: String, onStyle: (String) -> Unit) {
-    // The same word tabs as Today's Sun, Moon and Rising: one idiom for "another view of this".
-    com.orbitara.astrology.ui.home.today.TodayWordTabs(
-        labels = listOf("Wheel", "North Indian"),
-        selectedIndex = if (style == "kundali") 1 else 0,
-        onSelect = { onStyle(if (it == 1) "kundali" else "wheel") },
-    )
+private fun VimshottariPeriods(chart: NatalChartData, birthDate: java.time.LocalDate) {
+    val today = rememberTodayKey()
+    val reading = remember(chart, birthDate, today) {
+        VimshottariDasha.reading(chart, birthDate.year, birthDate.monthValue, birthDate.dayOfMonth, today)
+    } ?: return
+    val c = rememberTodayColors()
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .background(c.hairline.copy(alpha = 0.28f), RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TodayEyebrow("Planetary periods")
+        Text("Vimshottari dasha · Birth Moon in ${reading.nakshatra}", style = TodayCaption, color = c.inkSecondary)
+        listOfNotNull(
+            "Current mahadasha" to reading.main,
+            reading.sub?.let { "Current antardasha" to it },
+            reading.next?.let { "Next mahadasha" to it },
+        ).forEach { (label, value) ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(label, style = TodayCaption, color = c.inkSecondary)
+                Text(value, style = TodayBody, color = c.ink)
+            }
+        }
+    }
 }
 
 /** A one-line key for the aspect colours, so the web in the middle means something. */

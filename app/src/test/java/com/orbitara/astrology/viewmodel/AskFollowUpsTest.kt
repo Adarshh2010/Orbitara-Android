@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AskFollowUpsTest {
+    @Test fun `deeper reading targets the question paired with the latest completed brief answer`() {
+        val question = ChatMessage("question", "user", "  Should I change jobs?  ")
+        val firstBeat = ChatMessage("opening", "cosmos", "Start by looking at what drains you.")
+        val lastBeat = ChatMessage("closing", "cosmos", "Watch for a concrete offer.")
+        val reading = listOf(question, firstBeat, lastBeat)
+
+        assertEquals("Should I change jobs?", questionForDeeperReading(reading, lastBeat.id))
+        assertNull(questionForDeeperReading(reading, firstBeat.id))
+        assertNull(questionForDeeperReading(reading + question.copy(id = "next"), lastBeat.id))
+        assertNull(questionForDeeperReading(reading.dropLast(1) + lastBeat.copy(showTypewriter = true), lastBeat.id))
+        assertNull(questionForDeeperReading(reading.dropLast(1) + lastBeat.copy(deepReading = true), lastBeat.id))
+        assertNull(questionForDeeperReading(reading.dropLast(1) + lastBeat.copy(type = MessageType.SYSTEM_NOTICE), lastBeat.id))
+    }
+
     @Test fun `fenced model metadata keeps genuine suggestions instead of triggering fallback`() {
         val raw = """
             Your life path 9 is associated with empathy.

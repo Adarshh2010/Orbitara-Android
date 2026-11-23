@@ -30,8 +30,8 @@ object AccountScopedData {
 
     private val PER_PERSON_PREFS = listOf(
         "orbitara_compat_reports",
+        "orbitara_compat_unlocks",
         ProfileReadingShortcut.PREFS,
-        "orbitara_your_person",
         "orbitara_partner_prefs",
         "orbitara_notif_signals",
         "orbitara_daily_loop",
@@ -51,7 +51,9 @@ object AccountScopedData {
 
     fun wipe(context: Context) {
         askSession.clear()
+        DeepLinkRouter.clearPendingNavigation()
         val app = context.applicationContext
+        runCatching { com.orbitara.astrology.data.partner.YourPerson.signOut(app) }
         // Alarms and visible notifications first: they reference data about to disappear.
         runCatching { com.orbitara.astrology.notifications.DailyLoop.cancelAll(app) }
         PER_PERSON_PREFS.forEach { name ->
@@ -60,7 +62,8 @@ object AccountScopedData {
                 runCatching { app.deleteSharedPreferences(name) }
             }
         }
-        runCatching { com.orbitara.astrology.data.partner.YourPerson.signOut() }
         epoch.intValue += 1
+        runCatching { com.orbitara.astrology.data.reports.ReportWriting.clear(app) }
+        runCatching { com.orbitara.astrology.data.reports.ReportArchive.clear(app) }
     }
 }

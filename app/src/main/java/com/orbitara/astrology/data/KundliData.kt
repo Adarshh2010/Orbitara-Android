@@ -395,6 +395,7 @@ suspend fun getNatalChart(
                 .getOrNull()?.let { PlanetaryTransitEngine.julianDay(it.toEpochMilli()) }
         },
         birthUtcOffset = geo.timezoneOffset,
+        birthZoneId = geo.zoneId,
         birthLatitude = geo.latitude,
         birthLongitude = geo.longitude,
         usedNoonReference = userProfile.hasUnknownBirthTime(),

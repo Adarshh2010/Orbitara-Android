@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -19,21 +20,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.AuthResult
-import com.orbitara.astrology.data.CloudBackupManager
-import com.orbitara.astrology.data.UserManager
-import com.orbitara.astrology.data.UserProfile
-import com.orbitara.astrology.data.getZodiacByMonth
 import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
     onBack: () -> Unit,
-    onLoginSuccess: (UserProfile) -> Unit,
+    onSignedIn: () -> Unit,
+    initialEmail: String = "",
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
@@ -44,6 +42,8 @@ fun LoginScreen(
     LaunchedEffect(Unit) {
         isVisible = true
     }
+    // Firebase can complete sign-in even after the screen's coroutine is cancelled.
+    BackHandler(enabled = isLoading) {}
 
     fun clearError() {
         if (errorMessage != null) errorMessage = null
@@ -54,39 +54,14 @@ fun LoginScreen(
         return com.orbitara.astrology.utils.UserFriendlyErrorFormatter.format(message)
     }
 
-    suspend fun finishSuccessfulLogin() {
-        CloudBackupManager.restoreFromCloudIfAvailable(context)
-        val profile = UserManager.loadProfile(context)
-            ?: UserManager.promoteCompleteOnboardingDraft(context)
-
-        when {
-            profile != null -> onLoginSuccess(profile)
-            CloudBackupManager.isUploadBlocked(context) ->
-                errorMessage = "You're signed in, but we couldn't load your chart. Check your connection and try again."
-            else -> {
-                // A real account whose birth details were never saved (onboarding was left
-                // early). Never invent a birth date, time or place: those would be uploaded
-                // and every reading built on them would be false. Go back to onboarding,
-                // which finishes straight away once they've entered their details.
-                onBack()
-            }
-        }
-    }
-
-    // Shared completion for any successful Google sign-in (Credential Manager or the
-    // legacy picker): restore the user's cloud data and hand back their profile.
-    suspend fun onGoogleSuccess() {
-        finishSuccessfulLogin()
-    }
-
     // Legacy full-screen Google picker. Launched only when Credential Manager reports
     // NeedsLegacyFallback. Reliably lists on-device accounts and offers "Add account".
     val legacyGoogleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { activityResult ->
         scope.launch {
-            when (val result = AuthManager.handleLegacyGoogleResult(activityResult.data, isSignup = false)) {
-                is AuthResult.Success -> onGoogleSuccess()
+            when (val result = AuthManager.handleLegacyGoogleResult(context, activityResult.data, isSignup = false)) {
+                is AuthResult.Success -> onSignedIn()
                 is AuthResult.Cancelled -> {}
                 is AuthResult.NeedsLegacyFallback -> {
                     errorMessage = "Google Sign-In is unavailable on this device. Please sign in with email instead."
@@ -125,7 +100,7 @@ fun LoginScreen(
             isLoading = isLoading,
             errorMessage = errorMessage,
             noticeMessage = noticeMessage,
-            onBack = onBack,
+            onBack = { if (!isLoading) onBack() },
             onPrimaryAction = {
                 if (email.isBlank() || password.isBlank()) {
                     errorMessage = "Please fill in both email and password."
@@ -136,9 +111,9 @@ fun LoginScreen(
                 isLoading = true
                 errorMessage = null
                 scope.launch {
-                    when (val result = AuthManager.signIn(email.trim(), password)) {
+                    when (val result = AuthManager.signIn(context, email.trim(), password)) {
                         is AuthResult.Success -> {
-                            finishSuccessfulLogin()
+                            onSignedIn()
                         }
                         is AuthResult.Error -> errorMessage = normalizedError(result.message)
                         is AuthResult.Cancelled -> {}
@@ -155,7 +130,7 @@ fun LoginScreen(
                 scope.launch {
                     when (val result = AuthManager.signInWithGoogle(context, isSignup = false)) {
                         is AuthResult.Success -> {
-                            onGoogleSuccess()
+                            onSignedIn()
                             isLoading = false
                         }
                         is AuthResult.NeedsLegacyFallback -> {

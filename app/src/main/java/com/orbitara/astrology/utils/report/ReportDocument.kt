@@ -1,5 +1,7 @@
 package com.orbitara.astrology.utils.report
 
+import kotlinx.serialization.Serializable
+
 /**
  * The structured content model for a long-form report.
  *
@@ -18,6 +20,7 @@ package com.orbitara.astrology.utils.report
  * structural half of the data-integrity rule: the prose half (never interpret past the data)
  * lives in the builders, but the model is what makes the prose half auditable.
  */
+@Serializable
 data class ReportDocument(
     val kind: Kind,
     val fileTitle: String,
@@ -30,6 +33,7 @@ data class ReportDocument(
 ) {
     enum class Kind { COMPATIBILITY, YEAR_AHEAD, NATAL }
 
+    @Serializable
     data class Cover(
         val title: String,
         val subtitle: String,
@@ -54,6 +58,7 @@ data class ReportDocument(
      *   declared section is rendered — it only distinguishes the spine of the document from
      *   its supporting material.
      */
+    @Serializable
     data class Section(
         val id: String,
         val title: String,

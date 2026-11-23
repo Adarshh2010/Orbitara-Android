@@ -1,11 +1,36 @@
 package com.orbitara.astrology.notifications
 
+import android.content.Context
+import android.content.SharedPreferences
 import org.junit.Assert.*
 import org.junit.Test
+import org.mockito.Mockito
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class NotificationLocalTimeTest {
+
+    @Test
+    fun `paused notifications keep saved topics and a streak opt-out applies when resumed`() {
+        val context = Mockito.mock(Context::class.java)
+        val prefs = Mockito.mock(SharedPreferences::class.java)
+        Mockito.`when`(context.getSharedPreferences(Mockito.anyString(), Mockito.eq(Context.MODE_PRIVATE)))
+            .thenReturn(prefs)
+        assertEquals(NotificationFrequencyMode.PERSONALIZED_ONLY, NotificationPreferenceManager.getFrequencyMode(context))
+        Mockito.`when`(prefs.getString("pref_frequency_mode", "PERSONALIZED_ONLY")).thenReturn("OFF")
+        Mockito.`when`(prefs.getBoolean("pref_cat_ask", true)).thenReturn(true)
+        Mockito.`when`(prefs.getBoolean("pref_cat_streak", true)).thenReturn(false)
+        assertTrue(NotificationPreferenceManager.isTopicSelected(context, NotificationCategory.ASK))
+        assertFalse(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.ASK))
+        assertNull(NotificationPreferenceManager.askConsent(context))
+
+        Mockito.`when`(prefs.getString("pref_frequency_mode", "PERSONALIZED_ONLY")).thenReturn("PERSONALIZED_ONLY")
+        assertTrue(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.ASK))
+        assertFalse(NotificationPreferenceManager.isCategoryEnabled(context, NotificationCategory.STREAK))
+        Mockito.`when`(prefs.contains("pref_morning_hour")).thenReturn(true)
+        assertTrue(NotificationPreferenceManager.hasMorningTime(context))
+        assertFalse(NotificationPreferenceManager.hasEveningTime(context))
+    }
 
     @Test
     fun `resolveCurrentLocalTimeWindow maps hours correctly`() {

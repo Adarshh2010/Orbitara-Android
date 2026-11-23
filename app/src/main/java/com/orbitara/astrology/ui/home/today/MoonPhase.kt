@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
 import com.orbitara.astrology.theme.pressable
-import com.orbitara.astrology.utils.HapticFeedbackType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -229,7 +228,6 @@ fun EngravedMoonDisc(
 @Composable
 fun MoonCard(
     sky: LocalMoonSky?,
-    hasLocalHorizon: Boolean,
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
     onAskImpact: (String) -> Unit = {},
@@ -237,21 +235,7 @@ fun MoonCard(
     stay: com.orbitara.astrology.data.SkyToday.MoonStay? = null,
 ) {
     val c = rememberTodayColors()
-    // Open on the canvas like the reading above it; the whole section is still one tap target.
-    Column(
-        modifier = modifier.fillMaxWidth().then(
-            if (sky != null) {
-                Modifier.pressable(
-                    scaleTo = 0.985f,
-                    haptic = HapticFeedbackType.Light,
-                    role = Role.Button,
-                    onClick = onOpenHistory,
-                )
-            } else {
-                Modifier
-            },
-        ),
-    ) {
+    Column(modifier.fillMaxWidth()) {
         if (sky == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -268,19 +252,24 @@ fun MoonCard(
 
         // One idea, said once: the Moon tonight, the way someone would tell you about it.
         // The cycle, its meaning and the last seven nights are a tap away, not stacked here.
-        val rise = if (hasLocalHorizon) sky.moonrise?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) else null
+        val timeFormat = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
+        val horizon = if (sky.placeLabel.isNotBlank()) listOfNotNull(
+            sky.moonrise?.format(timeFormat)?.let { "Rises at $it" },
+            sky.moonset?.format(timeFormat)?.let { "Sets at $it" },
+        ) else emptyList()
         val phase = sky.phaseName.lowercase().replaceFirstChar { it.uppercase() }
         // "in Capricorn until 4:12 PM tomorrow": the sign with the minute it ends.
         val inSign = sky.moonSignWestern.takeIf { it.isNotBlank() }?.let { moonSign ->
             "in $moonSign" + (stay?.takeIf { it.sign == moonSign }
                 ?.let { " " + com.orbitara.astrology.data.SkyToday.untilPhrase(it.leaves) } ?: "")
         }
+        val detail = listOfNotNull("${sky.illuminatedPercent}% lit", inSign).joinToString(", ")
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.semantics(mergeDescendants = true) {
                 contentDescription = "Tonight's moon: $phase, ${sky.illuminatedPercent} percent lit" +
                     (inSign?.let { ", $it" } ?: "") +
-                    (rise?.let { ", rises at $it" } ?: "")
+                    horizon.joinToString(separator = "", transform = { ". $it" })
             },
         ) {
             MoonWindow(sky)
@@ -293,25 +282,41 @@ fun MoonCard(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = listOfNotNull(
-                        "${sky.illuminatedPercent}% lit",
-                        inSign,
-                    ).joinToString(", ") + (rise?.let { ". Rises at $it." } ?: "."),
+                    text = (listOf(detail) + horizon).joinToString(". ", postfix = "."),
                     style = TodayReading.copy(fontSize = 16.sp, lineHeight = 23.sp),
                     color = c.inkSecondary,
                 )
+                if (horizon.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Estimated near ${sky.placeLabel}",
+                        style = TodayCaption,
+                        color = c.inkSecondary,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(
-            text = "What it means for you",
-            style = TodayCaption.copy(fontSize = 15.sp),
-            color = c.gold,
-            modifier = Modifier
-                .heightIn(min = 44.dp)
-                .pressable(onClick = { onAskImpact(moonImpactQuestion(sky)) })
-                .padding(vertical = 12.dp),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "What it means for you",
+                style = TodayCaption.copy(fontSize = 15.sp),
+                color = c.gold,
+                modifier = Modifier.weight(1f, fill = false)
+                    .pressable(role = Role.Button, onClick = { onAskImpact(moonImpactQuestion(sky)) })
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 14.dp),
+            )
+            Text(
+                text = "Last 7 nights",
+                style = TodayCaption.copy(fontSize = 15.sp),
+                color = c.gold,
+                modifier = Modifier.weight(1f, fill = false)
+                    .pressable(role = Role.Button, onClick = onOpenHistory)
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 14.dp),
+            )
+        }
     }
 }
 

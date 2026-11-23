@@ -1,5 +1,8 @@
 package com.orbitara.astrology.ui.home
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import android.os.Build
@@ -26,6 +29,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.semantics.contentDescription
@@ -43,7 +47,6 @@ import com.orbitara.astrology.utils.revealOnView
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,14 +57,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.orbitara.astrology.data.CosmicOracleManager
 import com.orbitara.astrology.data.DailyHoroscopeRepository
-import com.orbitara.astrology.data.LocalMoon
 import com.orbitara.astrology.data.LocalMoonSky
-import com.orbitara.astrology.data.ObserverLocation
 import com.orbitara.astrology.data.PreGeneratedContent
 import com.orbitara.astrology.data.RecommendedQuestions
 import com.orbitara.astrology.data.StreakManager
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.SkyHorizon
+import com.orbitara.astrology.data.TodayMoonPlan
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.partner.YourPerson
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.StaggeredReveal
 import com.orbitara.astrology.ui.components.OrbitaraPullToRefreshBox
@@ -72,8 +76,8 @@ import com.orbitara.astrology.ui.home.today.TodayCompactBar
 import com.orbitara.astrology.ui.home.today.TodayLargeHeader
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.rememberTodayKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -93,8 +97,7 @@ import java.util.Locale
  * Everything else the old Home carried — streak roadmap, notification centre, insight banners,
  * category grids — competed with those three for the same ten seconds of attention and has
  * been taken off this surface. The behaviour behind it stays: streaks still tick, the
- * notification permission is still requested, and all twelve signs are still pre-warmed so
- * the reading turns over at local midnight with no wait.
+ * notification permission is still requested, and the reader’s signs are pre-warmed.
  */
 @Composable
 fun HomeScreen(
@@ -118,9 +121,8 @@ fun HomeScreen(
     var showRoadmap by remember { mutableStateOf(false) }
     var shareDraft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.orbitara.astrology.ui.components.ReadingShareDraft?>(null) }
     shareDraft?.let { com.orbitara.astrology.ui.components.ReadingShareSheet(it, onDismiss = { shareDraft = null }) }
-    var showDayCard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val dateKey = rememberTodayKey()
-    val today = remember(dateKey) { LocalDate.now() }
+    val today = remember(dateKey) { LocalDate.parse(dateKey) }
     val localNow = com.orbitara.astrology.ui.components.rememberMomentClock()
 
     // ── Retention plumbing carried over from the previous Home ──
@@ -145,13 +147,14 @@ fun HomeScreen(
         ?: com.orbitara.astrology.data.DailyReadingBasis.SUN
     val readSign = readingSigns[effectiveBasis] ?: sign
     val readProfile = remember(userProfile, readSign) { userProfile.copy(zodiacSign = readSign) }
+    var showDayCard by androidx.compose.runtime.saveable.rememberSaveable(dateKey, readSign.name) { mutableStateOf(false) }
     // The Moon and Rising readings are fetched as soon as Home opens, not when their tab is
     // tapped, so switching to either shows the reading at once instead of a wait.
     LaunchedEffect(readingSigns, dateKey) {
         readingSigns.values.distinctBy { it.name }.filter { it.name != readSign.name }.forEach { other ->
             launch(Dispatchers.IO) {
                 if (DailyHoroscopeRepository.cached(context, other.name, dateKey) == null) {
-                    runCatching { DailyHoroscopeRepository.reading(context, userProfile.copy(zodiacSign = other)) }
+                    loadDailyReading(context, userProfile.copy(zodiacSign = other), today)
                 }
             }
         }
@@ -166,9 +169,7 @@ fun HomeScreen(
     }
     LaunchedEffect(readSign.name, dateKey) {
         if (reading == null) {
-            val fetched = withTimeoutOrNull(9_000) {
-                runCatching { DailyHoroscopeRepository.reading(context, readProfile) }.getOrNull()
-            }
+            val fetched = withTimeoutOrNull(9_000) { loadDailyReading(context, readProfile, today) }
             // Never leave the hero empty: the curated general reading is the last resort, and it
             // is labelled as general on the card.
             reading = fetched
@@ -178,7 +179,7 @@ fun HomeScreen(
         // Tomorrow's shared reading, fetched once now so the card turns over at local midnight
         // with nothing to wait for. Served from cache on every later visit.
         launch(Dispatchers.IO) {
-            runCatching { DailyHoroscopeRepository.reading(context, readProfile, today.plusDays(1)) }
+            loadDailyReading(context, readProfile, today.plusDays(1))
         }
     }
 
@@ -191,10 +192,11 @@ fun HomeScreen(
     LaunchedEffect(picksSign.name, readSign.name, dateKey) {
         if (picksSign.name == readSign.name || picksReading != null) return@LaunchedEffect
         picksReading = withTimeoutOrNull(9_000) {
-            runCatching { DailyHoroscopeRepository.reading(context, userProfile.copy(zodiacSign = picksSign)) }.getOrNull()
-        }
+            loadDailyReading(context, userProfile.copy(zodiacSign = picksSign), today)
+        }?.takeUnless { it.isGeneralGuidance }
     }
-    val dayPicks = if (picksSign.name == readSign.name) reading else picksReading?.takeUnless { it.isGeneralGuidance } ?: reading
+    val dayPicks = (if (picksSign.name == readSign.name) reading else picksReading)
+        ?.takeUnless { it.isGeneralGuidance }
 
     // Keep the words of the reading the reader actually saw, dated, for "On record".
     // The general fallback is not today's reading, so it is never recorded as one.
@@ -213,63 +215,43 @@ fun HomeScreen(
         if (reading != null) com.orbitara.astrology.data.AnalyticsManager.logHoroscopeViewed(readSign.name)
     }
 
-    // If today's shared reading was not ready, look again a few times in the background and
-    // swap it in when it lands. Bounded: three tries per visit, spaced out.
-    LaunchedEffect(reading?.isGeneralGuidance, dateKey) {
-        if (reading?.isGeneralGuidance != true) return@LaunchedEffect
-        repeat(3) { attempt ->
-            delay(20_000L * (attempt + 1))
-            val fresh = runCatching { DailyHoroscopeRepository.reading(context, readProfile) }.getOrNull()
-            if (fresh != null && !fresh.isGeneralGuidance) {
-                reading = fresh
-                return@LaunchedEffect
-            }
-        }
-    }
-
     // ── Tonight's Moon ──
-    var refreshToken by remember { mutableIntStateOf(0) }
-    var moonSky by remember(dateKey) { mutableStateOf<LocalMoonSky?>(null) }
-    var hasLocalHorizon by remember { mutableStateOf(false) }
-    var moonLat by remember { mutableStateOf(0.0) }
-    var moonLon by remember { mutableStateOf(0.0) }
-    var showMoonHistory by remember { mutableStateOf(false) }
-    LaunchedEffect(dateKey, refreshToken) {
-        val located = withTimeoutOrNull(4_000) {
-            runCatching { ObserverLocation.current(userProfile.birthPlace) }.getOrNull()
-        }
-        val latitude = located?.latitude ?: userProfile.latitude
-        val longitude = located?.longitude ?: userProfile.longitude
-        hasLocalHorizon = latitude != null && longitude != null
-        moonLat = latitude ?: 0.0
-        moonLon = longitude ?: 0.0
-        moonSky = withContext(Dispatchers.Default) {
-            // Phase and illumination are the same everywhere on Earth; only rise and set need
-            // a real horizon, and those are hidden when there isn't one.
-            runCatching { LocalMoon.at(latitude ?: 0.0, longitude ?: 0.0) }.getOrNull()
+    val zone = localNow.zone
+    val moonDay = remember(today, zone) { LocalDate.now(zone) }
+    var eveningMoon by remember(moonDay, zone) {
+        mutableStateOf<Pair<TodayMoonPlan, LocalMoonSky>?>(null)
+    }
+    var moonHistory by remember(userProfile) {
+        mutableStateOf<Pair<TodayMoonPlan, LocalMoonSky>?>(null)
+    }
+    val moonSky = eveningMoon?.second
+    LaunchedEffect(moonDay, zone, context.assets) {
+        eveningMoon = withContext(Dispatchers.IO) {
+            val horizon = SkyHorizon.catalog(context.assets)[zone.id]
+            val plan = TodayMoonPlan(moonDay, zone, horizon)
+            runCatching { plan to plan.sky() }.getOrNull()
         }
     }
 
-    // How long the Moon keeps its sign, to the minute, so the page says how long today's theme
-    // lasts. Read again as the hour turns; it only shows when it agrees with the Moon above.
-    val moonStay = remember(dateKey, localNow.hour, moonSky?.moonSignWestern) {
-        com.orbitara.astrology.data.SkyToday.moon(readerSign = sign.name)
-            ?.takeIf { stay -> moonSky?.moonSignWestern.let { it.isNullOrBlank() || it == stay.sign } }
+    // The published reading refers to the current Moon. The standalone card describes the
+    // evening, so it can share the current sign's exit time only if both are in the same sign.
+    val moonStay = remember(zone, localNow.toEpochSecond() / 60, sign) {
+        com.orbitara.astrology.data.SkyToday.moon(localNow.toInstant().toEpochMilli(), zone, sign.name)
     }
     val readingCarriesWindow = moonStay != null && reading?.isGeneralGuidance == false &&
         reading?.why.orEmpty().contains("Moon in ${moonStay.sign}", ignoreCase = true)
 
     // ── Pull to refresh ──
     var isRefreshing by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) {
+    LaunchedEffect(isRefreshing, dateKey, readSign, picksSign) {
         if (!isRefreshing) return@LaunchedEffect
-        val fresh = withTimeoutOrNull(12_000) {
-            runCatching {
-                DailyHoroscopeRepository.reading(context, readProfile, forceRefresh = true)
-            }.getOrNull()
+        val fresh = withTimeoutOrNull(9_000) { loadDailyReading(context, readProfile, today) }
+        if (fresh != null && (!fresh.isGeneralGuidance || reading == null)) reading = fresh
+        if (picksSign != readSign && picksReading == null) {
+            picksReading = withTimeoutOrNull(9_000) {
+                loadDailyReading(context, userProfile.copy(zodiacSign = picksSign), today)
+            }?.takeUnless { it.isGeneralGuidance }
         }
-        if (fresh != null) reading = fresh
-        refreshToken += 1
         isRefreshing = false
     }
 
@@ -318,6 +300,15 @@ fun HomeScreen(
     }
 
     val scroll = rememberScrollState()
+    val moonTarget = remember { BringIntoViewRequester() }
+    var moonPlaced by remember { mutableStateOf(false) }
+    val moonLink by com.orbitara.astrology.data.DeepLinkRouter.openMoon
+    LaunchedEffect(moonLink, moonPlaced) {
+        if (moonLink && moonPlaced) {
+            moonTarget.bringIntoView()
+            com.orbitara.astrology.data.DeepLinkRouter.openMoon.value = false
+        }
+    }
     com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Home) { scroll.animateScrollTo(0) }
     val density = LocalDensity.current
     val compactProgress by remember {
@@ -400,7 +391,9 @@ fun HomeScreen(
                             yourSign = sign.name,
                             yourName = firstName,
                             person = person,
-                            onAsk = { who -> ask("How are things between me and $who right now?") },
+                            onAsk = { saved: YourPerson.Person ->
+                                if (YourPerson.prepareAskDraft(saved)) onAskQuestion()
+                            },
                             onAdd = { com.orbitara.astrology.data.partner.YourPerson.openEditor("today") },
                         )
                         Spacer(Modifier.height(8.dp))
@@ -419,11 +412,12 @@ fun HomeScreen(
                             signName = readSign.name,
                             basis = effectiveBasis,
                             dateLabel = shortDate,
+                            firstName = firstName.orEmpty(),
                             date = today,
                             reading = reading,
                             picksFrom = dayPicks,
                             moonWindow = moonStay?.takeIf { readingCarriesWindow }?.let(::moonWindowLine),
-                            onShareStory = { showDayCard = true },
+                            onShareStory = if (dayPicks != null) ({ showDayCard = true }) else null,
                             onShare = {
                                 reading?.let { r ->
                                     shareDraft = com.orbitara.astrology.ui.components.ReadingShareDraft(
@@ -435,6 +429,18 @@ fun HomeScreen(
                                 }
                             },
                         )
+                    }
+                    if (reading?.isGeneralGuidance == true || (reading != null && dayPicks == null)) {
+                        TextButton(onClick = { isRefreshing = true }, enabled = !isRefreshing) {
+                            Text(
+                                when {
+                                    isRefreshing -> "Checking for today’s forecast…"
+                                    reading?.isGeneralGuidance == true -> "Check for today’s forecast"
+                                    else -> "Check for your daily picks"
+                                },
+                                color = colors.gold,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(22.dp))
                     TodayHairline()
@@ -477,9 +483,10 @@ fun HomeScreen(
                     // the page is still opening above them.
                     MoonCard(
                         sky = moonSky,
-                        hasLocalHorizon = hasLocalHorizon,
-                        modifier = Modifier.revealOnView(),
-                        onOpenHistory = { showMoonHistory = true },
+                        modifier = Modifier.bringIntoViewRequester(moonTarget)
+                            .onGloballyPositioned { moonPlaced = true }
+                            .revealOnView(),
+                        onOpenHistory = { moonHistory = eveningMoon },
                         onAskImpact = ask,
                         // Said once on the page: here, unless the reading above already carries it.
                         stay = moonStay.takeUnless { readingCarriesWindow },
@@ -509,7 +516,8 @@ fun HomeScreen(
         // already have (notifications, Pro, packs, the chart PDF, compatibility, an invite).
         // Today's card as a story: the sign's constellation, the headline, Lean into and Let go of.
         val dayReading = reading
-        if (showDayCard && dayReading != null) {
+        val storyPicks = dayPicks
+        if (showDayCard && dayReading?.isGeneralGuidance == false && storyPicks != null) {
             com.orbitara.astrology.ui.components.ShareStudio(
                 title = "Today's card",
                 subtitle = "For your story",
@@ -521,8 +529,8 @@ fun HomeScreen(
                     com.orbitara.astrology.utils.ShareCards.dayCard(
                         context, readSign.name, shortDate,
                         dayReading.headline.ifBlank { "${readSign.name} today" },
-                        (dayPicks ?: dayReading).embrace, (dayPicks ?: dayReading).release,
-                        colour = (dayPicks ?: dayReading).luckyColor,
+                        storyPicks.embrace, storyPicks.release,
+                        colour = storyPicks.luckyColor,
                         why = dayReading.why,
                         focus = dayReading.focus,
                         date = today,
@@ -548,13 +556,13 @@ fun HomeScreen(
         }
     }
 
-    if (showMoonHistory) {
+    moonHistory?.let { (plan, tonight) ->
         com.orbitara.astrology.ui.home.today.MoonHistorySheet(
-            latitude = moonLat,
-            longitude = moonLon,
-            onDismiss = { showMoonHistory = false },
+            plan = plan,
+            tonight = tonight,
+            onDismiss = { moonHistory = null },
             onAskImpact = { question ->
-                showMoonHistory = false
+                moonHistory = null
                 ask(question)
             },
         )
@@ -615,3 +623,16 @@ private fun HomeStreakMark(
 
 /** The reading width plus Today's gutters, so lines stay readable on tablets. */
 private val TodayPageMaxWidth = com.orbitara.astrology.theme.ReadingLayout.MaxWidth + 48.dp
+
+
+private suspend fun loadDailyReading(
+    context: android.content.Context,
+    profile: UserProfile,
+    date: LocalDate,
+): CosmicOracleManager.DailyHoroscopeResult? = try {
+    DailyHoroscopeRepository.reading(context, profile, date)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}

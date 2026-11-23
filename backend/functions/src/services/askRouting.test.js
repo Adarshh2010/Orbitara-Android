@@ -34,6 +34,28 @@ test('normalization preserves answer-specific follow-ups and evidence', () => {
   assert.ok(out.startsWith('Likely by spring.'));
 });
 
+test('normalization puts flat chart evidence in basis and drops dates the reading never mentioned', () => {
+  const raw = 'Venus in Capricorn favors moving slowly.\n[[ORBITARA_META]]\n' + JSON.stringify({
+    label: 'Vedic birth chart',
+    evidence: [{ title: 'Venus in Capricorn', detail: 'Twelfth house' }],
+    followUps: ['What changes in October 2027?', 'What would show that we are ready?'],
+  });
+  const meta = JSON.parse(normalizeAskFollowUps(raw).split('[[ORBITARA_META]]')[1]);
+  assert.deepEqual(meta.basis, { label: 'Vedic birth chart', evidence: [{ title: 'Venus in Capricorn', detail: 'Twelfth house' }] });
+  assert.deepEqual(meta.followUps, ['What would show that we are ready?']);
+});
+
+test('suggestions keep decisions with the reader instead of asking which friend will act', () => {
+  const raw = 'Try sharing the planning.\n[[ORBITARA_META]]\n' + JSON.stringify({ followUps: [
+    'Kaunse dost khud se mujhse milne ki koshish karenge?',
+    'Which friends will reach out first?',
+    'Which friend would you reach out to?',
+    'How can I ask someone else to make the next plan?',
+  ] });
+  const meta = JSON.parse(normalizeAskFollowUps(raw).split('[[ORBITARA_META]]')[1]);
+  assert.deepEqual(meta.followUps, ['Which friend would you reach out to?', 'How can I ask someone else to make the next plan?']);
+});
+
 test('a short suggestion list is never padded by another model or generic filler', () => {
   const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["How could I prepare for spring?"],"basis":{"label":"Venus in 7th"}}';
   const out = normalizeAskFollowUps(raw);
@@ -89,7 +111,7 @@ test('history metadata is never recycled into the model conversation', () => {
 
 
 test('Ask brevity does not truncate paid reports, horoscopes or structured outputs', () => {
-  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /Visible answer: about 50 to 85 words, excluding metadata \(35 to 60 for a short reply to your last question\), ending with one short, warm question/);
+  assert.match(buildOracleSystemPrompt({prompt:'q'}).system, /Visible answer: about 60 to 120 words, excluding metadata \(30 to 60 for a short reply to your last question\), ending with one short, warm question/);
   assert.match(buildOracleSystemPrompt({prompt:'q',depth:'deep'}).system, /Visible answer: 220 to about 340 words/);
   for (const args of [{taskType:'report'},{taskType:'horoscope'},{answerContract:false}]) {
     assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer:/);

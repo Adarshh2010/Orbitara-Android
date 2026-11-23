@@ -54,11 +54,15 @@ fun TarotScreen(
     val haptic = rememberHapticFeedback()
     val isPremium = SubscriptionManager.isPremiumUser.value
 
-    LaunchedEffect(Unit) {
-        TarotManager.initialize(context)
+    val day = com.orbitara.astrology.utils.rememberTodayKey()
+    val epoch = com.orbitara.astrology.data.AccountScopedData.epoch.intValue
+    val savedDaily by androidx.compose.runtime.produceState(false, day, epoch) {
+        val session = TarotManager.session()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { TarotManager.savedDaily(context, session) != null }.getOrDefault(false)
+        }
     }
-
-    val canDrawDaily = TarotManager.canDrawDaily.value
+    val canDrawDaily = !savedDaily
     val c = rememberTodayColors()
 
     Box(

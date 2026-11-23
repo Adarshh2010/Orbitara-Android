@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +54,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.CompatibilityEngine
 import com.orbitara.astrology.data.CompatibilityFacet
+import com.orbitara.astrology.data.CompatibilityPoetry
 import com.orbitara.astrology.data.CompatibilityReading
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayCaption
 import com.orbitara.astrology.data.zodiacSigns
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
@@ -104,15 +107,7 @@ internal fun rememberLovePalette(c: TodayColors): LovePalette = remember(c.isDar
     }
 }
 
-/**
- * The free result: who, how well, in one warm sentence, real facet bars, and the way into
- * the full report. `insightText` is accepted for call-site compatibility but not shown here:
- * the screen stays jargon-free and the written insight lives in the full report.
- *
- * Every number on this screen is the engine's own ([CompatibilityEngine.read]); only the
- * friendly one-liner is chosen here, and it is chosen from the pair so it never changes
- * between visits.
- */
+/** The free, local Sun-sign result and the actions it can lead to. */
 @Composable
 internal fun CompatibilityResultPane(
     userName: String,
@@ -120,12 +115,9 @@ internal fun CompatibilityResultPane(
     userSign: String,
     partnerSign: String,
     reading: CompatibilityReading,
-    insightText: String,
-    reportsRemaining: Int,
-    reportsUsed: Int,
-    reportsTotal: Int,
     onShowReport: () -> Unit,
-    onStartOver: () -> Unit,
+    onStartOver: (() -> Unit)?,
+    onAskAboutMatch: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     val love = rememberLovePalette(c)
@@ -165,11 +157,12 @@ internal fun CompatibilityResultPane(
         MatchFacetReader(facet = facet, story = story, onClose = { openFacet = null })
     }
     if (showStory && story != null) MatchStoryReader(
-        story = story, hasReport = reportsRemaining > 0,
+        story = story,
         onClose = { showStory = false },
         onReport = { showStory = false; onShowReport() },
     )
 
+    val insight = remember(reading.aspect) { CompatibilityPoetry.aspectNarrative(reading.aspect) }
     val friendlyLine = remember(userName, partnerName, userSign, partnerSign, reading.overall) {
         friendlyLineFor(reading.overall, userName, partnerName, userSign, partnerSign)
     }
@@ -191,6 +184,14 @@ internal fun CompatibilityResultPane(
             partnerSign = partnerSign,
             c = c,
             love = love,
+        )
+
+        Text(
+            text = "This comparison uses your Sun signs.",
+            style = TodayCaption,
+            color = c.inkSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
         )
 
         if (story != null) {
@@ -240,16 +241,21 @@ internal fun CompatibilityResultPane(
 
         Spacer(Modifier.height(36.dp))
 
-        val hasAllowance = reportsRemaining > 0
-        FoldedReportCard(
+        Text(text = insight, style = TodayBody, color = c.ink, modifier = Modifier.fillMaxWidth())
+
+        if (onAskAboutMatch != null) {
+            Spacer(Modifier.height(18.dp))
+            OutlinedButton(onClick = onAskAboutMatch, modifier = Modifier.fillMaxWidth()) {
+                Text("Ask about this match")
+            }
+        }
+
+        Spacer(Modifier.height(26.dp))
+            FoldedReportCard(
             you = story?.you ?: "You",
             them = story?.them ?: partnerName.trim().ifBlank { "Your person" },
-            cta = if (hasAllowance) "Read our full report" else "Unlock our full report",
-            note = when {
-                reportsTotal > 0 && hasAllowance -> "$reportsUsed of $reportsTotal reports used"
-                reportsTotal > 0 -> "All $reportsTotal reports used"
-                else -> "Read the first pages before you decide"
-            },
+            cta = "Read the free report preview",
+            note = "Read the first pages before you decide",
             onUnlock = { haptic.play(HapticFeedbackType.Medium); onShowReport() },
         )
 
@@ -262,20 +268,21 @@ internal fun CompatibilityResultPane(
             onClick = { haptic.play(HapticFeedbackType.Medium); showShareStudio = true },
         )
 
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "Try someone else",
-            style = TextStyle(
-                fontFamily = OrbitaraSansFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 15.sp,
-            ),
-            color = c.inkSecondary,
-            modifier = Modifier
-                .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
-                .padding(12.dp),
-        )
+        if (onStartOver != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Try someone else",
+                style = TextStyle(
+                    fontFamily = OrbitaraSansFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                ),
+                color = c.inkSecondary,
+                modifier = Modifier
+                    .iosPressable(hapticType = HapticFeedbackType.Selection) { onStartOver() }
+                    .padding(12.dp),
+            )
+        }
 
         Spacer(Modifier.height(FloatingNavClearance + com.orbitara.astrology.ui.main.mainDockExtraHeight()))
     }

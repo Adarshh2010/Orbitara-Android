@@ -108,7 +108,12 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
                     fontWeight = FontWeight.Medium, color = c.textPrimary)
                 val time = if (it.calculatedAtMs > 0) DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm")
                     .withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it.calculatedAtMs)) else null
-                Text(listOfNotNull(if (it.referenceFrame == "sidereal_lahiri") "Vedic · sidereal · Lahiri" else "Western · tropical", time).joinToString("\n"),
+                val frame = if (it.referenceFrame == "sidereal_lahiri") "Vedic · sidereal · Lahiri" else "Western · tropical"
+                val basis = if (it.usedNoonReference == true) {
+                    if (it.birthLatitude != null && it.birthLongitude != null) "Reference positions at noon in your birth place’s time zone."
+                    else "Reference positions at noon UTC on your birth date."
+                } else null
+                Text(listOfNotNull(frame, time, basis).joinToString("\n"),
                     fontFamily = OrbitaraSansFamily, fontSize = 12.sp, lineHeight = 19.sp,
                     color = c.textSecondary, modifier = Modifier.padding(top = 5.dp, bottom = 24.dp))
             }

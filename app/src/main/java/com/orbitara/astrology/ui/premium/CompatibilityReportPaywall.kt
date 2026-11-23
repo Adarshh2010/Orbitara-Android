@@ -59,6 +59,7 @@ import kotlin.math.sin
 import com.orbitara.astrology.data.reports.CompatFacts
 import com.orbitara.astrology.data.reports.CompatProse
 import com.orbitara.astrology.data.reports.CompatReportBuilder
+import com.orbitara.astrology.data.reports.ReportArchive
 import com.orbitara.astrology.data.reports.ReportWriting
 import com.orbitara.astrology.data.reports.WesternCharts
 import com.orbitara.astrology.data.reports.toJson
@@ -128,6 +129,13 @@ fun CompatibilityReportPaywall(onDismiss: () -> Unit) {
 @Composable
 private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val reportSession = remember { ReportWriting.session() }
+    val epoch = remember { AccountScopedData.epoch.intValue }
+    val currentEpoch = AccountScopedData.epoch.intValue
+    if (epoch != currentEpoch || reportSession?.isCurrent?.invoke() == false) {
+        LaunchedEffect(currentEpoch) { onDismiss() }
+        return
+    }
     val coroutineScope = rememberCoroutineScope()
     val haptic = rememberHapticFeedback()
     val tc = rememberTodayColors()
@@ -213,16 +221,19 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
 
     LaunchedEffect(ready) {
         val r = ready ?: return@LaunchedEffect
-        coupleUnlocked = isCoupleUnlockedLocally(context, r.coupleKey)
+        val session = reportSession ?: return@LaunchedEffect
+        val scopedKey = "${session.owner}:${r.coupleKey}"
+        coupleUnlocked = isCoupleUnlockedLocally(context, scopedKey)
         val onServer = withContext(Dispatchers.IO) {
-            ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+            ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson, session)
         }
+        if (!session.isCurrent()) return@LaunchedEffect
         if (onServer == true) {
             coupleUnlocked = true
-            rememberCoupleUnlock(context, r.coupleKey, true)
+            rememberCoupleUnlock(context, scopedKey, true)
         } else if (onServer == false && prose == null) {
             coupleUnlocked = false
-            rememberCoupleUnlock(context, r.coupleKey, false)
+            rememberCoupleUnlock(context, scopedKey, false)
         }
     }
 
@@ -235,14 +246,15 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
 
     /** Ask the server for the writing; [reconcile] adds one receipt sync and retry on 402. */
     suspend fun fetchWriting(r: CompatChartState.Ready, reconcile: Boolean): ReportWriting.Result {
+        val session = reportSession?.takeIf { it.isCurrent() } ?: return ReportWriting.Result.Unavailable
         var result = withContext(Dispatchers.IO) {
-            ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+            ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson, session)
         }
-        if (result is ReportWriting.Result.NotEntitled && reconcile) {
-            BackendApiClient.refreshAccountState(reconcilePurchases = true)
+        if (result is ReportWriting.Result.NotEntitled && reconcile && session.isCurrent()) {
+            BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = BillingAccount(session.owner, epoch))
             delay(3_000)
             result = withContext(Dispatchers.IO) {
-                ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+                ReportWriting.fetch(context, ReportWriting.Kind.COMPATIBILITY, r.factsJson, session)
             }
         }
         return result
@@ -250,15 +262,18 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
 
     /** Apply a writing result; true when the couple is (now) unlocked. */
     suspend fun applyWriting(r: CompatChartState.Ready, result: ReportWriting.Result): Boolean {
+        val session = reportSession?.takeIf { it.isCurrent() } ?: return false
+        val scopedKey = "${session.owner}:${r.coupleKey}"
         return when (result) {
             is ReportWriting.Result.Written -> {
                 val json = result.prose
                 val parsed = withContext(Dispatchers.Default) {
                     runCatching { ReportWriting.parseCompatibility(json) }.getOrNull()
                 }
+                if (!session.isCurrent()) return false
                 prose = parsed
                 coupleUnlocked = true
-                rememberCoupleUnlock(context, r.coupleKey, true)
+                rememberCoupleUnlock(context, scopedKey, true)
                 writing = if (parsed != null) CompatWriting.Idle else CompatWriting.Failed
                 true
             }
@@ -271,11 +286,12 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                 // The allowance may already be spent and the couple unlocked on the server even
                 // though the writing failed; the template report is then theirs to read.
                 val onServer = withContext(Dispatchers.IO) {
-                    ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+                    ReportWriting.isUnlockedOnServer(ReportWriting.Kind.COMPATIBILITY, r.factsJson, session)
                 }
+                if (!session.isCurrent()) return false
                 if (onServer == true) {
                     coupleUnlocked = true
-                    rememberCoupleUnlock(context, r.coupleKey, true)
+                    rememberCoupleUnlock(context, scopedKey, true)
                 }
                 coupleUnlocked
             }
@@ -285,13 +301,19 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
     /** Open the report on the server (spends one allowance, once) and celebrate on success. */
     fun unlockOnServer(afterPurchase: Boolean) {
         val r = ready ?: return
+        val session = reportSession?.takeIf { it.isCurrent() } ?: return
         if (writing == CompatWriting.Writing) return
         writing = CompatWriting.Writing
         lastFetchAttempt = writingAttempt
         coroutineScope.launch {
-            if (afterPurchase) BackendApiClient.refreshAccountState(reconcilePurchases = true)
+            if (afterPurchase) {
+                BackendApiClient.refreshAccountState(
+                    reconcilePurchases = true, expectedAccount = BillingAccount(session.owner, epoch),
+                )
+            }
             val result = fetchWriting(r, reconcile = afterPurchase)
             val unlocked = applyWriting(r, result)
+            if (!session.isCurrent()) return@launch
             if (unlocked) {
                 awaitingPurchaseDelivery = false
                 if (afterPurchase) billingManager?.consumePurchaseResult()
@@ -355,13 +377,21 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
     var docAttempt by remember { mutableIntStateOf(0) }
     val doc by produceState<ReportDocument?>(initialValue = null, ready, currentProse, docAttempt) {
         val r = ready
-        value = if (r == null) null else withContext(Dispatchers.Default) {
+        val personalized = if (r != null && currentProse != null) withContext(Dispatchers.Default) {
             runCatching { CompatibilityPrintRenderer.document(r.facts, currentProse) }
                 .onFailure { android.util.Log.e("CompatReport", "Document build failed", it) }
-                // The template text never depends on the writing, so a writing that cannot be
-                // set still leaves a complete report rather than an endless spinner.
-                .recoverCatching { CompatibilityPrintRenderer.document(r.facts, null) }
                 .getOrNull()
+        } else null
+        if (personalized != null && r != null && reportSession != null) {
+            withContext(Dispatchers.IO) {
+                val id = ReportWriting.keyFor(ReportWriting.Kind.COMPATIBILITY, r.factsJson)
+                ReportArchive.save(context, reportSession, id, personalized, CompatReportBuilder.availableData())
+            }
+        }
+        value = personalized ?: r?.let {
+            withContext(Dispatchers.Default) {
+                runCatching { CompatibilityPrintRenderer.document(it.facts, null) }.getOrNull()
+            }
         }
         docFailed = r != null && value == null
     }
@@ -401,31 +431,46 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
         }
     }
 
+    fun canExport() = reportSession?.isCurrent?.invoke() == true && coupleUnlocked
+
     fun saveOrShare(share: Boolean) {
         val d = doc
         if (d == null) {
             Toast.makeText(context, "The report is still being prepared. One moment.", Toast.LENGTH_SHORT).show()
             return
         }
-        if (isDownloading) return
+        if (isDownloading || !canExport()) return
+        val stock = selectedStock
         isDownloading = true
         coroutineScope.launch {
-            if (share) {
+            try {
                 val file = withContext(Dispatchers.IO) {
-                    runCatching { CompatibilityPrintRenderer.exportPdf(context = context, doc = d, stock = selectedStock) }.getOrNull()
+                    CompatibilityPrintRenderer.exportPdf(context, d, stock)?.let {
+                        if (canExport()) it else {
+                            it.delete()
+                            null
+                        }
+                    }
                 }
-                isDownloading = false
-                if (file != null) {
-                    shareFile(file)
-                } else {
+                if (!canExport()) {
+                    file?.delete()
+                    return@launch
+                }
+                if (file == null) {
                     Toast.makeText(context, "Couldn't prepare the PDF. Please try again.", Toast.LENGTH_LONG).show()
+                    return@launch
                 }
-            } else {
+                if (share) {
+                    shareFile(file)
+                    return@launch
+                }
                 val res = withContext(Dispatchers.IO) {
-                    runCatching { CompatibilityPrintRenderer.downloadPdf(context = context, doc = d, stock = selectedStock) }
-                        .getOrElse { SaveResult.Failed("Couldn't prepare the PDF. Please try again.") }
+                    DownloadSaver.saveToDownloads(context, file, d.fileTitle, allowPublish = ::canExport)
                 }
-                isDownloading = false
+                if (!canExport()) {
+                    file.delete()
+                    return@launch
+                }
                 when (res) {
                     is SaveResult.Saved -> {
                         haptic.play(HapticFeedbackType.Success)
@@ -441,6 +486,8 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                         Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
                     }
                 }
+            } finally {
+                isDownloading = false
             }
         }
     }
@@ -452,6 +499,7 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
     ) { saveOrShare(share = false) }
 
     fun download() {
+        if (!canExport()) return
         val uri = savedUri
         if (uri != null) {
             if (DownloadSaver.open(context, uri)) return
@@ -461,6 +509,13 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
             storagePermissionLauncher.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
             saveOrShare(share = false)
+        }
+    }
+
+    var showTextReader by remember { mutableStateOf(false) }
+    if (showTextReader) {
+        doc?.let { document ->
+            ReportChapterReader(document, unlocked = coupleUnlocked, onClose = { showTextReader = false })
         }
     }
 
@@ -867,6 +922,11 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (doc != null) {
+                        TextButton(onClick = { showTextReader = true }) {
+                            Text("Read as text", color = tc.gold)
+                        }
+                    }
                     Text(
                         text = "Page ${pagerState.currentPage + 1} of $pagesShown",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -932,27 +992,36 @@ private fun CompatibilityReportStudio(onDismiss: () -> Unit) {
                             else -> "Buy report"
                         }
 
-                        StorePurchaseButton(
-                            available = awaitingPurchaseDelivery || canUseAllowance || reportPackage != null,
-                            text = unlockLabel,
-                            loading = isProcessing,
-                            onClick = {
-                                if (busy) return@StorePurchaseButton
-                                if (ready == null) {
-                                    Toast.makeText(context, "Your charts are still being prepared. One moment.", Toast.LENGTH_SHORT).show()
-                                    return@StorePurchaseButton
+                        if (reportSession == null) {
+                            Text(
+                                "Log in from Profile to open and keep the full report.",
+                                style = TodayCaption,
+                                color = tc.inkSecondary,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            StorePurchaseButton(
+                                available = awaitingPurchaseDelivery || canUseAllowance || reportPackage != null,
+                                text = unlockLabel,
+                                loading = isProcessing,
+                                onClick = {
+                                    if (busy) return@StorePurchaseButton
+                                    if (ready == null) {
+                                        Toast.makeText(context, "Your charts are still being prepared. One moment.", Toast.LENGTH_SHORT).show()
+                                        return@StorePurchaseButton
+                                    }
+                                    haptic.play(HapticFeedbackType.Medium)
+                                    if (awaitingPurchaseDelivery) {
+                                        unlockOnServer(afterPurchase = true)
+                                    } else if (canUseAllowance) {
+                                        // The server spends the allowance, once, for this couple.
+                                        unlockOnServer(afterPurchase = false)
+                                    } else {
+                                        billingManager?.purchaseCompatibilityReport()
+                                    }
                                 }
-                                haptic.play(HapticFeedbackType.Medium)
-                                if (awaitingPurchaseDelivery) {
-                                    unlockOnServer(afterPurchase = true)
-                                } else if (canUseAllowance) {
-                                    // The server spends the allowance, once, for this couple.
-                                    unlockOnServer(afterPurchase = false)
-                                } else {
-                                    billingManager?.purchaseCompatibilityReport()
-                                }
-                            }
-                        )
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(10.dp))
 

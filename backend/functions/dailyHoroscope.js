@@ -18,13 +18,11 @@
  *
  * So it is generated once per sign per day, server-side, and cached in Firestore:
  *
- *   dailyTransits/{date}            one ephemeris call, reused by all twelve signs
- *   dailyHoroscopes/{date}_{sign}   one AI call + one Prokerala call per sign
+ *   dailyTransits/{date}            shared ephemeris, reused by all twelve signs
+ *   dailyHoroscopes/{date}_{sign}   at most one AI request per sign and date
  *
- * Steady-state upstream cost is 12 AI + 12 Prokerala horoscope + 1 ephemeris = 25 calls per
- * day for the entire user base, regardless of how many users there are. Every user read after
- * the first is a single Firestore document get, and the client caches that locally for the
- * rest of the day (see DailyHoroscopeRepository), so the common case is zero network.
+ * Every reader gets the same published document for their sign and local date. The app
+ * caches it and adds the first name and the date for the Sun tab locally.
  *
  * WHAT THIS DELIBERATELY DOES NOT DO
  *
@@ -222,18 +220,6 @@ function toWestern(planets, dateId) {
     return { ...p, longitude, signIndex, rasi: WESTERN_SIGN[signIndex], sign: WESTERN_SIGN[signIndex] };
   });
 }
-
-/** Failed generations back off, and a sign gets a bounded number of attempts in a row. */
-const FAILED_BACKOFF_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS_PER_DAY = 4;
-/**
- * After this long with no new failure, a sign that used its attempts gets them back. A provider
- * outage (the model account out of credit on 16 Oct) spent every sign's attempts in a few hours,
- * and the cap then kept Libra and Pisces on the offline card for the whole of the next day after
- * the provider was back. Failed calls are not billed, so this bounds spend at a few attempts
- * every two hours rather than at zero for the day.
- */
-const ATTEMPTS_RESET_MS = 2 * 60 * 60 * 1000;
 
 function utcDateId(offsetDays = 0) {
   const d = new Date();
@@ -791,16 +777,13 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     `- THE DAY, TRUTHFULLY. Three things, in whatever order reads best: what ${label} is likely`,
     '  doing or feeling today in the part of life the Moon house above touches (the pattern, said',
     '  plainly, the kind of line people recognise themselves in); what today brings there, said',
-    '  with will and day-sized (a reply comes, a plan shifts, money goes out before it comes in);',
-    '  and the one move that makes the day go better. No life-sized promises such as a windfall,',
-    '  a proposal or a new job, and no exact clock times.',
-    '- Have an opinion. Say the one thing this sign is doing today that it would rather not',
-    '  hear, then say what happens. The reader should feel seen, a little caught out, and helped.',
+    '  through one recognizable, day-sized moment. Present it as a possibility, with no claim',
+    '  that it already happened or definitely will. Close with one move the reader can try.',
+    '  No life-sized promises such as a windfall, proposal or new job, and no exact clock times.',
     '- One sentence names something the reader feels but rarely hears said, in your own words and',
     '  tied to today (pick what fits the sign and the house; never more than one):',
     ...RELATABLE_TRUTHS.slice(0, 24).map((t) => `  - ${t}`),
-    '- Commit to one thing. Never offer a menu joined by "or" ("a reply, call, or change of',
-    '  plan"; "a boss, client, or coworker"): choose the likeliest one and say it happens.',
+    '- Pick one scene or choice. Give it a concrete detail, such as a plan that needs an answer.',
     '- From the house theme take ONE part of life and stay in it. Never list what the house',
     '  covers ("messages, errands, siblings and neighbours").',
     '- Never write "Keep it simple", "keep it plain" or any stock closing instruction. The last',
@@ -813,8 +796,8 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  Do not use "reread" or "rereading".',
     '- Name the placement behind it in a short clause, the way an astrologer does ("with the Moon',
     '  in your 7th"); say what it does to today, never a lesson on what a planet or house means.',
-    '- Do not open with Today, a planet name, or a question. Never "you may", "you might",',
-    '  "perhaps" or "it is possible": say it plainly.',
+    '- Start the body with the concrete situation. Skip a generic "Today feels like" opening.',
+    '  The optional Sun lead already introduces the mood, so do not repeat its words in the body.',
     '- Firm, never cruel. No ominous warnings, no shame, no fated failures, no fear-based hooks.',
     '  A hard day gets a manageable next step.',
     '- No self-help seminar: no healing language, no generic compliments, no caution notes,',
@@ -826,7 +809,7 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     '  language. Most sentences 4 to 12 words. One idea per sentence.',
     '- No idioms or slang: no "hit the ground running", "the ball is in your court", "go with the',
     '  flow", "on the same page". Say the plain thing instead.',
-    '- The "text" field must be 55 to 85 words in length. Keep one theme and one useful step.',
+    '- The "text" field must be 55 to 75 words in length. Keep one theme and one useful step.',
     '- Everyday words only. Write "money" not "financial abundance", "job" not "career path",',
     '  "hard day" not "period of adversity", "talk to" not "communicate with".',
     '- A 12-year-old and a 70-year-old must both understand it on the first read.',
@@ -862,7 +845,8 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
     'Reply with strictly this JSON object and nothing else:',
     '{',
     `  "headline": "${HEADLINE_RULE.replace(/"/g, "'")} Base it on today's Moon house above.",`,
-    '  "text": "55 to 85 words in one or two short paragraphs. Say what today brings for the sign in the part of life the supplied Moon house touches, which fits the supplied Moon and house theme, name the placement in a short clause, and end with one manageable step. Day-sized predictions only; never an exact clock time or a life-sized event.",',
+    '  "sunLead": "A lowercase phrase, 5 to 12 words, that completes Today may feel like … and ends with a period. Example: waiting for someone to say what they actually want. Use this day’s one theme. No name, date, sign label or ellipsis.",',
+    '  "text": "55 to 75 words in one or two short paragraphs. Open directly with a concrete situation that fits the supplied Moon and house theme. Keep the Sun opening out of this shared body. Name the placement in a short clause and end with one manageable step. Day-sized predictions only; never an exact clock time or a life-sized event.",',
     '  "embrace": ["1 to 3 words, a concrete thing, place or small act that fits the reading and is a little unexpected, like Cold water, Handwritten lists, Long walks; the first is the main Try pick", "another", "another"],',
     '  "release": ["1 to 3 words, a concrete low-stakes habit or thing to skip today, like Group chats, Second-guessing, Late coffee; never essential tasks, medical care, bills or deadlines", "another", "another"],',
     '  "why": "The one planet or house behind it, and what that means in plain words. 1 sentence, 20 words maximum.",',
@@ -878,38 +862,10 @@ function buildPrompt(sign, dateId, planets, prokeralaText, previous = null) {
   };
 }
 
-/**
- * One reading, from whichever model can produce a complete one.
- *
- * 1. The normal route: the OpenRouter model ladder, which itself falls back to Gemini when
- *    OpenRouter errors (rate limit, outage, retired model).
- * 2. If that returned something that is not a complete reading — truncated JSON, prose, no
- *    headline — one retry directly on Gemini with JSON output enforced.
- *
- * A reply that parses but is incomplete used to be stored as the day's reading for the whole
- * sign. At most two model calls per attempt, and attempts per sign per day are capped in
- * claimGeneration, so a bad day for one provider cannot become an unbounded bill.
- */
+/** One structured request. An unusable reply leaves the app's offline reading available. */
 async function generateReading(deps, prompt, systemOverride) {
-  let lastRaw = null;
-  const routes = [
-    () => deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' }),
-  ];
-  if (typeof deps.generateWithGemini === 'function') {
-    routes.push(() => deps.generateWithGemini(prompt, systemOverride));
-  }
-  for (const route of routes) {
-    try {
-      const raw = await route();
-      const generated = parseGenerated(raw);
-      if (generated && generated.headline && generated.text) return { raw, generated };
-      lastRaw = raw || lastRaw;
-    } catch (error) {
-      console.error('[horoscope] generation route failed:', error.message);
-    }
-  }
-  if (lastRaw === null) throw new Error('No model produced a reading');
-  return { raw: lastRaw, generated: parseGenerated(lastRaw) };
+  const raw = await deps.generateOracleResponse({ prompt, systemOverride, isPremium: false, taskType: 'horoscope' });
+  return { raw, generated: parseGenerated(raw) };
 }
 
 /** Checks whether a horoscope reading or candidate is corrupted or contains prompt leaks. */
@@ -958,6 +914,7 @@ function parseGenerated(raw) {
   return {
     headline: clip(parsed.headline, 80),
     text,
+    sunLead: clip(parsed.sunLead, 140).replace(/\s+/g, ' '),
     embrace: parseList(parsed.embrace),
     release: parseList(parsed.release),
     why: clip(parsed.why, 220),
@@ -978,6 +935,7 @@ function publicShape(data) {
     // Documents written before the headline guard may hold mood-poetry titles; repair on read.
     headline: ensureConcreteHeadline(data.headline, { sign: data.sign, dateId: data.dateId }),
     text: data.text,
+    sunLead: data.sunLead || data.risingLead || '',
     embrace: data.embrace || [],
     release: data.release || [],
     why: data.why || '',
@@ -1003,8 +961,7 @@ function publicShape(data) {
  * generates, and the saving this whole module exists for evaporates on the one request per
  * day where it matters most.
  *
- * Corrupted or prompt-leaked documents in Firestore are discarded and reclaimed rather than
- * served as valid readings.
+ * Corrupted documents are never served and do not reopen the generation claim.
  */
 async function claimGeneration(ref, sign, dateId, db) {
   const now = Date.now();
@@ -1012,21 +969,15 @@ async function claimGeneration(ref, sign, dateId, db) {
     const snap = await tx.get(ref);
     const data = snap.exists ? snap.data() : null;
     if (data?.status === 'ready' && !isCorruptedHoroscope(data)) return { ready: data };
-    if (data?.status === 'generating' && now - Number(data.leaseAtMs || 0) < LEASE_MS) {
-      return { busy: true };
+    if (data?.status === 'generating') {
+      return now - Number(data.leaseAtMs || 0) < LEASE_MS ? { busy: true } : { unavailable: true };
     }
-    // Every claim is a paid AI call. Without a limit, a provider outage turned every user
-    // request into another failed generation for the same document.
-    let attempts = Number(data?.attempts || 0);
-    if (data?.status === 'failed') {
-      const sinceFailure = now - Number(data.failedAtMs || 0);
-      if (sinceFailure < FAILED_BACKOFF_MS) return { unavailable: true };
-      if (attempts >= MAX_ATTEMPTS_PER_DAY) {
-        if (sinceFailure < ATTEMPTS_RESET_MS) return { unavailable: true };
-        attempts = 0;
-      }
+    // A worker may have sent the request before losing its response or before stopping.
+    // A failed or expired claim must never spend another generation for this sign and date.
+    if (data?.status === 'failed' || data?.status === 'ready' || Number(data?.attempts || 0) > 0) {
+      return { unavailable: true };
     }
-    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now, attempts: attempts + 1 }, { merge: true });
+    tx.set(ref, { sign, dateId, status: 'generating', leaseAtMs: now, attempts: 1 }, { merge: true });
     return { claimed: true };
   });
 }
@@ -1094,7 +1045,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS));
       const snap = await ref.get();
       const data = snap.exists ? snap.data() : null;
-      if (data?.status === 'ready' && data.text) return publicShape(data);
+      if (data?.status === 'ready' && !isCorruptedHoroscope(data)) return publicShape(data);
       if (data?.status === 'failed') return null;
     }
     return null;
@@ -1105,31 +1056,10 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
     const planets = toWestern(await transitSnapshot(dateId, deps).catch(() => null), dateId);
     const scores = scoresForSign(sign, planets);
 
-    // Seed text is best-effort. A missing seed produces a reading grounded in the real
-    // positions instead, which is not worse; a failed seed must not cost the whole sign.
-    // No per-sign provider text: it was sidereal, no longer fed to the model, and cost twelve
-    // extra paid API calls a day. With a second model route, a failed generation is retried on
-    // the next warm rather than papered over with another source's paragraph.
-    const seedText = '';
-
     const previous = await previousReading(sign, dateId, deps).catch(() => null);
-    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, seedText, previous);
-    const { raw, generated } = await generateReading(deps, prompt, systemOverride);
-
-    // A model reply that is not the requested JSON still usually contains the reading. The
-    // seed is the last resort, and if there is neither, the sign is marked failed rather than
-    // stored empty — the client has offline content for exactly this case and must not cache
-    // a blank as if it were today's reading.
-    const cleanRawText = typeof raw === 'string' &&
-                         !raw.trim().startsWith('{') &&
-                         !raw.trim().startsWith('```') &&
-                         !raw.includes('"text":') &&
-                         !raw.includes('"headline":') &&
-                         !raw.toLowerCase().includes('6 aspects')
-      ? raw.trim()
-      : '';
-
-    const text = generated?.text || cleanRawText || seedText;
+    const { prompt, systemOverride } = buildPrompt(sign, dateId, planets, '', previous);
+    const { generated } = await generateReading(deps, prompt, systemOverride);
+    const text = generated?.text;
 
     if (!text || isCorruptedHoroscope({ text })) {
       await ref.set({ status: 'failed', failedAtMs: Date.now() }, { merge: true });
@@ -1146,6 +1076,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
       // one built from today's Moon house and sign exit.
       headline: ensureConcreteHeadline(generated?.headline, { sign, dateId, planets }),
       text,
+      sunLead: generated.sunLead,
       embrace: generated?.embrace || [],
       release: generated?.release || [],
       why: generated?.why || '',
@@ -1168,8 +1099,7 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
     await ref.set(record, { merge: true });
     return publicShape(record);
   } catch (error) {
-    // Release the lease. Left held, the sign would be unservable until the lease aged out,
-    // and a transient provider error would cost every reader of that sign their reading.
+    // Record failure for the day. Readers can still use the app’s offline reading.
     await ref.set({ status: 'failed', failedAtMs: Date.now() }, { merge: true }).catch(() => undefined);
     console.error(`Shared horoscope generation failed for ${sign} ${dateId}:`, error.message);
     return null;

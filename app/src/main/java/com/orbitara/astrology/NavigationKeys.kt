@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 
 @Serializable @SerialName("Onboarding") data object Onboarding : NavKey, java.io.Serializable
 @Serializable @SerialName("Login") data object Login : NavKey, java.io.Serializable
+@Serializable @SerialName("ProfileRecovery") data object ProfileRecovery : NavKey, java.io.Serializable
 @Serializable @SerialName("MainApp")
 data class MainApp(
     val name: String,

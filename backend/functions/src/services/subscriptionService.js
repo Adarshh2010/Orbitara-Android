@@ -6,7 +6,8 @@ const {
   COMPATIBILITY_PRODUCT,
   NATAL_CHART_PRODUCT,
   FORECAST_2027_PRODUCT,
-  PARTNER_CHANGE_PRODUCT
+  PARTNER_CHANGE_PRODUCT,
+  QUESTION_PRODUCTS,
 } = require('../constants');
 const { grantQuestions, initializeUserDocSafe } = require('./questionService');
 
@@ -71,7 +72,6 @@ async function fetchRevenueCatSubscriber(uid) {
 
 /** One-time products, by kind. Subscriptions are revoked by RevenueCat's own entitlement expiry. */
 function oneTimeKind(productId) {
-  const { QUESTION_PRODUCTS } = require('../constants');
   const pId = normalizeProductId(productId);
   if (QUESTION_PRODUCTS.has(pId)) return { kind: 'questions', amount: QUESTION_PRODUCTS.get(pId), pId };
   if (pId === COMPATIBILITY_PRODUCT) return { kind: 'compatibility', pId };
@@ -148,7 +148,7 @@ async function revokeRefundedPurchase(uid, event) {
 }
 
 /** Store transaction ids this user has been refunded for, per product. */
-async function refundedTransactions(userRef) {
+async function refundedTransactions(userRef, requireComplete = false) {
   const out = new Set();
   try {
     const snap = await userRef.collection('ledger').where('type', '==', 'refund').get();
@@ -156,8 +156,9 @@ async function refundedTransactions(userRef) {
       const data = d.data() || {};
       if (data.productId && data.transactionId) out.add(`${data.productId}|${data.transactionId}`);
     }
-  } catch (_) {
-    // A failed read must not block reconciliation; it only means no exclusions this pass.
+  } catch (error) {
+    if (requireComplete) throw error;
+    // Ordinary entitlement refresh can continue without refund exclusions.
   }
   return out;
 }
@@ -165,7 +166,7 @@ async function refundedTransactions(userRef) {
 /**
  * Ensures entitlements match RevenueCat and grants subscription credits if needed.
  */
-async function reconcileRevenueCatUser(uid) {
+async function reconcileRevenueCatUser(uid, questionPurchase = null) {
   const db = getFirestore();
   const subscriber = await fetchRevenueCatSubscriber(uid);
   
@@ -211,11 +212,12 @@ async function reconcileRevenueCatUser(uid) {
 
   // Check one-time purchases from non-subscriptions. Refunded transactions are skipped, so
   // a refund revoked by revokeRefundedPurchase is never granted back.
-  const refunded = await refundedTransactions(userRef);
+  const refunded = await refundedTransactions(userRef, questionPurchase !== null);
   const isRefunded = (pId, entry) =>
     [entry.store_transaction_id, entry.id].some((tx) => tx && refunded.has(`${pId}|${tx}`));
   // Products with at least one live (unrefunded) purchase, for the entitlement checks below.
   const liveOneTime = new Set();
+  let questionPurchaseConfirmed = false;
   const refundedOneTime = new Set();
   const nonSubscriptions = subscriber.non_subscriptions || {};
   for (const [productId, entries] of Object.entries(nonSubscriptions)) {
@@ -232,10 +234,12 @@ async function reconcileRevenueCatUser(uid) {
       liveOneTime.add(pId);
       const idempotencyKey = `purchase_${pId}_${transactionId}`;
       
-      const { QUESTION_PRODUCTS, COMPATIBILITY_PRODUCT, NATAL_CHART_PRODUCT } = require('../constants');
-      
       if (QUESTION_PRODUCTS.has(pId)) {
         await grantQuestions(uid, QUESTION_PRODUCTS.get(pId), `Question Purchase: ${pId}`, idempotencyKey);
+        if (questionPurchase?.productId === pId &&
+            [entry.id, entry.store_transaction_id].some((id) => id && questionPurchase.transactionIds.has(String(id)))) {
+          questionPurchaseConfirmed = true;
+        }
       } else if (pId === COMPATIBILITY_PRODUCT) {
         await db.runTransaction(async (t) => {
           const ledgerDoc = await t.get(userRef.collection('ledger').doc(idempotencyKey));
@@ -324,12 +328,20 @@ async function reconcileRevenueCatUser(uid) {
     });
   }
 
-  return true;
+  return questionPurchase ? { questionPurchaseConfirmed } : true;
+}
+
+function parseQuestionPurchase(value) {
+  if (!value || !QUESTION_PRODUCTS.has(value.productId) || !Array.isArray(value.transactionIds)
+      || value.transactionIds.length < 1 || value.transactionIds.length > 32
+      || value.transactionIds.some((id) => typeof id !== 'string' || !id.trim() || Buffer.byteLength(id) > 256)) return null;
+  return { productId: value.productId, transactionIds: new Set(value.transactionIds) };
 }
 
 module.exports = {
   fetchRevenueCatSubscriber,
   reconcileRevenueCatUser,
+  parseQuestionPurchase,
   revokeRefundedPurchase,
   normalizeProductId,
   subscriptionPlanForProduct,

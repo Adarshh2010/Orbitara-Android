@@ -2,6 +2,8 @@ package com.orbitara.astrology.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.revenuecat.purchases.EntitlementInfo
+import com.revenuecat.purchases.EntitlementInfos
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -20,6 +22,22 @@ import org.mockito.MockitoAnnotations
  * observe the persisted ledger, which is the whole point of those tests.
  */
 class SubscriptionManagerTest {
+
+    @Test fun `expired named plan does not hide an active subscription under a new identifier`() {
+        val expired = mock(EntitlementInfo::class.java)
+        val active = mock(EntitlementInfo::class.java)
+        val chart = mock(EntitlementInfo::class.java)
+        val entitlements = mock(EntitlementInfos::class.java)
+        `when`(active.expirationDate).thenReturn(java.util.Date())
+        `when`(entitlements["pro"]).thenReturn(expired)
+        `when`(entitlements.active).thenReturn(mapOf("natal_chart" to chart, "renamed_pro" to active))
+
+        assertSame(active, activeProEntitlement(entitlements, listOf("pro")))
+        `when`(entitlements.active).thenReturn(mapOf("natal_chart" to chart))
+        assertNull(activeProEntitlement(entitlements, listOf("pro")))
+        `when`(entitlements.active).thenReturn(mapOf("pro" to active))
+        assertSame(active, activeProEntitlement(entitlements, listOf("pro")))
+    }
 
     @Mock
     private lateinit var mockContext: Context

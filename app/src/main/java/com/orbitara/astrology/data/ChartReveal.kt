@@ -3,6 +3,7 @@ package com.orbitara.astrology.data
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -50,6 +51,8 @@ data class RevealPlacement(
 data class ChartRevealFacts(
     val frame: ZodiacFrame,
     val knownTime: Boolean,
+    val exactMoment: Boolean,
+    val castComplete: Boolean,
     val birthDate: LocalDate?,
     /** The birth date in the reader's locale: "14 Mar 1996" (UK), "Mar 14, 1996" (US). */
     val dateLabel: String,
@@ -139,13 +142,15 @@ object ChartReveal {
         frame: ZodiacFrame = ZodiacFrame.Western,
         locale: Locale = Locale.UK,
         use24Hour: Boolean = true,
+        birthZoneId: String? = null,
     ): ChartRevealFacts {
         val knownTime = !profile.hasUnknownBirthTime()
         val date: LocalDate? = profile.birthDateOrNull()
         val local = birthLocal(profile)
         val calc = chart?.calculation
-        val lat = calc?.birthLatitude?.takeIf { it.isFinite() } ?: latitude?.takeIf { it.isFinite() }
-        val lon = calc?.birthLongitude?.takeIf { it.isFinite() } ?: longitude?.takeIf { it.isFinite() }
+        val lat = (calc?.birthLatitude ?: latitude)?.takeIf { it in -90.0..90.0 }
+        val lon = (calc?.birthLongitude ?: longitude)?.takeIf { it in -180.0..180.0 }
+        val zone = (calc?.birthZoneId ?: birthZoneId)?.let { runCatching { ZoneId.of(it) }.getOrNull() }
         val offset = calc?.birthUtcOffset?.takeIf { offsetOrNull(it) != null } ?: utcOffset?.takeIf { offsetOrNull(it) != null }
         val utc = if (local != null) offsetOrNull(offset)?.let { local.toInstant(it).atOffset(ZoneOffset.UTC).toLocalDateTime() } else null
         val julian = utc?.let { ChartMath.julianDayWorking(it.year, it.monthValue, ChartMath.dayWithFraction(it)) }
@@ -153,7 +158,8 @@ object ChartReveal {
         val gmst = jd?.let { ChartMath.gmstDeg(it) }
         val lst = if (gmst != null && lon != null) ChartMath.lstDeg(gmst, lon) else null
         val obliquity = jd?.let { ChartMath.obliquityDeg(it) }
-        val ascComputed = if (knownTime && lst != null && lat != null && obliquity != null) {
+        val exactMoment = knownTime && utc != null && lat != null && lon != null && calc?.usedNoonReference != true
+        val ascComputed = if (exactMoment && lst != null && obliquity != null) {
             ChartMath.ascendantDeg(lst, lat, obliquity)
         } else null
 
@@ -177,16 +183,41 @@ object ChartReveal {
             return RevealPlacement(point, shown, tropical?.let(ChartMath::signOf), sidereal?.let(ChartMath::signOf))
         }
 
-        val chartAscTropical = real(western, "Ascendant")
-        val ascTropical = if (knownTime) chartAscTropical ?: ascComputed?.takeIf { chart != null } else null
-        val ascSidereal = if (knownTime) real(chart, "Ascendant")
+        val chartAscTropical = real(western, "Ascendant").takeIf { exactMoment }
+        val ascTropical = if (exactMoment) chartAscTropical ?: ascComputed?.takeIf { chart != null } else null
+        val ascSidereal = if (exactMoment) real(chart, "Ascendant")
             ?: ascTropical?.let { t -> ayanamsa?.let { ChartMath.norm360(t - it) } } else null
+
+        fun confirmed(point: RevealPoint): RevealPlacement? {
+            val westernLon = real(western, point.chartName)
+            val vedicLon = real(chart, point.chartName)
+            if (exactMoment) return placement(point, westernLon, vedicLon)
+            if (date == null || zone == null) return null
+            val first = date.atStartOfDay(zone).toInstant()
+            val end = date.plusDays(1).atStartOfDay(zone).toInstant()
+            if (!first.isBefore(end)) return null
+            val firstJd = PlanetaryTransitEngine.julianDay(first.toEpochMilli())
+            val lastJd = PlanetaryTransitEngine.julianDay(end.minusMillis(1).toEpochMilli())
+            val startLon = PlanetaryTransitEngine.tropicalLongitudeOf(point.chartName, firstJd) ?: return null
+            val endLon = PlanetaryTransitEngine.tropicalLongitudeOf(point.chartName, lastJd) ?: return null
+            fun stable(value: Double?, start: Double, end: Double): Double? =
+                value?.takeIf { ChartMath.signIndex(it) == ChartMath.signIndex(start) &&
+                    ChartMath.signIndex(it) == ChartMath.signIndex(end) }
+            return placement(
+                point,
+                stable(westernLon, startLon, endLon),
+                stable(vedicLon, startLon - PlanetaryTransitEngine.ayanamsaAt(firstJd),
+                    endLon - PlanetaryTransitEngine.ayanamsaAt(lastJd)),
+            )
+        }
         val agrees = chartAscTropical == null || ascComputed == null ||
             ChartMath.separation(chartAscTropical, ascComputed) <= 1.0
 
         return ChartRevealFacts(
             frame = frame,
             knownTime = knownTime,
+            exactMoment = exactMoment,
+            castComplete = chart != null,
             birthDate = date,
             dateLabel = date?.let { dateLabel(it, locale) }.orEmpty(),
             timeLabel = if (knownTime) parseBirthTimeTo24Hour(profile.birthTime)?.let { timeLabel(it, locale, use24Hour) } else null,
@@ -205,8 +236,8 @@ object ChartReveal {
             ascendantFormulaAgrees = agrees,
             ayanamsa = ayanamsa,
             rising = placement(RevealPoint.Rising, ascTropical, ascSidereal),
-            moon = placement(RevealPoint.Moon, real(western, "Moon"), real(chart, "Moon")),
-            sun = placement(RevealPoint.Sun, real(western, "Sun"), real(chart, "Sun")),
+            moon = confirmed(RevealPoint.Moon),
+            sun = confirmed(RevealPoint.Sun),
         )
     }
 
@@ -218,7 +249,8 @@ object ChartReveal {
     suspend fun withBirthInputs(profile: UserProfile, chart: NatalChartData): NatalChartData {
         val previous = chart.calculation
         if (previous?.birthJulianDay != null && previous.birthUtcOffset != null &&
-            previous.birthLatitude != null && previous.birthLongitude != null) return chart
+            previous.birthLatitude != null && previous.birthLongitude != null &&
+            (previous.birthZoneId != null || !profile.hasUnknownBirthTime())) return chart
         val local = birthLocal(profile) ?: return chart
         val geo = try {
             GeoLocationProvider.getCoordinates(profile.birthPlace.trim(), local)
@@ -229,6 +261,7 @@ object ChartReveal {
         return chart.copy(calculation = (previous ?: ChartCalculation()).copy(
             birthJulianDay = PlanetaryTransitEngine.julianDay(instant.toEpochMilli()),
             birthUtcOffset = geo.timezoneOffset,
+            birthZoneId = geo.zoneId ?: previous?.birthZoneId,
             birthLatitude = geo.latitude,
             birthLongitude = geo.longitude,
             usedNoonReference = profile.hasUnknownBirthTime(),

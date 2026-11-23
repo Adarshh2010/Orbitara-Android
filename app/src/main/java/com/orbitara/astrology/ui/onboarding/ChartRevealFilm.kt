@@ -364,8 +364,8 @@ internal fun horizonLines(f: ChartRevealFacts): List<LedgerLine> {
     val lat = f.latitude
     if (!f.knownTime || asc == null || lat == null) return buildList {
         add(epsLine)
-        f.sun?.let { add(LedgerLine("Sun, on the ecliptic", deg(f.drawLongitude(it), 2), at = 3000f)) }
-        f.moon?.let { add(LedgerLine("Moon, at noon", deg(f.drawLongitude(it), 2), at = 3250f)) }
+        f.sun?.let { add(LedgerLine("Sun sign across the birth date", it.sign, at = 3000f)) }
+        f.moon?.let { add(LedgerLine("Moon sign across the birth date", it.sign, at = 3250f)) }
     }
     return buildList {
         add(epsLine)
@@ -434,17 +434,19 @@ internal fun ResolveLedger(facts: ChartRevealFacts, ms: () -> Float, modifier: M
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(point.label, style = style.copy(fontSize = 11.sp, letterSpacing = 1.2.sp), color = c.accentGold,
                     modifier = Modifier.width(64.dp))
-                if (p == null || (point == RevealPoint.Rising && !facts.knownTime)) {
-                    Text(if (point == RevealPoint.Rising) "needs a birth time" else "not available", style = style,
+                if (p == null) {
+                    Text(if (point == RevealPoint.Rising && !facts.knownTime) "needs a birth time" else "not confirmed", style = style,
                         color = c.textSecondary, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        val lon = ChartMath.fixed(p.longitude, 2)
-                        Text("$lon° → ⌊$lon ÷ 30⌋ = ${p.signIndex}", style = style, color = c.textSecondary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer {
-                                alpha = if (complete) 0f else 1f - ease(window(ms(), start + 900f, 500f))
-                            })
-                        Text("${p.sign}   ${p.degreeLabel}", style = style.copy(fontSize = 15.sp), color = c.textPrimary,
+                        if (facts.exactMoment && !complete) {
+                            val lon = ChartMath.fixed(p.longitude, 2)
+                            Text("$lon° → ⌊$lon ÷ 30⌋ = ${p.signIndex}", style = style, color = c.textSecondary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer {
+                                    alpha = 1f - ease(window(ms(), start + 900f, 500f))
+                                })
+                        }
+                        Text(if (facts.exactMoment) "${p.sign}   ${p.degreeLabel}" else p.sign, style = style.copy(fontSize = 15.sp), color = c.textPrimary,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer {
                                 alpha = if (complete) 1f else ease(window(ms(), start + 900f, 500f))
                                 translationY = (1f - alpha) * 4.dp.toPx()
@@ -467,11 +469,11 @@ private fun copyFor(stage: RevealScene.Stage, f: ChartRevealFacts): List<Pair<St
         // Western readers keep a tropical story; the precession beat belongs to the Vedic frame only.
         (if (f.frame == ZodiacFrame.Vedic) f.ayanamsa?.let { a -> "Adjusted for precession: −${ChartMath.fixed(a, 1)}°." }
             else "Counted from the March equinox, as Western astrology does.").orEmpty() to 4100f,
-    ) else listOf("The Sun’s path, and where the Sun and Moon stood." to 300f,
-        "No horizon without a birth time, so no Rising sign." to 3000f)
+    ) else listOf("The Sun’s path across the sky." to 300f,
+        "Rising needs a confirmed birth time and place." to 3000f)
     RevealScene.Resolve -> listOf(
-        "Twelve parts of 30°. Three are yours." to 300f,
-        (if (f.knownTime) "The first impression is only part of your story." else "Your Sun and Moon, measured. Rising waits for a birth time.") to 4300f,
+        "The signs your birth details can establish." to 300f,
+        (if (f.exactMoment) "The first impression is only part of your story." else "An exact birth time can complete this reading.") to 4300f,
     )
 }
 
@@ -499,7 +501,7 @@ private fun WaitingCopy(facts: ChartRevealFacts, phase: NatalChartPhase) {
     val line = when {
         !facts.hasCoordinates && phase == NatalChartPhase.CheckingSaved -> "Checking for a chart already cast for these details."
         !facts.hasCoordinates -> "Finding ${facts.placeShort.ifBlank { "your birthplace" }} and the time zone in use on ${facts.dateLabel}."
-        else -> "Calculating where the Sun and Moon stood at that moment."
+        else -> "Calculating your chart from the birth details you entered."
     }
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -574,9 +576,9 @@ internal fun ChartRevealFilm(
             }
         }
         if (timeline.skipped) {
-            if (!latestFacts.value.hasPositions) {
+            if (!latestFacts.value.castComplete) {
                 timeline.scene = RevealScene.Waiting(timeline.lastStage, RevealScene.Reveal(false))
-                await { it.hasPositions }
+                await { it.castComplete }
             }
             timeline.scene = RevealScene.Reveal(continuous = false)
             reveal(false)
@@ -585,15 +587,16 @@ internal fun ChartRevealFilm(
         for (stage in RevealScene.Stages) {
             val clock = timeline.clock(stage)
             if (clock.value >= 1f) continue
-            if (stage == RevealScene.Horizon && !latestFacts.value.hasPositions) {
+            if (stage == RevealScene.Horizon && !latestFacts.value.castComplete) {
                 timeline.scene = RevealScene.Waiting(timeline.lastStage, stage)
-                await { it.hasPositions }
+                await { it.castComplete }
             }
             timeline.scene = stage
             timeline.lastStage = stage
             coroutineScope {
                 if (stage == RevealScene.Coordinates) launch {
-                    await { it.hasCoordinates }
+                    await { it.hasCoordinates || it.castComplete }
+                    if (!latestFacts.value.hasCoordinates) return@launch
                     // The place resolved after the scene's clock ran out: stop waiting, draw the globe.
                     if ((timeline.scene as? RevealScene.Waiting)?.holding == RevealScene.Coordinates) {
                         timeline.scene = RevealScene.Coordinates
@@ -613,9 +616,9 @@ internal fun ChartRevealFilm(
                 }
             }
         }
-        if (!latestFacts.value.hasPositions) {
+        if (!latestFacts.value.castComplete) {
             timeline.scene = RevealScene.Waiting(RevealScene.Resolve, RevealScene.Reveal(true))
-            await { it.hasPositions }
+            await { it.castComplete }
         }
         timeline.scene = RevealScene.Reveal(continuous = true)
         reveal(true)
@@ -799,7 +802,7 @@ private fun ChartRevealStill(
     val ink = rememberRevealInk()
     val state = when {
         failure != null -> 2
-        facts.hasPositions && facts.hasCoordinates -> 1
+        facts.castComplete -> 1
         else -> 0
     }
     Column(modifier.fillMaxSize().background(c.canvas).systemBarsPadding()) {
@@ -840,7 +843,7 @@ private fun ChartRevealStill(
                         ResolveLedger(facts, ms = { 0f }, complete = true)
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text(if (facts.knownTime) "The first impression is only part of your story." else "Your Sun and Moon, measured. Rising waits for a birth time.",
+                    Text(if (facts.exactMoment) "The first impression is only part of your story." else "An exact birth time can complete this reading.",
                         style = RevealCopy.copy(fontSize = 22.sp, lineHeight = 28.sp, color = c.textPrimary))
                     Spacer(Modifier.height(18.dp))
                     TodayPrimaryPill("Continue", onContinue, Modifier.fillMaxWidth())

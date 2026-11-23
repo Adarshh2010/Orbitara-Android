@@ -43,7 +43,6 @@ data class BigThreeReading(
         const val RISING_EDGE_DEG = 2.0
 
         /** Largest distance the Moon covers in half a day (its fastest is about 15.4° a day). */
-        private const val MOON_HALF_DAY_DEG = 7.7
 
         fun from(facts: ChartRevealFacts): BigThreeReading = BigThreeReading(
             inputsLine = facts.inputsLine,
@@ -69,7 +68,7 @@ data class BigThreeReading(
                 RevealPoint.Rising -> if (time != null) "The sign rising in the east at $time over $place."
                     else "The sign rising in the east at the minute you were born."
                 RevealPoint.Moon -> if (time != null) "Where the Moon stood on the Sun’s path at $time."
-                    else "Where the Moon stood on the Sun’s path at noon on ${facts.dateLabel}."
+                    else "The Moon’s path through the signs on ${facts.dateLabel}."
                 RevealPoint.Sun -> "The Sun’s place on its yearly path on ${facts.dateLabel}."
             }
         }
@@ -95,11 +94,11 @@ data class BigThreeReading(
                 return Chapter(
                     point = point, role = role(point), sign = null, secondaryName = null, degree = null,
                     mechanism = mechanism(facts, point),
-                    lead = if (point == RevealPoint.Rising) "Your Rising sign needs a birth time."
-                        else "This placement isn’t available yet.",
-                    summary = if (point == RevealPoint.Rising)
-                        "The rising sign changes about every two hours, so a date alone can’t name it. Add your birth time in Profile and it will be calculated from your horizon."
-                        else "You can come back to it from Profile once your chart is cast.",
+                    lead = when {
+                        point == RevealPoint.Rising && !facts.knownTime -> "Your Rising sign needs a birth time."
+                        else -> "Your ${point.label} sign isn’t confirmed yet."
+                    },
+                    summary = "Add or confirm your birth time and place in Profile to complete this part of the chart.",
                     details = emptyList(), notes = emptyList(),
                 )
             }
@@ -127,14 +126,8 @@ data class BigThreeReading(
                 if (point == RevealPoint.Rising && ChartMath.distanceToSignEdge(placement.longitude) < RISING_EDGE_DEG) {
                     add("Close to a sign edge. A 10-minute birth-time difference would change this.")
                 }
-                if (point == RevealPoint.Moon && !facts.knownTime) {
-                    val edge = ChartMath.distanceToSignEdge(placement.longitude)
-                    if (edge < MOON_HALF_DAY_DEG) {
-                        val neighbour = ChartMath.SIGNS[(placement.signIndex + if (ChartMath.degreeInSign(placement.longitude) < 15.0) 11 else 1) % 12]
-                        add("Cast for noon. The Moon moves about 13° a day, so your birth time could make this $neighbour.")
-                    } else {
-                        add("Cast for noon. The Moon stays in $sign for any time on that day.")
-                    }
+                if (!facts.exactMoment) {
+                    add("${point.label} stays in $sign throughout the birth date. A birth time gives its exact degree.")
                 }
             }
             return Chapter(
@@ -142,7 +135,7 @@ data class BigThreeReading(
                 role = role(point),
                 sign = sign,
                 secondaryName = if (facts.frame == ZodiacFrame.Vedic) NatalSigns.sanskritOf(sign) else null,
-                degree = placement.degreeLabel,
+                degree = placement.degreeLabel.takeIf { facts.exactMoment },
                 mechanism = mechanism(facts, point),
                 lead = reading?.line ?: placementLibrary?.essence.orEmpty(),
                 summary = reading?.body ?: placementLibrary?.inDailyLife.orEmpty(),

@@ -43,6 +43,9 @@ import com.orbitara.astrology.ui.home.today.TodayHairline
 import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import java.time.ZoneId
+import java.util.Date
+import java.util.TimeZone
 
 /**
  * Full-screen bottom sheet showing details of a celestial event.
@@ -57,6 +60,7 @@ fun CelestialEventDetailSheet(
     event: CosmicEventsRepository.CelestialEvent,
     onDismiss: () -> Unit,
     onAskAboutImpact: (String) -> Unit,
+    zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
@@ -129,12 +133,12 @@ fun CelestialEventDetailSheet(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
+                val eventDates = event.displayDate
                 val status = when {
-                    event.isActive -> "Happening now"
-                    event.isUpcoming -> event.statusLabel.lowercase().replaceFirstChar { it.uppercase() }
-                    else -> "Past"
+                    event.isUpcoming -> eventWhen(event, java.time.LocalDate.now(zone), zone)
+                    else -> "Past event"
                 }
-                TodayEyebrow(text = "${event.type.label} · $status")
+                TodayEyebrow(text = if (status == eventDates) event.type.label else "${event.type.label} · $status")
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = event.title,
@@ -151,10 +155,17 @@ fun CelestialEventDetailSheet(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = event.displayDate,
+                    text = eventDates,
                     style = TodayCaption,
                     color = c.inkMuted,
                 )
+                preciseEventTime(event)?.let { time ->
+                    val formatted = android.text.format.DateFormat.getTimeFormat(context).apply {
+                        timeZone = TimeZone.getTimeZone(zone.id)
+                    }.format(Date(time.toEpochMilli()))
+                    val label = if (event.type == CosmicEventsRepository.EventType.EQUINOX) "Occurs at" else "Peak at"
+                    Text("$label $formatted", style = TodayCaption, color = c.inkSecondary)
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
                 TodayHairline()
@@ -188,14 +199,8 @@ fun CelestialEventDetailSheet(
                     text = "Ask how it affects you",
                     onClick = {
                         haptic.play(HapticFeedbackType.Medium)
-                        val timing = when {
-                            event.isActive -> "is happening now"
-                            event.isUpcoming -> "is coming on ${event.displayDate}"
-                            else -> "was on ${event.displayDate}"
-                        }
-                        val question = "The ${event.title} $timing. " +
-                            "How does this ${event.type.label.lowercase()} affect me, based on my birth chart? " +
-                            "What should I keep in mind?"
+                        val question = "${event.title} (${event.displayDate}). " +
+                            "How might this event relate to my birth chart, and what should I keep in mind?"
                         onAskAboutImpact(question)
                     },
                     modifier = Modifier.fillMaxWidth(),

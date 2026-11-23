@@ -34,6 +34,7 @@ import com.orbitara.astrology.data.JournalManager
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.components.IosAlertDialog
 import com.orbitara.astrology.ui.home.today.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,9 @@ internal fun JournalComposer(
     initialPrompt: String,
     onClose: () -> Unit,
     onSave: suspend (String, CosmicMood, String) -> Unit,
+    draftId: String? = original?.id,
+    session: JournalManager.Session = JournalManager.session(),
+    onSaveCopy: (suspend (String, CosmicMood, String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -60,12 +64,28 @@ internal fun JournalComposer(
     var text by rememberSaveable { mutableStateOf(draft?.content ?: original?.content.orEmpty()) }
     var mood by rememberSaveable { mutableStateOf(CosmicMood.entries.firstOrNull { it.name == draft?.moodName } ?: original?.mood ?: CosmicMood.REFLECTIVE) }
     var question by rememberSaveable { mutableStateOf(draft?.prompt ?: initialPrompt) }
+    val originalFingerprint = remember(original, draft) { original?.let(JournalManager::entryFingerprint) }
+    val baseline = draft?.originalFingerprint ?: originalFingerprint
+    var needsCopy by remember {
+        mutableStateOf(draftId != null && (original == null || baseline != originalFingerprint))
+    }
+    var confirmDiscard by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var draftSaved by remember { mutableStateOf(false) }
     var draftJob by remember { mutableStateOf<Job?>(null) }
     val focus = remember { FocusRequester() }
     val words = remember(text) { text.trim().split(Regex("\\s+")).count { it.isNotEmpty() } }
+
+    val hasUnfinishedWords = text.isNotBlank() && (needsCopy || original == null ||
+        text != original.content || mood != original.mood || question != original.astrologicalContext)
+
+    suspend fun persistDraft(): Boolean {
+        val wordsToKeep = if (hasUnfinishedWords) text else ""
+        val draft = JournalManager.Draft(wordsToKeep, mood.name, question, baseline)
+        withContext(Dispatchers.IO) { JournalManager.saveDraft(context, draft, draftId, session) }
+        return wordsToKeep.isNotBlank()
+    }
 
     // Autosave stays in the same encrypted journal store. Saving waits for any in-flight
     // draft write before atomically replacing it with the finished entry.
@@ -75,8 +95,7 @@ internal fun JournalComposer(
         draftJob = launch {
             delay(700)
             try {
-                withContext(Dispatchers.IO) { JournalManager.saveDraft(context, JournalManager.Draft(text, mood.name, question), original?.id) }
-                draftSaved = true
+                draftSaved = persistDraft()
                 error = null
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -92,7 +111,7 @@ internal fun JournalComposer(
         scope.launch {
             try {
                 draftJob?.cancelAndJoin()
-                withContext(Dispatchers.IO) { JournalManager.saveDraft(context, JournalManager.Draft(text, mood.name, question), original?.id) }
+                persistDraft()
                 onClose()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -110,7 +129,14 @@ internal fun JournalComposer(
         scope.launch {
             try {
                 draftJob?.cancelAndJoin()
-                onSave(text, mood, question)
+                if (needsCopy) {
+                    checkNotNull(onSaveCopy)(text, mood, question)
+                } else {
+                    onSave(text, mood, question)
+                }
+            } catch (_: JournalManager.EntryChanged) {
+                needsCopy = true
+                busy = false
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -131,7 +157,11 @@ internal fun JournalComposer(
                     TodayEyebrow(if (original == null) "A PAGE OF YOU" else "YOUR WORDS", color = c.gold)
                     Text((original?.date?.toLocalDate() ?: LocalDate.now()).format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
-                Text(if (busy) "Saving" else "Save", style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                Text(when {
+                    busy -> "Saving"
+                    needsCopy -> "Save a copy"
+                    else -> "Save"
+                }, style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                     color = if (text.isNotBlank() && !busy) c.gold else c.inkSecondary,
                     modifier = Modifier.heightIn(min = 48.dp).pressable(enabled = text.isNotBlank() && !busy, onClick = { save() }).padding(horizontal = 15.dp).wrapContentHeight())
             }
@@ -142,6 +172,10 @@ internal fun JournalComposer(
                     Text("TAKE A BREATH. BEGIN ANYWHERE.", style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.3.sp), color = c.gold, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(14.dp))
+                if (needsCopy) {
+                    Text("The saved entry changed. You can keep these words as a separate entry.",
+                        style = TodayCaption, color = c.inkSecondary, modifier = Modifier.padding(bottom = 12.dp))
+                }
                 Text(if (question.isBlank()) "What's on your mind?" else question, style = JournalDisplay.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.ink)
                 if (original == null && text.isBlank()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -175,14 +209,51 @@ internal fun JournalComposer(
                     },
                 )
                 if (error != null) Text(error.orEmpty(), style = TodayCaption, color = p.accentGold, modifier = Modifier.padding(bottom = 16.dp))
+                if (hasUnfinishedWords) {
+                    androidx.compose.material3.TextButton(onClick = { confirmDiscard = true }, enabled = !busy) {
+                        Text("Discard draft", color = com.orbitara.astrology.theme.ErrorRed)
+                    }
+                }
             }
             TodayHairline()
             Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (draftSaved) OrbitaraIcons.Check else OrbitaraIcons.Lock, null, Modifier.size(12.dp), tint = c.gold)
                 Spacer(Modifier.width(6.dp))
-                Text(if (draftSaved && text.isNotBlank()) "Private draft saved" else if (text.isBlank()) "Just for you" else "Saving your words", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.weight(1f))
+                Text(when {
+                    draftSaved && hasUnfinishedWords -> "Private draft saved"
+                    hasUnfinishedWords -> "Saving your words"
+                    original != null -> "Saved entry"
+                    else -> "Just for you"
+                }, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary, modifier = Modifier.weight(1f))
                 Text("$words ${if (words == 1) "word" else "words"}", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
             }
+        }
+        if (confirmDiscard) {
+            IosAlertDialog(
+                title = "Discard this draft?",
+                message = if (original == null) "The unfinished words will be removed." else "Your saved entry will stay unchanged.",
+                confirmText = "Discard draft",
+                isDestructive = true,
+                onDismissRequest = { confirmDiscard = false },
+                onConfirm = {
+                    confirmDiscard = false
+                    busy = true
+                    scope.launch {
+                        try {
+                            draftJob?.cancelAndJoin()
+                            withContext(Dispatchers.IO) {
+                                JournalManager.saveDraft(context, JournalManager.Draft("", mood.name, question), draftId, session)
+                            }
+                            onClose()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            error = "Couldn't discard the draft. Your words are still here."
+                            busy = false
+                        }
+                    }
+                },
+            )
         }
     }
 }

@@ -19,8 +19,15 @@ object FirebaseAuthTokenProvider {
      * flaky connection was told to sign in. The refresh is retried once, forced, after a short
      * pause; use [hasSignedInUser] to tell a missing account from a failed refresh.
      */
-    suspend fun token(): String? {
-        val user = ensureUser() ?: return null
+    suspend fun token(): String? = ensureUser()?.let { tokenFor(it) }
+
+    internal suspend fun tokenForAccount(uid: String): String? {
+        val user = FirebaseAuth.getInstance().currentUser
+            ?.takeIf { it.uid == uid && !it.isAnonymous } ?: return null
+        return tokenFor(user)
+    }
+
+    private suspend fun tokenFor(user: FirebaseUser): String? {
         suspend fun fetch(force: Boolean): String? = runCatching {
             user.getIdToken(force).await()?.token?.takeIf { it.isNotBlank() }
         }.getOrNull()

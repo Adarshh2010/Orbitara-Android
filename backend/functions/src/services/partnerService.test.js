@@ -73,6 +73,28 @@ test('the first person is allowed even for an account without a document yet', a
   assert.equal(fake.read('users/brand_new').partner.name, 'Ana');
 });
 
+test('an offline first save fills an empty account once without using a change', async () => {
+  const { fake, partners } = harness();
+  const initial = await partners.setPartner(UID, ANA, NOW, { onlyIfEmpty: true });
+  const retry = await partners.setPartner(UID, ANA, NOW + DAY, { onlyIfEmpty: true });
+  assert.equal(retry.partner.name, 'Ana');
+  assert.equal(retry.partner.setAt, initial.partner.setAt);
+  assert.deepEqual(fake.read(USER).partnerChanges, []);
+});
+
+test('an offline first save keeps a person another device saved after the read', async () => {
+  const { fake, partners } = harness({ partnerChangeCredits: 1 });
+  assert.equal((await partners.getPartnerState(UID, NOW)).partner, null);
+  await partners.setPartner(UID, { ...BEN, birthTime: '06:40' }, NOW);
+  const restored = await partners.setPartner(UID, ANA, NOW + 1000, { onlyIfEmpty: true });
+  assert.equal(restored.ok, true);
+  assert.equal(restored.partner.name, 'Ben');
+  assert.equal(restored.partner.birthTime, '06:40');
+  assert.equal(restored.credits, 1);
+  assert.equal(restored.changesLeft, 2);
+  assert.deepEqual(fake.read(USER).partnerChanges, []);
+});
+
 test('saving the same person again is never a change', async () => {
   const { fake, partners } = harness();
   await partners.setPartner(UID, ANA, NOW);

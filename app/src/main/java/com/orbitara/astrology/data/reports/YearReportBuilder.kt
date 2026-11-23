@@ -228,7 +228,7 @@ object YearReportBuilder {
         fun own(text: String?): String? = text?.trim()?.ifBlank { null }?.takeUnless { it in repeated }
 
         return ReportDocument.Section(
-            id = "month-${"%02d".format(m.month)}",
+            id = "month-${m.month.toString().padStart(2, '0')}",
             eyebrow = "$name 2027",
             title = own(p?.title) ?: templateMonthTitle(m),
             subtitle = subtitle,

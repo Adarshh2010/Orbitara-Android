@@ -115,8 +115,34 @@ class ChartRevealTest {
         assertNull(rising.degree)
         assertEquals("Your Rising sign needs a birth time.", rising.lead)
         assertTrue(rising.details.isEmpty())
-        // Leo 3.8°: within half a day's Moon motion of the edge, so the noon caveat names the neighbour.
-        assertTrue(moon.notes.any { it == "Cast for noon. The Moon moves about 13° a day, so your birth time could make this Cancer." })
+        assertNull(moon.sign)
+        assertTrue(moon.details.isEmpty())
+    }
+
+    @Test fun aNoonReferenceOnlyNamesSignsThatLastTheWholeLocalDay() {
+        fun atNoon(month: Int, day: Int, time: String = ""): ChartRevealFacts {
+            val date = java.time.LocalDate.of(2024, month, day)
+            val profile = delhi.copy(birthYear = "2024", birthMonth = month, birthDay = day, birthTime = time)
+            val chart = requireNotNull(LocalNatalChart.cast(date, time.ifEmpty { "12:00" },
+                java.time.ZoneOffset.UTC, 51.5, -0.12))
+            return ChartReveal.facts(profile, 51.5, -0.12, "+00:00", chart, birthZoneId = "UTC")
+        }
+
+        val moonChange = atNoon(4, 9)
+        assertTrue(moonChange.castComplete)
+        assertEquals("Aries", moonChange.sun?.sign)
+        assertNull(moonChange.moon)
+        assertNull(moonChange.rising)
+        assertNull(BigThreeReading.from(moonChange).chapters.last().degree)
+        val stableMoon = atNoon(4, 8)
+        assertEquals("Aries", stableMoon.moon?.sign)
+        assertNull(BigThreeReading.from(stableMoon).chapters[1].degree)
+        val sunChange = atNoon(3, 20)
+        assertNull(sunChange.sun)
+        val confirmedNoon = atNoon(4, 9, "12:00")
+        assertTrue(confirmedNoon.exactMoment)
+        assertNotNull(confirmedNoon.rising)
+        assertNotNull(BigThreeReading.from(confirmedNoon).chapters[1].degree)
     }
 
     @Test fun vedicFrameShowsSiderealSignsWithSanskritSecond() {

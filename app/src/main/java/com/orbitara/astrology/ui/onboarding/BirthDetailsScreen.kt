@@ -52,6 +52,7 @@ fun BirthDetailsScreen(
     /** Which question to open on (0 name, 1 birthday, 2 which describes you), and whether the birthday check is up. */
     initialStage: Int = 0,
     initialConfirming: Boolean = false,
+    onStageChanged: (Int) -> Unit = {},
 ) {
     val c = rememberTodayColors()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -84,6 +85,8 @@ fun BirthDetailsScreen(
     LaunchedEffect(name, day, month, yearText, gender) {
         onDetailsCollected(name.trim(), day, month, yearText, gender, "", "")
     }
+
+    LaunchedEffect(stage) { onStageChanged(stage) }
 
     BackHandler(enabled = stage > 0 || confirming) {
         if (confirming) confirming = false else stage -= 1
