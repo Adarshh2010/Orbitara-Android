@@ -15,7 +15,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   // The v5 voice: a real astrologer texting one person.
   assert.match(system, /YOU ARE TEXTING ONE PERSON/);
   assert.match(system, /The answer to what they asked, plainly, in the first sentence/);
-  assert.match(system, /one or two specific things from the context/);
+  assert.match(system, /usually one specific thing from the context, two only when both matter/);
   assert.match(system, /second person, present tense/);
   assert.match(system, /Never say the chart, astrology or you cannot tell, see or predict something/);
   assert.match(system, /are read through the reader's own chart/);
@@ -68,8 +68,8 @@ test('deep and standard readings keep their own length rules', () => {
   assert.match(deep, /full consultation with a senior astrologer/);
   assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /Complete, but only what is needed: about 50 to 110 words/);
-  assert.match(std, /About 50 to 110 words, in two or three short paragraphs/);
+  assert.match(std, /Complete, but only what is needed: about 40 to 75 words/);
+  assert.match(std, /about 40 to 75 words, usually one paragraph/);
   assert.match(deep, /close with one short, warm question to them/);
   assert.match(deep, /YOU ARE TEXTING ONE PERSON/);
 });
@@ -417,7 +417,7 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
 test('every Ask answer reads like an astrologer texting: answer, reasons, one practical thing, one new question', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
   assert.match(system, /Then one short, natural question about their life that moves the chat forward/);
-  assert.match(system, /About 50 to 110 words/);
+  assert.match(system, /about 40 to 75 words/);
   assert.match(system, /"ha" and "haan" mean yes; "na" and "nahi" mean no/);
   assert.match(system, /Never repeat what you already told them/);
   assert.match(system, /Never ask a question you already asked/);
