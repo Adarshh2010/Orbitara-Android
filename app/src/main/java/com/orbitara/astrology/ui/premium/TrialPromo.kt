@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
@@ -54,8 +53,7 @@ import java.util.Locale
 
 /**
  * The yearly plan's free trial, as the store will start it: its length in days, the live yearly
- * price, "$0 today" in the store's currency, and the dates the reminder and the first charge fall
- * on. Built only from the product's own free-trial phase, which Google returns only to accounts
+ * price, "$0 today" in the store's currency, and the day the yearly plan begins. Built only from the product's own free-trial phase, which Google returns only to accounts
  * still eligible for it, so the page never sells a trial the checkout would not start.
  */
 internal data class TrialTerms(
@@ -67,8 +65,6 @@ internal data class TrialTerms(
     /** "Nov 26": the day the yearly plan begins. */
     val billingDate: String,
 )
-
-internal data class TrialStep(val day: String, val title: String, val detail: String)
 
 internal fun zeroPrice(currencyCode: String, locale: Locale = Locale.getDefault()): String? = runCatching {
     NumberFormat.getCurrencyInstance(locale).apply {
@@ -93,13 +89,6 @@ internal fun trialTerms(product: StoreProduct?, today: LocalDate = LocalDate.now
     val period = product?.subscriptionOptions?.freeTrial?.freePhase?.billingPeriod ?: return null
     return trialTerms(period.value, period.unit.name, PricingFormatter.priceLabel(product, "/year"), product.price.currencyCode, today)
 }
-
-/** How the trial works, the way Calm and Headspace lay it out: today, the reminder, the first charge. */
-internal fun trialTimeline(terms: TrialTerms): List<TrialStep> = listOf(
-    TrialStep("Today", "Everything opens", "Full access to all of Pro, for ${terms.dueToday}."),
-    TrialStep("Day ${terms.days - 1}", "A reminder from us", "A note the day before your trial ends."),
-    TrialStep("Day ${terms.days}", "Your Pro year begins", "${terms.price.substringBefore('/')} for the year, from ${terms.billingDate}."),
-)
 
 /** The renewal terms under the button, in the positive voice the paywall uses. */
 internal fun trialDisclosure(terms: TrialTerms) =
@@ -254,11 +243,6 @@ internal fun TrialPromoContent(
                     Text("What you get", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(6.dp))
                     proInventory.forEach { item -> TrialBenefitRow(item.title, colors) }
-                    Spacer(Modifier.height(30.dp))
-                    Text("How the trial works", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
-                    Spacer(Modifier.height(16.dp))
-                    val steps = trialTimeline(terms)
-                    steps.forEachIndexed { index, step -> TrialStepRow(step, first = index == 0, last = index == steps.lastIndex, colors = colors) }
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -310,27 +294,5 @@ private fun TrialBenefitRow(title: String, colors: TodayColors) {
         Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null, tint = colors.gold, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
         Text(title, style = PromoBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = colors.ink)
-    }
-}
-
-/** One stop on the trial's timeline: a gold point on a hairline, the day, what happens. */
-@Composable
-private fun TrialStepRow(step: TrialStep, first: Boolean, last: Boolean, colors: TodayColors) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).semantics(mergeDescendants = true) {}) {
-        Box(Modifier.width(22.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(1.dp).height(6.dp).background(if (first) androidx.compose.ui.graphics.Color.Transparent else colors.hairline))
-                Box(Modifier.size(11.dp).background(if (first) colors.gold else OrbitaraTheme.colors.canvas, CircleShape).border(1.5.dp, colors.gold, CircleShape))
-                if (!last) Box(Modifier.width(1.dp).weight(1f).background(colors.hairline))
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 18.dp)) {
-            Text(step.day.uppercase(), style = PromoBody.copy(fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold), color = colors.gold)
-            Spacer(Modifier.height(2.dp))
-            Text(step.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 25.sp), color = colors.ink)
-            Spacer(Modifier.height(3.dp))
-            Text(step.detail, style = PromoBody, color = colors.inkSecondary)
-        }
     }
 }

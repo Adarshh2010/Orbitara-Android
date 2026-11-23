@@ -30,16 +30,9 @@ class TrialPromoTest {
         assertNull(trialTerms(3, "DAY", "$59.99/year", "XYZ1", today, Locale.US))
     }
 
-    @Test fun theTimelineIsTodayTheReminderAndTheFirstCharge() {
-        val steps = trialTimeline(trialTerms(3, "DAY", "$59.99/year", "USD", today, Locale.US)!!)
-        assertEquals(listOf("Today", "Day 2", "Day 3"), steps.map { it.day })
-        assertEquals("Full access to all of Pro, for $0.", steps[0].detail)
-        assertEquals("$59.99 for the year, from Nov 26.", steps[2].detail)
-    }
-
     @Test fun theRenewalLineIsPositiveAndNeverSaysCancelBefore() {
         val terms = trialTerms(3, "DAY", "$59.99/year", "USD", today, Locale.US)!!
-        val copy = (trialTimeline(terms).flatMap { listOf(it.title, it.detail) } + trialDisclosure(terms) +
+        val copy = (listOf(trialDisclosure(terms)) +
             TrialReminder.title() + TrialReminder.body("Nov 26", "$59.99")).joinToString(" ")
         assertEquals("Free for 3 days, then $59.99/year from Nov 26. Renews automatically. Cancel anytime in Google Play.", trialDisclosure(terms))
         assertFalse(Regex("cancel (?:before|by)|before you(?:'|’)re charged|don(?:'|’)t forget", RegexOption.IGNORE_CASE).containsMatchIn(copy))
