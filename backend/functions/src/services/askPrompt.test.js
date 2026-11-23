@@ -11,30 +11,22 @@ test('the Ask prompt carries the answer rules, the client context and the safety
     systemOverride: 'Verified User Profile: CLIENT_CONTEXT_MARKER',
     history: [{ q: 'Is this a good year for work?', a: 'Yes, mostly.' }],
   });
-  assert.match(system, /HOW YOU ANSWER/);
-  // The voice (v4): verdict, two chart reasons tied together, how it plays out, when in two layers.
-  assert.match(system, /1\. THE ANSWER, EARLY\. Within the first sentence or two they know the answer to exactly what they asked/);
-  assert.match(system, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\..*not a lesson/);
-  assert.match(system, /3\. WHAT WILL HAPPEN\. The prediction as real events/);
-  assert.match(system, /PREDICT, DO NOT TEACH: you are an astrologer, not a teacher, coach, therapist or mentor/);
-  assert.match(system, /4\. WHEN\./);
-  assert.match(system, /A READING, NOT A TEMPLATE\./);
-  assert.match(system, /WRITE LIKE A PERSON, NOT LIKE GENERATED TEXT\..*no "not X, but Y"/);
-  assert.match(system, /READ EACH TOPIC FROM ITS OWN FACTORS/);
-  assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
-  assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
-  assert.match(system, /EVERY ANSWER WRITTEN FRESH\./);
+  assert.match(system, /ONE SMALL REMEDY.*lives in India or the answer language is Hindi or Hinglish.*Never gemstones, paid pujas/);
+  // The v5 voice: a real astrologer texting one person.
+  assert.match(system, /YOU ARE TEXTING ONE PERSON/);
+  assert.match(system, /The answer to what they asked, plainly, in the first sentence/);
+  assert.match(system, /one or two specific things from the context/);
+  assert.match(system, /second person, present tense/);
+  assert.match(system, /Never say the chart, astrology or you cannot tell, see or predict something/);
+  assert.match(system, /are read through the reader's own chart/);
+  assert.match(system, /never just the end of the running period/);
   assert.match(system, /ONE SMALL REMEDY.*lives in India or the answer language is Hindi or Hinglish.*Never gemstones, paid pujas/);
   // The four things readers ask most each have a playbook.
   assert.match(system, /WHAT THEY ASK MOST, AND HOW TO ANSWER IT BRILLIANTLY/);
   for (const topic of ['LOVE AND RELATIONSHIPS.', 'MARRIAGE.', 'CAREER.', 'SEX AND INTIMACY.']) assert.ok(system.includes(topic), topic);
   assert.match(system, /never a description of sexual acts or positions/);
   assert.match(system, /anyone under 18, or anyone not consenting, do not answer it as an intimacy reading/);
-  assert.match(system, /second person and the present tense/);
-  assert.match(system, /no "Your move", no summary line, no advice section/);
   // "Your chart can't tell me that" is what the reader was getting on love questions.
-  assert.match(system, /Never write that the chart, astrology or you cannot tell/);
-  assert.match(system, /read them through the reader's own chart/);
   // The safety that stays: no claims of fact about another person, no promised outcomes.
   assert.match(system, /Never state as fact that someone is cheating, lying or pregnant/);
   assert.match(system, /never promise a return, a profit or a court result as certain/);
@@ -76,25 +68,25 @@ test('deep and standard readings keep their own length rules', () => {
   assert.match(deep, /full consultation with a senior astrologer/);
   assert.match(deep, /never gemstones, paid pujas/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /Complete, but only what is needed: about 60 to 120 words/);
-  assert.match(std, /LENGTH: COMPLETE, BUT ONLY WHAT IS NEEDED\. About 60 to 120 words/);
+  assert.match(std, /Complete, but only what is needed: about 50 to 110 words/);
+  assert.match(std, /About 50 to 110 words, in two or three short paragraphs/);
   assert.match(deep, /close with one short, warm question to them/);
-  assert.match(deep, /HOW YOU ANSWER/);
+  assert.match(deep, /YOU ARE TEXTING ONE PERSON/);
 });
 
 test('the Ask prompt never lets an answer refuse, hedge or go vague', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'Will he come back?', systemOverride: 'ctx', followUpContract: true });
   // No refusal, in any language.
-  assert.match(system, /ALWAYS ANSWER\. Never refuse, deflect or disclaim/);
+  assert.match(system, /ALWAYS GIVE YOUR READ\. Never say the chart, astrology or you cannot tell/);
   for (const phrase of ["I can't predict", "it's hard to say", 'only time will tell', 'as an AI', "astrology can't", 'pakka nahi kaha ja sakta', 'kehna mushkil hai']) {
     assert.ok(system.includes(phrase), phrase);
   }
   // A thin chart still gets a decisive answer, grounded in the closest real placement.
-  assert.match(system, /NO CLEAR SIGNAL STILL GETS AN ANSWER\..*answer decisively from the closest relevant placement or transit/);
+  assert.match(system, /When nothing points straight at the question, read the house that rules the topic/);
   assert.match(system, /Never say the chart is unclear, mixed, quiet or silent on it/);
   // Decisiveness: outcomes as will and does, one soft word at most, in every language.
-  assert.match(system, /At most one soft word \(may, might, could, perhaps, possibly\) in the whole answer, and none in the verdict/);
-  assert.match(system, /Hindi and Hinglish "hoga", "milegi", "aayega", never "ho sakta hai", "ho sakti hai" or "shayad"/);
+  assert.match(system, /At most one soft word \(may, might, could, perhaps, possibly\) in a reply, and none in the answer itself/);
+  assert.match(system, /in Hindi and Hinglish "hoga", "milegi", never "ho sakta hai" or "shayad"/);
   assert.match(system, /DECISIVE IN EVERY LANGUAGE AND CATEGORY/);
   // The honest-data rules and the safety floor are kept, and outrank the voice.
   assert.match(system, /never an aspect, conjunction or house relationship the context does not state/);
@@ -106,7 +98,7 @@ test('the Ask prompt never lets an answer refuse, hedge or go vague', () => {
 
 test('horoscopes and reports never get the Ask contract; palm JSON can opt out', () => {
   const horoscope = aiService.buildOracleSystemPrompt({ prompt: 'p', systemOverride: 'HORO', taskType: 'horoscope' });
-  assert.doesNotMatch(horoscope.system, /HOW YOU ANSWER/);
+  assert.doesNotMatch(horoscope.system, /YOU ARE TEXTING ONE PERSON/);
   assert.match(horoscope.system, /^HORO/);
   assert.equal(horoscope.query, 'p');
   const report = aiService.buildOracleSystemPrompt({ prompt: 'p', systemOverride: '', taskType: 'report' });
@@ -253,8 +245,8 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       /two to four sentences/, /40 to 90 words/, /ONE REASON/, /app language is Hinglish/]) {
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
-    assert.match(context, /1\. THE ANSWER, EARLY\./);
-    assert.match(context, /60 to 120 words/);
+    // The app's own persona is cut: the server's v5 rules carry the voice now.
+    assert.doesNotMatch(context, /# WHO YOU ARE/);
     assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
@@ -269,8 +261,7 @@ test('the previous app context (lean, 140 to 350 words, Deep advice) is brought 
     /Judge what this question needs/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  assert.match(context, /1\. THE ANSWER, EARLY\./);
-  assert.match(context, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./);
+  assert.doesNotMatch(context, /# WHO YOU ARE/);
   assert.match(context, /- Astrology answer: the plain verdict first, then the one or two chart reasons that decide it/);
   assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
@@ -423,24 +414,32 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
   assert.doesNotMatch(context, /THE REAL REASONS|HOW IT PLAYS OUT/);
 });
 
-test('every Ask answer takes the reply shape: answer, chart reasons, one note, one warm question', () => {
+test('every Ask answer reads like an astrologer texting: answer, reasons, one practical thing, one new question', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
-  assert.match(system, /THE REPLY SHAPE/);
-  assert.match(system, /End with exactly one short, warm question to them/);
-  assert.match(system, /Have you had any recent heartbreaks\?/);
-  assert.match(system, /About 60 to 120 words/);
-  assert.match(system, /"No", "Yes", "Yess", "Uhh", "Ke holiya\?"\) gets 2 to 4 sentences, about 30 to 60 words/);
-  // It comes after the voice rules, so it decides the length and the ending.
-  assert.ok(system.indexOf('THE REPLY SHAPE') > system.indexOf('VOICE AND CONNECTION'));
-  // And it is the last thing the model reads, after safety and language.
-  assert.match(system.trimEnd(), /LAST CHECK \(THE REPLY SHAPE\)[^\n]*Greetings, thanks and safety replies end without it\.$/);
-  assert.doesNotMatch(system, /close on one true, specific thing/);
-  assert.match(system, /A SHORT REPLY ANSWERS YOUR LAST QUESTION/);
-  assert.match(system, /never ask that question again/);
-  assert.doesNotMatch(system, /90 to 140 words/);
+  assert.match(system, /Then one short, natural question about their life that moves the chat forward/);
+  assert.match(system, /About 50 to 110 words/);
+  assert.match(system, /"ha" and "haan" mean yes; "na" and "nahi" mean no/);
+  assert.match(system, /Never repeat what you already told them/);
+  assert.match(system, /Never ask a question you already asked/);
+  assert.match(system, /that fits the earlier reading/);
+  // The conversation rules come after the brief, and the last check is the final line.
+  assert.ok(system.indexOf('VOICE AND CONNECTION (') > system.indexOf('YOU ARE TEXTING ONE PERSON'));
+  assert.match(system.trimEnd(), /LAST CHECK:[^\n]*Greetings, thanks and safety replies end without it\.$/);
+  assert.doesNotMatch(system, /close on one true, specific thing|SHOW THE CHART BEING READ|LOOK BACK ONCE/);
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
-    assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /THE REPLY SHAPE/);
+    assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /LAST CHECK|YOU ARE TEXTING/);
   }
+});
+
+test('a short "ha" is read as yes and "nahi" as no, and the app persona is cut', () => {
+  for (const m of ['ha', 'haan', 'Ha', 'hn', 'ji haan', 'yess', 'Yes!']) assert.equal(aiService.shortReplyMeaning(m), 'yes', m);
+  for (const m of ['na', 'nahi', 'No', 'nhi', 'not really']) assert.equal(aiService.shortReplyMeaning(m), 'no', m);
+  for (const m of ['hmm', 'ok', 'kab?', 'Will I get the job?']) assert.equal(aiService.shortReplyMeaning(m), null, m);
+  const history = [{ q: 'Kya ab job chhodne ka waqt hai?', a: 'Abhi mat chhodiye. Abhi kisi role ya recruiter se baat chal rahi hai?' }];
+  const { system } = aiService.buildOracleSystemPrompt({ prompt: 'ha', systemOverride: 'Verified User Profile: X\n\n# WHO YOU ARE\nOLD_PERSONA', history });
+  assert.match(system, /Their message "ha" means YES to that question\. Build on a yes; do not read it as no\./);
+  assert.match(system, /Verified User Profile: X/);
+  assert.doesNotMatch(system, /OLD_PERSONA/);
 });
 
 test('the conversation history always keeps the closing question, so "Yess" answers it', () => {
