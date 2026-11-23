@@ -32,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Onboarding's trial promo: "$0 today" and how the three days go, by day and by night. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "w393dp-h1500dp-xxhdpi")
 class TrialPromoRenderTest {
     @get:Rule val compose = createComposeRule()
 

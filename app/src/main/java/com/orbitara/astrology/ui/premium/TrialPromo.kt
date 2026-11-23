@@ -96,12 +96,9 @@ internal fun trialTerms(product: StoreProduct?, today: LocalDate = LocalDate.now
 
 /** How the trial works, the way Calm and Headspace lay it out: today, the reminder, the first charge. */
 internal fun trialTimeline(terms: TrialTerms): List<TrialStep> = listOf(
-    TrialStep("Today", "Everything in Pro opens",
-        "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, Deep Readings and your whole birth chart, for ${terms.dueToday}."),
-    TrialStep("Day ${terms.days - 1}", "A reminder from us",
-        "We send you a note the day before your trial ends, so the date never sneaks up on you."),
-    TrialStep("Day ${terms.days}", "Your Pro year begins",
-        "${terms.price.substringBefore('/')} for the whole year, from ${terms.billingDate}."),
+    TrialStep("Today", "Everything opens", "Full access to all of Pro, for ${terms.dueToday}."),
+    TrialStep("Day ${terms.days - 1}", "A reminder from us", "A note the day before your trial ends."),
+    TrialStep("Day ${terms.days}", "Your Pro year begins", "${terms.price.substringBefore('/')} for the year, from ${terms.billingDate}."),
 )
 
 /** The renewal terms under the button, in the positive voice the paywall uses. */
@@ -252,6 +249,12 @@ internal fun TrialPromoContent(
                         Text("today", style = PromoBody.copy(fontSize = 17.sp), color = colors.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
                     }
                     Spacer(Modifier.height(30.dp))
+                    // What the trial opens, first: the same inventory the Pro paywall sells, one
+                    // line per real gate, so the promo sells the product and not only the price.
+                    Text("What you get", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
+                    Spacer(Modifier.height(6.dp))
+                    proInventory.forEach { item -> TrialBenefitRow(item.title, colors) }
+                    Spacer(Modifier.height(30.dp))
                     Text("How the trial works", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(16.dp))
                     val steps = trialTimeline(terms)
@@ -300,6 +303,16 @@ internal fun TrialPromoContent(
     }
 }
 
+/** One thing Pro opens: a gold check and the line, as on the Pro paywall. */
+@Composable
+private fun TrialBenefitRow(title: String, colors: TodayColors) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null, tint = colors.gold, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = PromoBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = colors.ink)
+    }
+}
+
 /** One stop on the trial's timeline: a gold point on a hairline, the day, what happens. */
 @Composable
 private fun TrialStepRow(step: TrialStep, first: Boolean, last: Boolean, colors: TodayColors) {
@@ -312,10 +325,10 @@ private fun TrialStepRow(step: TrialStep, first: Boolean, last: Boolean, colors:
             }
         }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 22.dp)) {
+        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else 18.dp)) {
             Text(step.day.uppercase(), style = PromoBody.copy(fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold), color = colors.gold)
             Spacer(Modifier.height(2.dp))
-            Text(step.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp, lineHeight = 26.sp), color = colors.ink)
+            Text(step.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 20.sp, lineHeight = 25.sp), color = colors.ink)
             Spacer(Modifier.height(3.dp))
             Text(step.detail, style = PromoBody, color = colors.inkSecondary)
         }

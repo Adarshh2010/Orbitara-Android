@@ -33,8 +33,8 @@ class TrialPromoTest {
     @Test fun theTimelineIsTodayTheReminderAndTheFirstCharge() {
         val steps = trialTimeline(trialTerms(3, "DAY", "$59.99/year", "USD", today, Locale.US)!!)
         assertEquals(listOf("Today", "Day 2", "Day 3"), steps.map { it.day })
-        assertTrue(steps[0].detail.endsWith("for $0."))
-        assertEquals("$59.99 for the whole year, from Nov 26.", steps[2].detail)
+        assertEquals("Full access to all of Pro, for $0.", steps[0].detail)
+        assertEquals("$59.99 for the year, from Nov 26.", steps[2].detail)
     }
 
     @Test fun theRenewalLineIsPositiveAndNeverSaysCancelBefore() {
