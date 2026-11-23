@@ -432,6 +432,9 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   assert.match(system, /"No", "Yes", "Yess", "Uhh", "Ke holiya\?"\) gets 2 to 4 sentences, about 30 to 60 words/);
   // It comes after the voice rules, so it decides the length and the ending.
   assert.ok(system.indexOf('THE REPLY SHAPE') > system.indexOf('VOICE AND CONNECTION'));
+  // And it is the last thing the model reads, after safety and language.
+  assert.match(system.trimEnd(), /LAST CHECK \(THE REPLY SHAPE\)[^\n]*Greetings, thanks and safety replies end without it\.$/);
+  assert.doesNotMatch(system, /close on one true, specific thing/);
   assert.doesNotMatch(system, /90 to 140 words/);
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
     assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /THE REPLY SHAPE/);
