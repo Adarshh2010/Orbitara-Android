@@ -74,6 +74,8 @@ test('deep and standard readings keep their own length rules', () => {
   assert.match(std, /about 50 to 85 words, usually one flowing paragraph/);
   assert.match(deep, /close with one short, warm question to them/);
   assert.match(deep, /YOU ARE TEXTING ONE PERSON/);
+  assert.match(deep.trimEnd(), /LAST CHECK \(Deep Reading\)[^\n]*keep the Deep Reading length[^\n]*$/);
+  assert.doesNotMatch(deep.slice(-600), /about 50 to 85 words/);
 });
 
 test('the Ask prompt never lets an answer refuse, hedge or go vague', () => {

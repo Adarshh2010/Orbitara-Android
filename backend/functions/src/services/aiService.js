@@ -367,6 +367,9 @@ const ASK_VOICE_RULES = [
 /** The last line of every Ask prompt: the instruction nearest the end is the one a model holds. */
 const ASK_REPLY_SHAPE_LAST = 'LAST CHECK: answer first, ONE chart reason said in plain words (one planet in one sentence, then what it means for them; never two placements in one sentence and never a colon after chart facts, so not "Venus Capricorn mein 12th house mein hai, aur Ketu 1st house mein:"), one practical thing, about 50 to 85 words (35 to 60 for a short reply such as "ha" or "no", which answers your last question, opening with a warm full sentence), never repeat yourself, and end with one short, natural question about their life. Greetings, thanks and safety replies end without it.';
 
+/** Deep Reading keeps its own length; the same plain chart talk and the closing question. */
+const ASK_REPLY_SHAPE_LAST_DEEP = 'LAST CHECK (Deep Reading): answer first, every chart reason said in plain words (one planet in one sentence, then what it means for them; never a printout of placements and never a colon after chart facts), keep the Deep Reading length, never repeat yourself, and end with one short, natural question about their life.';
+
 /** Folded into ASK_VOICE_RULES in v5; kept empty so older callers stay valid. */
 const ASK_REPLY_SHAPE = '';
 
@@ -918,7 +921,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${ASK_REPLY_SHAPE_LAST}` : ''}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
