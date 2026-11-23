@@ -553,6 +553,31 @@ object BackendApiClient {
         }
     }
 
+    /**
+     * The Sunday "Your week" email (backend weeklyEmailService.js): the reader's choice when
+     * [enabled] is set, the sidereal rising sign it is written for (null clears it), and the
+     * offset and region its weekdays and consent rules use. Best effort; false on any failure.
+     */
+    suspend fun saveEmailPrefs(enabled: Boolean?, risingSign: Int?, sendRising: Boolean, country: String?): Boolean = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext false
+        try {
+            val json = JSONObject().apply {
+                enabled?.let { put("enabled", it) }
+                if (sendRising) put("risingSign", risingSign ?: JSONObject.NULL)
+                put("tzOffsetMinutes", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000)
+                if (country != null && country.length == 2) put("country", country)
+            }
+            val request = Request.Builder()
+                .url("$BACKEND_URL/email-prefs")
+                .withStandardHeaders()
+                .post(json.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun applyAccountState(json: JSONObject): AccountState {
         val state = AccountState(
             questions = if (json.has("questions")) json.optInt("questions", 0).coerceAtLeast(0) else json.optInt("credits", 0).coerceAtLeast(0),

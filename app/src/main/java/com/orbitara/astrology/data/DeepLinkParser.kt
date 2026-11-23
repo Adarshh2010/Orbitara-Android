@@ -8,6 +8,7 @@ internal object DeepLinkParser {
     enum class Page {
         Home, Moon, Ask, Journal, Explore, Profile, Tarot, Sky, Events, Event, Read,
         BirthChart, ChartStudio, Palm, Numerology, Orba, Sound, Compatibility, Invite, Pro, Year2027,
+        Week, SkyAhead, MoonRitual,
     }
 
     data class Link(val page: Page, val value: String? = null)
@@ -46,6 +47,9 @@ internal object DeepLinkParser {
                 ?.takeIf { it in setOf("sun", "moon", "rising") })
             "palm", "palmistry" -> Link(Page.Palm)
             "numerology" -> Link(Page.Numerology)
+            "week", "your-week" -> Link(Page.Week)
+            "sky-ahead", "transits" -> Link(Page.SkyAhead)
+            "moon-ritual", "ritual" -> Link(Page.MoonRitual)
             "orba" -> Link(Page.Orba)
             "sound" -> Link(Page.Sound)
             "match", "compatibility" -> Link(Page.Compatibility)

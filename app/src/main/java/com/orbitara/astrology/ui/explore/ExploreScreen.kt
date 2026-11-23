@@ -91,6 +91,8 @@ fun ExploreScreen(
     val compatibilityOn = appConfig.isEnabled("compatibility")
 
     var showSoulMetrics by remember { mutableStateOf(false) }
+    // "week", "skyAhead" or "moonRitual" (SkyAheadScreens.kt), or null.
+    var skyPage by remember { mutableStateOf<String?>(null) }
     var showLibrary by remember { mutableStateOf(false) }
     var showSoundSanctuary by remember { mutableStateOf(false) }
     var showPalmistry by remember { mutableStateOf(false) }
@@ -130,6 +132,7 @@ fun ExploreScreen(
         activeFeatureDetail = null
         bigThreeAt = null
         showSoulMetrics = false
+        skyPage = null
         showLibrary = false
         showSoundSanctuary = false
         showPalmistry = false
@@ -155,6 +158,7 @@ fun ExploreScreen(
         when (pendingTool) {
             "palm" -> if (palmistryOn) showPalmistry = true
             "numerology" -> showSoulMetrics = true
+            "week", "skyAhead", "moonRitual" -> skyPage = pendingTool
             "orba" -> if (orbaOn) onNavigateToOrba()
             "sound" -> if (soundOn) showSoundSanctuary = true
         }
@@ -290,6 +294,8 @@ fun ExploreScreen(
                     .firstOrNull { it.type == CosmicEventsRepository.EventType.RETROGRADE && it.title.startsWith("Mercury") && it.isUpcoming }
                     ?.let { rx -> { selectedCelestialEvent = rx } },
             )
+            YourSkySection(onOpen = { skyPage = it })
+            Spacer(Modifier.height(12.dp))
             bigThree?.let { b ->
                 BigThreeRow(bigThree = b, onOpenPoint = { bigThreeAt = it })
                 bigThreeAt?.let { point ->
@@ -509,6 +515,34 @@ fun ExploreScreen(
                 showSoulMetrics -> showSoulMetrics = false
                 activeStoryIndex != null -> activeStoryIndex = null
                 selectedZodiacIndex >= 0 -> selectedZodiacIndex = -1
+            }
+        }
+
+        AnimatedVisibility(
+            visible = skyPage != null,
+            enter = com.orbitara.astrology.ui.components.PageMotion.enter(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            exit = com.orbitara.astrology.ui.components.PageMotion.exit(com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // Keeps the last page on screen while it animates out.
+            var shown by remember { mutableStateOf("week") }
+            skyPage?.let { shown = it }
+            val close = { skyPage = null }
+            val practice: (String) -> Unit = { page ->
+                skyPage = null
+                if (page == "sound") { if (soundOn) showSoundSanctuary = true } else if (orbaOn) onNavigateToOrba()
+            }
+            val write: (String) -> Unit = { prompt ->
+                skyPage = null
+                com.orbitara.astrology.data.DeepLinkRouter.pendingJournalPrompt.value = prompt
+                onNavigateToJournal()
+            }
+            com.orbitara.astrology.ui.components.PredictiveBackPage(onBack = close) {
+                when (shown) {
+                    "skyAhead" -> SkyAheadScreen(userProfile, onBack = close, onAsk = { skyPage = null; openAskDraft(it) })
+                    "moonRitual" -> MoonRitualScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
+                    else -> YourWeekScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
+                }
             }
         }
 

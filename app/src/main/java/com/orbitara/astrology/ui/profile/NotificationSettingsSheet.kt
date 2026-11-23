@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -510,6 +511,24 @@ fun NotificationSettingsSheet(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+
+                    // The Sunday email (WeeklyEmailPrefs): separate from push, so it sits outside the
+                    // permission check.
+                    val emailOwner = remember { com.orbitara.astrology.data.AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid }
+                    if (emailOwner != null) {
+                        val emailScope = rememberCoroutineScope()
+                        var weeklyEmail by remember { mutableStateOf(com.orbitara.astrology.data.WeeklyEmailPrefs.isOn(context, emailOwner)) }
+                        CategoryToggleRow(
+                            title = "Your week, by email",
+                            desc = "Every Sunday: what the week brings in your chart, one practice and one question to write about. Every email has an unsubscribe link.",
+                            checked = weeklyEmail,
+                            onCheckedChange = { on ->
+                                weeklyEmail = on
+                                emailScope.launch { com.orbitara.astrology.data.WeeklyEmailPrefs.set(context, emailOwner, on, null) }
+                            },
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 

@@ -89,6 +89,8 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Full palm reading: life line and mounts", ""),
         ProBenefit("Numerology: Life Path, Soul Urge and Destiny", ""),
         ProBenefit("All ${SanctuaryTones.size} sound frequencies", ""),
+        ProBenefit("Your sky ahead: the next two years in your chart", ""),
+        ProBenefit("Your full week and every New and Full Moon ritual", ""),
         ProBenefit("A lost streak back for free", ""),
         // The owner asked for this closing line (17 Nov 2026), over the earlier no-catch-all rule.
         ProBenefit("And many more", ""),

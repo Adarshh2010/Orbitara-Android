@@ -79,6 +79,13 @@ private fun JournalAccountScreen(
     var orphanedDraftIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var openingComposer by remember { mutableStateOf(false) }
     var composer by remember { mutableStateOf<ComposerSession?>(null) }
+    // "Write about it" from Your week or the Moon ritual: a new page that starts with the question.
+    val pendingPrompt by com.orbitara.astrology.data.DeepLinkRouter.pendingJournalPrompt
+    LaunchedEffect(pendingPrompt) {
+        val question = pendingPrompt ?: return@LaunchedEffect
+        com.orbitara.astrology.data.DeepLinkRouter.pendingJournalPrompt.value = null
+        composer = ComposerSession(null, null, null, question)
+    }
     // Keep the normal reader across rotation without putting a private search in saved state.
     var readerId by rememberSaveable(journalSession.owner, journalSession.epoch) { mutableStateOf<String?>(null) }
     var filteredReader by remember { mutableStateOf<JournalReaderRoute?>(null) }

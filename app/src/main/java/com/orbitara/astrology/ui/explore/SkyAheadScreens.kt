@@ -1,0 +1,321 @@
+package com.orbitara.astrology.ui.explore
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.LocalNatalChart
+import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.SkyAhead
+import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.theme.OrbitaraSerifFamily
+import com.orbitara.astrology.theme.OrbitaraTheme
+import com.orbitara.astrology.ui.components.OrbitaraIcons
+import com.orbitara.astrology.ui.home.today.TodayBody
+import com.orbitara.astrology.ui.home.today.TodayEyebrow
+import com.orbitara.astrology.ui.home.today.TodayHairline
+import com.orbitara.astrology.ui.home.today.TodayPrimaryPill
+import com.orbitara.astrology.ui.home.today.TodayReading
+import com.orbitara.astrology.ui.home.today.rememberTodayColors
+import com.orbitara.astrology.data.GeoLocationProvider
+import com.orbitara.astrology.data.parseBirthTimeTo24Hour
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * "Your sky ahead", "Your week" and the Moon ritual (iOS: SkyAheadViews.swift), from the shared
+ * [SkyAhead]. Houses are whole-sign from the sidereal rising sign, as in Ask.
+ */
+
+/** The reader's sidereal rising sign 0–11, or null when the birth time or place is unknown. */
+suspend fun risingSignOf(profile: UserProfile): Int? = withContext(Dispatchers.Default) {
+    val time = parseBirthTimeTo24Hour(profile.birthTime) ?: return@withContext null
+    val year = profile.birthYear.toIntOrNull() ?: return@withContext null
+    if (profile.birthPlace.isBlank()) return@withContext null
+    val date = runCatching { LocalDate.of(year, profile.birthMonth, profile.birthDay) }.getOrNull() ?: return@withContext null
+    val fromEphemeris = runCatching { com.orbitara.astrology.data.getNatalChartData(profile) }.getOrNull()
+        ?.getPlanet("Ascendant")?.longitude?.takeIf { it != 0.0 && it.isFinite() }
+    val ascendant = fromEphemeris ?: run {
+        val at = LocalDateTime.of(date, runCatching { LocalTime.parse(time) }.getOrNull() ?: return@withContext null)
+        val geo = runCatching { GeoLocationProvider.getCoordinates(profile.birthPlace, at) }.getOrNull() ?: return@withContext null
+        val offset = runCatching { ZoneOffset.of(geo.timezoneOffset) }.getOrNull() ?: return@withContext null
+        LocalNatalChart.cast(date, time, offset, geo.latitude, geo.longitude)
+            ?.getPlanet("Ascendant")?.longitude?.takeIf { it.isFinite() }
+    } ?: return@withContext null
+    (kotlin.math.floor((((ascendant % 360.0) + 360.0) % 360.0) / 30.0).toInt()).coerceIn(0, 11)
+}
+
+private val dayFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
+private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+
+private fun javaDate(item: SkyAhead.Item): LocalDate = LocalDate.parse(item.on.toString())
+
+private val HeroStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 40.sp)
+private val TitleStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 21.sp, lineHeight = 30.sp)
+private val RitualStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 30.sp, fontStyle = FontStyle.Italic)
+
+/** The frame every page here shares: canvas, close button, scrolling column. */
+@Composable
+private fun SkyPage(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val c = rememberTodayColors()
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(OrbitaraTheme.colors.canvas)
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp).padding(top = 4.dp)) {
+                Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.inkSecondary, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            content()
+            Spacer(Modifier.height(56.dp))
+        }
+    }
+}
+
+@Composable
+private fun BirthTimeNote() {
+    val c = rememberTodayColors()
+    Text(
+        "Add your birth time and place in Profile, and each date will name the part of your life it touches.",
+        style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        color = c.inkSecondary,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .border(0.8.dp, c.hairline, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+    )
+}
+
+@Composable
+private fun ProContinuation(title: String, line: String, feature: String) {
+    val c = rememberTodayColors()
+    val epoch = remember { AccountScopedData.epoch.intValue }
+    Column(Modifier.padding(top = 8.dp)) {
+        TodayHairline()
+        Text(title, style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 18.dp))
+        Text(line, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 8.dp))
+        TodayPrimaryPill("Open with Pro", onClick = {
+            if (AccountScopedData.epoch.intValue == epoch) SubscriptionManager.showPaywall(PaywallContext.FeatureGate(feature))
+        }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+    }
+}
+
+@Composable
+private fun AheadRow(item: SkyAhead.Item, onAsk: (String) -> Unit) {
+    val c = rememberTodayColors()
+    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+        TodayEyebrow(javaDate(item).format(dayFormat))
+        Text(item.title, style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        Text(item.body, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            "Ask about this",
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+            color = c.ink,
+            modifier = Modifier.padding(top = 8.dp).clickable { onAsk("What will ${item.title.lowercase(Locale.US)} mean for me?") },
+        )
+    }
+}
+
+/** "Your sky ahead" (Pro past the first two dates). */
+@Composable
+fun SkyAheadScreen(profile: UserProfile, onBack: () -> Unit, onAsk: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val isPro by SubscriptionManager.isPremiumUser
+    var items by remember { mutableStateOf<List<SkyAhead.Item>>(emptyList()) }
+    var rising by remember { mutableIntStateOf(-2) }
+    LaunchedEffect(profile) {
+        val sign = risingSignOf(profile)
+        items = withContext(Dispatchers.Default) { SkyAhead.ahead(sign, System.currentTimeMillis()) }
+        rising = sign ?: -1
+    }
+    SkyPage(onBack) {
+        TodayEyebrow("Your sky ahead")
+        Text("What’s coming\nfor you", style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
+        Text(
+            "The planets that matter most, moving through your chart. Each one changes a part of your life for weeks, months or years.",
+            style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 12.dp),
+        )
+        if (rising == -1) BirthTimeNote()
+        val shown = if (isPro) items else items.take(2)
+        shown.forEachIndexed { index, item ->
+            val month = javaDate(item).format(monthFormat)
+            if (index == 0 || month != javaDate(shown[index - 1]).format(monthFormat)) {
+                Text(month, style = RitualStyle, color = c.ink, modifier = Modifier.padding(top = 26.dp, bottom = 8.dp))
+            }
+            TodayHairline()
+            AheadRow(item, onAsk)
+        }
+        if (!isPro && items.size > 2) {
+            ProContinuation("${items.size - 2} more dates ahead",
+                "See every change in your chart for the next two years, and ask about any of them.", "Your sky ahead")
+        }
+        Text("Dates from the planets’ real positions, in your whole-sign houses.", style = TodayBody.copy(fontSize = 13.sp),
+            color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
+    }
+}
+
+/** "Your week" (Pro past the headline, first line and practice). */
+@Composable
+fun YourWeekScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String) -> Unit, onWrite: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val isPro by SubscriptionManager.isPremiumUser
+    var week by remember { mutableStateOf<SkyAhead.Week?>(null) }
+    var rising by remember { mutableIntStateOf(-2) }
+    LaunchedEffect(profile) {
+        val sign = risingSignOf(profile)
+        week = withContext(Dispatchers.Default) { SkyAhead.week(sign, System.currentTimeMillis()) }
+        rising = sign ?: -1
+    }
+    SkyPage(onBack) {
+        TodayEyebrow("Your week")
+        val w = week ?: return@SkyPage
+        Text(w.headline, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
+        if (rising == -1) BirthTimeNote()
+        Spacer(Modifier.height(20.dp))
+        (if (isPro) w.lines else w.lines.take(1)).forEach { line ->
+            TodayHairline()
+            Text(line, style = TodayReading, color = c.ink, modifier = Modifier.padding(vertical = 16.dp))
+        }
+        TodayHairline()
+        TodayEyebrow("This week’s practice", modifier = Modifier.padding(top = 22.dp))
+        Text(w.practice, style = TodayBody, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+        TodayPrimaryPill("Begin", onClick = { onPractice(w.practicePage) }, modifier = Modifier.padding(top = 14.dp))
+        if (isPro) {
+            TodayEyebrow("A question to write about", modifier = Modifier.padding(top = 30.dp))
+            Text(w.prompt, style = RitualStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+            Text("Write about it", style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+                color = c.ink, modifier = Modifier.padding(top = 12.dp).clickable { onWrite(w.prompt) })
+        } else {
+            Spacer(Modifier.height(22.dp))
+            ProContinuation("The rest of your week",
+                "Every change in your chart this week, and a question to write about in your journal.", "Your week")
+        }
+        Text("A new week every Sunday.", style = TodayBody.copy(fontSize = 13.sp), color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
+    }
+}
+
+/** The next New or Full Moon and its ritual (Pro past the first step). */
+@Composable
+fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String) -> Unit, onWrite: (String) -> Unit) {
+    val c = rememberTodayColors()
+    val isPro by SubscriptionManager.isPremiumUser
+    var ritual by remember { mutableStateOf<SkyAhead.Ritual?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(profile) {
+        val sign = risingSignOf(profile)
+        ritual = withContext(Dispatchers.Default) { SkyAhead.nextRitual(sign, System.currentTimeMillis()) }
+        loaded = true
+    }
+    SkyPage(onBack) {
+        val r = ritual
+        if (r == null) {
+            if (loaded) Text("The next Moon could not be found. Please try again later.", style = TodayBody, color = c.inkSecondary)
+            return@SkyPage
+        }
+        val item = r.item
+        val isNew = item.kind == SkyAhead.Kind.NEW_MOON
+        TodayEyebrow(javaDate(item).format(dayFormat))
+        Text(item.title, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
+        Text(item.body, style = TodayReading, color = c.ink, modifier = Modifier.padding(top = 14.dp))
+        if (item.needsBirthTime) BirthTimeNote()
+        TodayEyebrow("The ritual", modifier = Modifier.padding(top = 30.dp, bottom = 10.dp))
+        (if (isPro) r.steps else r.steps.take(1)).forEachIndexed { index, step ->
+            TodayHairline()
+            Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                Text("${index + 1}", style = RitualStyle, color = c.gold)
+                Text(step, style = TodayBody, color = c.ink)
+            }
+        }
+        TodayPrimaryPill(if (isNew) "Begin the meditation" else "Play a calm sound", onClick = { onPractice(r.practicePage) },
+            modifier = Modifier.padding(top = 16.dp))
+        if (isPro) {
+            Text(if (isNew) "Write your intention" else "Write what you’re letting go",
+                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+                color = c.ink, modifier = Modifier.padding(top = 14.dp).clickable { onWrite(item.prompt) })
+        } else {
+            Spacer(Modifier.height(22.dp))
+            ProContinuation("The full ritual", "All three steps for every New and Full Moon, written for your chart.", "Moon ritual")
+        }
+        Text("A New Moon and a Full Moon every month.", style = TodayBody.copy(fontSize = 13.sp), color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
+    }
+}
+
+/** Three ways into the reader's own sky, on Explore (iOS: YourSkySection). */
+@Composable
+fun YourSkySection(onOpen: (String) -> Unit) {
+    val c = rememberTodayColors()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Text("Your sky", style = TitleStyle.copy(fontSize = 22.sp, lineHeight = 28.sp), color = c.ink)
+        Spacer(Modifier.height(14.dp))
+        listOf(
+            Triple("week", "Your week", "What the next seven days bring, one practice and one question"),
+            Triple("skyAhead", "Your sky ahead", "The next two years of planets moving through your chart"),
+            Triple("moonRitual", "Moon ritual", "The next New or Full Moon in your chart, and what to do with it"),
+        ).forEachIndexed { index, (id, title, line) ->
+            if (index > 0) TodayHairline()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(id) }
+                    .padding(vertical = 16.dp)
+            ) {
+                Text(title, style = TitleStyle, color = c.ink)
+                Text(line, style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}

@@ -54,6 +54,12 @@ fun MainScreen(
         com.orbitara.astrology.data.partner.YourPerson.load(yourPersonContext)
         true
     }
+    // The Sunday email is written for the reader's rising sign; keep the backend's copy current.
+    LaunchedEffect(userProfile.birthTime, userProfile.birthPlace, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+        if (com.orbitara.astrology.data.AuthManager.getCurrentUser()?.isAnonymous == false) {
+            runCatching { com.orbitara.astrology.data.WeeklyEmailPrefs.sync(userProfile) }
+        }
+    }
     val destinations = remember { MainDestination.entries }
     val coroutineScope = rememberCoroutineScope()
 

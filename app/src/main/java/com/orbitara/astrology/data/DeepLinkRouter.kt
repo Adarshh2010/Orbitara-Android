@@ -47,6 +47,9 @@ object DeepLinkRouter {
     /** A tool inside Explore to open ("palm", "numerology"). Consumed by Explore. */
     val pendingExploreTool = mutableStateOf<String?>(null)
 
+    /** A question for a new Journal page ("Write about it"). Consumed by the Journal. */
+    val pendingJournalPrompt = mutableStateOf<String?>(null)
+
     /** A long read to open in Explore ("planet_jupiter"), from a notification. */
     val pendingReadable = mutableStateOf<String?>(null)
 
@@ -93,6 +96,14 @@ object DeepLinkRouter {
             Page.Journal -> goTo(DeepLinkTab.Journal)
             Page.Explore -> goTo(DeepLinkTab.Explore)
             Page.Profile -> goTo(DeepLinkTab.Profile)
+            Page.Week, Page.SkyAhead, Page.MoonRitual -> {
+                pendingExploreTool.value = when (link.page) {
+                    Page.Week -> "week"
+                    Page.SkyAhead -> "skyAhead"
+                    else -> "moonRitual"
+                }
+                goTo(DeepLinkTab.Explore)
+            }
             Page.Palm, Page.Numerology, Page.Orba, Page.Sound -> {
                 pendingExploreTool.value = link.page.name.lowercase(java.util.Locale.ROOT)
                 goTo(DeepLinkTab.Explore)
