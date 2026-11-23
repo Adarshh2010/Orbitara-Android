@@ -725,11 +725,11 @@ object UserManager {
     }
 
     /**
-     * English is the default for readings and answers in every country, including India.
-     * A language picked in Profile is saved and takes precedence over the default.
+     * The Ask language: the one picked in Profile, else the reader's region's default
+     * (Hinglish in India, French in France, Spanish in Spain...; see AskLanguageDefault).
      */
     fun getSelectedLanguage(context: Context): String {
-        return getPrefs(context).getString(KEY_ASK_LANGUAGE, null)
+        return getPrefs(context).getString("app_language", null)
             ?.takeIf { it in FeaturedQuestions.languages }
             ?: AskLanguageDefault.forRegion(java.util.Locale.getDefault().country, java.util.Locale.getDefault().language)
                 .let { if (java.util.TimeZone.getDefault().id in setOf("Asia/Kolkata", "Asia/Calcutta")) "Hinglish" else it }
