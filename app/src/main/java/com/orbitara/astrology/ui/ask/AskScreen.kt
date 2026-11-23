@@ -909,11 +909,6 @@ fun AskScreen(
                                             )
                                         },
                                     )
-                                    com.orbitara.astrology.ui.components.ReadingFeedback(
-                                        kind = AnalyticsManager.ReadingKind.Ask,
-                                        readingKey = msg.id.toString(),
-                                        modifier = Modifier.padding(start = 4.dp),
-                                    )
                                 }
                             }
                         }

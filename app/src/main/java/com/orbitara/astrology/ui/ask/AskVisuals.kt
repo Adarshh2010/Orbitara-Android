@@ -960,11 +960,41 @@ internal fun AnswerText(
                     )
                 }
             } else {
-                Text(text = block.text, style = style, color = ink)
+                // The closing question ("Are you two still in touch?") a touch heavier, so the
+                // reader sees there is something to answer.
+                val split = if (block === blocks.last()) splitClosingQuestion(block.text) else null
+                if (split != null) {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            append(split.first)
+                            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold))
+                            append(split.second)
+                            pop()
+                        },
+                        style = style,
+                        color = ink,
+                    )
+                } else {
+                    Text(text = block.text, style = style, color = ink)
+                }
             }
         }
     }
     }
+}
+
+/**
+ * The answer's closing question split from what comes before it in the same paragraph:
+ * ("Abhi job mat chhodiye. ", "Kya abhi kisi company se baat chal rahi hai?"), or null when
+ * the paragraph does not end on a question.
+ */
+internal fun splitClosingQuestion(text: String): Pair<String, String>? {
+    val trimmed = text.trimEnd()
+    if (!trimmed.endsWith("?") && !trimmed.endsWith("\uFF1F")) return null
+    val start = trimmed.dropLast(1).indexOfLast { it == '.' || it == '!' || it == '?' || it == '\u0964' || it == '\n' } + 1
+    val question = trimmed.substring(start).trimStart()
+    if (question.isBlank() || question.length > 240) return null
+    return trimmed.substring(0, trimmed.length - question.length) to question
 }
 
 internal data class AnswerBlock(val text: String, val bullet: Boolean)
