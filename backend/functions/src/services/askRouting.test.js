@@ -9,7 +9,7 @@ const { resolveModelForUser } = require('./budgetService');
 test('the daily horoscope keeps the strongest writer for everyone; Deep Reading shares the answer model', () => {
   assert.equal(resolveModel('horoscope', false), pricing.HOROSCOPE_MODEL);
   assert.equal(resolveModel('horoscope', true), pricing.HOROSCOPE_MODEL);
-  assert.equal(pricing.HOROSCOPE_MODEL, 'openai/gpt-5.4');
+  assert.equal(pricing.HOROSCOPE_MODEL, 'anthropic/claude-sonnet-5.5');
   assert.equal(pricing.DEEP_MODEL, pricing.STANDARD_MODEL);
 });
 

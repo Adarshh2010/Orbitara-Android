@@ -265,7 +265,7 @@ fun HomeScreen(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         questionShuffle = kotlin.random.Random.nextInt(1, 1_000_000)
     }
-    val questions = remember(questionShuffle, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+    val questions = remember(questionShuffle, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.lifeScore, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
         RecommendedQuestions.forToday(
             dayOfYear = questionShuffle,
             isPremium = isPremium,
@@ -274,6 +274,7 @@ fun HomeScreen(
             goal = userProfile.coreFocus,
             age = com.orbitara.astrology.data.moments.MomentEngine.ageOn(today.year, today.monthValue, today.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay),
             language = com.orbitara.astrology.data.UserManager.getSelectedLanguage(context),
+            lifeScore = userProfile.lifeScore,
         )
     }
     val shuffledQuestions = remember(questions, questionShuffle) { questions.shuffled(kotlin.random.Random(questionShuffle)) }

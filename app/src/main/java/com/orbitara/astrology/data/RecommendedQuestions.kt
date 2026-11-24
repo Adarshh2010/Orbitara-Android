@@ -304,6 +304,7 @@ object RecommendedQuestions {
         goal: String = "",
         age: Int? = null,
         language: String = "English",
+        lifeScore: Int = -1,
     ): List<QuestionCard> {
         val visible = visibleCategories(isPremium)
         val recentSet = recentCategories.map { it.lowercase() }.toSet()
@@ -328,8 +329,29 @@ object RecommendedQuestions {
                 .firstOrNull { q -> result.none { it.question == q } } ?: questions[offset]
             result.add(QuestionCard(category = category, question = question))
         }
+        // Where their life is right now leads: one question for that, in the Mind topic when the
+        // stretch is hard and in Future otherwise, replacing that topic's usual card.
+        val life = lifeQuestions(lifeScore, language.equals("Hinglish", ignoreCase = true))
+        if (life.isNotEmpty()) {
+            val lifeCategory = if (lifeScore <= 3) InsightCategory.MIND else InsightCategory.FUTURE
+            val pick = life[dayOfYear.mod(life.size)]
+            result.removeAll { it.category == lifeCategory }
+            result.add(0, QuestionCard(category = lifeCategory, question = pick))
+        }
         return result.take(count)
     }
+    /**
+     * Questions for where the reader said their life is (onboarding's 0 to 10 rating): a hard
+     * stretch asks when it lifts and who to lean on, the middle asks about change and direction,
+     * a good stretch asks how to keep it and what to aim for next. Empty when it was not given.
+     */
+    internal fun lifeQuestions(lifeScore: Int, hinglish: Boolean = false): List<String> = when (lifeScore) {
+        in 0..3 -> if (hinglish) listOf("Yeh mushkil daur kab khatam hoga?", "Abhi sach mein kaun mere saath hai?", "Is hafte ko aasaan kya banayega?", "Cheezein kab mere favour mein aayengi?") else listOf("When does this heavy phase finally end?", "Who can I really count on right now?", "What would make this week easier?", "When will things start going my way?")
+        in 4..6 -> if (hinglish) listOf("Kya ab bada badlaav karne ka waqt hai?", "Mera asli raasta kaunsa hai?", "Mujhe chupke se kya rok raha hai?", "Kaunsa mahina mera turning point hai?") else listOf("Is it time for a real change?", "Which direction is actually mine?", "What's quietly holding me back?", "Which month brings the turn I need?")
+        in 7..10 -> if (hinglish) listOf("Yeh accha daur kaise bana rahe?", "Mera agla bada kadam kya hai?", "Is saal kya naya shuru karun?", "Kahan aur bada sochna chahiye?") else listOf("How do I keep this good run going?", "What's my next big move?", "What could I start this year?", "Where should I aim higher?")
+        else -> emptyList()
+    }
+
 
     /**
      * Questions people of the reader's age actually bring: exams and first jobs before 24,
