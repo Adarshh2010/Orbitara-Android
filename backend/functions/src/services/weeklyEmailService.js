@@ -9,9 +9,9 @@
  *    or blocked account is skipped explicitly.
  *  - Never someone who unsubscribed (the link in every email, the one-click header, or the
  *    switch in the app). weeklyEmail.enabled === false is final until they turn it back on.
- *  - In the EU, EEA, UK and Switzerland only after the reader turned the email on in the app
- *    (weeklyEmail.enabled === true), because there marketing email needs consent. Elsewhere it
- *    is on until they turn it off, with an unsubscribe link in every email (CAN-SPAM).
+ *  - Everywhere until they turn it off: agreeing to the Terms and Privacy Policy at sign-up
+ *    includes the weekly email (the sign-up screens say so), and every email has a one-click
+ *    unsubscribe.
  *
  * Sending
  *  - Batches of up to 100 through POST https://api.resend.com/emails/batch.
@@ -82,8 +82,6 @@ function isEligible(user, thisWeek) {
   if (prefs.enabled === false) return false;
   if (prefs.lastWeek === thisWeek) return false;
   if (prefs.bounced === true) return false;
-  const country = String(user.country || '').toUpperCase();
-  if (CONSENT_COUNTRIES.has(country) && prefs.enabled !== true) return false;
   return true;
 }
 

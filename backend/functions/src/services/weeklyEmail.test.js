@@ -27,13 +27,10 @@ test('eligibility: reachable readers only, never twice in one week', () => {
   assert.equal(svc.isEligible(user({ weeklyEmail: { bounced: true } }), WEEK), false);
 });
 
-test('eligibility: EU, UK and Swiss readers need to have turned it on', () => {
-  for (const country of ['DE', 'FR', 'GB', 'IE', 'CH', 'NO']) {
-    assert.equal(svc.isEligible(user({ country }), WEEK), false, country);
-    assert.equal(svc.isEligible(user({ country, weeklyEmail: { enabled: true } }), WEEK), true, country);
-  }
-  for (const country of ['US', 'CA', 'AU', 'NZ', '']) {
+test('eligibility: every country receives it until the reader unsubscribes', () => {
+  for (const country of ['DE', 'FR', 'GB', 'IE', 'CH', 'US', 'CA', 'AU', '']) {
     assert.equal(svc.isEligible(user({ country }), WEEK), true, country || 'unknown');
+    assert.equal(svc.isEligible(user({ country, weeklyEmail: { enabled: false } }), WEEK), false, country || 'unknown');
   }
 });
 
@@ -130,8 +127,8 @@ test('a run sends each eligible reader once and marks the week', async () => {
   };
   const sent = [];
   const res = await svc.runWeeklyEmail({ now: new Date('2027-01-10T13:00:00Z'), db, send: async (m) => { sent.push(...m); } });
-  assert.deepEqual(sent.map((m) => m.to[0]), ['a@example.com']);
-  assert.equal(res.sent, 1);
+  assert.deepEqual(sent.map((m) => m.to[0]), ['a@example.com', 'b@example.com']);
+  assert.equal(res.sent, 2);
   assert.equal(res.done, true);
   assert.equal(updates.a['weeklyEmail.lastWeek'], res.week);
   const again = await svc.runWeeklyEmail({ now: new Date('2027-01-10T14:00:00Z'), db, send: async () => { throw new Error('should not send'); } });
