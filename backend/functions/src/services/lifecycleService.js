@@ -176,7 +176,7 @@ function comebackEmail(user, kind, now = new Date()) {
     });
     return {
       from: weekly.FROM(), to: [user.email.trim()], headers: headers(user),
-      subject: lead ? `${name ? `${name}, ` : ''}${lead.title.charAt(0).toLowerCase() + lead.title.slice(1)} ✨` : 'Something big is coming in your sky ✨',
+      subject: lead ? `${name ? `${name}, ` : ''}${lead.title} on ${dateLabel(lead.on)} ✨` : 'Something big is coming in your sky ✨',
       html,
       text: `${big.map((it) => `${dateLabel(it.on)}: ${it.title}. ${it.body}`).join('\n')}\n\nOpen Orbitara: ${weekly.API()}/open/week\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
     };
