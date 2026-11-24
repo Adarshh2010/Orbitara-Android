@@ -30,6 +30,13 @@ RevenueCat and Google Play provide purchase processing. Orbitara is completely a
 Orbitara does not sell personal information. Providers process only the data needed for their
 service and remain subject to their own privacy terms.
 
+**The weekly email.** Once a week we may email you "Your week" through our email provider,
+Resend: what the week brings in your chart, one practice and one question to write about. It goes
+to the email address on your account, even if you have removed the app, until you turn it off. In
+the EU, EEA, UK and Switzerland we send it only after you turn it on in the app. Every email has an
+unsubscribe link, and the switch is in the app under Notifications. Deleting your account stops it
+and removes your address.
+
 ## Storage and security
 
 Local information is stored in private app storage and encrypted where supported by the device.
