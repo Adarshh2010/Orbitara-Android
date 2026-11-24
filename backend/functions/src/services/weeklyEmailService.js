@@ -110,36 +110,41 @@ function localParts(date, tz) {
   return { day: d.getUTCDate(), month: MONTHS[d.getUTCMonth()], weekday: d.getUTCDay() };
 }
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** One sky event as the start of a sentence: "the Full Moon arrives in your 10th house". */
+function eventPhrase(it) {
+  if (it.kind === 'new_moon' || it.kind === 'full_moon') {
+    const name = it.kind === 'new_moon' ? 'New Moon' : 'Full Moon';
+    return it.house ? `the ${name} arrives in your ${weeklySky.ordinal(it.house)} house` : `the ${name} arrives in ${weeklySky.SIGNS[it.sign]}`;
+  }
+  return it.title;
+}
+
 /**
- * The designed email: the reader's sign plate (re-inked Hevelius engraving), the week as a dated
- * almanac, a practice card and the week's question set as a pull quote. Tables and inline styles
- * only, so it holds in Gmail, Apple Mail and Outlook; the serif is Cormorant where the mail app
- * loads web fonts and Georgia elsewhere.
+ * The email as a letter, not a template: a masthead, the reader's sign as a captioned plate from
+ * Hevelius's atlas, "Dear —", the week in plain prose with each day set in italic, one thing to
+ * do, one question, and a sign-off. Serif throughout, one rule, no labels or boxes. Tables and
+ * inline styles so it holds in Gmail, Apple Mail and Outlook.
  */
-function renderHtml({ prefs, w, tz, from, greeting, open, unsub, birthTimeNote }) {
+function renderHtml({ user, prefs, w, tz, from, open, unsub, birthTimeNote }) {
   const rising = Number.isInteger(prefs.risingSign) ? prefs.risingSign : null;
   const sun = Number.isInteger(prefs.sunSign) ? prefs.sunSign : null;
-  const plateSign = weeklySky.SIGNS[rising ?? sun ?? 4].toLowerCase();
-  const eyebrow = rising !== null ? `YOUR WEEK &middot; ${weeklySky.SIGNS[rising].toUpperCase()} RISING` : 'YOUR WEEK';
-  const start = localParts(from, tz);
-  const end = localParts(new Date(from.getTime() + 6 * DAY_MS), tz);
-  const range = start.month === end.month ? `${start.day} &ndash; ${end.day} ${end.month}` : `${start.day} ${start.month} &ndash; ${end.day} ${end.month}`;
-  const WEEKDAY = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const plateIndex = rising ?? sun ?? 4;
+  const plateSign = weeklySky.SIGNS[plateIndex];
+  const start = new Date(from.getTime() + tz * 60000);
+  const dateline = `${WEEKDAY_NAMES[start.getUTCDay()]} ${start.getUTCDate()} ${LONG_MONTHS[start.getUTCMonth()]}`;
+  const name = firstName(user);
+  const P = `margin:0 0 20px;font-family:${SERIF};font-size:20px;line-height:31px;color:${INK}`;
 
-  const rows = w.items.length ? w.items.map((it, i) => {
-    const p = localParts(it.on, tz);
-    const glyph = it.kind === 'new_moon' ? '&#9679;' : it.kind === 'full_moon' ? '&#9675;' : '&#10022;';
-    return `<tr>
-<td width="74" valign="top" style="padding:22px 0;${i ? `border-top:1px solid ${RULE};` : ''}">
-<div style="font-family:${SANS};font-size:11px;letter-spacing:2px;color:${GOLD}">${WEEKDAY[p.weekday]}</div>
-<div style="font-family:${SERIF};font-size:40px;line-height:44px;color:${INK}">${p.day}</div>
-<div style="font-family:${SANS};font-size:11px;letter-spacing:1px;color:${MUTED}">${p.month.toUpperCase()}</div>
-</td>
-<td valign="top" style="padding:22px 0 22px 8px;${i ? `border-top:1px solid ${RULE};` : ''}">
-<div style="font-family:${SERIF};font-size:23px;line-height:29px;color:${INK}"><span style="color:${GOLD};font-size:15px">${glyph}</span>&nbsp; ${escapeHtml(it.title)}</div>
-<div style="font-family:${SANS};font-size:15px;line-height:24px;color:${SOFT};padding-top:6px">${escapeHtml(it.body)}</div>
-</td></tr>`;
-  }).join('') : `<tr><td colspan="2" style="padding:22px 0;font-family:${SERIF};font-size:21px;line-height:30px;color:${INK}">${escapeHtml(w.lines[0])}</td></tr>`;
+  const paragraphs = w.items.length
+    ? w.items.map((it) => {
+      const day = WEEKDAY_NAMES[new Date(it.on.getTime() + tz * 60000).getUTCDay()];
+      const lead = eventPhrase(it);
+      return `<p style="${P}"><em>On ${day},</em> ${escapeHtml(lead.charAt(0).toLowerCase() + lead.slice(1))}. ${escapeHtml(it.body)}</p>`;
+    }).join('')
+    : `<p style="${P}">${escapeHtml(w.lines[0])}</p>`;
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -147,58 +152,35 @@ function renderHtml({ prefs, w, tz, from, greeting, open, unsub, birthTimeNote }
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <title>Your week</title></head>
 <body style="margin:0;padding:0;background:${PAPER}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(w.headline)}. One practice and one question for the week.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:28px 16px 40px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(w.headline)}, and one question for the week.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:36px 20px 48px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px">
 
-<tr><td style="padding:0 8px 22px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="font-family:${SERIF};font-size:22px;letter-spacing:5px;color:${INK}">ORBITARA</td>
-<td align="right" style="font-family:${SANS};font-size:12px;letter-spacing:1.5px;color:${MUTED}">${range}</td>
-</tr></table>
-<div style="height:1px;background:${INK};margin-top:12px;line-height:1px;font-size:0">&nbsp;</div>
-<div style="height:1px;background:${RULE};margin-top:3px;line-height:1px;font-size:0">&nbsp;</div>
+<tr><td align="center">
+<div style="font-family:${SERIF};font-size:34px;letter-spacing:7px;color:${INK}">ORBITARA</div>
+<div style="font-family:${SERIF};font-style:italic;font-size:17px;color:${SOFT};padding-top:6px">Your week &middot; ${dateline}</div>
+<div style="height:1px;background:${INK};margin:20px 0 0;line-height:1px;font-size:0">&nbsp;</div>
 </td></tr>
 
-<tr><td align="center" style="padding:6px 8px 0"><img src="${SITE_ASSETS()}/sign-${plateSign}.png" width="440" alt="" style="display:block;width:100%;max-width:440px;height:auto;border:0"></td></tr>
-
-<tr><td align="center" style="padding:18px 24px 0">
-<div style="font-family:${SANS};font-size:11px;letter-spacing:3px;color:${GOLD}">${eyebrow}</div>
-<div style="font-family:${SERIF};font-style:italic;font-size:20px;color:${SOFT};padding-top:14px">${escapeHtml(greeting)}</div>
-<div style="font-family:${SERIF};font-size:40px;line-height:46px;color:${INK};padding-top:8px">${escapeHtml(w.headline)}</div>
-<div style="font-family:${SERIF};font-size:18px;color:${GOLD};padding-top:16px">&#10022; &nbsp;&#10022;&nbsp; &#10022;</div>
+<tr><td align="center" style="padding:30px 0 0">
+<img src="${SITE_ASSETS()}/sign-${plateSign.toLowerCase()}.png" width="420" alt="${plateSign}, from Hevelius&rsquo;s star atlas" style="display:block;width:100%;max-width:420px;height:auto;border:0">
+<div style="font-family:${SERIF};font-style:italic;font-size:14px;color:${MUTED};padding-top:8px">${plateSign}${rising !== null ? ', your rising sign' : ''}. From Hevelius&rsquo;s star atlas, 1690.</div>
 </td></tr>
 
-<tr><td style="padding:26px 8px 0">
-<div style="font-family:${SANS};font-size:11px;letter-spacing:3px;color:${GOLD};padding-bottom:4px">THE WEEK IN YOUR SKY</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${INK};border-bottom:1px solid ${INK}">${rows}</table>
+<tr><td style="padding:40px 0 0">
+<p style="${P}">${name ? `Dear ${escapeHtml(name)},` : 'Hello,'}</p>
+${paragraphs}
+<p style="${P}">If you do one thing this week: ${escapeHtml(w.practice.charAt(0).toLowerCase() + w.practice.slice(1))}</p>
+<p style="margin:0 0 8px;font-family:${SERIF};font-size:20px;line-height:31px;color:${INK}">And one question to sit with:</p>
+<p style="margin:0 0 30px;padding-left:22px;border-left:1px solid ${GOLD};font-family:${SERIF};font-style:italic;font-size:27px;line-height:36px;color:${INK}">${escapeHtml(w.prompt)}</p>
+${birthTimeNote ? `<p style="margin:0 0 24px;font-family:${SERIF};font-style:italic;font-size:17px;line-height:26px;color:${SOFT}">${escapeHtml(birthTimeNote)}</p>` : ''}
+<p style="${P}">Until next Sunday,<br><span style="font-style:italic">Orbitara</span></p>
+<p style="margin:6px 0 0;font-family:${SERIF};font-size:19px;line-height:28px"><a href="${open}" style="color:${INK};text-decoration:underline;text-underline-offset:3px">Open your week in Orbitara</a></p>
 </td></tr>
 
-<tr><td style="padding:30px 8px 0">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CARD};border-radius:18px"><tr><td style="padding:26px 28px">
-<div style="font-family:${SANS};font-size:11px;letter-spacing:3px;color:${GOLD}">THIS WEEK&rsquo;S PRACTICE</div>
-<div style="font-family:${SERIF};font-size:23px;line-height:31px;color:${INK};padding-top:10px">${escapeHtml(w.practice)}</div>
-<div style="padding-top:14px"><a href="${open}" style="font-family:${SANS};font-size:14px;color:${INK};text-decoration:underline">Begin in Orbitara &rarr;</a></div>
-</td></tr></table>
-</td></tr>
-
-<tr><td align="center" style="padding:40px 28px 0">
-<div style="font-family:${SANS};font-size:11px;letter-spacing:3px;color:${GOLD}">A QUESTION TO WRITE ABOUT</div>
-<div style="font-family:${SERIF};font-size:64px;line-height:40px;color:${GOLD};padding-top:18px">&ldquo;</div>
-<div style="font-family:${SERIF};font-style:italic;font-size:30px;line-height:39px;color:${INK}">${escapeHtml(w.prompt)}</div>
-</td></tr>
-
-${birthTimeNote ? `<tr><td align="center" style="padding:24px 36px 0;font-family:${SANS};font-size:13px;line-height:20px;color:${MUTED}">${escapeHtml(birthTimeNote)}</td></tr>` : ''}
-
-<tr><td align="center" style="padding:34px 8px 0">
-<a href="${open}" style="display:inline-block;background:${INK};color:${PAPER};text-decoration:none;font-family:${SANS};font-size:15px;letter-spacing:.5px;padding:16px 34px;border-radius:999px">Open your week</a>
-</td></tr>
-
-<tr><td align="center" style="padding:48px 8px 0">
+<tr><td style="padding:48px 0 0">
 <div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
-<div style="font-family:${SERIF};font-size:18px;letter-spacing:4px;color:${INK};padding-top:22px">ORBITARA</div>
-<div style="font-family:${SERIF};font-style:italic;font-size:16px;color:${SOFT};padding-top:4px">The sky you were born under</div>
-<div style="font-family:${SANS};font-size:11px;line-height:18px;color:${MUTED};padding-top:18px">Dates from the planets&rsquo; real positions, in your whole-sign houses.<br>You get this because you have an Orbitara account. <a href="${unsub}" style="color:${MUTED}">Unsubscribe</a></div>
+<p style="margin:16px 0 0;font-family:${SERIF};font-size:14px;line-height:21px;color:${MUTED}">Dates come from the planets&rsquo; real positions, read in your whole-sign houses. You get this letter because you have an Orbitara account. <a href="${unsub}" style="color:${MUTED}">Unsubscribe</a></p>
 </td></tr>
 
 </table></td></tr></table></body></html>`;
@@ -234,7 +216,7 @@ function composeEmail(user, { from = new Date() } = {}) {
     `You get this because you have an Orbitara account. Unsubscribe: ${unsub}`,
   ].join('\n');
 
-  const html = renderHtml({ user, prefs, w, tz, from, greeting, open, unsub, birthTimeNote });
+  const html = renderHtml({ user, prefs, w, tz, from, open, unsub, birthTimeNote });
 
   return {
     from: FROM(),
