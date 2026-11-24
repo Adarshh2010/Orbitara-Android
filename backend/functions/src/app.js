@@ -43,6 +43,7 @@ const paymentEventsService = require('./services/paymentEventsService');
 const reportJobService = require('./services/reportJobService');
 const notificationCopyService = require('./services/notificationCopyService');
 const weeklyEmailService = require('./services/weeklyEmailService');
+const lifecycleService = require('./services/lifecycleService');
 
 const REQUEST_ID_RE = /^[0-9a-f-]{36}$/i;
 
@@ -432,7 +433,9 @@ function createApp() {
   // up to ~72 KB in non-Latin scripts) plus the question and history.
   const smallJson = express.json({ limit: '256kb' });
   const photoJson = express.json({ limit: '4mb' });
-  app.use((req, res, next) => (req.path === '/palmistry' ? photoJson : smallJson)(req, res, next));
+  // A report PDF, base64, for /report-email.
+  const reportJson = express.json({ limit: '15mb' });
+  app.use((req, res, next) => (req.path === '/palmistry' ? photoJson : req.path === '/report-email' ? reportJson : smallJson)(req, res, next));
   // After body parsing, so the context survives into handlers: model calls made while
   // serving a request are attributed to its route (src/telemetry/aiRecorder.js).
   app.use(telemetry.aiContextMiddleware);
@@ -1574,6 +1577,34 @@ function createApp() {
     } catch (e) {
       console.error('Account deletion error:', e.message);
       return res.status(500).json({ error: 'Deletion failed' });
+    }
+  });
+
+  // A report the reader bought, emailed to them as the PDF the app made (lifecycleService.reportEmail).
+  // Only ever to the account's own email, at most 20 a day per reader.
+  app.post('/report-email', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
+    try {
+      const { title, filename, pdf } = req.body || {};
+      if (typeof pdf !== 'string' || pdf.length < 100 || pdf.length > 14_000_000 || !/^[A-Za-z0-9+/=\s]+$/.test(pdf.slice(0, 2000))) {
+        return res.status(400).json({ error: 'A PDF is required' });
+      }
+      if (!Buffer.from(pdf.slice(0, 16), 'base64').toString('latin1').startsWith('%PDF')) {
+        return res.status(400).json({ error: 'Not a PDF' });
+      }
+      const ref = getFirestore().collection('users').doc(req.user.uid);
+      const snap = await ref.get();
+      const user = snap.exists ? { uid: req.user.uid, ...snap.data() } : null;
+      const email = (user && user.email) || req.user.email;
+      if (!email) return res.status(409).json({ error: 'No email on this account' });
+      const today = new Date().toISOString().slice(0, 10);
+      const sentToday = user && user.reportEmails && user.reportEmails.day === today ? user.reportEmails.count : 0;
+      if (sentToday >= 20) return res.status(429).json({ error: 'Too many report emails today' });
+      await lifecycleService.sendOne(lifecycleService.reportEmail({ ...(user || {}), uid: req.user.uid, email }, { title, filename, pdfBase64: pdf.replace(/\s/g, '') }));
+      await ref.set({ reportEmails: { day: today, count: sentToday + 1 } }, { merge: true });
+      return res.json({ sent: true, email });
+    } catch (e) {
+      console.error('Report email error:', e.message);
+      return res.status(502).json({ error: 'Could not send the email' });
     }
   });
 

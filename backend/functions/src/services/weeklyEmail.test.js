@@ -46,7 +46,7 @@ test('unsubscribe tokens verify for their own uid only', () => {
 test('the email carries one-click unsubscribe, a greeting and no unescaped names', () => {
   const mail = svc.composeEmail(user({ name: '<b>Asha</b> Rao', weeklyEmail: { risingSign: 4 } }), { from: new Date('2027-01-10T13:00:00Z') });
   assert.deepEqual(mail.to, ['reader@example.com']);
-  assert.match(mail.subject, /^Your week: /);
+  assert.match(mail.subject, /Asha/);
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   assert.match(mail.headers['List-Unsubscribe'], /^<https:\/\/us-central1-astrocat-22bb8\.cloudfunctions\.net\/api\/email\/unsubscribe/);
   assert.ok(!mail.html.includes('<b>Asha'));

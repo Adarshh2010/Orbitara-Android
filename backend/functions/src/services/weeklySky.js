@@ -290,4 +290,17 @@ function days({ risingSign, from = new Date(), tzOffsetMinutes = 0 } = {}) {
   return { days: out, items: span.items, week: span };
 }
 
-module.exports = { week, days, phaseOf, ordinal, houseOf, siderealSign, SIGNS, HOUSE_THEMES, HOUSE_PROMPTS, MOON_DAYS, DAY_RULERS };
+/**
+ * The slow changes of the coming year for one reader: Jupiter and Saturn changing sign over the
+ * next twelve months, then Mars, earliest first. For the birthday email's "your year ahead" and
+ * the come-back email's "something big is coming".
+ */
+function yearAhead({ risingSign, from = new Date(), months = 12 } = {}) {
+  const rising = validSign(risingSign);
+  const end = new Date(from.getTime() + months * 30.44 * DAY_MS);
+  const slow = [...ingresses('Jupiter', from, end, rising), ...ingresses('Saturn', from, end, rising)];
+  const mars = ingresses('Mars', from, end, rising);
+  return [...slow, ...mars].sort((a, b) => a.on - b.on);
+}
+
+module.exports = { week, days, yearAhead, phaseOf, ordinal, houseOf, siderealSign, SIGNS, HOUSE_THEMES, HOUSE_PROMPTS, MOON_DAYS, DAY_RULERS };

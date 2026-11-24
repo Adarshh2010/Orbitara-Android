@@ -231,3 +231,44 @@ exports.weeklyEmail = onSchedule({
   console.log(`weeklyEmail: week=${result.week}, sent=${result.sent}, skipped=${result.skipped}, done=${result.done}`
     + (result.error ? `, error=${result.error}` : ''));
 });
+
+/**
+ * Welcome, birthday and come-back messages (src/services/lifecycleService.js). Hourly, because
+ * each reader is written to in their own 9 am hour.
+ */
+exports.lifecycleMessages = onSchedule({
+  schedule: '5 * * * *',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  memory: '256MiB',
+  timeoutSeconds: 300,
+  secrets: [...SECRETS, RESEND_API_KEY],
+}, async () => {
+  // eslint-disable-next-line global-require
+  const { runLifecycle } = require('./src/services/lifecycleService');
+  const counts = await runLifecycle({ budgetMs: 240 * 1000 }).catch((e) => ({ error: e.message }));
+  console.log('lifecycleMessages:', JSON.stringify(counts));
+});
+
+/** The thank-you email, the first time a new account's document has an email on it. */
+exports.welcomeEmail = onDocumentWritten({
+  document: 'users/{uid}',
+  region: 'us-central1',
+  memory: '256MiB',
+  secrets: [...SECRETS, RESEND_API_KEY],
+}, async (event) => {
+  // eslint-disable-next-line global-require
+  const { maybeWelcome } = require('./src/services/lifecycleService');
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const afterSnap = event.data.after;
+  if (!afterSnap.exists) return;
+  const after = { uid: event.params.uid, ...afterSnap.data() };
+  const created = afterSnap.createTime ? afterSnap.createTime.toMillis() : null;
+  try {
+    if (await maybeWelcome(before, after, created)) {
+      await afterSnap.ref.set({ lifecycle: { welcomeSentAt: Date.now() } }, { merge: true });
+    }
+  } catch (e) {
+    console.error('welcomeEmail failed:', e.message);
+  }
+});

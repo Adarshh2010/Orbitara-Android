@@ -86,7 +86,7 @@ function isEligible(user, thisWeek) {
 }
 
 function firstName(user) {
-  const raw = String(user.name || '').trim().split(/\s+/)[0] || '';
+  const raw = String(user.firstName || user.name || '').trim().split(/\s+/)[0] || '';
   return raw.length > 0 && raw.length <= 30 ? raw : '';
 }
 
@@ -411,6 +411,40 @@ ${birthTimeNote ? `<div style="padding-top:32px">${note(escapeHtml(birthTimeNote
 </table></td></tr></table></body></html>`;
 }
 
+/**
+ * The subject line: the reader's name and the one thing that matters most this week, in plain
+ * words. Birthday weeks lead with the birthday; a New or Full Moon leads when there is one; a
+ * slow planet changing sign leads over a fast one; otherwise the Moon's visit to their own Sun
+ * sign. Never "newsletter", never a clickbait question. Under 60 characters where it can be, so
+ * a phone shows it whole.
+ */
+function weeklySubject(args) {
+  const line = subjectLine(args);
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+function subjectLine({ name, w, plan, birthdayDay, sun }) {
+  const who = name ? `${name}, ` : '';
+  const Who = name ? `${name}, ` : '';
+  if (birthdayDay) {
+    return `${Who}your birthday is ${birthdayDay.weekday}. Here is what your new year brings`;
+  }
+  const events = plan.days.flatMap((d) => d.events.map((it) => ({ it, day: d.weekday })));
+  const moon = events.find((e) => e.it.kind === 'new_moon' || e.it.kind === 'full_moon');
+  const slow = events.find((e) => e.it.planet === 'Jupiter' || e.it.planet === 'Saturn');
+  if (slow) return `${who}${slow.it.title} on ${slow.day}. This one lasts`;
+  if (moon) {
+    const where = moon.it.house ? `your ${weeklySky.ordinal(moon.it.house)} house` : weeklySky.SIGNS[moon.it.sign];
+    return moon.it.kind === 'full_moon'
+      ? `${who}a Full Moon lights ${where} on ${moon.day}`
+      : `${who}a New Moon in ${where}: a clean start on ${moon.day}`;
+  }
+  if (events.length) return `${who}${events[0].it.title} on ${events[0].day}`;
+  const visit = sun !== null ? plan.days.find((d) => d.moonSign === sun) : null;
+  if (visit) return `${who}${visit.weekday} is the day that feels most like you`;
+  return `${who}your week: ${w.headline.charAt(0).toLowerCase()}${w.headline.slice(1)}`;
+}
+
 /** Subject, HTML and text for one reader. Paper, ink and gold, like the app. */
 function composeEmail(user, { from = new Date() } = {}) {
   const prefs = user.weeklyEmail || {};
@@ -420,11 +454,11 @@ function composeEmail(user, { from = new Date() } = {}) {
   const plan = planFor(rising ?? sun, from, tz);
   const w = plan.week;
   const name = firstName(user);
-  const subject = `Your week: ${w.headline}`;
   const unsub = unsubscribeUrl(user.uid);
   const open = `${API()}/open/week`;
   const bd = birthDateOf(user);
   const birthdayDay = bd ? plan.days.find((d) => d.date.getUTCMonth() + 1 === bd.m && d.date.getUTCDate() === bd.d) || null : null;
+  const subject = weeklySubject({ name, w, plan, birthdayDay, sun, from });
   const birthTimeNote = rising !== null
     ? ''
     : sun !== null
@@ -509,6 +543,9 @@ async function savePrefs(uid, body = {}, { db = getFirestore() } = {}) {
     patch.tzOffsetMinutes = body.tzOffsetMinutes;
   }
   if (typeof body.country === 'string' && /^[A-Za-z]{2}$/.test(body.country)) patch.country = body.country.toUpperCase();
+  // For the birthday email and the Sun sign fallback (lifecycleService, birthDateOf).
+  if (typeof body.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.birthDate)) patch.birthDate = body.birthDate;
+  if (typeof body.firstName === 'string' && body.firstName.trim() && body.firstName.length <= 40) patch.firstName = body.firstName.trim();
   if (!Object.keys(patch).length) return { saved: false };
   const ref = db.collection('users').doc(uid);
   const snap = await ref.get();
@@ -590,6 +627,12 @@ function unsubscribePage(ok) {
 }
 
 module.exports = {
+  firstName,
+  birthDateOf,
+  sunSignOf,
+  signOrNull,
+  API,
+  FROM,
   weekId,
   unsubscribeToken,
   verifyToken,
