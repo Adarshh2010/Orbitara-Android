@@ -29,6 +29,12 @@ object WeeklyEmailPrefs {
 
     suspend fun sync(profile: UserProfile?, enabled: Boolean? = null) {
         val rising = profile?.let { runCatching { com.orbitara.astrology.ui.explore.risingSignOf(it) }.getOrNull() }
-        BackendApiClient.saveEmailPrefs(enabled, rising, sendRising = profile != null, country = region().takeIf { it.length == 2 })
+        val birthDate = profile?.let { p ->
+            p.birthYear.toIntOrNull()?.takeIf { p.birthMonth in 1..12 && p.birthDay in 1..31 }
+                ?.let { String.format(Locale.ROOT, "%04d-%02d-%02d", it, p.birthMonth, p.birthDay) }
+        }
+        val firstName = profile?.name?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
+        BackendApiClient.saveEmailPrefs(enabled, rising, sendRising = profile != null, country = region().takeIf { it.length == 2 },
+            birthDate = birthDate, firstName = firstName)
     }
 }

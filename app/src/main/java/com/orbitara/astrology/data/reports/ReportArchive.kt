@@ -54,6 +54,7 @@ internal object ReportArchive {
                 if (previous?.document == document && previous.availableData == availableData) {
                     return@runCatching true
                 }
+                val firstSave = previous == null
                 val entry = Entry(id, session.owner, System.currentTimeMillis(), document, availableData)
                 val bytes = json.encodeToString(entry).toByteArray(Charsets.UTF_8)
                 if (bytes.size > MAX_BYTES) return@runCatching false
@@ -61,7 +62,10 @@ internal object ReportArchive {
                 val pending = File.createTempFile("edition-", ".tmp", dir)
                 try {
                     pending.writeBytes(bytes)
-                    session.isCurrent() && pending.renameTo(file)
+                    val saved = session.isCurrent() && pending.renameTo(file)
+                    // A new purchase: its PDF goes to the reader's email too, once.
+                    if (saved && firstSave) ReportMailer.sendInBackground(context, document, availableData)
+                    saved
                 } finally {
                     pending.delete()
                 }

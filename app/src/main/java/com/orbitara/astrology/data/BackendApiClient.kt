@@ -554,11 +554,37 @@ object BackendApiClient {
     }
 
     /**
+     * A bought report's PDF, emailed to the account's own address (backend POST /report-email).
+     * Returns the address it went to ("" when the server did not say), or null on failure.
+     */
+    suspend fun sendReportEmail(title: String, filename: String, pdfBase64: String): String? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val json = JSONObject().apply {
+                put("title", title)
+                put("filename", filename)
+                put("pdf", pdfBase64)
+            }
+            val request = Request.Builder()
+                .url("$BACKEND_URL/report-email")
+                .withStandardHeaders()
+                .post(json.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body?.let { readBounded(it) }?.let { runCatching { JSONObject(it).optString("email", "") }.getOrNull() } ?: ""
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * The Sunday "Your week" email (backend weeklyEmailService.js): the reader's choice when
      * [enabled] is set, the sidereal rising sign it is written for (null clears it), and the
      * offset and region its weekdays and consent rules use. Best effort; false on any failure.
      */
-    suspend fun saveEmailPrefs(enabled: Boolean?, risingSign: Int?, sendRising: Boolean, country: String?): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveEmailPrefs(enabled: Boolean?, risingSign: Int?, sendRising: Boolean, country: String?, birthDate: String? = null, firstName: String? = null): Boolean = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext false
         try {
             val json = JSONObject().apply {
@@ -566,6 +592,8 @@ object BackendApiClient {
                 if (sendRising) put("risingSign", risingSign ?: JSONObject.NULL)
                 put("tzOffsetMinutes", java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000)
                 if (country != null && country.length == 2) put("country", country)
+                birthDate?.let { put("birthDate", it) }
+                firstName?.let { put("firstName", it) }
             }
             val request = Request.Builder()
                 .url("$BACKEND_URL/email-prefs")

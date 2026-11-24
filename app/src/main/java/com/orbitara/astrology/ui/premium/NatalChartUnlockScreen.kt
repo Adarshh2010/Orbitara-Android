@@ -328,8 +328,8 @@ fun NatalChartUnlockScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = reportPages?.let { "A $it-page personal birth chart report, written from your chart: every planet and house explained, yours to keep as a PDF." }
-                        ?: "A multi-page personal birth chart report: every planet and house explained, yours to keep as a PDF.",
+                    text = reportPages?.let { "A $it-page personal birth chart report, written from your chart: every planet and house explained, yours to keep as a PDF. 📩 It comes to your email too." }
+                        ?: "A multi-page personal birth chart report: every planet and house explained, yours to keep as a PDF. 📩 It comes to your email too.",
                     style = TodayBody,
                     color = tc.inkSecondary
                 )
