@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.compatibility
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -15,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -42,19 +45,18 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
- * The moment between "Check" and the reading.
+ * The moment between "Check" and the reading, about six seconds, told in four true lines.
  *
- * Two orbits, one per person, the same two-circle mark as the Together highlight: each traces
- * itself from the top (yours clockwise, theirs the other way), they draw together until they
- * share a stretch of sky, a light tick lands as they lock, and that shared lens fills with gold.
- * Then the reading arrives. Under two seconds, and a tap skips it.
+ * Two orbits, one per person, the same two-circle mark as the Together highlight. Yours traces
+ * itself ("Your Sun in Leo"), then theirs, the other way round ("Their Sun in Pisces"); they draw
+ * together ("Fire meets water"); a light tick lands as they lock, and the stretch of sky they
+ * share fills with gold ("Leo and Pisces", "Where your two skies overlap"). Then the reading.
  *
- * The reading itself is instant; this is a pause, not a progress bar, so it claims no work it
- * is not doing (no "analysing 10,000 data points"). It plays only after Check: a restored screen
- * goes straight to the reading, and reduce-motion never shows it.
+ * The reading itself is instant, so every line here is a fact about the two people, not a claim
+ * of work ("analysing 10,000 data points"). A tap skips it at any point. It plays only after
+ * Check: a restored screen goes straight to the reading, and reduce-motion never shows it.
  */
 @Composable
 internal fun MatchRitual(
@@ -66,18 +68,43 @@ internal fun MatchRitual(
     val c = rememberTodayColors()
     val haptic = rememberHapticFeedback()
     val finish by rememberUpdatedState(onDone)
-    val trace = remember { Animatable(0f) }
+    val yourTrace = remember { Animatable(0f) }
+    val theirTrace = remember { Animatable(0f) }
     val meet = remember { Animatable(0f) }
     val lens = remember { Animatable(0f) }
-    val words = remember { Animatable(0f) }
+    var step by remember { mutableIntStateOf(0) }
+
+    val lines = remember(yourSign, theirSign) {
+        fun element(sign: String) = com.orbitara.astrology.data.zodiacSigns
+            .firstOrNull { it.name.equals(sign, ignoreCase = true) }?.element?.lowercase()
+        val a = element(yourSign)
+        val b = element(theirSign)
+        listOf(
+            "Your Sun in $yourSign",
+            "Their Sun in $theirSign",
+            when {
+                a == null || b == null -> "Two skies, side by side"
+                a == b -> "Both $a signs"
+                else -> "${a.replaceFirstChar { it.uppercase() }} meets $b"
+            },
+            "$yourSign and $theirSign",
+        )
+    }
 
     LaunchedEffect(Unit) {
-        launch { words.animateTo(1f, tween(CosmicMotion.Deliberate, easing = CosmicMotion.StandardDecelerate)) }
-        trace.animateTo(1f, tween(720, easing = CosmicMotion.Emphasized))
-        meet.animateTo(1f, tween(560, easing = CosmicMotion.EmphasizedDecelerate))
+        // 0.0 to 1.4 s: your orbit.
+        yourTrace.animateTo(1f, tween(1400, easing = CosmicMotion.Emphasized))
+        // 1.4 to 2.8 s: theirs.
+        step = 1
+        theirTrace.animateTo(1f, tween(1400, easing = CosmicMotion.Emphasized))
+        // 2.8 to 4.2 s: they draw together and lock.
+        step = 2
+        meet.animateTo(1f, tween(1400, easing = CosmicMotion.EmphasizedDecelerate))
         haptic.play(HapticFeedbackType.Light)
-        lens.animateTo(1f, tween(CosmicMotion.Standard + 60, easing = CosmicMotion.StandardDecelerate))
-        delay(240)
+        // 4.2 to 5.0 s: the shared sky fills; then a moment to read it.
+        step = 3
+        lens.animateTo(1f, tween(800, easing = CosmicMotion.StandardDecelerate))
+        delay(800)
         finish()
     }
 
@@ -88,7 +115,7 @@ internal fun MatchRitual(
             .padding(vertical = 36.dp)
             .semantics {
                 liveRegion = LiveRegionMode.Polite
-                contentDescription = "Reading $yourSign with $theirSign"
+                contentDescription = "$yourSign and $theirSign: where your two skies overlap"
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -112,33 +139,41 @@ internal fun MatchRitual(
                 }
                 drawPath(shared, c.gold.copy(alpha = 0.22f * lens.value))
             }
-            drawArc(c.ink, -90f, 360f * trace.value, false, yours - Offset(r, r), box, style = stroke)
-            drawArc(c.ink, -90f, -360f * trace.value, false, theirs - Offset(r, r), box, style = stroke)
+            drawArc(c.ink, -90f, 360f * yourTrace.value, false, yours - Offset(r, r), box, style = stroke)
+            drawArc(c.ink, -90f, -360f * theirTrace.value, false, theirs - Offset(r, r), box, style = stroke)
 
-            // The pen point at the end of each trace, gone once the circle closes.
-            if (trace.value in 0.01f..0.99f) {
-                val a = Math.toRadians((-90.0 + 360.0 * trace.value))
-                val b = Math.toRadians((-90.0 - 360.0 * trace.value))
-                val dot = 2.6.dp.toPx()
+            // The pen point at the end of each trace, gone once its circle closes.
+            val dot = 2.6.dp.toPx()
+            if (yourTrace.value in 0.01f..0.99f) {
+                val a = Math.toRadians(-90.0 + 360.0 * yourTrace.value)
                 drawCircle(c.ink, dot, Offset(yours.x + r * Math.cos(a).toFloat(), yours.y + r * Math.sin(a).toFloat()))
+            }
+            if (theirTrace.value in 0.01f..0.99f) {
+                val b = Math.toRadians(-90.0 - 360.0 * theirTrace.value)
                 drawCircle(c.ink, dot, Offset(theirs.x + r * Math.cos(b).toFloat(), theirs.y + r * Math.sin(b).toFloat()))
             }
         }
         Spacer(Modifier.height(20.dp))
-        Text(
-            "$yourSign and $theirSign",
-            style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 32.sp),
-            color = c.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer { alpha = words.value; translationY = (1f - words.value) * 8.dp.toPx() },
-        )
+        Crossfade(
+            targetState = step,
+            animationSpec = tween(CosmicMotion.Deliberate, easing = CosmicMotion.StandardDecelerate),
+            label = "match_ritual_line",
+        ) { i ->
+            Text(
+                lines[i],
+                style = OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 32.sp),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             "Where your two skies overlap",
             style = TodayCaption,
             color = c.inkMuted,
             textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer { alpha = words.value * lerp(0.4f, 1f, lens.value) },
+            modifier = Modifier.graphicsLayer { alpha = lens.value },
         )
     }
 }
