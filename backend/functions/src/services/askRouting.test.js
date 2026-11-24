@@ -88,9 +88,8 @@ test('fenced metadata survives, but duplicate, repeated, retired and runaway que
 test('chat owns an answer-aware follow-up contract; other output formats remain intact', () => {
   const prompt = buildOracleSystemPrompt({ prompt: 'Life path 9?', followUpContract: true }).system;
   assert.match(prompt, /answer and its follow-ups together in this one response/);
-  assert.match(prompt, /exactly 4 distinct/);
-  assert.match(prompt, /Do not force dasha/);
-  assert.match(prompt, /continuing is optional/);
+  // No suggested follow-ups any more: the answer ends with its own question to the reader.
+  assert.match(prompt, /followUps: \[\] \(always empty/);
   assert.doesNotMatch(buildOracleSystemPrompt({ taskType: 'horoscope', followUpContract: true }).system, /FOLLOW-UP CONTRACT/);
   assert.doesNotMatch(buildOracleSystemPrompt({ followUpContract: false }).system, /FOLLOW-UP CONTRACT/);
 });

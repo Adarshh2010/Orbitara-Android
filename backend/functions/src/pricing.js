@@ -125,6 +125,14 @@ const STANDARD_MODEL = 'openai/gpt-6-luna';
 // the owner preferred those readings.
 const HOROSCOPE_MODEL = 'openai/gpt-5.4';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
+
+// Ask, by kind of question (Nov 2026, from the owner's side-by-side test of five models as the
+// astrologer): Claude Sonnet reads hearts best, Gemini 3.6 Flash is the most confident about
+// timing and work, Gemini 3.5 Flash Lite answers quick questions well at a tenth of the price.
+// aiService.routeAskModel picks one per question.
+const ASK_HEART_MODEL = 'anthropic/claude-sonnet-5.5';
+const ASK_TIMING_MODEL = 'google/gemini-3.6-flash';
+const ASK_QUICK_MODEL = 'google/gemini-3.5-flash-lite';
 const STRUCTURED_MODEL = 'openai/gpt-5.4';
 /**
  * Free, high-volume jobs that must cost under a tenth of a cent a call: the day's notification
@@ -582,6 +590,9 @@ function forecast2027Margin() {
 }
 
 module.exports = {
+  ASK_HEART_MODEL,
+  ASK_TIMING_MODEL,
+  ASK_QUICK_MODEL,
   HOROSCOPE_MODEL,
   STORE_FEE_RATE,
   TARGET_GROSS_MARGIN,

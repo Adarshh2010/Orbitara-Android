@@ -236,7 +236,8 @@ test('every fallback, Gemini included, goes through OpenRouter with one key', as
   });
   const text = await aiService.generateOracleResponse({ prompt: 'Will I get the job?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(text, 'Your reading.');
-  assert.deepEqual(requests, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL, pricing.FAILOVER_MODEL]);
+  // 'Will I get the job?' is a timing and work question, so it goes to the timing model first.
+  assert.deepEqual(requests, [pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL, pricing.FAILOVER_MODEL]);
 });
 
 test('an answer that says what the chart cannot tell gets one more try on the same model', async (t) => {
@@ -300,20 +301,20 @@ test('a slow model is joined by the cross-provider model and the first good answ
   t.mock.method(global, 'fetch', async (url, init) => {
     const { model } = JSON.parse(init.body);
     calls.push(model);
-    if (model === pricing.STANDARD_MODEL && holdPrimary) await new Promise((r) => { releasePrimary = r; });
-    const content = model === pricing.STANDARD_MODEL ? 'It leans yes, from the model.' : 'It leans yes, from the backup.';
+    if (model === pricing.ASK_TIMING_MODEL && holdPrimary) await new Promise((r) => { releasePrimary = r; });
+    const content = model === pricing.ASK_TIMING_MODEL ? 'It leans yes, from the model.' : 'It leans yes, from the backup.';
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
-  const slow = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  const slow = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(slow, 'It leans yes, from the backup.');
-  assert.deepEqual(calls, [pricing.STANDARD_MODEL, pricing.CROSS_PROVIDER_MODEL]);
+  assert.deepEqual(calls, [pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL]);
   releasePrimary();
   await new Promise((r) => setImmediate(r));
 
   calls.length = 0;
   holdPrimary = false;
-  const fast = await aiService.generateOracleResponse({ prompt: 'q', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  const fast = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(fast, 'It leans yes, from the model.');
   await new Promise((r) => setTimeout(r, 120));
-  assert.deepEqual(calls, [pricing.STANDARD_MODEL], 'a quick answer never wakes the backup');
+  assert.deepEqual(calls, [pricing.ASK_TIMING_MODEL], 'a quick answer never wakes the backup');
 });

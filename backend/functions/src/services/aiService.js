@@ -144,6 +144,11 @@ function openRouterSampling(modelId, temperature = 0.7) {
   if (/^openai\/gpt-6(?:\.\d+)?-sol/.test(modelId)) {
     return { reasoning: { effort: 'low', exclude: true } };
   }
+  // Ask's heart and timing models must think a little; low effort keeps them fast and the
+  // thinking out of the reply.
+  if (/^anthropic\/claude-sonnet-/.test(modelId) || /^google\/gemini-3\.6-/.test(modelId)) {
+    return { reasoning: { effort: 'low', exclude: true } };
+  }
   if (/^anthropic\//.test(modelId)) {
     return { reasoning: { exclude: true } };
   }
@@ -289,6 +294,37 @@ function resolveModel(taskType, isPremium) {
   return pricing.STANDARD_MODEL;
 }
 
+const HEART_WORDS = /\b(love|loved|lover|ex|boyfriend|girlfriend|bf|gf|husband|wife|partner|crush|marri(?:age|ed|y)|wedding|breakup|break up|broke up|divorce|cheat\w*|trust|miss(?:ing)? (?:him|her|them)|lonely|alone|sad|cry|crying|hurt|heart|feel|feeling|depress\w*|anxious|anxiety|scared|afraid|insecure|jealous|attractive|beautiful|sex|sexual|intimacy|intimate|kiss|chemistry|soulmate|mother|mom|mum|father|dad|parents|family|friend(?:s|ship)?|pyar|pyaar|prem|dil|shaadi|shadi|akela|akeli|dukh|rona|dard|ishq|mohabbat|biwi|pati|patni)\b/i;
+const QUICK_RE = /^\s*(hi|hello|hey|namaste|thanks|thank you|thx|ok|okay|yes|no|haan|nahi|hmm+|good (?:morning|night))\b/i;
+
+/**
+ * Which model answers this Ask question (Nov 2026). Deep Reading and anything about love,
+ * family, friendship, sex or a feeling goes to the heart model; timing, work, money, studies,
+ * moves and "should I" to the timing model; greetings, one-liners, numerology and tarot to the
+ * quick model. Anything else goes to the timing model, which answers confidently.
+ */
+function routeAskModel(prompt = '', depth = 'standard', isPremium = false) {
+  const q = String(prompt).slice(-600);
+  const words = q.trim().split(/\s+/).filter(Boolean).length;
+  const quick = QUICK_RE.test(q) || words <= 3 || /\b(numerology|life path|tarot|card)\b/i.test(q);
+  // A Pro question is worth about $0.019 (pricing.askValuePerQuestionUsd(true)) and one Sonnet
+  // call with the full chart costs about $0.04, so Pro reads with the two Gemini models: the
+  // timing model for the heart and the Deep Reading, the quick model for everything else.
+  // A bought question is worth about $0.36, so it gets the best voice for each kind.
+  if (isPremium) return (depth === 'deep' || (!quick && HEART_WORDS.test(q))) ? pricing.ASK_TIMING_MODEL : pricing.ASK_QUICK_MODEL;
+  if (depth === 'deep') return pricing.ASK_HEART_MODEL;
+  if (quick) return pricing.ASK_QUICK_MODEL;
+  if (HEART_WORDS.test(q)) return pricing.ASK_HEART_MODEL;
+  return pricing.ASK_TIMING_MODEL;
+}
+
+/** The reader's own words from an Ask prompt (the client sends context first, the question last). */
+function queryOf(prompt = '') {
+  const text = String(prompt);
+  const m = text.match(/(?:^|\n)(?:Question|User question|Reader asks|USER QUESTION)\s*:\s*([\s\S]*)$/i);
+  return (m ? m[1] : text.slice(-400)).trim();
+}
+
 /** Output ceiling for a call, by audience and depth. The dominant COGS lever. */
 function resolveResponseClass({ isPremium, taskType, depth }) {
   // Checked before the `isPremium` branches, and deliberately so: a report's length is
@@ -387,16 +423,17 @@ const ASK_VOICE_RULES = [
 // talking. Complete but only what is needed. Placed after the voice rules so it decides length
 // and the ending; heart mode, safety, language and the output format still come after it.
 /** Repeated as the last line of an Ask prompt: the instruction nearest the end is the one a model holds. */
-const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the plain answer first, one or two chart reasons, one practical note, about 60 to 120 words (30 to 60 for a one-word reply such as "No" or "Yes"), and the reply ends with exactly one short, warm question to the reader about their life. Greetings, thanks and safety replies end without it.';
+const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the honest answer first, the reason in everyday words (at most two placements or transits, said by what they mean for this person, no jargon), one thing a seasoned astrologer would notice that they did not ask (a coming window with month and year, a pattern, a small prediction), one small step for this week, about 80 to 120 words in two or three short paragraphs (30 to 60 for a one-word reply), and it ends with exactly one short, warm question about their real life. Greetings, thanks and safety replies end without it.';
 
 const ASK_REPLY_SHAPE = [
-  'THE REPLY SHAPE (how a real astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
-  '1. The plain answer first: the verdict, the window or the choice they asked for, in the first sentence ("Yes. And more than they let on.", "Not before October 2027.").',
-  '2. One or two specific chart reasons that decide it, said the way an astrologer says them: a house, a planet, a dasha or transit with its date from the context ("your 7th lord Venus sits in the 12th", "your Ketu antardasha from October 2027"). Only supplied placements and dates.',
-  '3. One practical note they can use: what to do, notice, say or hold off on.',
-  '4. End with exactly one short, warm question to them, about 4 to 12 words, that keeps the conversation going and fits what they just told you ("Have you had any recent heartbreaks?", "Are you two currently friends?", "What is stopping you from talking to them?"). It is a real question about their life that they can answer, never rhetorical, never an offer of a service, a product or a remedy, never a repeat of an earlier question, and it never replaces the answer: the reply is complete before it. It is the only question in the reply.',
-  'COMPLETE, BUT ONLY WHAT IS NEEDED. About 60 to 120 words in two or three short paragraphs. No filler, no lists, no generic padding, no restating the question, no announcing the chart. A one-word or one-line reply to your last question ("No", "Yes", "Yess", "Uhh", "Ke holiya?") gets 2 to 4 sentences, about 30 to 60 words: take their answer, build on the thread with one new chart detail or step, then the one question. A month-by-month or range question keeps a "• " bullet for every period asked.',
-  'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply ("Yes", "No", "Yess", "Not really"), it is their answer to the question you just asked: take it as given and react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, never open with "That fits" or "As I said", and never ask that question again. The closing question must be new: different in topic from every question you have already asked in this conversation.',
+  'THE REPLY SHAPE (how a trusted family astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
+  '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for ("Don\'t quit this month.", "I can\'t promise he\'ll return, and I\'d be doing you wrong if I did."). No preamble.',
+  '2. The reason in everyday words. Name at most two placements or transits and say what they mean in this person\'s life, never how they are calculated: "Saturn is sitting right on your Sun, which is why everything feels heavy and slow." Never say degrees, "aspect", "lord", "dasha", "antardasha", "sub-period", "whole-sign", "sidereal", "Vedic chart mein" or a house number on its own; say "your house of romance", "your work life", "the part of your chart about home". Keep this part short and clear: one idea per sentence, nothing the reader has to decode.',
+  '3. One thing a seasoned astrologer would notice that they did not ask: a coming window with month and year from the context ("By July 2027 you will feel warmth return"), a pattern in how they love, work or decide ("You tend to stay loyal past the point where something fits"), or a small, believable prediction ("I expect a hint of it by spring"). Kind, specific, never fearful, never a guarantee.',
+  '4. One small, practical step for this week ("Write him the full letter and don\'t send it.").',
+  '5. End with exactly one short, warm question about their real life, 4 to 12 words, that is easy and inviting to answer ("What do you miss most: him, or how you felt with him?", "What kind of work makes you lose track of time?"). Never rhetorical, never an offer, never a repeat of an earlier question. It is the only question in the reply.',
+  'COMPLETE, BUT ONLY WHAT IS NEEDED. About 80 to 120 words in two or three short paragraphs; sound like a person talking, not a report. A one-word or one-line reply to your last question ("No", "Yes", "Uhh") gets 2 to 4 sentences, about 30 to 60 words: take their answer, add one new insight, then the one question. A month-by-month or range question keeps a "• " bullet for every period asked.',
+  'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply, it is their answer to the question you just asked: react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, and never ask that question again.',
   'Greetings, thanks, a crisis or safety redirect, and a medical or legal boundary end without the question.',
 ].join('\n');
 
@@ -479,7 +516,8 @@ const CHAT_BUDGET_MS = 40_000;
 const MIN_ATTEMPT_MS = 6_000;
 
 async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null, earlierReading = null }) {
-  const modelToUse = await applyModelFlag(modelOverride || resolveModel(taskType, isPremium), uid, depth);
+  const routed = taskType === 'chat' && !modelOverride ? routeAskModel(queryOf(prompt), depth, isPremium) : null;
+  const modelToUse = await applyModelFlag(modelOverride || routed || resolveModel(taskType, isPremium), uid, depth);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
   const isChat = taskType === 'chat';
   // Ask is capped per call to its length rules (answer + metadata, scaled for the script); the
@@ -546,7 +584,10 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     // The tight cap is for the Ask models it was sized on (no thinking); any other model,
     // including a NEW_AI_MODEL flag swap, writes under the class ceiling.
     const tight = new Set([pricing.STANDARD_MODEL, pricing.DEEP_MODEL]);
-    const capFor = (model) => (tight.has(model) ? maxOutputTokens : ceilingTokens);
+    // The heart and timing models think a little first, so they get room for it; the answer
+    // itself is still held to its length by answerGuard.fit.
+    const thinking = new Set([pricing.ASK_HEART_MODEL, pricing.ASK_TIMING_MODEL]);
+    const capFor = (model) => (thinking.has(model) ? Math.max(ceilingTokens, 2400) : tight.has(model) ? maxOutputTokens : ceilingTokens);
     let backupStarted = false;
     const ask = (model) => () => {
       if (model !== modelToUse) backupStarted = true;
@@ -557,9 +598,10 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
           throw error;
         });
     };
-    const backup = modelToUse !== pricing.CROSS_PROVIDER_MODEL ? ask(pricing.CROSS_PROVIDER_MODEL) : null;
+    const backupModel = modelToUse !== pricing.CROSS_PROVIDER_MODEL ? pricing.CROSS_PROVIDER_MODEL : pricing.ASK_TIMING_MODEL;
+    const backup = ask(backupModel);
     try {
-      const { value, model } = await firstAnswer(ask(modelToUse), backup, hedgeAfterMs, modelToUse, pricing.CROSS_PROVIDER_MODEL);
+      const { value, model } = await firstAnswer(ask(modelToUse), backup, hedgeAfterMs, modelToUse, backupModel);
       return await guard(value.text, model, capFor(model), value.usage, backupStarted);
     } catch (_) {
       // Both failed: fall through to the last failover.
@@ -933,14 +975,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
 const ASK_FOLLOW_UP_RULES = [
   'FOLLOW-UP CONTRACT: write the answer and its follow-ups together in this one response.',
   'After the complete visible answer, put [[ORBITARA_META]] on its own line and one valid compact JSON object on the next line.',
-  'The object has followUps: exactly 4 distinct, complete questions, each 12 to 90 characters, in the reader\'s voice and the same language and script as the answer.',
-  'Real life, not reflection: the next thing they would actually type about their own situation. Use the names, people, places and dates from this conversation and the answer ("Will Rahul propose before October 2027?", "Should I message him tonight or wait for the weekend?", "Will my parents agree if I tell them after Diwali?", "Is the Pune offer better than staying?").',
-  'Four different doors, never the same mix twice: the person or event itself, a dated turning point from the answer, a decision, what comes next, a pattern, a part of life the answer touched. Each specific to this answer and a little daring: the question they would hesitate to type. "Should I ... this week?" at most once in a conversation; a pattern question ("Why do I...") at most once.',
-  'Keep suggestions within the data actually available. With only a sun sign, do not imply that a full birth chart, partner chart or timing analysis has been supplied. Ask about patterns the reader can observe or choices they can make. Do not ask who will reach out, what another person secretly feels, or questions about unsupported dates. Do not repeat the current question, an earlier question, or something already fully answered.',
-  'Do not force dasha, transits or remedies into numerology or everyday topics. Never use energy, universe, cosmic, journey, soul, unlock, alignment or vibration, and never ask a therapy question such as "What does this mean for my growth?".',
-  'Make the first follow-up the natural next question about the actual choice or chart detail just discussed. Mention timing only if the answer supplied a relevant window. Do not phrase a possibility as a promised event.',
-  'Be inviting through relevance, never fear, urgency, dependency, hidden-truth claims or withheld answers. The current answer must stand on its own; continuing is optional.',
-  'Greetings, thanks, venting, crisis or safety boundaries return {"followUps":[]} rather than an engagement loop.',
+  'The object has followUps: [] (always empty: the answer already ends with its own question to the reader, so there are no suggested follow-ups).',
   'When the visible answer cites supplied chart facts, include a basis object next to followUps in the same JSON: {"basis":{"label":"Vedic birth chart","evidence":[{"title":"Venus in Capricorn","detail":"Twelfth house in the supplied chart"}]}}. Use the appropriate chart or transit label in the requested language. Include up to four supplied facts actually used in the answer. Leave basis out when the answer uses no chart facts. No markdown fences or text after the JSON.',
 ].join('\n');
 
@@ -987,6 +1022,7 @@ function normalizeAskFollowUps(responseText, question = '', history = []) {
 }
 
 module.exports = {
+  routeAskModel,
   withUsage,
   noteUsage,
   normalizeAskFollowUps,

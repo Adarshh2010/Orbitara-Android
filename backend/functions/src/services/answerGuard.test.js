@@ -353,11 +353,14 @@ test('Ask calls are capped to the length rules, scaled for the script, on the sa
   await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'English' });
   await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
   await aiService.generateOracleResponse({ prompt: '¿Me ascenderán?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
-  assert.deepEqual(calls.map((c) => c.model), [pricing.STANDARD_MODEL, pricing.DEEP_MODEL, pricing.STANDARD_MODEL]);
+  // Routed by question and plan (aiService.routeAskModel): a Pro work question goes to the quick
+  // model, a Pro Deep Reading to the timing model, a two-word bought question to the quick model.
+  // The thinking model gets room to think; the quick model gets the class ceiling.
+  assert.deepEqual(calls.map((c) => c.model), [pricing.ASK_QUICK_MODEL, pricing.ASK_TIMING_MODEL, pricing.ASK_QUICK_MODEL]);
   assert.deepEqual(calls.map((c) => c.maxTokens), [
-    pricing.askMaxOutputTokens('standard', 'english'),
-    pricing.askMaxOutputTokens('deep', 'nonLatin'),
-    pricing.askMaxOutputTokens('free', 'latin'),
+    pricing.MAX_OUTPUT_TOKENS.standard,
+    Math.max(pricing.MAX_OUTPUT_TOKENS.deep, 2400),
+    pricing.MAX_OUTPUT_TOKENS.free,
   ]);
   assert.equal(aiService.answerScript(null, 'मेरी शादी कब होगी?'), 'nonLatin');
   assert.equal(aiService.answerScript(null, 'Will I marry?'), 'english');
@@ -414,21 +417,21 @@ test('the voice retry never takes a question below 70%, a single answer never be
   assert.equal(pricing.askRetryAffordable({ isPremium: true, firstCostUsd: value * 0.2, retryCostUsd: value * 0.2 }), false);
 });
 
-test('a large Pro Hindi Deep answer is now retried; only a runaway-cost one is trimmed instead', async (t) => {
+test('a large bought Hindi Deep answer is retried; only a runaway-cost one is trimmed instead', async (t) => {
   const hedged = 'It might happen, and perhaps by spring you could feel it.';
   const firm = 'Yes. Jupiter reaches your 10th house in June 2027, and the title comes with it.';
   const big = mockModels(t, [hedged, firm], { prompt_tokens: 14_000, completion_tokens: 1_300 });
-  const better = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
-  assert.equal(big.length, 2, 'quality first: the worst realistic Pro answer still gets its rewrite');
+  const better = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
+  assert.equal(big.length, 2, 'quality first: a large bought answer still gets its rewrite');
   assert.equal(better, firm);
   t.mock.restoreAll();
   const runaway = mockModels(t, [hedged, firm], { prompt_tokens: 60_000, completion_tokens: 1_300 });
-  const kept = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
+  const kept = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
   assert.equal(runaway.length, 1, 'no second call when the cost has run away');
   assert.equal(kept, hedged);
   t.mock.restoreAll();
   const small = mockModels(t, [hedged, firm], { prompt_tokens: 6_000, completion_tokens: 120 });
-  const fixed = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'English' });
+  const fixed = await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'English' });
   assert.equal(small.length, 2);
   assert.equal(fixed, firm);
 });

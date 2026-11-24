@@ -324,7 +324,7 @@ test('connection works with every offered language, both depths and unspecialise
       assert.match(system, /EVERY answer language and script/);
       assert.match(system, /DIRECT IN EVERY LANGUAGE AND CATEGORY/);
       assert.match(system, /Localise planet and sign names naturally for this language/);
-      assert.match(system, /exactly 4 distinct, complete questions/);
+      assert.match(system, /followUps: \[\] \(always empty/);
       assert.ok(query.endsWith(`<reply_language>${language}</reply_language>`));
     }
   }
@@ -422,10 +422,11 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
 test('every Ask answer takes the reply shape: answer, chart reasons, one note, one warm question', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
   assert.match(system, /THE REPLY SHAPE/);
-  assert.match(system, /End with exactly one short, warm question to them/);
-  assert.match(system, /Have you had any recent heartbreaks\?/);
-  assert.match(system, /About 60 to 120 words/);
-  assert.match(system, /"No", "Yes", "Yess", "Uhh", "Ke holiya\?"\) gets 2 to 4 sentences, about 30 to 60 words/);
+  assert.match(system, /End with exactly one short, warm question about their real life/);
+  assert.match(system, /What do you miss most: him, or how you felt with him\?/);
+  assert.match(system, /About 80 to 120 words in two or three short paragraphs/);
+  assert.match(system, /never how they are calculated/);
+  assert.match(system, /One thing a seasoned astrologer would notice/);
   // It comes after the voice rules, so it decides the length and the ending.
   assert.ok(system.indexOf('THE REPLY SHAPE') > system.indexOf('VOICE AND CONNECTION'));
   assert.doesNotMatch(system, /90 to 140 words/);
