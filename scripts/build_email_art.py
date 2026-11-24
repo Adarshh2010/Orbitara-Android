@@ -45,6 +45,31 @@ def wordmark() -> Image.Image:
     return img.crop(img.getbbox())
 
 
+def moon(step: int, size: int = 120) -> Image.Image:
+    """Moon at phase step 0..15 (0 new, 8 full), lit from the right while waxing, as seen from
+    the north. Drawn per pixel from the Sun direction, so the terminator is a true curve."""
+    import math
+    theta = step / 16 * 2 * math.pi
+    sx, sz = math.sin(theta), -math.cos(theta)
+    scale = 4
+    big = size * scale
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    px = img.load()
+    r = big / 2 - scale * 3
+    c = big / 2
+    lit, dark = (214, 187, 128, 255), INK + (70,)
+    for y in range(big):
+        for x in range(big):
+            nx, ny = (x - c) / r, (y - c) / r
+            d2 = nx * nx + ny * ny
+            if d2 > 1:
+                continue
+            nz = math.sqrt(1 - d2)
+            px[x, y] = lit if nx * sx + nz * sz > 0 else dark
+    ImageDraw.Draw(img).ellipse((c - r, c - r, c + r, c + r), outline=INK + (200,), width=scale * 2)
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name in SIGNS:
@@ -52,6 +77,8 @@ def main():
         plate(name).save(path, optimize=True)
         print(path.name, path.stat().st_size // 1024, "KB")
     wordmark().save(OUT / "wordmark.png", optimize=True)
+    for step in range(16):
+        moon(step).save(OUT / f"moon-{step:02d}.png", optimize=True)
     print("wordmark.png")
 
 

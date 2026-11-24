@@ -172,6 +172,27 @@ function planFor(anchor, from, tz) {
 }
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The drawn Moon (website/assets/email/moon-NN.png) nearest a phase angle, 0 = new, 180 = full. */
+function moonImg(angle, size, alt = '') {
+  const step = Math.round((((angle % 360) + 360) % 360) / 22.5) % 16;
+  return `<img src="${SITE_ASSETS()}/moon-${String(step).padStart(2, '0')}.png" width="${size}" height="${size}" alt="${alt}" style="display:inline-block;width:${size}px;height:${size}px;border:0;vertical-align:middle">`;
+}
+
+/** Planet symbols as text, never emoji (U+FE0E asks for the text form on iPhone). */
+const PLANET_SYMBOL = { Sun: '&#9737;&#xFE0E;', Mercury: '&#9791;&#xFE0E;', Venus: '&#9792;&#xFE0E;', Mars: '&#9794;&#xFE0E;', Jupiter: '&#9795;&#xFE0E;', Saturn: '&#9796;&#xFE0E;' };
+
+/** A second day in the same Moon sign says something new: what this point of the cycle is for. */
+const PHASE_DAYS = {
+  'New Moon': 'The sky is dark tonight. Rest, and decide quietly what you want next.',
+  'Waxing crescent': 'Something new is taking shape. Give it one small step today.',
+  'First quarter': 'A push point: the first obstacle shows up. Meet it rather than drop the plan.',
+  'Waxing gibbous': 'Nearly there. Refine and adjust; this is not the day to start over.',
+  'Full Moon': 'Feelings run high and things come to light. Notice what is shown, then let it settle.',
+  'Waning gibbous': 'Share what you have learned, and say thank you to someone who helped.',
+  'Last quarter': 'Clear out one thing: a drawer, a habit, a promise you cannot keep.',
+  'Waning crescent': 'Low energy is normal now. Sleep early, finish rather than begin.',
+};
 const PLANET_EMOJI = { Sun: '☀️', Moon: '🌙', Mercury: '💬', Venus: '🌹', Mars: '🔥', Jupiter: '🌿', Saturn: '🪐' };
 
 /** "2:58 pm" in the reader's own time. */
@@ -267,21 +288,25 @@ ${body}
     p(`This week the Moon is ${waxing ? 'growing' : 'waning'}, from ${days[0].phase.lit}% lit on Monday to ${days[days.length - 1].phase.lit}% on Saturday: ${waxing ? 'a time for building and saying yes' : 'a time for finishing, clearing and resting'}. It passes through ${listJoin(moonSigns.map((s) => weeklySky.SIGNS[s]))}.${housePath}`),
     p(eventLine),
     visit ? p(visit) : '',
-    birthdayDay ? p(`🎂&ensp;And on ${birthdayDay.weekday} it is your birthday. The Sun comes back to where it stood when you were born, and your new year begins. Happy birthday from all of us at Orbitara.`) : '',
+    birthdayDay ? p(`And on ${birthdayDay.weekday} it is your birthday. The Sun comes back to where it stood when you were born, and your new year begins. Happy birthday from all of us at Orbitara.`) : '',
     p('Below is your week, one day at a time. Every time is in your own time zone.', 0),
   ].join('');
 
   // At a glance: every dated moment of the week, in order.
   const rows = [];
   for (const d of days) {
-    if (d.ingress) rows.push({ at: d.ingress.at, emoji: '🌙', text: `Moon enters ${weeklySky.SIGNS[d.ingress.to]}`, strong: false });
-    for (const it of d.events) rows.push({ at: it.on, emoji: eventEmoji(it), text: it.title, strong: true });
+    if (d.ingress) rows.push({ at: d.ingress.at, icon: moonImg(weeklySky.phaseOf(d.ingress.at).angle, 18), text: `Moon enters ${weeklySky.SIGNS[d.ingress.to]}`, strong: false });
+    for (const it of d.events) {
+      const icon = it.kind === 'new_moon' ? moonImg(0, 18) : it.kind === 'full_moon' ? moonImg(180, 18)
+        : `<span style="font-family:${SERIF};font-size:18px;color:${GOLD}">${PLANET_SYMBOL[it.planet] || '&middot;'}</span>`;
+      rows.push({ at: it.on, icon, text: it.title, strong: true });
+    }
   }
   rows.sort((a, b) => a.at - b.at);
   const glance = rows.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map((r, i) => `
 <tr>
-<td width="32" valign="top" class="ob-line" style="padding:14px 0;${i ? `border-top:1px solid ${RULE};` : ''}font-size:16px;line-height:28px">${r.emoji}</td>
+<td width="32" valign="top" class="ob-line" style="padding:14px 0;${i ? `border-top:1px solid ${RULE};` : ''}line-height:28px">${r.icon}</td>
 <td valign="top" class="ob-line" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}">
 <div style="${T4};font-variant-numeric:lining-nums tabular-nums">${dayLabel(r.at, tz)}, ${clock(r.at, tz)}</div>
 <div style="${T3}${r.strong ? ';font-weight:500' : ''}">${escapeHtml(r.text)}</div>
@@ -291,25 +316,28 @@ ${body}
 
   // Monday to Saturday: the same five lines every day.
   const dayBlocks = days.map((d, i) => {
+    const same = i > 0 && days[i - 1].moonSign === d.moonSign;
     const where = d.moonHouse ? `, your ${weeklySky.ordinal(d.moonHouse)} house` : '';
     const ruler = `${d.ruler.planet === 'Moon' || d.ruler.planet === 'Sun' ? 'The ' : ''}${d.ruler.planet}&rsquo;s day`;
     const ingress = d.ingress ? ` Into ${weeklySky.SIGNS[d.ingress.to]} at ${clock(d.ingress.at, tz)}.` : '';
-    const events = d.events.map((it) => p(`${eventEmoji(it)}&ensp;<span style="font-weight:500">${escapeHtml(it.title)}</span>, ${clock(it.on, tz)}. ${escapeHtml(it.body)}`)).join('');
+    const events = d.events.map((it) => p(`<span style="font-weight:500">${escapeHtml(it.title)}</span>, ${clock(it.on, tz)}. ${escapeHtml(it.body)}`)).join('');
     const birthday = d === birthdayDay
-      ? p('🎂&ensp;<span style="font-weight:500">Your birthday.</span> Your solar return: the Sun is back where it was when you were born. Set one intention for the year ahead.')
+      ? p('<span style="font-weight:500">Your birthday.</span> Your solar return: the Sun is back where it was when you were born. Set one intention for the year ahead.')
       : '';
     const theme = d.theme ? ` The Moon lights your ${weeklySky.ordinal(d.moonHouse)} house: ${escapeHtml(d.theme)}.` : '';
     return `
 <tr><td style="padding:${i ? 32 : 0}px 0 32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td valign="bottom" style="${T2}">${d.weekday}</td>
+<td valign="bottom" style="${T2}">${moonImg(d.phase.angle, 22, d.phase.name)}&nbsp;&nbsp;${d.weekday}</td>
 <td valign="bottom" align="right" style="${T4};padding-bottom:2px">${d.date.getUTCDate()} ${LONG_MONTHS[d.date.getUTCMonth()]}</td>
 </tr></table>
-${note(`${ruler}. ${d.phase.emoji}&ensp;${d.phase.name}, ${d.phase.lit}% lit. Moon in ${weeklySky.SIGNS[d.moonSign]}${where}.${ingress}`, 16)}
+${note(`${ruler}. ${d.phase.name}, ${d.phase.lit}% lit. Moon in ${weeklySky.SIGNS[d.moonSign]}${where}.${ingress}`, 16)}
 ${events}${birthday}
-${p(`A ${d.mood} day.${theme}`)}
+${same
+    ? p(`${d.ingress ? `The ${d.mood} mood holds until ${clock(d.ingress.at, tz)}, when the Moon moves into ${weeklySky.SIGNS[d.ingress.to]}.` : `The Moon stays in ${weeklySky.SIGNS[d.moonSign]}, so the ${d.mood} mood carries on from yesterday.`} ${escapeHtml(PHASE_DAYS[d.phase.name] || '')}`, 0)
+    : `${p(`A ${d.mood} day.${theme}`)}
 ${runIn('Good for', `${escapeHtml(d.good)}.`)}
-${runIn('Go easy on', `${escapeHtml(d.easy)}.`, 0)}
+${runIn('Go easy on', `${escapeHtml(d.easy)}.`, 0)}`}
 </td></tr>
 ${i < days.length - 1 ? `<tr><td><div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div></td></tr>` : ''}`;
   }).join('');
@@ -350,6 +378,13 @@ ${i < days.length - 1 ? `<tr><td><div class="ob-rule" style="height:1px;backgrou
 <img src="${SITE_ASSETS()}/sign-${plateSign.toLowerCase()}.png" width="360" alt="${plateSign}, from Hevelius&rsquo;s star atlas" style="display:block;margin:40px auto 0;width:100%;max-width:360px;height:auto;border:0">
 <div style="${T4};padding-top:8px">${plateSign}${rising !== null ? ', your rising sign' : sun !== null ? ', your Sun sign' : ''}, from Hevelius&rsquo;s star atlas, 1690</div>
 <div class="ob-t1" style="${T1};padding:32px 0 0">${escapeHtml(w.headline)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:32px"><tr>
+${days.map((d) => `<td width="16%" align="center" valign="top" style="text-align:center;padding:0 2px">
+<div style="${T4};font-style:normal;font-size:12px;letter-spacing:1px">${d.weekday.slice(0, 3).toUpperCase()}</div>
+<div style="padding:8px 0 6px">${moonImg(d.phase.angle, 34, d.phase.name)}</div>
+<div style="${T4};font-size:13px">${weeklySky.SIGNS[d.moonSign].slice(0, 3)}</div>
+</td>`).join('')}
+</tr></table>
 </td></tr>
 
 <tr><td style="padding:40px 0 0">${letter}</td></tr>
