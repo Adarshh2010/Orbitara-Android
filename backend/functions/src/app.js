@@ -1602,6 +1602,12 @@ function createApp() {
     return res.status(ok ? 200 : 400).send(weeklyEmailService.unsubscribePage(ok));
   };
   app.get(['/email/unsubscribe', '/api/email/unsubscribe'], publicLimiter, unsubscribeHandler);
+  app.get(['/open/week', '/api/open/week'], publicLimiter, (req, res) => {
+    // Inline script and the orbitara:// link need a looser policy than the API's default.
+    res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.send(weeklyEmailService.openWeekPage());
+  });
   app.post(['/email/unsubscribe', '/api/email/unsubscribe'], publicLimiter, unsubscribeHandler);
 
   registerDailyHoroscopeRoutes(app, buildHoroscopeDeps({

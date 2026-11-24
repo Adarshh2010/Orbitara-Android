@@ -32,7 +32,9 @@ const CONSENT_COUNTRIES = new Set([
   'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'UK', 'CH',
 ]);
 
-const SITE = () => (process.env.PUBLIC_SITE_URL || 'https://myorbitara.app').replace(/\/+$/, '');
+// myorbitara.app is served by Vercel, which does not forward /api to Firebase, so links in the
+// email go to the API function itself.
+const API = () => (process.env.PUBLIC_API_URL || 'https://us-central1-astrocat-22bb8.cloudfunctions.net/api').replace(/\/+$/, '');
 const FROM = () => process.env.WEEKLY_EMAIL_FROM || 'Orbitara <weekly@myorbitara.app>';
 const BATCH = 100;
 const DAY_MS = 86400000;
@@ -65,7 +67,7 @@ function verifyToken(uid, token) {
 }
 
 function unsubscribeUrl(uid) {
-  return `${SITE()}/api/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
+  return `${API()}/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
 }
 
 function escapeHtml(s) {
@@ -99,7 +101,7 @@ function composeEmail(user, { from = new Date() } = {}) {
   const greeting = name ? `${name}, here is your week.` : 'Here is your week.';
   const subject = `Your week: ${w.headline}`;
   const unsub = unsubscribeUrl(user.uid);
-  const open = `${SITE()}/open/week`;
+  const open = `${API()}/open/week`;
   const birthTimeNote = w.needsBirthTime
     ? 'Add your birth time in Orbitara and these dates will name the part of your life they touch.'
     : '';
@@ -241,6 +243,18 @@ async function runWeeklyEmail({ now = new Date(), budgetMs = 240000, db = getFir
   return { week: thisWeek, sent, skipped, done };
 }
 
+/** The page the email's button opens: it hands over to the app, or offers the stores. */
+function openWeekPage() {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Your week · Orbitara</title></head>
+<body style="margin:0;background:#F8F5EE;font-family:Georgia,serif;color:#1C1917"><div style="max-width:480px;margin:72px auto;padding:0 24px">
+<p style="font-size:12px;letter-spacing:3px;color:#9A7B38">ORBITARA</p><h1 style="font-weight:normal;font-size:40px;margin:8px 0 14px">Your week</h1>
+<p style="font-size:17px;line-height:1.55;color:#57534E">Opening Orbitara. If nothing happens, open it below, or get the app.</p>
+<a href="orbitara://week" style="display:block;text-align:center;margin-top:14px;padding:14px;border-radius:999px;background:#1C1917;color:#F8F5EE;text-decoration:none;font-family:Helvetica,Arial,sans-serif">Open Orbitara</a>
+<a href="https://apps.apple.com/app/id6835958379" style="display:block;text-align:center;margin-top:12px;padding:14px;border-radius:999px;border:1px solid #D6D0C4;color:#1C1917;text-decoration:none;font-family:Helvetica,Arial,sans-serif">Get it on the App Store</a>
+<a href="https://play.google.com/store/apps/details?id=com.orbitara.astrology" style="display:block;text-align:center;margin-top:12px;padding:14px;border-radius:999px;border:1px solid #D6D0C4;color:#1C1917;text-decoration:none;font-family:Helvetica,Arial,sans-serif">Get it on Google Play</a>
+</div><script>setTimeout(function(){location.href='orbitara://week'},150)</script></body></html>`;
+}
+
 function unsubscribePage(ok) {
   const message = ok
     ? 'You will not get the weekly email any more. You can turn it back on in Orbitara, under Profile.'
@@ -263,5 +277,6 @@ module.exports = {
   unsubscribe,
   runWeeklyEmail,
   unsubscribePage,
+  openWeekPage,
   CONSENT_COUNTRIES,
 };
