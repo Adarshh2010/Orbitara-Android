@@ -101,8 +101,9 @@ const INK = '#1C1917';
 const SOFT = '#57534E';
 const MUTED = '#8A8178';
 const GOLD = '#9A7B38';
-const RULE = '#DDD5C6';
-const PAPER = '#F8F5EE';
+const RULE = '#E7E5E4';
+// White, not cream: cream reads as yellow on phones and turns muddy in mail apps' dark mode.
+const PAPER = '#FFFFFF';
 const CARD = '#F2EDE2';
 
 /** The reader's local date for [date]. */
@@ -244,7 +245,7 @@ function renderHtml({ user, plan, tz, open, unsub, birthTimeNote, rising, sun, b
   const runIn = (label, html, gap = 8) => `<p style="margin:0 0 ${gap}px;${T3}"><i>${label}</i>&ensp;${html}</p>`;
   const section = (title, body) => `
 <tr><td style="padding:48px 0 0">
-<div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
 <div style="${T2};padding:32px 0 24px">${title}</div>
 ${body}
 </td></tr>`;
@@ -280,9 +281,11 @@ ${body}
   const glance = rows.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map((r, i) => `
 <tr>
-<td width="32" valign="top" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}font-size:16px;line-height:28px">${r.emoji}</td>
-<td width="168" valign="top" style="padding:14px 16px 10px 0;${i ? `border-top:1px solid ${RULE};` : ''}${T4};font-variant-numeric:lining-nums tabular-nums">${dayLabel(r.at, tz)}, ${clock(r.at, tz)}</td>
-<td valign="top" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}${T3}${r.strong ? ';font-weight:500' : ''}">${escapeHtml(r.text)}</td>
+<td width="32" valign="top" class="ob-line" style="padding:14px 0;${i ? `border-top:1px solid ${RULE};` : ''}font-size:16px;line-height:28px">${r.emoji}</td>
+<td valign="top" class="ob-line" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}">
+<div style="${T4};font-variant-numeric:lining-nums tabular-nums">${dayLabel(r.at, tz)}, ${clock(r.at, tz)}</div>
+<div style="${T3}${r.strong ? ';font-weight:500' : ''}">${escapeHtml(r.text)}</div>
+</td>
 </tr>`).join('')}</table>`
     : p('A quiet week: no sign changes and no New or Full Moon.', 0);
 
@@ -308,7 +311,7 @@ ${p(`A ${d.mood} day.${theme}`)}
 ${runIn('Good for', `${escapeHtml(d.good)}.`)}
 ${runIn('Go easy on', `${escapeHtml(d.easy)}.`, 0)}
 </td></tr>
-${i < days.length - 1 ? `<tr><td><div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div></td></tr>` : ''}`;
+${i < days.length - 1 ? `<tr><td><div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div></td></tr>` : ''}`;
   }).join('');
 
   const weekIndex = Math.floor(first.getTime() / (7 * DAY_MS));
@@ -316,21 +319,37 @@ ${i < days.length - 1 ? `<tr><td><div style="height:1px;background:${RULE};line-
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<style>
+  body, table, td, div, p, a { -webkit-text-size-adjust:100%; word-break:break-word; }
+  @media (max-width:480px) {
+    .ob-pad { padding:32px 18px 48px !important; }
+    .ob-t1 { font-size:32px !important; line-height:38px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .ob-page { background:#121212 !important; }
+    .ob-page td, .ob-page div, .ob-page p, .ob-page span, .ob-page i { color:#ECE7DE !important; }
+    .ob-page .ob-rule { background:#34312C !important; }
+    .ob-page .ob-line { border-color:#34312C !important; }
+    .ob-page .ob-btn { background:#ECE7DE !important; }
+    .ob-page .ob-btn a { color:#121212 !important; }
+    .ob-page a { color:#ECE7DE !important; }
+  }
+</style>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <title>Your week</title></head>
-<body style="margin:0;padding:0;background:${PAPER}">
+<body class="ob-page" style="margin:0;padding:0;background:${PAPER}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(w.headline)}. Your week, Monday to Saturday, with the Moon&rsquo;s exact times.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:48px 20px 64px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="ob-page" style="background:${PAPER}"><tr><td align="center" class="ob-pad" style="padding:48px 20px 64px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;text-align:left">
 
 <tr><td align="center" style="text-align:center">
-<img src="${SITE_ASSETS()}/wordmark.png" width="240" alt="ORBITARA" style="display:block;margin:0 auto;width:240px;height:auto;border:0;${T2};letter-spacing:8px">
+<img src="${SITE_ASSETS()}/wordmark.png" width="200" alt="ORBITARA" style="display:block;margin:0 auto;width:200px;max-width:70%;height:auto;border:0;${T2};letter-spacing:8px;color:${GOLD}">
 <div style="${T4};padding-top:16px">The week ahead, ${range}</div>
-<div style="height:1px;background:${INK};line-height:1px;font-size:0;margin-top:24px">&nbsp;</div>
+<div class="ob-rule" style="height:1px;background:${INK};line-height:1px;font-size:0;margin-top:24px">&nbsp;</div>
 <img src="${SITE_ASSETS()}/sign-${plateSign.toLowerCase()}.png" width="360" alt="${plateSign}, from Hevelius&rsquo;s star atlas" style="display:block;margin:40px auto 0;width:100%;max-width:360px;height:auto;border:0">
 <div style="${T4};padding-top:8px">${plateSign}${rising !== null ? ', your rising sign' : sun !== null ? ', your Sun sign' : ''}, from Hevelius&rsquo;s star atlas, 1690</div>
-<div style="${T1};padding:32px 0 0">${escapeHtml(w.headline)}</div>
+<div class="ob-t1" style="${T1};padding:32px 0 0">${escapeHtml(w.headline)}</div>
 </td></tr>
 
 <tr><td style="padding:40px 0 0">${letter}</td></tr>
@@ -341,16 +360,16 @@ ${section('A question to write about', `<p style="margin:0;${T2};font-style:ital
 ${section('Did you know', p(fact, 0))}
 
 <tr><td style="padding:48px 0 0">
-<div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
 ${birthTimeNote ? `<div style="padding-top:32px">${note(escapeHtml(birthTimeNote), 0)}</div>` : ''}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:32px"><tr><td style="background:${INK}">
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:32px"><tr><td class="ob-btn" style="background:${INK}">
 <a href="${open}" style="display:block;padding:16px 32px;font-family:${SERIF};font-size:16px;line-height:24px;color:${PAPER};text-decoration:none">Open your week in Orbitara</a>
 </td></tr></table>
 <div style="padding-top:40px">${p('Until next Sunday,', 0)}${p('<i>Orbitara</i>', 0)}</div>
 </td></tr>
 
 <tr><td style="padding:48px 0 0">
-<div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
 <div style="padding-top:24px">${note(`Times are in your time zone. Worked out from the planets&rsquo; real positions this week, in the sidereal zodiac with whole-sign houses${rising !== null ? ' counted from your rising sign' : sun !== null ? ' counted from your Sun sign' : ''}. You get this because you have an Orbitara account. <a href="${unsub}" style="color:${SOFT}">Unsubscribe</a>`, 0)}</div>
 </td></tr>
 
