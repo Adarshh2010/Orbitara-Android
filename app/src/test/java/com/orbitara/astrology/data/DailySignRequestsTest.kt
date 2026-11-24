@@ -79,6 +79,8 @@ class DailySignRequestsTest {
         assertEquals("Today may feel like making room for a conversation.", dailySunOpening(legacy.sunLead, ""))
         assertEquals("Asha, today may feel like time to pause.", dailySunOpening("Today may feel like time to pause", "Asha"))
         assertEquals("Asha, today may feel like a day to pause and notice what needs your attention.", dailySunOpening("", "Asha"))
+        assertEquals("Asha, today may feel like it's all about one clear reply.", dailySunOpening("", "Asha", "One clear reply."))
+        assertEquals("Today may feel like finding a quieter pace.", dailySunOpening("finding a quieter pace", "", "one clear reply"))
         assertNull(DailyHoroscopeRepository.parsePayload("""{"text":"Local reflection","isGeneralGuidance":true}"""))
     }
 }

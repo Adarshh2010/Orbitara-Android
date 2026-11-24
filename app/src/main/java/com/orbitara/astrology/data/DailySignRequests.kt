@@ -43,14 +43,24 @@ internal class DailySignRequests<T>(
     }
 }
 
-internal fun dailySunOpening(lead: String, firstName: String): String {
+/**
+ * "Asha, today may feel like …" for the Sun reading. The phrase is the server's `sunLead`. When a
+ * reading has none (readings made before the server wrote it, or an old cache), the day's own
+ * theme, `focus`, finishes the sentence ("… like it's all about one clear reply."), so the
+ * opener still changes every day. Only with neither does it use the one stock phrase.
+ */
+internal fun dailySunOpening(lead: String, firstName: String, focus: String = ""): String {
     val name = firstName.trim()
     val prefix = "Today may feel like"
     val raw = lead.trim()
     val withoutPrefix = if (raw.equals(prefix, ignoreCase = true) ||
         (raw.startsWith(prefix, ignoreCase = true) && raw.getOrNull(prefix.length)?.let { it.isWhitespace() || it in ":—" } == true)
     ) raw.drop(prefix.length).trimStart { it.isWhitespace() || it in ":—" } else raw
+    val theme = focus.trim().trimEnd('.', '!', '?', ',', ';', ':').trim()
+        .takeIf { it.any(Char::isLetter) && it.length <= 60 }
+        ?.replaceFirstChar { it.lowercase() }
     val phrase = withoutPrefix.takeIf { it.any(Char::isLetter) }
+        ?: theme?.let { "it's all about $it." }
         ?: "a day to pause and notice what needs your attention."
     val start = if (name.isEmpty()) prefix else "$name, today may feel like"
     return "$start $phrase" + if (phrase.last() in ".!?") "" else "."

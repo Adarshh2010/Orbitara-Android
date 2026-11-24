@@ -163,7 +163,7 @@ fun HoroscopeCard(
                 if (i > 0) Spacer(Modifier.height(14.dp))
                 val text = if (i == 0 && !reading.isGeneralGuidance &&
                     basis == com.orbitara.astrology.data.DailyReadingBasis.SUN) {
-                    com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName) + " " + para
+                    com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName, reading.focus) + " " + para
                 } else para
                 Text(text = text, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
             }
@@ -175,6 +175,19 @@ fun HoroscopeCard(
         }
 
         val picks = picksFrom?.takeUnless { it.isGeneralGuidance }
+
+        // The day at a glance, on the first screen rather than behind "More for today": the five
+        // areas from the day's real sky, then mood and number, then what to wear, carry and try.
+        val glance = reading.categoryScores
+        if (glance.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            TodayHairline()
+            Spacer(Modifier.height(18.dp))
+            TodayEyebrow("Today at a glance")
+            Spacer(Modifier.height(14.dp))
+            TodayAtAGlance(scores = glance, signName = signName, why = reading.why, todo = reading.todo)
+        }
+        if (picks != null) DayStats(picks, date)
         if (picks != null) DailyPicks(picks, date)
 
         if (!reading.isGeneralGuidance && onShareStory != null) {
@@ -247,6 +260,48 @@ private fun DailyPicks(reading: CosmicOracleManager.DailyHoroscopeResult, date: 
 }
 
 /**
+ * Mood and number side by side, read at a glance. Tapping the number says why it is today's.
+ */
+@Composable
+private fun DayStats(reading: CosmicOracleManager.DailyHoroscopeResult, date: java.time.LocalDate) {
+    val c = rememberTodayColors()
+    val stats = buildList {
+        reading.mood.trim().takeIf(String::isNotEmpty)?.let { add("Mood" to it.replaceFirstChar { ch -> ch.uppercase() }) }
+        reading.luckyNumber.takeIf { it > 0 }?.let { add("Number" to it.toString()) }
+    }
+    if (stats.isEmpty()) return
+    var luckyWhy by remember { mutableStateOf<Pair<String, String>?>(null) }
+    luckyWhy?.let { (title, body) ->
+        com.orbitara.astrology.ui.components.DataInfoSheet(
+            info = com.orbitara.astrology.ui.components.DataInfo(title, body),
+            onDismiss = { luckyWhy = null },
+            eyebrow = "Today's extras",
+            footer = {
+                Spacer(Modifier.height(8.dp))
+                com.orbitara.astrology.ui.components.ReadableLink(
+                    com.orbitara.astrology.data.LuckyWhy.lordOf(date).readableId,
+                )
+            },
+        )
+    }
+    Spacer(Modifier.height(22.dp))
+    TodayHairline()
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        stats.forEach { (label, value) ->
+            val why = if (label == "Number") value.toIntOrNull()?.let { com.orbitara.astrology.data.LuckyWhy.number(it, date) } else null
+            Column(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .then(if (why != null) Modifier.pressable(role = Role.Button) { luckyWhy = why } else Modifier),
+            ) {
+                TodayEyebrow(label, color = c.inkMuted)
+                Spacer(Modifier.height(6.dp))
+                Text(value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
+            }
+        }
+    }
+}
+
+/**
  * The line that makes the reading checkable: which placement it came from. Marked with a tiny
  * orbit rather than an icon-font glyph, so it looks the same on every Android skin.
  */
@@ -271,11 +326,6 @@ internal fun ReceiptLine(text: String) {
         )
     }
 }
-
-private data class StatRowData(
-    val label: String,
-    val value: String,
-)
 
 /**
  * One thing to do, with "Mark done": a soft haptic, the line written to the journal, and the
@@ -336,60 +386,6 @@ private fun ReadingDetails(
             Spacer(Modifier.height(12.dp))
             if (reading.todo.isNotBlank()) DoTodayItem(text = reading.todo, key = "reading")
             else DoTodayItem(text = practice, key = "practice")
-        }
-
-        val statRows = buildList {
-            if (reading != null && reading.mood.isNotBlank()) {
-                add(
-                    StatRowData(
-                        label = "Mood",
-                        value = reading.mood,
-                    )
-                )
-            }
-            if (reading != null && reading.luckyNumber > 0) {
-                add(
-                    StatRowData(
-                        label = "Number",
-                        value = reading.luckyNumber.toString(),
-                    )
-                )
-            }
-        }
-
-        var luckyWhy by remember { mutableStateOf<Pair<String, String>?>(null) }
-        luckyWhy?.let { (title, body) ->
-            com.orbitara.astrology.ui.components.DataInfoSheet(
-                info = com.orbitara.astrology.ui.components.DataInfo(title, body),
-                onDismiss = { luckyWhy = null },
-                eyebrow = "Today's extras",
-                footer = {
-                    Spacer(Modifier.height(8.dp))
-                    com.orbitara.astrology.ui.components.ReadableLink(
-                        com.orbitara.astrology.data.LuckyWhy.lordOf(date).readableId,
-                    )
-                },
-            )
-        }
-        if (statRows.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            TodayHairline()
-            Spacer(Modifier.height(20.dp))
-            statRows.forEach { stat ->
-                val why = if (stat.label == "Number") stat.value.toIntOrNull()?.let {
-                    com.orbitara.astrology.data.LuckyWhy.number(it, date)
-                } else null
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .then(if (why != null) Modifier.pressable(role = Role.Button) { luckyWhy = why } else Modifier)
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stat.label, style = TodayBody, color = c.inkSecondary)
-                    Text(stat.value, style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp), color = c.ink)
-                }
-            }
         }
 
         // A quiet word, not a second pill: "Share today's card" above is the card's one button.
