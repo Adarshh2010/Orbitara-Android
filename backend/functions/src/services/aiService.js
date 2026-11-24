@@ -308,10 +308,11 @@ function routeAskModel(prompt = '', depth = 'standard', isPremium = false) {
   const words = q.trim().split(/\s+/).filter(Boolean).length;
   const quick = QUICK_RE.test(q) || words <= 3 || /\b(numerology|life path|tarot|card)\b/i.test(q);
   // A Pro question is worth about $0.019 (pricing.askValuePerQuestionUsd(true)) and one Sonnet
-  // call with the full chart costs about $0.04, so Pro reads with the two Gemini models: the
-  // timing model for the heart and the Deep Reading, the quick model for everything else.
+  // call with the full chart costs about $0.03 to $0.04, so Pro reads with the two Gemini models:
+  // Gemini 3.6 (about $0.011 measured) for every real question, Flash Lite only for quick ones.
+  // Lite kept house numbers and dasha names in career answers in the Nov 2026 samples.
   // A bought question is worth about $0.36, so it gets the best voice for each kind.
-  if (isPremium) return (depth === 'deep' || (!quick && HEART_WORDS.test(q))) ? pricing.ASK_TIMING_MODEL : pricing.ASK_QUICK_MODEL;
+  if (isPremium) return quick && depth !== 'deep' ? pricing.ASK_QUICK_MODEL : pricing.ASK_TIMING_MODEL;
   if (depth === 'deep') return pricing.ASK_HEART_MODEL;
   if (quick) return pricing.ASK_QUICK_MODEL;
   if (HEART_WORDS.test(q)) return pricing.ASK_HEART_MODEL;

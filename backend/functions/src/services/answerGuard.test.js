@@ -353,12 +353,12 @@ test('Ask calls are capped to the length rules, scaled for the script, on the sa
   await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'English' });
   await aiService.generateOracleResponse({ prompt: 'Will I get promoted?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', answerLanguage: 'Hindi', depth: 'deep' });
   await aiService.generateOracleResponse({ prompt: '¿Me ascenderán?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
-  // Routed by question and plan (aiService.routeAskModel): a Pro work question goes to the quick
-  // model, a Pro Deep Reading to the timing model, a two-word bought question to the quick model.
+  // Routed by question and plan (aiService.routeAskModel): a Pro work question and a Pro Deep
+  // Reading go to the timing model, a two-word bought question to the quick model.
   // The thinking model gets room to think; the quick model gets the class ceiling.
-  assert.deepEqual(calls.map((c) => c.model), [pricing.ASK_QUICK_MODEL, pricing.ASK_TIMING_MODEL, pricing.ASK_QUICK_MODEL]);
+  assert.deepEqual(calls.map((c) => c.model), [pricing.ASK_TIMING_MODEL, pricing.ASK_TIMING_MODEL, pricing.ASK_QUICK_MODEL]);
   assert.deepEqual(calls.map((c) => c.maxTokens), [
-    pricing.MAX_OUTPUT_TOKENS.standard,
+    Math.max(pricing.MAX_OUTPUT_TOKENS.standard, 2400),
     Math.max(pricing.MAX_OUTPUT_TOKENS.deep, 2400),
     pricing.MAX_OUTPUT_TOKENS.free,
   ]);
