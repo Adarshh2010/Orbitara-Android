@@ -643,7 +643,7 @@ object NatalReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.NATAL, facts.name),
             cover = ReportDocument.Cover(
                 title = "Your Birth Chart",
-                subtitle = "Every planet in your chart, read for the life you actually live.",
+                subtitle = "",
                 subjectLine = facts.name.ifBlank { "Your chart" },
                 dateLine = if (birthLine.isNotBlank()) "Born $birthLine" else "",
                 eyebrow = "Orbitara · Birth chart",

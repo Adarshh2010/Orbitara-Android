@@ -148,7 +148,7 @@ object CompatReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.COMPATIBILITY, f.user.name, f.partner.name),
             cover = ReportDocument.Cover(
                 title = pair,
-                subtitle = "What pulls you two together, where you clash, and what keeps it going.",
+                subtitle = "",
                 subjectLine = pair,
                 dateLine = "${f.user.sun.sign} and ${f.partner.sun.sign}",
                 eyebrow = "Orbitara · Compatibility",

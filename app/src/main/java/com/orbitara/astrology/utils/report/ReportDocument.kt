@@ -98,7 +98,10 @@ data class ReportDocument(
             if (s.startsOnNewPage && i != 0) out.add(Block.SoftPageBreak(0.5f))
             // Zero-height; flowBlocks pins it to whichever page the heading lands on.
             if (ReportArt.hasPlate(s.plate)) out.add(Block.Plate(s.plate!!))
-            out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = s.subtitle))
+            // No line under the title. A standfirst under every heading is the tell of generated
+            // copy. The score is on the cover and in the opening paragraph; each month's New Moon
+            // is the first row of its list.
+            out.add(Block.Heading(s.title, eyebrow = s.eyebrow, subtitle = null))
             out.addAll(s.blocks)
             if (i != sections.lastIndex) out.add(Block.Space(28f))
         }

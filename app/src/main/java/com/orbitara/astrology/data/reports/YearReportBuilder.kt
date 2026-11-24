@@ -183,8 +183,7 @@ object YearReportBuilder {
             fileTitle = ReportPdfRenderer.fileName(ReportDocument.Kind.YEAR_AHEAD, you),
             cover = ReportDocument.Cover(
                 title = "Your 2027",
-                subtitle = "Your twelve months, read from your own chart: the months that open up, " +
-                    "the ones that test you, and the days that are yours.",
+                subtitle = "",
                 subjectLine = you,
                 dateLine = if (birthLabel.isNotBlank()) "Born $birthLabel" else "",
                 eyebrow = "Orbitara · Year ahead",
@@ -249,7 +248,9 @@ object YearReportBuilder {
                         }
                         (own(written) ?: templateArea4(m, id))?.let { label to it }
                     }
-                if (areas.isNotEmpty()) add(Block.DefinitionList(areas, marker = false))
+                // The month's New Moon, as a labelled fact rather than a line under the title.
+                val moonRow = m.newMoon?.let { listOf("New Moon" to "In ${it.sign}, your ${ordinal(it.house)} house of ${houseShort(it.house)}") }.orEmpty()
+                if (areas.isNotEmpty() || moonRow.isNotEmpty()) add(Block.DefinitionList(moonRow + areas, marker = false))
                 if (m.bestDays.isNotEmpty()) {
                     add(Block.SubHeading("Your best days"))
                     add(Block.DataTable(header = null, rows = m.bestDays.map { day(it.date) to it.label }))
