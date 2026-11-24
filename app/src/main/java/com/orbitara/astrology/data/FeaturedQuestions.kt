@@ -26,7 +26,11 @@ object FeaturedQuestions {
 
     fun discovery(topic: AskQuestionBank.Topic, personName: String?, language: String, day: Int, count: Int = Int.MAX_VALUE): List<String> {
         val featured = forTopic(topic, language, day)
-        val library = if (language.equals("English", true)) AskQuestionBank.questions(topic, personName) else emptyList()
+        val library = when {
+            language.equals("English", true) -> AskQuestionBank.questions(topic, personName)
+            language.equals("Hinglish", true) -> AskQuestionBank.hinglish(topic)
+            else -> emptyList()
+        }
         return (featured + library).distinct().take(count)
     }
 

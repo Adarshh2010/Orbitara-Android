@@ -49,24 +49,25 @@ object AskQuestionBank {
 
     private val self = listOf(
         "Am I the one holding myself back?",
-        "What am I pretending not to know?",
-        "Why do I keep starting over?",
-        "When do I finally feel like myself again?",
-        "What part of me am I still hiding?",
-        "Is this restlessness trying to tell me something?",
-        "Why do I sabotage things right before they work?",
         "What do I actually want right now?",
-        "Am I braver than I think?",
+        "Why do I keep starting over?",
+        "Why do I sabotage things right before they work?",
         "When does my heavy stretch end?",
-        "What am I meant to let go of?",
         "Why am I so hard on myself?",
-        "Is the version of me I want close?",
-        "What changes if I stop overthinking?",
         "Am I on the right path?",
         "Am I falling behind everyone my age?",
-        "Do I come across as boring?",
-        "Am I as confident as I look?",
-        "Why do I never feel good enough?",
+        "What's my hidden talent?",
+        "Why do I get bored so quickly?",
+        "Which month this year is my best?",
+        "Will I move to a new city?",
+        "Will I live abroad one day?",
+        "What good news is coming my way?",
+        "Why do I overthink every message?",
+        "Should I say yes to the risky plan?",
+        "What do people notice first about me?",
+        "Which habit should I drop this month?",
+        "Why can't I switch off at night?",
+        "What's my lucky number this month?",
     )
 
     /** Love questions about the reader's own love life. Safe to ask with nobody added. */
@@ -74,23 +75,22 @@ object AskQuestionBank {
         "Why do I keep falling for the same type?",
         "Is someone thinking about me right now?",
         "When does real love finally show up for me?",
-        "Am I ready for something real?",
         "Will the next one actually stay with me?",
         "Am I the reason it keeps ending?",
         "Is the one I lost coming back?",
         "Should I text first tonight?",
         "Do I want love, or just attention?",
         "Why do I go cold when it gets serious?",
-        "What kind of person really fits me?",
         "Am I going to marry someone I already know?",
-        "Is it time I stopped waiting?",
-        "What do people fall for in me?",
         "Where will I meet them?",
         "Will I find love this year?",
-        "Am I hard to love?",
-        "Do I seem too desperate when I like someone?",
-        "Am I attractive enough for who I want?",
+        "When will I get married?",
+        "Is my new connection a rebound or real?",
+        "Am I ready for something real?",
+        "Will dating apps actually work for me?",
         "Why do they lose interest in me?",
+        "Is the person I'm talking to serious?",
+        "When will I stop hurting over this breakup?",
     )
 
     /** Love questions about "your person". [NAME] becomes their first name. */
@@ -121,21 +121,20 @@ object AskQuestionBank {
         "When does my big break come?",
         "Will I get the job?",
         "Should I take the offer?",
-        "Am I underpaid, or just undervalued?",
+        "Should I ask for a raise this month?",
+        "Will I hear back from that interview?",
         "When do I finally get promoted?",
         "Should I start my own thing?",
         "Is my boss actually on my side?",
         "Which career actually fits me?",
-        "What work am I secretly great at?",
         "When will I earn what I'm worth?",
-        "Is this job draining me for nothing?",
-        "Will my side project ever pay off?",
-        "When does my money finally stop being tight?",
+        "Will my side hustle make real money?",
+        "When will I clear my debt?",
+        "Should I invest now or wait?",
         "Will I ever be rich?",
-        "Am I actually good at my job?",
-        "Do my colleagues respect me?",
         "Am I too old to start again?",
-        "Is everyone else earning more than me?",
+        "Should I go back to studying?",
+        "When will I get a new job?",
     )
 
     private val social = listOf(
@@ -143,20 +142,20 @@ object AskQuestionBank {
         "Who is quietly on my side?",
         "Why do I feel left out lately?",
         "Is this friendship worth my effort?",
-        "Why do I give more than I get back?",
-        "Will my family accept my choices?",
+        "Will my parents agree to my choice?",
+        "Should I move out this year?",
         "Am I outgrowing my friends?",
         "Who should I let closer?",
-        "Why do I keep people at a distance?",
+        "Will the tension in my home settle soon?",
         "When will my home feel peaceful again?",
+        "Why do I give more than I get back?",
         "Should I be the one to apologise?",
-        "Am I too much for people?",
         "Will I find my people this year?",
         "Who in my life is draining me?",
         "Do my friends actually like me?",
-        "Am I the boring one in my group?",
+        "Should I lend money to a friend?",
+        "Why do my sibling and I clash?",
         "Do people talk about me behind my back?",
-        "Am I a disappointment to my family?",
     )
 
     /**
@@ -246,6 +245,77 @@ object AskQuestionBank {
         Topic.SELF -> self
         Topic.WORK -> work
         Topic.SOCIAL -> social
+    }
+
+    /**
+     * Hinglish questions for Ask's library and empty page, on top of the six translated editions
+     * in [FeaturedQuestions]: everyday questions in the Roman-script Hindi people type.
+     */
+    fun hinglish(topic: Topic): List<String> = when (topic) {
+        Topic.SELF -> listOf(
+            "Log mujhme sabse pehle kya notice karte hain?",
+            "Mera chhupa hua talent kya hai?",
+            "Is hafte ka mera lucky colour kya hai?",
+            "Mujhe itni overthinking kyun hoti hai?",
+            "Mujhe jaldi bore kyun ho jaata hai?",
+            "Meri sabse badi taakat kya hai?",
+            "Log kya sochenge, yeh dar kyun hai?",
+            "Kaunsi aadat is mahine chhodni chahiye?",
+            "Videsh jaane ka yog hai kya?",
+            "Is saal sabse bada badlaav kya hoga?",
+            "Agla saal isse accha hoga?",
+            "Life kab settle hogi?",
+            "Is saal ka mera best mahina kaunsa hai?",
+            "Koi achhi khabar aane wali hai?",
+            "Naye sheher mein shift hona sahi rahega?",
+            "Aaj naya kaam shuru karna theek hai?",
+            "Raat ko dimaag shant kyun nahi hota?",
+            "Chhoti baaton pe gussa kyun aata hai?",
+            "Yeh thakaan wala phase kab jaayega?",
+            "Har message pe overthinking kyun hoti hai?",
+        )
+        Topic.LOVE -> listOf(
+            "Kya is saal koi naya milega?",
+            "Pehle message karun ya wait karun?",
+            "Meri shaadi kab hogi?",
+            "Love marriage hogi ya arranged?",
+            "Yeh breakup ka dard kab jaayega?",
+            "Jisse baat ho rahi hai, woh serious hai?",
+            "Mujhe hamesha galat log hi kyun milte hain?",
+            "Kya mera pyaar wapas aayega?",
+        )
+        Topic.WORK -> listOf(
+            "Nayi job kab milegi?",
+            "Is saal promotion hoga ya nahi?",
+            "Job chhodun ya abhi ruk jaun?",
+            "Sarkari naukri lagegi kya?",
+            "Interview ka result accha aayega?",
+            "Apna business shuru karun kya?",
+            "Boss mere kaam se khush hai?",
+            "Salary kab badhegi?",
+            "Paisa haath mein kyun nahi rukta?",
+            "Loan kab tak chuk jaayega?",
+            "Abhi invest karun ya ruk jaun?",
+            "Apna ghar kab tak hoga?",
+            "Is mahine bada kharcha karna theek hai?",
+            "Side income se paisa banega?",
+            "Dost ko udhaar dena sahi rahega?",
+            "Is saal bonus milega?",
+        )
+        Topic.SOCIAL -> listOf(
+            "Ghar wale meri pasand maanenge?",
+            "Is saal ghar se alag rehna theek hai?",
+            "Bhai behen se itni ladai kyun hoti hai?",
+            "Ghar ka tension kab khatam hoga?",
+            "Family ko badi baat kaise bataun?",
+            "Parents ke liye apna ghar kab hoga?",
+            "Baby plan karne ka sahi saal kaunsa hai?",
+            "Rishtedaaron se rishta kab sudhrega?",
+            "Mere asli dost kaun hain?",
+            "Log peeth peeche mere baare mein kya bolte hain?",
+            "Dosti mein hamesha main hi effort kyun karun?",
+            "Is saal apne log milenge kya?",
+        )
     }
 
     /** Love questions that never name a person, for a reader with nobody added. */

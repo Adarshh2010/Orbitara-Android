@@ -183,7 +183,7 @@ test('FREE TIER: depleted balance (0) is credited 1 free daily question on next 
   assert.strictEqual(state.questions, 1, 'Free user with 0 balance must get 1 daily free question');
 });
 
-test('FREE TIER: remaining balance (>= 1) is preserved on next calendar day', async () => {
+test('FREE TIER: an unused balance carries over and the new day adds one', async () => {
   const { questionService } = setupHarness({
     'users/free_user_with_balance': {
       questions: 4,
@@ -198,7 +198,7 @@ test('FREE TIER: remaining balance (>= 1) is preserved on next calendar day', as
   });
 
   const state = await questionService.getAccountState('free_user_with_balance');
-  assert.strictEqual(state.questions, 4, 'Free user with remaining balance retains all questions');
+  assert.strictEqual(state.questions, 5, 'the 4 left over stay, and opening the app today adds 1');
 });
 
 test('PRO TIER: Pro user is never credited daily free question and operates unmetered', async () => {

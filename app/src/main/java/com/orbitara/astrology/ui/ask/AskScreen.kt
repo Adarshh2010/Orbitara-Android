@@ -1043,11 +1043,12 @@ fun AskScreen(
                 // readers see what Pro adds. Never under an answer that was already a deep one.
                 val canReadDeeper = lastMsg?.let { viewModel.deepQuestionFor(it.id) != null } == true
                 if (askState == AskState.IDLE && lastMsg != null && lastMsg.sender != "user" &&
-                    (lastMsg.followUps.isNotEmpty() || canReadDeeper) && !isKeyboardOpen
+                    canReadDeeper && !isKeyboardOpen
                 ) {
                     item(key = "followups_${lastMsg.id}") {
+                        // No suggested follow-ups: the answer ends with its own question to the reader.
                         AskFollowUpDeck(
-                            questions = lastMsg.followUps,
+                            questions = emptyList(),
                             onPick = { submitQuestion(it) },
                             lead = "Read this deeper".takeIf { canReadDeeper },
                             onLead = {

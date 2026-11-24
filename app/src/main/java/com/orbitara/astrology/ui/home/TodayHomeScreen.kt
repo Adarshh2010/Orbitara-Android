@@ -273,6 +273,7 @@ fun HomeScreen(
             gender = userProfile.gender,
             goal = userProfile.coreFocus,
             age = com.orbitara.astrology.data.moments.MomentEngine.ageOn(today.year, today.monthValue, today.dayOfMonth, userProfile.birthYear.toIntOrNull(), userProfile.birthMonth, userProfile.birthDay),
+            language = com.orbitara.astrology.data.UserManager.getSelectedLanguage(context),
         )
     }
     val shuffledQuestions = remember(questions, questionShuffle) { questions.shuffled(kotlin.random.Random(questionShuffle)) }

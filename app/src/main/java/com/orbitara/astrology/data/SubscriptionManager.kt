@@ -791,8 +791,9 @@ object SubscriptionManager {
     }
 
     /**
-     * Ensures free tier users receive 1 free question daily.
-     * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+     * One free question for every day the app is opened, carried over (the server's rule,
+     * questionService.checkAndCreditDailyFreeQuestionSafe). The server's count replaces this
+     * one as soon as /account-state answers; this only keeps the number from jumping.
      */
     fun checkAndCreditDailyFreeQuestion(context: Context) {
         if (isPremiumUser.value) return
@@ -801,8 +802,8 @@ object SubscriptionManager {
         val lastDate = prefs.getString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), null)
 
         if (lastDate != today) {
-            if (questionsRemaining.intValue < 1) {
-                questionsRemaining.intValue = 1
+            if (lastDate != null) {
+                questionsRemaining.intValue = questionsRemaining.intValue.coerceAtLeast(0) + 1
                 persist()
             }
             prefs.edit().putString(writeKey(KEY_LAST_DAILY_FREE_QUESTION_DATE), today).apply()

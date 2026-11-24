@@ -139,8 +139,10 @@ function resolveTodayDate(offsetMinutesString) {
 }
 
 /**
- * Ensures free tier users receive 1 free question daily.
- * If a new calendar day has arrived and the user has 0 questions, credit 1 free question.
+ * One free question for every day the reader opens the app, and they carry over: a day the
+ * app is not opened adds nothing, and an unused question is still there tomorrow. Any account
+ * read on a new local day counts as opening the app that day (Home, Ask and the wallet all ask
+ * for the account state when they appear).
  *
  * @param {FirebaseFirestore.Transaction} transaction
  * @param {FirebaseFirestore.DocumentReference} userRef
@@ -173,30 +175,23 @@ async function checkAndCreditDailyFreeQuestionSafe(transaction, userRef, userDat
     const dailyGrantDoc = await transaction.get(dailyGrantRef);
 
     if (!dailyGrantDoc.exists) {
-      if (currentQuestions < 1) {
-        transaction.set(dailyGrantRef, {
-          type: 'grant',
-          amount: 1,
-          reason: 'DAILY_FREE',
-          createdAt: FieldValue.serverTimestamp(),
-          idempotencyKey: `daily_free_${today}`
-        });
-        transaction.update(userRef, {
-          questions: 1,
-          credits: 1,
-          lastDailyFreeQuestionDate: today,
-          updatedAt: FieldValue.serverTimestamp()
-        });
-        userData.questions = 1;
-        userData.credits = 1;
-        userData.lastDailyFreeQuestionDate = today;
-      } else {
-        transaction.update(userRef, {
-          lastDailyFreeQuestionDate: today,
-          updatedAt: FieldValue.serverTimestamp()
-        });
-        userData.lastDailyFreeQuestionDate = today;
-      }
+      const next = currentQuestions + 1;
+      transaction.set(dailyGrantRef, {
+        type: 'grant',
+        amount: 1,
+        reason: 'DAILY_FREE',
+        createdAt: FieldValue.serverTimestamp(),
+        idempotencyKey: `daily_free_${today}`
+      });
+      transaction.update(userRef, {
+        questions: next,
+        credits: next,
+        lastDailyFreeQuestionDate: today,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      userData.questions = next;
+      userData.credits = next;
+      userData.lastDailyFreeQuestionDate = today;
     } else {
       userData.lastDailyFreeQuestionDate = today;
     }

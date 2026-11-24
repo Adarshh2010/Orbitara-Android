@@ -700,14 +700,15 @@ test('a paid streak receipt is owner scoped and a replay does not spend again', 
   const day = new Date(Date.now() + 840 * 60_000).toISOString().slice(0, 10);
   const restore = await api.call('POST', '/streak/restore', { headers, body: { streakDays: 12, expectedDay: day } });
   assert.equal(restore.body.restorationDay, day);
-  assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+  // 10, plus the day's free question (+14:00 is already tomorrow), less the restore.
+  assert.equal(api.fake.read(`users/${UID}`).questions, 7);
   const replay = await api.call('POST', '/streak/restore', { headers, body: { streakDays: 24, expectedDay: day } });
   assert.equal(replay.body.streakDays, 12, 'the day’s first receipt remains authoritative');
   const lookup = await api.call('POST', '/streak/restore-status', {
     headers: { 'x-timezone-offset': '-720' }, body: { expectedDay: day },
   });
   assert.deepEqual(lookup.body, { status: 'confirmed', streakDays: 12, restorationDay: day });
-  assert.equal(api.fake.read(`users/${UID}`).questions, 6);
+  assert.equal(api.fake.read(`users/${UID}`).questions, 7);
   const other = await api.call('POST', '/streak/restore-status', { token: 'uid:user_b', body: { expectedDay: day } });
   assert.equal(other.body.status, 'waiting');
 });

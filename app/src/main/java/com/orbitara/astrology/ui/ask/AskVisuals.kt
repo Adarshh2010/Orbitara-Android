@@ -496,17 +496,13 @@ internal fun ThinkingRitual(
         }
     }
 
+    // Like a person typing back: the astrologer's name, the dots where the words will be, and
+    // under them one quiet line naming the real work being done.
     Column(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OrbitLoader(size = 22.dp, color = a.gold)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = AstrologerPersona.SPEAKER_LABEL,
-                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
-                color = a.inkSecondary,
-            )
-        }
+        AstrologerHeader(typing = true)
         Spacer(Modifier.height(12.dp))
+        TypingDots()
+        Spacer(Modifier.height(10.dp))
         AnimatedContent(
             targetState = label,
             transitionSpec = {
@@ -517,23 +513,10 @@ internal fun ThinkingRitual(
         ) { label ->
             Text(
                 text = "$label…",
-                style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic),
-                color = a.inkSecondary,
+                style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = a.inkMuted,
+                modifier = Modifier.padding(start = 2.dp),
             )
-        }
-        Spacer(Modifier.height(16.dp))
-        // Three lines of "ink not yet written", with light passing over them.
-        listOf(1f, 0.86f, 0.58f).forEach { frac ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(frac)
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    // Plain unwritten lines: no light sweeping over them. The step above is the
-                    // one thing that moves while the reading is written.
-                    .background(a.ink.copy(alpha = if (a.isDark) 0.06f else 0.05f)),
-            )
-            Spacer(Modifier.height(9.dp))
         }
     }
 }
@@ -600,32 +583,94 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         appear.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f))
     }
-    // Set like a consultation, not a chat: the question written down in the serif, the way an
-    // astrologer would note it at the top of a reading. A dark bubble on the right read as a
-    // messaging app talking to a bot.
-    Column(
+    // A conversation with one astrologer: the reader's words in a soft bubble on the right, the
+    // astrologer's replies on the page at the left. Soft, not the dark messaging-app bubble, so
+    // it reads as two people talking rather than a bot thread (iOS: UserBubble).
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 8.dp)
+            .padding(start = 56.dp, top = 12.dp)
             .graphicsLayer {
                 alpha = appear.value.coerceIn(0f, 1f)
                 translationY = (1f - appear.value) * 12.dp.toPx()
             }
             .semantics(mergeDescendants = true) { contentDescription = "You asked: $text" },
+        horizontalArrangement = Arrangement.End,
     ) {
         Text(
-            text = "YOU ASKED",
-            style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.6.sp),
-            color = a.gold,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "“${text.trim()}”",
-            style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSerif.copy(fontSize = 21.sp, lineHeight = 28.sp, fontStyle = FontStyle.Italic)),
+            text = text.trim(),
+            style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSans.copy(fontSize = 17.sp, lineHeight = 25.sp)),
             color = a.ink,
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(if (a.isDark) Color.White.copy(alpha = 0.07f) else a.ink.copy(alpha = 0.05f))
+                .border(0.5.dp, a.hairline, RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         )
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.width(32.dp).height(1.dp).background(a.gold.copy(alpha = 0.6f)))
+    }
+}
+
+/** The astrologer's mark: Orbitara's orbit in a thin gold ring (iOS: AstrologerMark). */
+@Composable
+internal fun AstrologerMark(typing: Boolean = false, size: androidx.compose.ui.unit.Dp = 30.dp) {
+    val a = rememberAskPalette()
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (a.isDark) Color.White.copy(alpha = 0.07f) else a.ink.copy(alpha = 0.05f))
+            .border(1.dp, a.gold.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (typing) OrbitLoader(size = size * 0.55f, color = a.gold) else OrbitMark(size = size * 0.46f, color = a.gold)
+    }
+}
+
+/** The name line over each reply: the mark, then "Your astrologer". */
+@Composable
+internal fun AstrologerHeader(typing: Boolean = false) {
+    val a = rememberAskPalette()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AstrologerMark(typing = typing)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = AstrologerPersona.SPEAKER_LABEL,
+            style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
+            color = a.inkSecondary,
+        )
+    }
+}
+
+/** Three gold dots rising in turn while the reply is written; still for reduced motion. */
+@Composable
+internal fun TypingDots(modifier: Modifier = Modifier) {
+    val a = rememberAskPalette()
+    val motion = LocalMotionPreferences.current
+    val phaseState = androidx.compose.animation.core.rememberInfiniteTransition(label = "typing")
+        .animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "typing_phase")
+    val t = phaseState.takeUnless { motion.reduceMotion }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (a.isDark) Color.White.copy(alpha = 0.07f) else a.ink.copy(alpha = 0.05f))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .semantics { contentDescription = "Your astrologer is writing" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { i ->
+            val lift = t?.let { phase ->
+                val local = ((phase.value - i * 0.18f) % 1f + 1f) % 1f
+                if (local < 0.34f) kotlin.math.sin(local / 0.34f * Math.PI.toFloat()) else 0f
+            } ?: 0f
+            Box(
+                Modifier
+                    .graphicsLayer { translationY = -3.dp.toPx() * lift }
+                    .size(7.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(a.gold.copy(alpha = 0.45f + 0.55f * lift)),
+            )
+        }
     }
 }
 
@@ -665,7 +710,7 @@ internal fun AskAnswerBeat(
     // Calm reading type: a touch smaller than before with more leading, so a long answer
     // reads like a page rather than a wall.
     val bodyStyle = com.orbitara.astrology.theme.ReadingTypography.forText(text,
-        com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 18.sp, lineHeight = 29.sp))
+        com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 19.sp, lineHeight = 31.sp))
 
     Column(
         modifier = modifier
@@ -677,15 +722,7 @@ internal fun AskAnswerBeat(
             },
     ) {
         if (isFirstBeat) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (typing) OrbitLoader(size = 16.dp, color = a.gold) else OrbitMark(size = 14.dp, color = a.gold)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = AstrologerPersona.SPEAKER_LABEL,
-                    style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
-                    color = a.inkSecondary,
-                )
-            }
+            AstrologerHeader(typing = typing)
             Spacer(Modifier.height(14.dp))
         }
         Crossfade(

@@ -9,7 +9,7 @@ import kotlin.native.ObjCName
  * written separately for men and women where the wording people actually use differs.
  * All questions route to the same Ask categories as the main question library.
  *
- * The old set was reflective journalling prompts ("When was the last time you danced alone in
+ * The old sets were reflective journalling prompts ("When was the last time you danced alone in
  * your kitchen?") sent to an astrologer as if they were questions. People do not open an
  * astrology app to be asked about their creativity; they open it to find out when the job, the
  * house, the ring or the apology is coming. That is what these ask.
@@ -43,74 +43,74 @@ object RecommendedQuestions {
     // and Mind should not repeat the You list. Keep each line short enough to scan as a row.
     private val homeQuestionsByCategory = mapOf(
         InsightCategory.LOVE to listOf(
-            "Am I missing them, or missing being wanted?",
-            "Why do I fall for people who pull away?",
-            "Is love closer than I think?",
-            "What makes someone fall hard for me?",
-            "Why does the spark fade when things get real?",
-            "Am I ready to let someone choose me?",
-            "Will my next relationship feel different?",
-            "Where am I most likely to find love?",
+            "Will I meet someone new this year?",
+            "Should I text first, or wait?",
+            "Why do I attract people who aren't ready?",
+            "Is the person I'm talking to serious?",
+            "Will dating apps actually work for me?",
+            "When will I get married?",
+            "Will I get over this heartbreak soon?",
+            "Is my new connection a rebound or real?",
         ),
         InsightCategory.WORK to listOf(
-            "Am I staying because I'm scared to start over?",
-            "What am I good at but overlooking?",
-            "Is my next big break already taking shape?",
-            "Will changing jobs change how I feel?",
-            "When will my work finally get noticed?",
-            "Should I build something with my name on it?",
-            "Is this ambition mine, or someone else's?",
-            "What would make me excited to work again?",
+            "Should I ask for a raise this month?",
+            "Will I hear back from that interview?",
+            "Should I quit before I have an offer?",
+            "Will my boss notice my work this year?",
+            "Is freelancing right for me?",
+            "When will my career finally take off?",
+            "Should I go back to studying?",
+            "Is a job switch good for me now?",
         ),
         InsightCategory.MONEY to listOf(
-            "When will money stop deciding everything for me?",
-            "What's keeping me stuck at the same income?",
-            "Am I closer to financial freedom than I think?",
-            "Could my side project become my main income?",
-            "Why is asking for more so hard for me?",
-            "What kind of work could pay me better?",
-            "When could owning a home feel possible?",
-            "How can I feel more secure with money?",
+            "When will I clear my debt?",
+            "Is this a good month for a big purchase?",
+            "Will my side hustle make real money?",
+            "Should I invest now or wait?",
+            "When can I afford my own place?",
+            "Why does my money vanish every month?",
+            "Will a bonus or raise come this year?",
+            "Should I lend money to a friend?",
         ),
         InsightCategory.FUTURE to listOf(
-            "What if I'm closer than I think?",
-            "What's changing before I can see it?",
-            "Is this delay sending me somewhere better?",
-            "Which part of my life changes next?",
-            "Could moving cities change things for me?",
-            "What am I outgrowing without realising it?",
-            "What would starting over look like for me?",
-            "What's worth saying yes to this year?",
+            "Will I move to a new city?",
+            "What's the biggest change coming this year?",
+            "Will I live abroad one day?",
+            "Will next year be better than this one?",
+            "When will life finally feel settled?",
+            "Is today a good day to start something?",
+            "What good news is on its way?",
+            "Which month this year is my best?",
         ),
         InsightCategory.SELF to listOf(
-            "Who am I when nobody needs me?",
-            "What am I pretending not to want?",
-            "Am I changing, or finally becoming myself?",
-            "Why do I feel behind when I'm trying?",
-            "Which part of me deserves more room?",
-            "What happens if I stop needing everyone's approval?",
-            "What do people notice in me first?",
-            "What am I ready to stop apologising for?",
+            "What do people notice first about me?",
+            "Why do I put off what matters most?",
+            "What's my hidden talent?",
+            "Why do I get bored so quickly?",
+            "What's my biggest strength right now?",
+            "Why do I care so much what people think?",
+            "Which habit should I drop this month?",
+            "What's my lucky colour this week?",
         ),
         InsightCategory.FAMILY to listOf(
-            "Can I choose myself without disappointing my family?",
-            "Why do I become someone else at home?",
-            "Will my family understand the life I want?",
-            "How can I stop carrying everyone's expectations?",
-            "What could bring me closer to my parents?",
-            "Am I keeping the peace or keeping quiet?",
-            "When will home feel like my safe place?",
-            "What family pattern ends with me?",
+            "Will my parents agree to my choice?",
+            "Should I move out this year?",
+            "Why do my sibling and I clash?",
+            "Will the tension in my home settle soon?",
+            "How do I tell my family big news?",
+            "Will I buy a home for my parents?",
+            "When is a good year to start a family?",
+            "Should I call the relative I've avoided?",
         ),
         InsightCategory.MIND to listOf(
-            "Why can't I switch off when everything is quiet?",
-            "Am I overthinking, or ignoring what I feel?",
-            "Why does resting make me feel guilty?",
-            "What am I still replaying that needs an ending?",
-            "How can I stop expecting things to go wrong?",
-            "What would help me trust myself again?",
-            "Am I tired, or carrying too much?",
-            "What deserves less space in my head?",
+            "Why is my mind so busy at night?",
+            "Why do small things annoy me lately?",
+            "When does this tired phase end?",
+            "Why do I overthink every message?",
+            "What calms me down fastest?",
+            "Is it burnout, or am I just bored?",
+            "Why do Mondays hit me so hard?",
+            "What should I stop worrying about?",
         ),
         InsightCategory.INTIMACY to listOf(
             "Why do I pull away when someone gets close?",
@@ -121,6 +121,81 @@ object RecommendedQuestions {
             "How can I feel more comfortable being seen?",
             "What helps me let my guard down?",
             "Why does being vulnerable feel harder than flirting?",
+        ),
+    )
+
+    // Hinglish editions of the Home topics, for readers whose Ask language is Hinglish: the
+    // questions Indian readers actually type, in the way they type them. Intimacy stays English.
+    private val hinglishHomeQuestions = mapOf(
+        InsightCategory.LOVE to listOf(
+            "Kya is saal koi naya milega?",
+            "Pehle message karun ya wait karun?",
+            "Meri shaadi kab hogi?",
+            "Love marriage hogi ya arranged?",
+            "Yeh breakup ka dard kab jaayega?",
+            "Jisse baat ho rahi hai, woh serious hai?",
+            "Mujhe hamesha galat log hi kyun milte hain?",
+            "Kya mera pyaar wapas aayega?",
+        ),
+        InsightCategory.WORK to listOf(
+            "Nayi job kab milegi?",
+            "Is saal promotion hoga ya nahi?",
+            "Job chhodun ya abhi ruk jaun?",
+            "Sarkari naukri lagegi kya?",
+            "Interview ka result accha aayega?",
+            "Apna business shuru karun kya?",
+            "Boss mere kaam se khush hai?",
+            "Salary kab badhegi?",
+        ),
+        InsightCategory.MONEY to listOf(
+            "Paisa haath mein kyun nahi rukta?",
+            "Loan kab tak chuk jaayega?",
+            "Abhi invest karun ya ruk jaun?",
+            "Apna ghar kab tak hoga?",
+            "Is mahine bada kharcha karna theek hai?",
+            "Side income se paisa banega?",
+            "Dost ko udhaar dena sahi rahega?",
+            "Is saal bonus milega?",
+        ),
+        InsightCategory.FUTURE to listOf(
+            "Videsh jaane ka yog hai kya?",
+            "Is saal sabse bada badlaav kya hoga?",
+            "Agla saal isse accha hoga?",
+            "Life kab settle hogi?",
+            "Is saal ka mera best mahina kaunsa hai?",
+            "Koi achhi khabar aane wali hai?",
+            "Naye sheher mein shift hona sahi rahega?",
+            "Aaj naya kaam shuru karna theek hai?",
+        ),
+        InsightCategory.SELF to listOf(
+            "Log mujhme sabse pehle kya notice karte hain?",
+            "Mera chhupa hua talent kya hai?",
+            "Is hafte ka mera lucky colour kya hai?",
+            "Mujhe itni overthinking kyun hoti hai?",
+            "Mujhe jaldi bore kyun ho jaata hai?",
+            "Meri sabse badi taakat kya hai?",
+            "Log kya sochenge, yeh dar kyun hai?",
+            "Kaunsi aadat is mahine chhodni chahiye?",
+        ),
+        InsightCategory.FAMILY to listOf(
+            "Ghar wale meri pasand maanenge?",
+            "Is saal ghar se alag rehna theek hai?",
+            "Bhai behen se itni ladai kyun hoti hai?",
+            "Ghar ka tension kab khatam hoga?",
+            "Family ko badi baat kaise bataun?",
+            "Parents ke liye apna ghar kab hoga?",
+            "Baby plan karne ka sahi saal kaunsa hai?",
+            "Rishtedaaron se rishta kab sudhrega?",
+        ),
+        InsightCategory.MIND to listOf(
+            "Raat ko dimaag shant kyun nahi hota?",
+            "Chhoti baaton pe gussa kyun aata hai?",
+            "Yeh thakaan wala phase kab jaayega?",
+            "Har message pe overthinking kyun hoti hai?",
+            "Mann shant karne ka sabse accha tareeka?",
+            "Yeh burnout hai ya bas boredom?",
+            "Monday itna bhaari kyun lagta hai?",
+            "Kis baat ki chinta chhod deni chahiye?",
         ),
     )
 
@@ -231,6 +306,7 @@ object RecommendedQuestions {
         gender: String = "",
         goal: String = "",
         age: Int? = null,
+        language: String = "English",
     ): List<QuestionCard> {
         val visible = visibleCategories(isPremium)
         val recentSet = recentCategories.map { it.lowercase() }.toSet()
@@ -242,8 +318,10 @@ object RecommendedQuestions {
         val result = mutableListOf<QuestionCard>()
         sorted.forEach { category ->
             // The age questions for a topic come up first, so they are the ones shown most days.
-            val agePool = ageQuestions(category, age)
-            val questions = if (agePool.isEmpty()) questionsForCategory(category, dayOfYear, gender)
+            val hinglish = language.equals("Hinglish", ignoreCase = true)
+            val agePool = if (hinglish) emptyList() else ageQuestions(category, age)
+            val questions = if (hinglish) hinglishHomeQuestions[category]?.let { questionsInOrder(it, category, dayOfYear) } ?: questionsForCategory(category, dayOfYear, gender)
+            else if (agePool.isEmpty()) questionsForCategory(category, dayOfYear, gender)
             else (agePool.shuffledLikeJava(dayOfYear * 13L + category.ordinal).take(1) + questionsForCategory(category, dayOfYear, gender)).distinct()
             if (questions.isEmpty()) return@forEach
             val offset = if (agePool.isNotEmpty() && dayOfYear % 2 == 0) 0
@@ -311,4 +389,7 @@ object RecommendedQuestions {
             pool.shuffledWith(random)
         }
     }
+
+    private fun questionsInOrder(pool: List<String>, category: InsightCategory, dayOfYear: Int): List<String> =
+        pool.shuffledWith(JavaRandom(dayOfYear * 31L + category.ordinal * 17))
 }
