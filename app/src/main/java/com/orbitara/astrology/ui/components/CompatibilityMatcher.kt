@@ -47,7 +47,7 @@ import com.orbitara.astrology.utils.CompatibilityPrintRenderer
 import java.time.LocalDate
 
 enum class CompatibilityStage {
-    INPUT, READY, REPORT
+    INPUT, ANALYZING, READY, REPORT
 }
 
 /**
@@ -121,6 +121,7 @@ fun CompatibilityMatcher(
     var insightText by rememberSaveable { mutableStateOf("") }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val haptic = rememberHapticFeedback()
+    val reduceMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
 
     val partnerMonth = partnerMonthIndex + 1
     val partnerDayValue = partnerDay.toIntOrNull() ?: 0
@@ -295,9 +296,21 @@ fun CompatibilityMatcher(
                             if (problem == null) {
                                 partnerName = name
                                 insightText = ""
+                                // The two orbits meet first, then the reading; straight to it under reduce-motion.
+                                stage = if (reduceMotion) CompatibilityStage.READY else CompatibilityStage.ANALYZING
+                                if (reduceMotion) haptic.play(HapticFeedbackType.Success)
+                                com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("compatibility")
+                            }
+                        },
+                    )
+
+                    CompatibilityStage.ANALYZING -> com.orbitara.astrology.ui.compatibility.MatchRitual(
+                        yourSign = userSign,
+                        theirSign = partnerSign,
+                        onDone = {
+                            if (stage == CompatibilityStage.ANALYZING) {
                                 stage = CompatibilityStage.READY
                                 haptic.play(HapticFeedbackType.Success)
-                                com.orbitara.astrology.data.AnalyticsManager.logFeatureUsed("compatibility")
                             }
                         },
                     )
