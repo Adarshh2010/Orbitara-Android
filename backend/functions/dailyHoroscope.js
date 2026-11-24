@@ -1317,6 +1317,7 @@ module.exports = {
   seededExtras,
   freshPick,
   toWestern,
+  calculateSiderealPlanets,
   lahiriAyanamsa,
   generateReading,
   getSharedHoroscope,
