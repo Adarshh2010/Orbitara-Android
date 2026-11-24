@@ -26,6 +26,7 @@ const crypto = require('node:crypto');
 const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 const { envSecret } = require('../envSecret');
 const weeklySky = require('./weeklySky');
+const shell = require('./emailShell');
 
 const CONSENT_COUNTRIES = new Set([
   'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV',
@@ -423,8 +424,14 @@ function weeklySubject(args) {
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
-function subjectLine({ name, w, plan, birthdayDay, sun }) {
-  const who = name ? `${name}, ` : '';
+function subjectLine({ name, w, plan, birthdayDay, sun, user, from }) {
+  // Like a good almanac it speaks to the reader by name, Sun sign, birth month, rising sign or
+  // element, a different one each week (emailShell.addresses). The birthday always leads.
+  const bd = user ? birthDateOf(user) : null;
+  const western = shell.westernSign(bd);
+  const rising = signOrNull((user && user.weeklyEmail || {}).risingSign);
+  const moonInSun = sun !== null && plan.days.some((d) => d.moonSign === sun);
+  const who = shell.addressFor({ name, western, month: shell.monthName(bd), rising: rising !== null ? weeklySky.SIGNS[rising] : null, moonInSun }, from || new Date());
   const Who = name ? `${name}, ` : '';
   if (birthdayDay) {
     return `${Who}your birthday is ${birthdayDay.weekday}. Here is what your new year brings`;
@@ -458,7 +465,7 @@ function composeEmail(user, { from = new Date() } = {}) {
   const open = `${API()}/open/week`;
   const bd = birthDateOf(user);
   const birthdayDay = bd ? plan.days.find((d) => d.date.getUTCMonth() + 1 === bd.m && d.date.getUTCDate() === bd.d) || null : null;
-  const subject = weeklySubject({ name, w, plan, birthdayDay, sun, from });
+  const subject = weeklySubject({ name, w, plan, birthdayDay, sun, user, from });
   const birthTimeNote = rising !== null
     ? ''
     : sun !== null

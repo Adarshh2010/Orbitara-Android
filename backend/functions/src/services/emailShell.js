@@ -20,6 +20,67 @@ const T2 = `font-family:${DISPLAY};font-weight:500;font-size:26px;line-height:32
 const T3 = `font-family:${SERIF};font-size:18px;line-height:28px;color:${INK}`;
 const T4 = `font-family:${SERIF};font-style:italic;font-size:15px;line-height:24px;color:${SOFT}`;
 
+const APP_STORE = 'https://apps.apple.com/app/id6835958379';
+const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.orbitara.astrology';
+
+/** The app icon and both store links, at the foot of every email. */
+function storeFooter() {
+  const pill = (href, label) => `<a href="${href}" style="display:inline-block;margin:6px 4px 0;padding:10px 18px;border:1px solid ${RULE};border-radius:999px;font-family:${SERIF};font-size:15px;line-height:20px;color:${INK};text-decoration:none">${label}</a>`;
+  return `<tr><td align="center" style="padding:44px 0 0;text-align:center">
+<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+<img src="${ASSETS()}/app-icon.png" width="56" height="56" alt="Orbitara" style="display:block;margin:28px auto 0;width:56px;height:56px;border:0;border-radius:13px">
+<div style="${T3};padding-top:12px">Orbitara on your phone</div>
+<div style="padding-top:6px">${pill(APP_STORE, '&#63743;&ensp;App Store')}${pill(PLAY_STORE, '&#9654;&ensp;Google Play')}</div>
+</td></tr>`;
+}
+
+const TROPICAL = [
+  ['Capricorn', 1, 19], ['Aquarius', 2, 18], ['Pisces', 3, 20], ['Aries', 4, 19], ['Taurus', 5, 20], ['Gemini', 6, 20],
+  ['Cancer', 7, 22], ['Leo', 8, 22], ['Virgo', 9, 22], ['Libra', 10, 22], ['Scorpio', 11, 21], ['Sagittarius', 12, 21],
+];
+const SIGN_EMOJI = { Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓' };
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/**
+ * The Western (tropical) Sun sign people know themselves by, from a birth date {m, d}: the one
+ * for "Something for Pisces". The sidereal sign the houses use can differ, so it is only a label.
+ */
+function westernSign(bd) {
+  if (!bd) return null;
+  const [name, , last] = TROPICAL[bd.m - 1];
+  return bd.d <= last ? name : TROPICAL[bd.m % 12][0];
+}
+
+const ELEMENT = { Aries: 'fire', Leo: 'fire', Sagittarius: 'fire', Taurus: 'earth', Virgo: 'earth', Capricorn: 'earth',
+  Gemini: 'air', Libra: 'air', Aquarius: 'air', Cancer: 'water', Scorpio: 'water', Pisces: 'water' };
+const ELEMENT_EMOJI = { fire: '🔥', earth: '🌿', air: '🌬️', water: '🌊' };
+
+/**
+ * Every way an email can speak to one reader, most personal first: "Adarsh, ", "Pisces ♓, this
+ * one is for you: ", "For the March-born: ", "Leo rising ⬆️, ", "Water signs 🌊, ". [ctx] holds
+ * what is known: name, western (Sun sign), month, rising (sign name), and the week's Moon visit.
+ * Senders rotate through these week by week, so the same reader is never greeted the same way
+ * twice in a row and no one is greeted with something we do not know about them.
+ */
+function addresses({ name, western, month, rising, moonInSun } = {}) {
+  const out = [];
+  if (name) out.push(`${name}, `);
+  if (western) out.push(`${western} ${signEmoji(western)}, this one is for you: `);
+  if (month) out.push(`For the ${month}-born: `);
+  if (rising) out.push(`${rising} rising ⬆️, `);
+  if (western) out.push(`${ELEMENT[western][0].toUpperCase()}${ELEMENT[western].slice(1)} signs ${ELEMENT_EMOJI[ELEMENT[western]]}, `);
+  return out.length ? out : [''];
+}
+
+/** The address for this week: rotates through [addresses] by week number. */
+function addressFor(ctx, date = new Date()) {
+  const list = addresses(ctx);
+  return list[Math.floor(date.getTime() / (7 * 86400000)) % list.length];
+}
+
+function signEmoji(name) { return SIGN_EMOJI[name] || '✨'; }
+function monthName(bd) { return bd ? MONTH_NAMES[bd.m - 1] : null; }
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
@@ -96,12 +157,13 @@ ${cta ? `<tr><td style="padding:36px 0 0">
 
 <tr><td style="padding:40px 0 0">${p(signoff || 'With love,', 0)}${p('<i>The Orbitara team</i>', 0)}</td></tr>
 
-<tr><td style="padding:48px 0 0">
-<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
-<div style="${T4};font-size:13px;line-height:20px;padding-top:24px">${footer}</div>
+${storeFooter()}
+
+<tr><td style="padding:32px 0 0">
+<div style="${T4};font-size:13px;line-height:20px;padding-top:8px;text-align:center">${footer}</div>
 </td></tr>
 
 </table></td></tr></table></body></html>`;
 }
 
-module.exports = { render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };
+module.exports = { addresses, addressFor, storeFooter, westernSign, signEmoji, monthName, render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };
