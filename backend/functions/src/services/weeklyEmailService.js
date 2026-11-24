@@ -94,8 +94,11 @@ function firstName(user) {
 
 const SITE_ASSETS = () => (process.env.EMAIL_ASSET_URL || 'https://myorbitara.app/assets/email').replace(/\/+$/, '');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const SERIF = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
-const SANS = "Helvetica,Arial,sans-serif";
+// Orbitara's own faces: Newsreader to read, Cormorant for display, DM Sans for small labels.
+// Apple Mail, iOS Mail, Outlook for Mac and Samsung Mail load them; Gmail keeps the fallbacks.
+const SERIF = "Newsreader,Georgia,'Noto Serif',serif";
+const DISPLAY = "'Cormorant Garamond',Cormorant,Georgia,'Noto Serif',serif";
+const SANS = "'DM Sans','Avenir Next',Avenir,'Segoe UI',Roboto,'Helvetica Neue',sans-serif";
 const INK = '#1C1917';
 const SOFT = '#57534E';
 const MUTED = '#8A8178';
@@ -122,65 +125,235 @@ function eventPhrase(it) {
   return it.title;
 }
 
-/**
- * The email as a letter, not a template: a masthead, the reader's sign as a captioned plate from
- * Hevelius's atlas, "Dear —", the week in plain prose with each day set in italic, one thing to
- * do, one question, and a sign-off. Serif throughout, one rule, no labels or boxes. Tables and
- * inline styles so it holds in Gmail, Apple Mail and Outlook.
- */
-function renderHtml({ user, prefs, w, tz, from, open, unsub, birthTimeNote }) {
-  const rising = Number.isInteger(prefs.risingSign) ? prefs.risingSign : null;
-  const sun = Number.isInteger(prefs.sunSign) ? prefs.sunSign : null;
-  const plateIndex = rising ?? sun ?? 4;
-  const plateSign = weeklySky.SIGNS[plateIndex];
-  const start = new Date(from.getTime() + tz * 60000);
-  const dateline = `${WEEKDAY_NAMES[start.getUTCDay()]} ${start.getUTCDate()} ${LONG_MONTHS[start.getUTCMonth()]}`;
-  const name = firstName(user);
-  const P = `margin:0 0 20px;font-family:${SERIF};font-size:20px;line-height:31px;color:${INK}`;
+/** The reader's birth date as {y, m, d}, from whichever field the app saved it in, or null. */
+function birthDateOf(user) {
+  for (const v of [user.birthDate, user.profile_birthDate, user.dateOfBirth, user.dob]) {
+    if (v && typeof v.toDate === 'function') {
+      const t = v.toDate();
+      return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+    }
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) {
+      const [y, m, d] = v.slice(0, 10).split('-').map(Number);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { y, m, d };
+    }
+  }
+  const y = Number(user.birthYear || user.profile_birthYear);
+  const m = Number(user.birthMonth || user.profile_birthMonth);
+  const d = Number(user.birthDay || user.profile_birthDay);
+  return y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? { y, m, d } : null;
+}
 
-  const paragraphs = w.items.length
-    ? w.items.map((it) => {
-      const day = WEEKDAY_NAMES[new Date(it.on.getTime() + tz * 60000).getUTCDay()];
-      const lead = eventPhrase(it);
-      return `<p style="${P}"><em>On ${day},</em> ${escapeHtml(lead.charAt(0).toLowerCase() + lead.slice(1))}. ${escapeHtml(it.body)}</p>`;
-    }).join('')
-    : `<p style="${P}">${escapeHtml(w.lines[0])}</p>`;
+function signOrNull(v) {
+  return Number.isInteger(v) && v >= 0 && v <= 11 ? v : null;
+}
+
+/** The sidereal Sun sign on the birth date (the Sun moves about 1° a day, so noon is close enough). */
+function sunSignOf(user, prefs) {
+  const saved = signOrNull(prefs.sunSign);
+  if (saved !== null) return saved;
+  const b = birthDateOf(user);
+  return b ? weeklySky.siderealSign('Sun', new Date(Date.UTC(b.y, b.m - 1, b.d, 12))) : null;
+}
+
+/**
+ * One week of sky per (week, sign the houses count from, time zone), shared by every reader
+ * with the same three. The email costs no paid API: this is local astronomy, done once per
+ * combination per run instead of once per reader.
+ */
+const PLAN_CACHE = new Map();
+function planFor(anchor, from, tz) {
+  const key = `${Math.floor(from.getTime() / 3600000)}|${anchor}|${tz}`;
+  let plan = PLAN_CACHE.get(key);
+  if (!plan) {
+    if (PLAN_CACHE.size > 500) PLAN_CACHE.clear();
+    plan = weeklySky.days({ risingSign: anchor, from, tzOffsetMinutes: tz });
+    PLAN_CACHE.set(key, plan);
+  }
+  return plan;
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const PLANET_EMOJI = { Sun: '☀️', Moon: '🌙', Mercury: '💬', Venus: '🌹', Mars: '🔥', Jupiter: '🌿', Saturn: '🪐' };
+
+/** "2:58 pm" in the reader's own time. */
+function clock(date, tz) {
+  const d = new Date(date.getTime() + tz * 60000);
+  const h = d.getUTCHours();
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** "Wed 2 Dec" in the reader's own time. */
+function dayLabel(date, tz) {
+  const d = new Date(date.getTime() + tz * 60000);
+  return `${WEEKDAY_SHORT[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+function listJoin(xs) {
+  if (xs.length <= 1) return xs.join('');
+  return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+}
+
+function eventEmoji(it) {
+  if (it.kind === 'new_moon') return '🌑';
+  if (it.kind === 'full_moon') return '🌕';
+  return PLANET_EMOJI[it.planet] || '•';
+}
+
+/** The day the Moon passes through the reader's own Sun sign, as a sentence, or ''. */
+function sunVisit(days, sun) {
+  if (sun === null) return '';
+  const d = days.find((x) => x.moonSign === sun);
+  return d ? `On ${d.weekday} the Moon reaches ${weeklySky.SIGNS[sun]}, your own Sun sign. Days like this tend to feel the most like you: a good moment to ask for what you want.` : '';
+}
+
+/** True facts that rotate by week, one per email. */
+const FACTS = [
+  'Every day of this email is named for a planet. Monday is the Moon&rsquo;s day, Tuesday belongs to Mars, Wednesday to Mercury, Thursday to Jupiter, Friday to Venus and Saturday to Saturn. French keeps it plainer still: lundi, mardi, mercredi, jeudi, vendredi.',
+  'The Moon moves about 13&deg; across the sky every day, so it changes sign roughly every two and a half days. That is why your week has a different mood almost every other morning.',
+  'The Western zodiac follows the seasons and the Vedic zodiac follows the stars. Over the centuries the two have drifted about 24&deg; apart, which is why your Vedic sign is often the one before your Western sign.',
+  'Johannes Hevelius measured 1,564 stars by eye from his rooftop in Gda&#324;sk. His wife Elisabeth finished his star atlas and published it in 1690. The engraving at the top of this email comes from it.',
+];
+
+/**
+ * The weekly edition, set to one system so it reads as designed, not generated:
+ * two faces (Cormorant to display, Newsreader to read), four sizes (40 headline, 28 titles,
+ * 18 text, 15 notes), four colours (ink, soft ink, rule, paper), an 8px rhythm, and one left
+ * edge under a centred masthead. Every section opens the same way: a rule, then its title.
+ * Emoji only where they carry information: the Moon's phase, the planet of an event, a birthday.
+ * Tables and inline styles so it holds in Gmail, Apple Mail and Outlook.
+ */
+function renderHtml({ user, plan, tz, open, unsub, birthTimeNote, rising, sun, birthdayDay }) {
+  const w = plan.week;
+  const days = plan.days;
+  const plateSign = weeklySky.SIGNS[rising ?? sun ?? 4];
+  const anchored = rising !== null || sun !== null;
+  const first = days[0].date;
+  const last = days[days.length - 1].date;
+  const range = first.getUTCMonth() === last.getUTCMonth()
+    ? `${first.getUTCDate()}&ndash;${last.getUTCDate()} ${LONG_MONTHS[last.getUTCMonth()]}`
+    : `${first.getUTCDate()} ${LONG_MONTHS[first.getUTCMonth()]} &ndash; ${last.getUTCDate()} ${LONG_MONTHS[last.getUTCMonth()]}`;
+  const name = firstName(user);
+
+  // The system.
+  const LNUM = "font-variant-numeric:lining-nums;font-feature-settings:'lnum'";
+  const T1 = `font-family:${DISPLAY};font-weight:500;font-size:40px;line-height:44px;color:${INK};${LNUM}`;
+  const T2 = `font-family:${DISPLAY};font-weight:500;font-size:28px;line-height:32px;color:${INK};${LNUM}`;
+  const T3 = `font-family:${SERIF};font-size:18px;line-height:28px;color:${INK};${LNUM}`;
+  const T4 = `font-family:${SERIF};font-style:italic;font-size:15px;line-height:24px;color:${SOFT};${LNUM}`;
+  const p = (html, gap = 16) => `<p style="margin:0 0 ${gap}px;${T3}">${html}</p>`;
+  const note = (html, gap = 16) => `<p style="margin:0 0 ${gap}px;${T4}">${html}</p>`;
+  const runIn = (label, html, gap = 8) => `<p style="margin:0 0 ${gap}px;${T3}"><i>${label}</i>&ensp;${html}</p>`;
+  const section = (title, body) => `
+<tr><td style="padding:48px 0 0">
+<div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+<div style="${T2};padding:32px 0 24px">${title}</div>
+${body}
+</td></tr>`;
+
+  // The letter: how the Moon moves this week, where it goes, and what happens.
+  const waxing = days[days.length - 1].phase.lit > days[0].phase.lit;
+  const moonSigns = [...new Set(days.map((d) => d.moonSign))];
+  const houses = [...new Set(days.map((d) => weeklySky.ordinal(d.moonHouse)))];
+  const housePath = anchored
+    ? ` In your chart that is your ${listJoin(houses)} house${houses.length > 1 ? 's' : ''}, and each day below says what that touches.`
+    : '';
+  const big = days.flatMap((d) => d.events);
+  const eventLine = big.length
+    ? `${big.length === 1 ? 'One date stands out' : `${big.length} dates stand out`}: ${escapeHtml(listJoin(big.map((it) => `${eventPhrase(it)} on ${WEEKDAY_NAMES[new Date(it.on.getTime() + tz * 60000).getUTCDay()]}`)))}.`
+    : 'No planet changes sign this week, so the Moon sets the tone day by day. A good week to finish what you started.';
+  const visit = sunVisit(days, sun);
+  const letter = [
+    p(name ? `Dear ${escapeHtml(name)},` : 'Hello,'),
+    p(`This week the Moon is ${waxing ? 'growing' : 'waning'}, from ${days[0].phase.lit}% lit on Monday to ${days[days.length - 1].phase.lit}% on Saturday: ${waxing ? 'a time for building and saying yes' : 'a time for finishing, clearing and resting'}. It passes through ${listJoin(moonSigns.map((s) => weeklySky.SIGNS[s]))}.${housePath}`),
+    p(eventLine),
+    visit ? p(visit) : '',
+    birthdayDay ? p(`🎂&ensp;And on ${birthdayDay.weekday} it is your birthday. The Sun comes back to where it stood when you were born, and your new year begins. Happy birthday from all of us at Orbitara.`) : '',
+    p('Below is your week, one day at a time. Every time is in your own time zone.', 0),
+  ].join('');
+
+  // At a glance: every dated moment of the week, in order.
+  const rows = [];
+  for (const d of days) {
+    if (d.ingress) rows.push({ at: d.ingress.at, emoji: '🌙', text: `Moon enters ${weeklySky.SIGNS[d.ingress.to]}`, strong: false });
+    for (const it of d.events) rows.push({ at: it.on, emoji: eventEmoji(it), text: it.title, strong: true });
+  }
+  rows.sort((a, b) => a.at - b.at);
+  const glance = rows.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.map((r, i) => `
+<tr>
+<td width="32" valign="top" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}font-size:16px;line-height:28px">${r.emoji}</td>
+<td width="168" valign="top" style="padding:14px 16px 10px 0;${i ? `border-top:1px solid ${RULE};` : ''}${T4};font-variant-numeric:lining-nums tabular-nums">${dayLabel(r.at, tz)}, ${clock(r.at, tz)}</td>
+<td valign="top" style="padding:12px 0;${i ? `border-top:1px solid ${RULE};` : ''}${T3}${r.strong ? ';font-weight:500' : ''}">${escapeHtml(r.text)}</td>
+</tr>`).join('')}</table>`
+    : p('A quiet week: no sign changes and no New or Full Moon.', 0);
+
+  // Monday to Saturday: the same five lines every day.
+  const dayBlocks = days.map((d, i) => {
+    const where = d.moonHouse ? `, your ${weeklySky.ordinal(d.moonHouse)} house` : '';
+    const ruler = `${d.ruler.planet === 'Moon' || d.ruler.planet === 'Sun' ? 'The ' : ''}${d.ruler.planet}&rsquo;s day`;
+    const ingress = d.ingress ? ` Into ${weeklySky.SIGNS[d.ingress.to]} at ${clock(d.ingress.at, tz)}.` : '';
+    const events = d.events.map((it) => p(`${eventEmoji(it)}&ensp;<span style="font-weight:500">${escapeHtml(it.title)}</span>, ${clock(it.on, tz)}. ${escapeHtml(it.body)}`)).join('');
+    const birthday = d === birthdayDay
+      ? p('🎂&ensp;<span style="font-weight:500">Your birthday.</span> Your solar return: the Sun is back where it was when you were born. Set one intention for the year ahead.')
+      : '';
+    const theme = d.theme ? ` The Moon lights your ${weeklySky.ordinal(d.moonHouse)} house: ${escapeHtml(d.theme)}.` : '';
+    return `
+<tr><td style="padding:${i ? 32 : 0}px 0 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td valign="bottom" style="${T2}">${d.weekday}</td>
+<td valign="bottom" align="right" style="${T4};padding-bottom:2px">${d.date.getUTCDate()} ${LONG_MONTHS[d.date.getUTCMonth()]}</td>
+</tr></table>
+${note(`${ruler}. ${d.phase.emoji}&ensp;${d.phase.name}, ${d.phase.lit}% lit. Moon in ${weeklySky.SIGNS[d.moonSign]}${where}.${ingress}`, 16)}
+${events}${birthday}
+${p(`A ${d.mood} day.${theme}`)}
+${runIn('Good for', `${escapeHtml(d.good)}.`)}
+${runIn('Go easy on', `${escapeHtml(d.easy)}.`, 0)}
+</td></tr>
+${i < days.length - 1 ? `<tr><td><div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div></td></tr>` : ''}`;
+  }).join('');
+
+  const weekIndex = Math.floor(first.getTime() / (7 * DAY_MS));
+  const fact = FACTS[weekIndex % FACTS.length];
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
 <title>Your week</title></head>
 <body style="margin:0;padding:0;background:${PAPER}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(w.headline)}, and one question for the week.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:36px 20px 48px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(w.headline)}. Your week, Monday to Saturday, with the Moon&rsquo;s exact times.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER}"><tr><td align="center" style="padding:48px 20px 64px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;text-align:left">
 
-<tr><td align="center">
-<div style="font-family:${SERIF};font-size:34px;letter-spacing:7px;color:${INK}">ORBITARA</div>
-<div style="font-family:${SERIF};font-style:italic;font-size:17px;color:${SOFT};padding-top:6px">Your week &middot; ${dateline}</div>
-<div style="height:1px;background:${INK};margin:20px 0 0;line-height:1px;font-size:0">&nbsp;</div>
+<tr><td align="center" style="text-align:center">
+<img src="${SITE_ASSETS()}/wordmark.png" width="240" alt="ORBITARA" style="display:block;margin:0 auto;width:240px;height:auto;border:0;${T2};letter-spacing:8px">
+<div style="${T4};padding-top:16px">The week ahead, ${range}</div>
+<div style="height:1px;background:${INK};line-height:1px;font-size:0;margin-top:24px">&nbsp;</div>
+<img src="${SITE_ASSETS()}/sign-${plateSign.toLowerCase()}.png" width="360" alt="${plateSign}, from Hevelius&rsquo;s star atlas" style="display:block;margin:40px auto 0;width:100%;max-width:360px;height:auto;border:0">
+<div style="${T4};padding-top:8px">${plateSign}${rising !== null ? ', your rising sign' : sun !== null ? ', your Sun sign' : ''}, from Hevelius&rsquo;s star atlas, 1690</div>
+<div style="${T1};padding:32px 0 0">${escapeHtml(w.headline)}</div>
 </td></tr>
 
-<tr><td align="center" style="padding:30px 0 0">
-<img src="${SITE_ASSETS()}/sign-${plateSign.toLowerCase()}.png" width="420" alt="${plateSign}, from Hevelius&rsquo;s star atlas" style="display:block;width:100%;max-width:420px;height:auto;border:0">
-<div style="font-family:${SERIF};font-style:italic;font-size:14px;color:${MUTED};padding-top:8px">${plateSign}${rising !== null ? ', your rising sign' : ''}. From Hevelius&rsquo;s star atlas, 1690.</div>
-</td></tr>
+<tr><td style="padding:40px 0 0">${letter}</td></tr>
+${section('At a glance', glance)}
+${section('Day by day', `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${dayBlocks}</table>`)}
+${section('If you do one thing', p(escapeHtml(w.practice), 0))}
+${section('A question to write about', `<p style="margin:0;${T2};font-style:italic">${escapeHtml(w.prompt)}</p>`)}
+${section('Did you know', p(fact, 0))}
 
-<tr><td style="padding:40px 0 0">
-<p style="${P}">${name ? `Dear ${escapeHtml(name)},` : 'Hello,'}</p>
-${paragraphs}
-<p style="${P}">If you do one thing this week: ${escapeHtml(w.practice.charAt(0).toLowerCase() + w.practice.slice(1))}</p>
-<p style="margin:0 0 8px;font-family:${SERIF};font-size:20px;line-height:31px;color:${INK}">And one question to sit with:</p>
-<p style="margin:0 0 30px;padding-left:22px;border-left:1px solid ${GOLD};font-family:${SERIF};font-style:italic;font-size:27px;line-height:36px;color:${INK}">${escapeHtml(w.prompt)}</p>
-${birthTimeNote ? `<p style="margin:0 0 24px;font-family:${SERIF};font-style:italic;font-size:17px;line-height:26px;color:${SOFT}">${escapeHtml(birthTimeNote)}</p>` : ''}
-<p style="${P}">Until next Sunday,<br><span style="font-style:italic">Orbitara</span></p>
-<p style="margin:6px 0 0;font-family:${SERIF};font-size:19px;line-height:28px"><a href="${open}" style="color:${INK};text-decoration:underline;text-underline-offset:3px">Open your week in Orbitara</a></p>
+<tr><td style="padding:48px 0 0">
+<div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
+${birthTimeNote ? `<div style="padding-top:32px">${note(escapeHtml(birthTimeNote), 0)}</div>` : ''}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:32px"><tr><td style="background:${INK}">
+<a href="${open}" style="display:block;padding:16px 32px;font-family:${SERIF};font-size:16px;line-height:24px;color:${PAPER};text-decoration:none">Open your week in Orbitara</a>
+</td></tr></table>
+<div style="padding-top:40px">${p('Until next Sunday,', 0)}${p('<i>Orbitara</i>', 0)}</div>
 </td></tr>
 
 <tr><td style="padding:48px 0 0">
 <div style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
-<p style="margin:16px 0 0;font-family:${SERIF};font-size:14px;line-height:21px;color:${MUTED}">Dates come from the planets&rsquo; real positions, read in your whole-sign houses. You get this letter because you have an Orbitara account. <a href="${unsub}" style="color:${MUTED}">Unsubscribe</a></p>
+<div style="padding-top:24px">${note(`Times are in your time zone. Worked out from the planets&rsquo; real positions this week, in the sidereal zodiac with whole-sign houses${rising !== null ? ' counted from your rising sign' : sun !== null ? ' counted from your Sun sign' : ''}. You get this because you have an Orbitara account. <a href="${unsub}" style="color:${SOFT}">Unsubscribe</a>`, 0)}</div>
 </td></tr>
 
 </table></td></tr></table></body></html>`;
@@ -190,33 +363,53 @@ ${birthTimeNote ? `<p style="margin:0 0 24px;font-family:${SERIF};font-style:ita
 function composeEmail(user, { from = new Date() } = {}) {
   const prefs = user.weeklyEmail || {};
   const tz = Number.isInteger(user.tzOffsetMinutes) ? user.tzOffsetMinutes : 0;
-  const w = weeklySky.week({ risingSign: prefs.risingSign, from, tzOffsetMinutes: tz });
+  const rising = signOrNull(prefs.risingSign);
+  const sun = sunSignOf(user, prefs);
+  const plan = planFor(rising ?? sun, from, tz);
+  const w = plan.week;
   const name = firstName(user);
-  const greeting = name ? `${name}, here is your week.` : 'Here is your week.';
   const subject = `Your week: ${w.headline}`;
   const unsub = unsubscribeUrl(user.uid);
   const open = `${API()}/open/week`;
-  const birthTimeNote = w.needsBirthTime
-    ? 'Add your birth time in Orbitara and these dates will name the part of your life they touch.'
-    : '';
+  const bd = birthDateOf(user);
+  const birthdayDay = bd ? plan.days.find((d) => d.date.getUTCMonth() + 1 === bd.m && d.date.getUTCDate() === bd.d) || null : null;
+  const birthTimeNote = rising !== null
+    ? ''
+    : sun !== null
+      ? 'The houses here are counted from your Sun sign. Add your birth time in Orbitara and they will be counted from your rising sign, which is more exact.'
+      : 'Add your birth date and birth time in Orbitara and every day here will name the part of your life it touches.';
+
+  const dayText = plan.days.map((d) => [
+    `${d.weekday.toUpperCase()} ${d.date.getUTCDate()} ${MONTHS[d.date.getUTCMonth()]}`,
+    `${d.phase.name}, ${d.phase.lit}% lit. Moon in ${weeklySky.SIGNS[d.moonSign]}${d.moonHouse ? `, your ${weeklySky.ordinal(d.moonHouse)} house` : ''}.`,
+    d.ingress ? `The Moon moves into ${weeklySky.SIGNS[d.ingress.to]} at ${clock(d.ingress.at, tz)}.` : '',
+    ...d.events.map((it) => `${it.title} (${clock(it.on, tz)}). ${it.body}`),
+    d === birthdayDay ? 'Your birthday: your solar return, the Sun back where it was when you were born.' : '',
+    `A ${d.mood} day.${d.theme ? ` The Moon lights your ${weeklySky.ordinal(d.moonHouse)} house: ${d.theme}.` : ''}`,
+    `Good for: ${d.good}.`,
+    `Go easy on: ${d.easy}.`,
+  ].filter(Boolean).join('\n')).join('\n\n');
 
   const text = [
-    greeting,
+    name ? `Dear ${name},` : 'Hello,',
     '',
     w.headline,
     '',
-    ...w.lines,
+    sunVisit(plan.days, sun),
+    birthdayDay ? `On ${birthdayDay.weekday} it is your birthday. Happy birthday from all of us at Orbitara.` : '',
     '',
-    `This week's practice: ${w.practice}`,
-    `A question to write about: ${w.prompt}`,
+    dayText,
+    '',
+    `If you do one thing: ${w.practice}`,
+    `A question for your journal: ${w.prompt}`,
     birthTimeNote ? `\n${birthTimeNote}` : '',
     '',
     `Open your week in Orbitara: ${open}`,
     '',
-    `You get this because you have an Orbitara account. Unsubscribe: ${unsub}`,
+    `Times are in your time zone. You get this because you have an Orbitara account. Unsubscribe: ${unsub}`,
   ].join('\n');
 
-  const html = renderHtml({ user, prefs, w, tz, from, open, unsub, birthTimeNote });
+  const html = renderHtml({ user, plan, tz, open, unsub, birthTimeNote, rising, sun, birthdayDay });
 
   return {
     from: FROM(),

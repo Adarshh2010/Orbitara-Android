@@ -137,3 +137,21 @@ test('a run sends each eligible reader once and marks the week', async () => {
   const again = await svc.runWeeklyEmail({ now: new Date('2027-01-10T14:00:00Z'), db, send: async () => { throw new Error('should not send'); } });
   assert.equal(again.sent, 0);
 });
+
+test('the email covers Monday to Saturday, one card per day', () => {
+  const plan = sky.days({ risingSign: 4, from: new Date('2026-11-29T13:00:00Z'), tzOffsetMinutes: 330 });
+  assert.deepEqual(plan.days.map((d) => d.weekday), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
+  assert.equal(plan.days[0].date.getUTCDate(), 30);
+  const mail = svc.composeEmail(user({ weeklyEmail: { risingSign: 4 }, tzOffsetMinutes: 330 }), { from: new Date('2026-11-29T13:00:00Z') });
+  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']) assert.match(mail.html, new RegExp(d));
+  assert.match(mail.html, /Good for/);
+  assert.ok(!mail.html.includes('✨'));
+});
+
+test('a birth date alone gives the Sun sign, houses from it and a birthday line', () => {
+  const mail = svc.composeEmail(user({ birthDate: '1996-12-02' }), { from: new Date('2026-11-29T13:00:00Z') });
+  assert.match(mail.html, /your Sun sign/);
+  assert.match(mail.html, /house/);
+  assert.match(mail.text, /birthday/);
+  assert.match(mail.text, /birth time/);
+});

@@ -99,6 +99,7 @@ function houseOf(sign, rising) {
 }
 
 function validSign(v) {
+  if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isInteger(n) && n >= 0 && n <= 11 ? n : null;
 }
@@ -197,4 +198,96 @@ function week({ risingSign, from = new Date(), tzOffsetMinutes = 0 } = {}) {
   };
 }
 
-module.exports = { week, ordinal, houseOf, siderealSign, SIGNS, HOUSE_THEMES, HOUSE_PROMPTS };
+
+/** How the Moon colours a day in each sign: the mood, what it suits, what to go easy on. */
+const MOON_DAYS = [
+  { mood: 'quick and direct', good: 'starting things, a hard workout, saying the sentence you have been holding back', easy: 'rushing, or arguing to win' },
+  { mood: 'slow and steady', good: 'cooking, money admin, anything you can touch and finish', easy: 'digging in your heels, comfort spending' },
+  { mood: 'curious and talkative', good: 'calls, writing, errands, learning one small thing', easy: 'scattering yourself across ten tabs' },
+  { mood: 'tender and homeward', good: 'family, home, cooking for someone, an early night', easy: 'taking things personally' },
+  { mood: 'warm and expressive', good: 'making things, dates, being seen, play', easy: 'needing applause' },
+  { mood: 'precise and useful', good: 'lists, health habits, fixing what is broken', easy: 'picking at yourself or others' },
+  { mood: 'social and fair-minded', good: 'making up, meetings, anything that needs both sides', easy: 'people-pleasing, putting off a decision' },
+  { mood: 'deep and private', good: 'honest talks, research, letting something go', easy: 'suspicion and old grudges' },
+  { mood: 'restless and hopeful', good: 'travel plans, study, the bigger picture', easy: 'promising more than the week holds' },
+  { mood: 'serious and steady', good: 'work that matters, planning, a clear boundary', easy: 'working straight through your rest' },
+  { mood: 'clear and independent', good: 'friends, groups, new ideas, sorting your tech', easy: 'stepping away from your own feelings' },
+  { mood: 'soft and dreamy', good: 'rest, music, art, small kindnesses', easy: 'escaping, or vague promises' },
+];
+
+/** The planet each weekday is named for, in English and the Romance languages alike. */
+const DAY_RULERS = {
+  Monday: { planet: 'Moon', emoji: '🌙' },
+  Tuesday: { planet: 'Mars', emoji: '🔥' },
+  Wednesday: { planet: 'Mercury', emoji: '💬' },
+  Thursday: { planet: 'Jupiter', emoji: '🌿' },
+  Friday: { planet: 'Venus', emoji: '🌹' },
+  Saturday: { planet: 'Saturn', emoji: '🪐' },
+  Sunday: { planet: 'Sun', emoji: '☀️' },
+};
+
+// Quarters and the full and new Moon are named only near the exact moment; between them, the
+// crescent or gibbous phase.
+const PHASES = [
+  [7, 'New Moon', '🌑'], [83, 'Waxing crescent', '🌒'], [97, 'First quarter', '🌓'], [173, 'Waxing gibbous', '🌔'],
+  [187, 'Full Moon', '🌕'], [263, 'Waning gibbous', '🌖'], [277, 'Last quarter', '🌗'], [353, 'Waning crescent', '🌘'], [360, 'New Moon', '🌑'],
+];
+
+function phaseOf(date) {
+  const angle = Astronomy.MoonPhase(date);
+  const [, name, emoji] = PHASES.find(([limit]) => angle < limit);
+  const lit = Math.round(Astronomy.Illumination(Astronomy.Body.Moon, date).phase_fraction * 100);
+  return { angle, name, emoji, lit };
+}
+
+/** When the Moon changes sign between [start] and [end], to the minute, or null. */
+function moonIngress(start, end) {
+  const a = siderealSign('Moon', start);
+  const b = siderealSign('Moon', end);
+  if (a === b) return null;
+  let lo = start.getTime();
+  let hi = end.getTime();
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (siderealSign('Moon', new Date(mid)) === a) lo = mid; else hi = mid;
+  }
+  return { at: new Date(hi), from: a, to: b };
+}
+
+/**
+ * Monday to Saturday of the week that starts after [from], each as the reader lives it (their
+ * UTC offset): the Moon's sign and phase at local noon, the minute it changes sign that day, the
+ * part of the chart it lights (with a rising sign), and the week's events that fall on the day.
+ */
+function days({ risingSign, from = new Date(), tzOffsetMinutes = 0 } = {}) {
+  const rising = validSign(risingSign);
+  const tz = tzOffsetMinutes || 0;
+  const local = new Date(from.getTime() + tz * 60000);
+  const toMonday = ((8 - local.getUTCDay()) % 7) || 7;
+  const mondayLocal = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + toMonday);
+  const span = week({ risingSign: rising, from: new Date(mondayLocal - tz * 60000 - DAY_MS), tzOffsetMinutes: tz });
+  const out = [];
+  for (let i = 0; i < 6; i++) {
+    const startUtc = new Date(mondayLocal + i * DAY_MS - tz * 60000);
+    const endUtc = new Date(startUtc.getTime() + DAY_MS);
+    const noon = new Date(startUtc.getTime() + DAY_MS / 2);
+    const sign = siderealSign('Moon', noon);
+    const house = houseOf(sign, rising);
+    const weekday = WEEKDAYS[(1 + i) % 7];
+    out.push({
+      date: new Date(mondayLocal + i * DAY_MS),
+      weekday,
+      ruler: DAY_RULERS[weekday],
+      moonSign: sign,
+      moonHouse: house,
+      theme: house ? HOUSE_THEMES[house - 1] : null,
+      phase: phaseOf(noon),
+      ingress: moonIngress(startUtc, endUtc),
+      ...MOON_DAYS[sign],
+      events: span.items.filter((it) => it.on >= startUtc && it.on < endUtc),
+    });
+  }
+  return { days: out, items: span.items, week: span };
+}
+
+module.exports = { week, days, phaseOf, ordinal, houseOf, siderealSign, SIGNS, HOUSE_THEMES, HOUSE_PROMPTS, MOON_DAYS, DAY_RULERS };
