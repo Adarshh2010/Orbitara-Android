@@ -8,6 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -159,6 +162,20 @@ fun SignupScreen(
                 TextButton(onClick = { onLoginClick(email.trim()) }, enabled = !isLoading) {
                     Text("Already have an account? Log In")
                 }
+                // Signing up accepts the Terms and Privacy Policy, which include the weekly email
+                // (backend weeklyEmailService.js); every email carries a one-click unsubscribe.
+                Text(
+                    text = androidx.compose.ui.text.buildAnnotatedString {
+                        append("By creating an account you agree to the ")
+                        withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/terms")) { append("Terms") }
+                        append(" and ")
+                        withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/privacy")) { append("Privacy Policy") }
+                        append(", including a weekly email you can unsubscribe from at any time.")
+                    },
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = com.orbitara.astrology.ui.home.today.rememberTodayColors().inkSecondary,
+                    modifier = androidx.compose.ui.Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
             }
         }
     }
