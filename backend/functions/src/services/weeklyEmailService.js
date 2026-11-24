@@ -404,9 +404,10 @@ ${birthTimeNote ? `<div style="padding-top:32px">${note(escapeHtml(birthTimeNote
 <div style="padding-top:40px">${p('Until next Sunday,', 0)}${p('<i>Orbitara</i>', 0)}</div>
 </td></tr>
 
-<tr><td style="padding:48px 0 0">
-<div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
-<div style="padding-top:24px">${note(`Times are in your time zone. Worked out from the planets&rsquo; real positions this week, in the sidereal zodiac with whole-sign houses${rising !== null ? ' counted from your rising sign' : sun !== null ? ' counted from your Sun sign' : ''}. You get this because you have an Orbitara account. <a href="${unsub}" style="color:${SOFT}">Unsubscribe</a>`, 0)}</div>
+${shell.storeFooter()}
+
+<tr><td style="padding:32px 0 0">
+<div style="padding-top:8px">${note(`Times are in your time zone. Worked out from the planets&rsquo; real positions this week, in the sidereal zodiac with whole-sign houses${rising !== null ? ' counted from your rising sign' : sun !== null ? ' counted from your Sun sign' : ''}. You get this because you have an Orbitara account. <a href="${unsub}" style="color:${SOFT}">Unsubscribe</a>`, 0)}</div>
 </td></tr>
 
 </table></td></tr></table></body></html>`;
