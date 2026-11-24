@@ -79,6 +79,27 @@ function dateLabel(d) {
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Three days before the birthday. */
+function birthdayWeekPush(name, weekday, now = new Date()) {
+  return {
+    id: `birthday-week-${now.getUTCFullYear()}`,
+    title: `🎂 ${name ? `${name}, your` : 'Your'} birthday is ${weekday}`,
+    body: 'Your solar return is coming. See what your new year has in store ✨',
+    deepLink: 'orbitara://sky-ahead',
+  };
+}
+
+function birthdayPush(name, now = new Date()) {
+  return {
+    id: `birthday-${now.getUTCFullYear()}`,
+    title: name ? `🎂 Happy birthday, ${name}!` : '🎂 Happy birthday!',
+    body: 'Your solar return is today. From all of us at Orbitara, happy new year ✨',
+    deepLink: 'orbitara://sky-ahead',
+  };
+}
+
 const PLANET_EMOJI = { Jupiter: '🌿', Saturn: '🪐', Mars: '🔥', Venus: '🌹', Mercury: '💬', Sun: '☀️', Moon: '🌙' };
 
 // ── The emails ───────────────────────────────────────────────────────────────
@@ -270,6 +291,12 @@ function dueFor(user, now = new Date()) {
   if (bd && bd.m === local.getUTCMonth() + 1 && bd.d === local.getUTCDate() && life.birthdayYear !== local.getUTCFullYear()) {
     return 'birthday';
   }
+  if (bd) {
+    const soon = new Date(local.getTime() + 3 * DAY_MS);
+    if (bd.m === soon.getUTCMonth() + 1 && bd.d === soon.getUTCDate() && life.birthdayWeekYear !== soon.getUTCFullYear()) {
+      return 'birthdayWeek';
+    }
+  }
   const last = millis(user.lastActiveAt);
   if (!last) return null;
   const away = (now.getTime() - last) / DAY_MS;
@@ -285,13 +312,11 @@ async function deliver(user, kind, now, send) {
   let pushed = false;
   if (kind === 'birthday') {
     if (marketingAllowed(user)) { await send(birthdayEmail(user, now)); emailed = true; }
-    pushed = await pushTo(user, {
-      id: `birthday-${now.getUTCFullYear()}`,
-      title: name ? `🎂 Happy birthday, ${name}!` : '🎂 Happy birthday!',
-      body: 'Your solar return is today. See what your new year brings ✨',
-      deepLink: 'orbitara://sky-ahead',
-    }, now).catch(() => false);
-  } else if (kind === 'comeback5') {
+    pushed = await pushTo(user, birthdayPush(name, now), now).catch(() => false);
+  } else if (kind === 'birthdayWeek') {
+    const day = WEEKDAYS[new Date(localNow(now, user).getTime() + 3 * DAY_MS).getUTCDay()];
+    pushed = await pushTo(user, birthdayWeekPush(name, day, now), now).catch(() => false);
+    } else if (kind === 'comeback5') {
     const { anchor } = signs(user);
     const sign = weeklySky.siderealSign('Moon', now);
     const house = weeklySky.houseOf(sign, anchor);
@@ -313,7 +338,7 @@ async function deliver(user, kind, now, send) {
 async function runLifecycle({ now = new Date(), db = getFirestore(), send = sendOne, budgetMs = 240000 } = {}) {
   const started = Date.now();
   let after = '';
-  const counts = { birthday: 0, comeback5: 0, comeback10: 0, comeback30: 0, emails: 0, pushes: 0, errors: 0 };
+  const counts = { birthday: 0, birthdayWeek: 0, comeback5: 0, comeback10: 0, comeback30: 0, emails: 0, pushes: 0, errors: 0 };
   for (;;) {
     let q = db.collection('users').orderBy(FieldPath.documentId()).limit(PAGE);
     if (after) q = q.startAfter(after);
@@ -328,6 +353,7 @@ async function runLifecycle({ now = new Date(), db = getFirestore(), send = send
         const today = dayKey(localNow(now, user));
         const mark = { 'lifecycle.lastDay': today };
         if (kind === 'birthday') mark['lifecycle.birthdayYear'] = localNow(now, user).getUTCFullYear();
+        else if (kind === 'birthdayWeek') mark['lifecycle.birthdayWeekYear'] = new Date(localNow(now, user).getTime() + 3 * DAY_MS).getUTCFullYear();
         else mark[`lifecycle.${kind}`] = millis(user.lastActiveAt);
         await doc.ref.update(mark);
         counts[kind] += 1;
@@ -356,5 +382,5 @@ async function maybeWelcome(before, after, createdMs, { now = Date.now(), send =
 
 module.exports = {
   welcomeEmail, birthdayEmail, comebackEmail, reportEmail,
-  sendOne, pushTo, dueFor, deliver, runLifecycle, maybeWelcome, marketingAllowed,
+  sendOne, pushTo, dueFor, birthdayPush, birthdayWeekPush, deliver, runLifecycle, maybeWelcome, marketingAllowed,
 };

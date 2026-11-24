@@ -16,6 +16,12 @@ test('birthday is due in the reader\'s 9 am hour on their birthday, once a year'
   assert.equal(life.dueFor(user({ birthDate: '1998-12-04' }), at9), null);
 });
 
+test('three days before the birthday, a birthday-week push is due, once', () => {
+  assert.equal(life.dueFor(user({ birthDate: '1998-12-06' }), at9), 'birthdayWeek');
+  assert.equal(life.dueFor(user({ birthDate: '1998-12-06', lifecycle: { birthdayWeekYear: 2026 } }), at9), null);
+  assert.match(life.birthdayWeekPush('Adarsh', 'Sunday').title, /Adarsh, your birthday is Sunday/);
+});
+
 test('come-back steps follow the absence, each once, and reset when the reader returns', () => {
   const last = at9.getTime() - 12 * DAY;
   assert.equal(life.dueFor(user({ lastActiveAt: at9.getTime() - 2 * DAY }), at9), null);
