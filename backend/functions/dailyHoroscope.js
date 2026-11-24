@@ -1106,20 +1106,56 @@ async function getSharedHoroscope(sign, dateId, deps, { wait = true } = {}) {
   }
 }
 
+// How many days a sign stays "read" after its last reader. A sign nobody has opened for this long
+// is not written ahead: its first reader triggers the writing (getSharedHoroscope) and waits a few
+// seconds once, and from then on it is warmed again.
+const DEMAND_DAYS = 3;
+const demandNoted = new Map();
+
 /**
- * Pre-generate every sign for today and tomorrow.
+ * Records that someone opened [sign]'s reading, at most once per sign and day per instance, so
+ * the warm job only writes ahead for signs people actually read. Never blocks the request.
+ */
+function noteDemand(sign, dateId, deps) {
+  if (demandNoted.get(sign) === dateId) return;
+  demandNoted.set(sign, dateId);
+  deps.db.collection('horoscopeDemand').doc(sign)
+    .set({ sign, lastReadDate: dateId, lastReadAtMs: Date.now() }, { merge: true })
+    .catch((e) => { demandNoted.delete(sign); console.warn('noteDemand failed:', e.message); });
+}
+
+/** The signs someone has opened in the last [DEMAND_DAYS] days. */
+async function signsInDemand(deps) {
+  const since = utcDateId(-DEMAND_DAYS);
+  const snap = await deps.db.collection('horoscopeDemand').get();
+  const wanted = new Set();
+  snap.docs.forEach((d) => {
+    const data = d.data() || {};
+    if (ZODIAC_SIGNS.includes(data.sign) && String(data.lastReadDate || '') >= since) wanted.add(data.sign);
+  });
+  return ZODIAC_SIGNS.filter((sign) => wanted.has(sign));
+}
+
+/**
+ * Pre-generate today and tomorrow, only for the signs people are reading (signsInDemand).
  *
  * Both days, because "today" is a different date in Auckland and Los Angeles at the same
  * instant, and a user who opens the app just after their local midnight should find a warm
- * document rather than trigger a generation and wait for it. Already-ready signs are a single
- * transaction each, so re-running this is cheap and idempotent.
+ * document rather than trigger a generation and wait for it. A sign with no readers costs
+ * nothing: it is written the first time someone asks for it. Already-ready signs are a single
+ * read each, so re-running this is cheap and idempotent.
  */
 async function warmSharedHoroscopes(deps) {
   const dates = [utcDateId(0), utcDateId(1)];
-  const summary = { generated: 0, alreadyWarm: 0, skipped: 0, failed: 0 };
+  const summary = { generated: 0, alreadyWarm: 0, skipped: 0, failed: 0, unread: 0 };
+  const signs = await signsInDemand(deps).catch((e) => {
+    console.warn('signsInDemand failed, warming nothing:', e.message);
+    return [];
+  });
+  summary.unread = ZODIAC_SIGNS.length - signs.length;
 
   for (const dateId of dates) {
-    for (const sign of ZODIAC_SIGNS) {
+    for (const sign of signs) {
       const ref = deps.db.collection('dailyHoroscopes').doc(docId(dateId, sign));
       const snap = await ref.get();
       const data = snap.exists ? snap.data() : null;
@@ -1223,6 +1259,7 @@ function registerDailyHoroscopeRoutes(app, deps) {
       }
 
       try {
+        noteDemand(sign, dateId, deps);
         const horoscope = await getSharedHoroscope(sign, dateId, deps);
         if (!horoscope) {
           // 503, not 200-with-empty: the client has offline content for this and must be able
@@ -1263,6 +1300,8 @@ module.exports = {
   CATEGORY_HOUSES,
   registerDailyHoroscopeRoutes,
   warmSharedHoroscopes,
+  signsInDemand,
+  noteDemand,
   pruneSharedHoroscopes,
   // Exported for tests and for reasoning about the model in isolation.
   scoresForSign,

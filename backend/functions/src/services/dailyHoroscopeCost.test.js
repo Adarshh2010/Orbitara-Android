@@ -9,7 +9,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getSharedHoroscope, ZODIAC_SIGNS, dailyLuckyNumber, dailyLuckyColour, freshPick } = require('../../dailyHoroscope');
+const { getSharedHoroscope, warmSharedHoroscopes, noteDemand, ZODIAC_SIGNS, dailyLuckyNumber, dailyLuckyColour, freshPick } = require('../../dailyHoroscope');
 
 function fakeDb() {
   const store = new Map();
@@ -25,7 +25,13 @@ function fakeDb() {
   });
   return {
     store,
-    collection: (name) => ({ doc: (id) => ref(`${name}/${id}`) }),
+    collection: (name) => ({
+      doc: (id) => ref(`${name}/${id}`),
+      async get() {
+        const docs = [...store.entries()].filter(([k]) => k.startsWith(`${name}/`)).map(([, v]) => ({ data: () => ({ ...v }) }));
+        return { docs };
+      },
+    }),
     async runTransaction(fn) {
       const writes = [];
       const tx = { get: (r) => r.get(), set: (r, d, o) => writes.push([r, d, o]) };
@@ -162,4 +168,16 @@ test('two Tuesdays differ: the Moon\'s house moves the number and the shade of t
     const n = dailyLuckyNumber('leo', '2026-10-06', h);
     assert.ok(n >= 1 && n <= 9);
   }
+});
+
+test('the warm job only writes ahead for signs someone has opened; an unread sign costs nothing', async () => {
+  const d = deps();
+  const first = await warmSharedHoroscopes(d);
+  assert.equal(d.calls.openRouter, 0, 'no readers yet, so no model calls');
+  assert.equal(first.unread, 12);
+  noteDemand('libra', new Date().toISOString().slice(0, 10), d);
+  await new Promise((r) => setImmediate(r));
+  const second = await warmSharedHoroscopes(d);
+  assert.equal(second.unread, 11);
+  assert.equal(d.calls.openRouter, 2, 'Libra only, for today and tomorrow');
 });
