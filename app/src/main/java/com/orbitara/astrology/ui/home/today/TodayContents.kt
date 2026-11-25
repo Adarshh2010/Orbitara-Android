@@ -33,14 +33,13 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
  * Where to go from Today, set like the contents page of a printed almanac.
  *
  * Under the reading, the four places a reader most often wants next, each its name alone (what
- * it holds is read aloud to screen readers), joined by hairlines: the week ahead, the birth chart, a match, and
- * the sky tonight. No tiles, no icons in coloured circles, no "Explore more" button: a reader
+ * it holds is read aloud to screen readers), joined by hairlines: the week ahead, the birth chart, a match,
+ * palmistry and wellness. No tiles, no icons in coloured circles, no "Explore more" button: a reader
  * new to the app sees at once what is here and reaches any of it in one tap, and the bar below
  * stays for the five places they live.
  */
 @Composable
 internal fun TodayContents(
-    moonLine: String?,
     isPro: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -54,7 +53,9 @@ internal fun TodayContents(
         if (RemoteAppConfig.isEnabled("compatibility")) {
             add(Triple("Check a match", "Two birthdays, one honest reading", { open("orbitara://compatibility") }))
         }
-        add(Triple("The sky now", moonLine ?: "Where every planet is, right now", { open("orbitara://sky") }))
+        if (RemoteAppConfig.isEnabled("palmistry")) {
+            add(Triple("Palmistry", "Your palm, read from a photo of your hand", { open("orbitara://palm") }))
+        }
         add(Triple("Wellness", "Breathing, sound and your journal", {
             open("orbitara://explore")
             DeepLinkRouter.pendingExploreTool.value = "wellness"

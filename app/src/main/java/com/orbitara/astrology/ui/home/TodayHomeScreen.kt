@@ -460,7 +460,6 @@ fun HomeScreen(
                     // the sky. The quieter things (record, widget, method) close the page instead.
                     SectionBreak()
                     com.orbitara.astrology.ui.home.today.TodayContents(
-                        moonLine = moonStay?.let { "The Moon in ${it.sign}, and every planet" },
                         isPro = isPremium,
                     )
                     SectionBreak()
