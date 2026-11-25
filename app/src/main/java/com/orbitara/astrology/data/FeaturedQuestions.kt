@@ -39,8 +39,25 @@ object FeaturedQuestions {
      * Ask's empty page uses this, so the same three questions are not sitting there every time
      * it opens. [forTopic] stays day-stable for the question library, where order is a place.
      */
-    fun fresh(topic: AskQuestionBank.Topic, personName: String?, language: String, seed: Int, count: Int = Int.MAX_VALUE): List<String> =
-        discovery(topic, personName, language, day = 0).shuffled(kotlin.random.Random(seed)).take(count)
+    fun fresh(
+        topic: AskQuestionBank.Topic,
+        personName: String?,
+        language: String,
+        seed: Int,
+        count: Int = Int.MAX_VALUE,
+        exclude: Collection<String> = emptyList(),
+    ): List<String> {
+        val all = discovery(topic, personName, language, day = 0).shuffled(kotlin.random.Random(seed))
+        // Questions the reader already asked or was just shown go last, so a visit shows new
+        // ones while the topic still has any; only a nearly exhausted topic repeats.
+        val seen = exclude.map { sameQuestionKey(it) }.toSet()
+        val (old, unseen) = all.partition { sameQuestionKey(it) in seen }
+        return (unseen + old).take(count)
+    }
+
+    /** Two wordings of one question compare equal: case, spacing and punctuation ignored. */
+    fun sameQuestionKey(question: String): String =
+        question.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.split(' ').filter { it.isNotEmpty() }.joinToString(" ")
 
     private val edition: String get() = """
 self_holding|Am I the one holding myself back?|Kya meri sabse badi rukaawat main khud hoon?|क्या मेरी सबसे बड़ी रुकावट मैं खुद हूँ?|¿Soy yo quien me está frenando?|Est-ce moi qui me retiens ?|Halte ich mich selbst zurück?|Sou eu quem está me segurando?

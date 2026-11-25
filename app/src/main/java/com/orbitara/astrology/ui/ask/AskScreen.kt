@@ -256,6 +256,9 @@ fun AskScreen(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         questionShuffle = kotlin.random.Random.nextInt()
     }
+    // What Ask suggested on recent visits and what the reader asked go last, so the three
+    // questions here are new each time (AskSuggestionMemory).
+    val recentSuggestions = remember(questionShuffle, selectedCategory) { com.orbitara.astrology.data.AskSuggestionMemory.recent(context) }
     val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionShuffle, isPremium) {
         if (chatMessages.isEmpty()) {
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
@@ -266,34 +269,34 @@ fun AskScreen(
             } else if (selectedCategory.equals("Love", ignoreCase = true) || selectedCategory.equals("Partner", ignoreCase = true)) {
                 // Love's questions are about your person, by name. Without one, the empty state
                 // above already asks for them; chips that are not questions would only be sent.
-                com.orbitara.astrology.data.FeaturedQuestions.fresh(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionShuffle, 6)
+                com.orbitara.astrology.data.FeaturedQuestions.fresh(AskQuestionBank.Topic.LOVE, yourPerson?.name, questionLanguage, questionShuffle, 6, recentSuggestions)
             } else if (bankTopic != null && !(bankTopic.isPro && !isPremium)) {
-                com.orbitara.astrology.data.FeaturedQuestions.fresh(bankTopic, yourPerson?.name, questionLanguage, questionShuffle, 5)
+                com.orbitara.astrology.data.FeaturedQuestions.fresh(bankTopic, yourPerson?.name, questionLanguage, questionShuffle, 5, recentSuggestions)
             } else {
                 // A category that is not a tab ("Astrology", "Vastu"): questions from the everyday
                 // topics in turn, five in all, never the generic pool. The topics take turns in a
                 // new order each visit too, so the first line is not always a Self question.
                 val lists = AskQuestionBank.topics.filter { !it.isPro && it != AskQuestionBank.Topic.LOVE }
-                    .map { com.orbitara.astrology.data.FeaturedQuestions.fresh(it, yourPerson?.name, questionLanguage, questionShuffle, 3) }
+                    .map { com.orbitara.astrology.data.FeaturedQuestions.fresh(it, yourPerson?.name, questionLanguage, questionShuffle, 3, recentSuggestions) }
                     .shuffled(kotlin.random.Random(questionShuffle))
                 (0 until 3).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinct().take(5)
             }
         } else {
-            val lastMsg = chatMessages.lastOrNull()
-            if (lastMsg != null && lastMsg.sender == "cosmos" && askState == AskState.IDLE) {
-                if (lastMsg.followUps.isNotEmpty()) {
-                    lastMsg.followUps
-                } else {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
+            // No suggested follow-ups under an answer (older saved answers still carry some):
+            // the answer ends with its own question to the reader.
+            emptyList()
+        }
+    }
+    // Remember the questions actually shown, so the next visit leads with different ones.
+    LaunchedEffect(suggestedFollowUps) {
+        if (chatMessages.isEmpty() && suggestedFollowUps.isNotEmpty()) {
+            com.orbitara.astrology.data.AskSuggestionMemory.remember(context, suggestedFollowUps.take(3))
         }
     }
 
     fun submitQuestion(questionText: String, deeperAnswerId: String? = null) {
         if (questionText.isBlank() || askState != AskState.IDLE || accountEpoch != AccountScopedData.epoch.intValue) return
+        com.orbitara.astrology.data.AskSuggestionMemory.remember(context, listOf(questionText))
         if (recoveryStatus != AskRecoveryStatus.CLEAR) {
             snackbarMessage = if (needsRecovery) "Continue or remove your saved question first." else "Checking for a saved question."
             return
