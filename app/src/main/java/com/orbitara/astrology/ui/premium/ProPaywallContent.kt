@@ -143,10 +143,10 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.width(32.dp))
+            Spacer(Modifier.width(30.dp))
             Text(
                 if (open) "Show less" else "And many more",
-                style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp),
                 color = colors.gold,
             )
             Spacer(Modifier.width(6.dp))
