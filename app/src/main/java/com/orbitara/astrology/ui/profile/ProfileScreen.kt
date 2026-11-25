@@ -578,9 +578,14 @@ fun ProfileScreen(
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable(onClickLabel = "Edit name") { showEditNameDialog = true },
                         )
-                        Text(
-                            text = (if (isPremiumMember) "Orbitara Pro" else "Free plan") +
-                                if (currentStreak > 0) " · ${currentStreak}-day streak" else "",
+                        // The plan itself is the row under the big three; here only what is worth
+                        // showing off: membership and the streak.
+                        val status = listOfNotNull(
+                            "Orbitara Pro".takeIf { isPremiumMember },
+                            "${currentStreak}-day streak".takeIf { currentStreak > 0 },
+                        ).joinToString(" · ")
+                        if (status.isNotEmpty()) Text(
+                            text = status,
                             style = TodayBody.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                             color = if (isPremiumMember) tc.gold else tc.inkSecondary,
                         )
@@ -2543,20 +2548,43 @@ private fun SavedCompatibilityReportRow(
     }
 }
 
-/** A quiet membership entry: its name and a chevron, nothing under it. The offer is on its own page. */
+/**
+ * Your plan, set like a line of an account statement: a small label, then what you have on the
+ * left and what you can do about it on the right. Free readers see "Free" and "See Orbitara Pro"
+ * in gold, members see "Orbitara Pro" and "Manage". One row, between hairlines, straight under
+ * the big three: the person first, the plan second, never a banner.
+ */
 @Composable
 private fun ProfileMembershipCard(isPro: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    Column(modifier.fillMaxWidth().pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
-        .padding(horizontal = 8.dp, vertical = 14.dp)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (isPro) "Your plan: Orbitara Pro. Manage" else "Your plan: Free. See Orbitara Pro"
+            }
+            .padding(horizontal = 8.dp),
+    ) {
         com.orbitara.astrology.ui.home.today.TodayHairline()
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Orbitara Pro", style = ReadingTypography.Heading.copy(fontSize = 30.sp, lineHeight = 37.sp),
-                color = c.ink, modifier = Modifier.weight(1f))
-            if (isPro) Text("Active", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
-            else Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.inkSecondary)
+        Spacer(Modifier.height(16.dp))
+        com.orbitara.astrology.ui.home.today.TodayEyebrow("Your plan", color = c.inkMuted)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (isPro) "Orbitara Pro" else "Free",
+                style = ReadingTypography.Heading.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                color = c.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (isPro) "Manage" else "See Orbitara Pro",
+                style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(16.dp), tint = c.gold)
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
