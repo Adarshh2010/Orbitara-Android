@@ -1,6 +1,8 @@
 package com.orbitara.astrology.ui.explore
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -313,8 +315,8 @@ fun YourSkySection(onOpen: (String) -> Unit) {
                     .clickable { onOpen(id) }
                     .padding(vertical = 16.dp)
             ) {
-                Text(title, style = TitleStyle, color = c.ink)
-                Text(line, style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                // The name alone; what it holds is read to screen readers.
+                Text(title, style = TitleStyle, color = c.ink, modifier = Modifier.semantics { contentDescription = "$title. $line" })
             }
         }
     }
