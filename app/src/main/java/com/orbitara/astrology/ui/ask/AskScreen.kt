@@ -649,21 +649,7 @@ fun AskScreen(
     val motionPrefs = LocalMotionPreferences.current
     val isKeyboardOpen = WindowInsets.isImeVisible
 
-    // Live sky line under the title: computed on the phone, true for this minute.
-    val skyLine by produceState<String?>(null, userProfile.latitude, userProfile.longitude) {
-        while (true) {
-        value = runCatching {
-            val m = LocalMoon.at(
-                latitude = userProfile.latitude ?: 0.0,
-                longitude = userProfile.longitude ?: 0.0,
-            )
-            // Western, like every other Moon sign in the app; no sidereal stand-in when it is missing.
-            val moonSign = m.moonSignWestern.takeIf { it.isNotBlank() }?.let { "Moon in $it · " }.orEmpty()
-            "$moonSign${m.phaseName} · ${m.illuminatedPercent}% lit"
-        }.getOrNull()
-        delay(60_000L - System.currentTimeMillis() % 60_000L + 100L)
-        }
-    }
+    // The live Moon line left Ask: Today and Explore already carry it.
 
     // Readings completed today, and the milestone acknowledgement.
     var readingsToday by remember { mutableIntStateOf(AskSessionStats.readingsToday(context)) }
@@ -823,18 +809,6 @@ fun AskScreen(
                         ),
                         color = a.ink,
                     )
-                    if (!inConversation) {
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = "Astrologer",
-                            style = AskSans.copy(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.3.sp,
-                            ),
-                            color = a.inkSecondary,
-                        )
-                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -856,11 +830,6 @@ fun AskScreen(
                         DeepReadingPill(isPremium = isPremium)
                     }
                     QuestionMeter()
-                }
-            }
-            if (!inConversation) {
-                skyLine?.let {
-                    AskSkyLine(text = it, modifier = Modifier.entrance(1, entrance).padding(start = 24.dp, top = 6.dp, end = 24.dp))
                 }
             }
             Spacer(Modifier.height(if (inConversation) 6.dp else 12.dp))
@@ -1540,13 +1509,6 @@ private fun AskEmptyHero(
             style = AskSerif.copy(fontSize = 40.sp, lineHeight = 44.sp),
             color = a.ink,
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "The message you have not sent. The move you keep considering. Start with what is really on your mind.",
-            style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp),
-            color = a.inkSecondary,
-        )
-
         // A line about the reader, from a placement they rarely see written about. It arrives once
         // the chart is cast, and leads straight into the question it raises.
         AnimatedVisibility(
