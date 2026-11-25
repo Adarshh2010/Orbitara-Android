@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.CinzelFamily
+import com.orbitara.astrology.theme.CosmicMotion
+import com.orbitara.astrology.theme.pressable
+import androidx.compose.animation.animateContentSize
 import com.orbitara.astrology.theme.OrbitaraSansFamily
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
@@ -97,9 +100,9 @@ internal val proInventory: List<ProBenefit>
     )
 
 /**
- * What the paywall and the trial promo show: the five things Pro is bought for, then the
- * owner's closing line. Five read at a glance; fourteen read as a feature dump. Everything is
- * still in [proInventory], the record of every gate.
+ * What the paywall and the trial promo show first: the five things Pro is bought for. Five read
+ * at a glance; fourteen read as a feature dump. "And many more" (the owner's closing line) opens
+ * [proMore], the rest of [proInventory], in place.
  */
 internal val proHighlights: List<ProBenefit>
     get() = listOf(
@@ -108,8 +111,53 @@ internal val proHighlights: List<ProBenefit>
         ProBenefit("Your whole birth chart, every planet and house", ""),
         ProBenefit("Your sky ahead: the next two years in your chart", ""),
         ProBenefit("Tarot, palm reading and numerology in full", ""),
-        ProBenefit("And many more", ""),
     )
+
+/** Everything in [proInventory] the five above do not already say. */
+internal val proMore: List<ProBenefit>
+    get() = listOf(
+        ProBenefit("No word limit on your questions", ""),
+        ProBenefit("Intimacy questions", ""),
+        ProBenefit("Your full week and every New and Full Moon ritual", ""),
+        ProBenefit("All ${SanctuaryTones.size} sound frequencies", ""),
+        ProBenefit("A lost streak back for free", ""),
+    )
+
+/**
+ * The five, then "And many more" as a row that opens the rest where it stands and closes again
+ * with "Show less". [row] draws one benefit in the host page's own style.
+ */
+@Composable
+internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().animateContentSize(tween(CosmicMotion.Standard, easing = CosmicMotion.Emphasized))) {
+        proHighlights.forEach { row(it.title) }
+        if (open) proMore.forEach { row(it.title) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .pressable(role = Role.Button, onClick = { open = !open })
+                .semantics { contentDescription = if (open) "Show fewer" else "Show everything Pro includes" }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(32.dp))
+            Text(
+                if (open) "Show less" else "And many more",
+                style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                color = colors.gold,
+            )
+            Spacer(Modifier.width(6.dp))
+            androidx.compose.material3.Icon(
+                if (open) com.orbitara.astrology.ui.components.OrbitaraIcons.ChevronUp else com.orbitara.astrology.ui.components.OrbitaraIcons.ChevronDown,
+                contentDescription = null,
+                tint = colors.gold,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
 
 @Composable
 private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
@@ -213,7 +261,7 @@ internal fun ProPaywallContent(
                     Spacer(Modifier.height(30.dp))
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
-                    proHighlights.forEach { item -> ProIncludedRow(item, colors) }
+                    ProBenefitList(colors) { title -> ProIncludedRow(ProBenefit(title, ""), colors) }
                     // Real readers' words, when there are any (the rating sits by the plans).
                     com.orbitara.astrology.ui.components.ReaderVoices(
                         topic = com.orbitara.astrology.data.ReviewTopic.GENERAL,
