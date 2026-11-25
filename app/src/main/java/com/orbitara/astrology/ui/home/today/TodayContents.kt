@@ -1,27 +1,41 @@
 package com.orbitara.astrology.ui.home.today
 
 import android.net.Uri
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.orbitara.astrology.R
 import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.RemoteAppConfig
 import com.orbitara.astrology.theme.OrbitaraRitual
@@ -29,14 +43,24 @@ import com.orbitara.astrology.theme.OrbitaraTitle
 import com.orbitara.astrology.theme.pressable
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
+/** One place to go from Today: its name, its engraving (night, day) and where it opens. */
+private data class Destination(
+    val title: String,
+    val about: String,
+    @DrawableRes val night: Int,
+    @DrawableRes val day: Int,
+    val open: () -> Unit,
+)
+
 /**
- * Where to go from Today, set like the contents page of a printed almanac.
+ * Where to go from Today, as a row of engraved plates.
  *
- * Under the reading, the four places a reader most often wants next, each its name alone (what
- * it holds is read aloud to screen readers), joined by hairlines: the week ahead, the birth chart, a match,
- * palmistry and wellness. No tiles, no icons in coloured circles, no "Explore more" button: a reader
- * new to the app sees at once what is here and reaches any of it in one tap, and the bar below
- * stays for the five places they live.
+ * Under the reading, the places a reader most often wants next, each the same constellation it
+ * wears in Explore (Orion for the week, which has no tile there) over its name, in one row the
+ * thumb slides along. One row keeps the page short however many places there are; the fourth
+ * plate is cut by the edge so the row reads as something to swipe. No captions under the names:
+ * what each holds is read aloud to screen readers. For free readers one quiet line to Pro
+ * follows; a Pro reader is sold nothing here.
  */
 @Composable
 internal fun TodayContents(
@@ -47,25 +71,30 @@ internal fun TodayContents(
     val context = LocalContext.current
     fun open(link: String) { DeepLinkRouter.handle(context, Uri.parse(link)) }
 
-    val rows = buildList<Triple<String, String, () -> Unit>> {
-        add(Triple("Your week ahead", "Monday to Sunday, one day at a time", { open("orbitara://week") }))
-        add(Triple("Your birth chart", "Sun, Moon and rising, read in full", { open("orbitara://natal") }))
+    val places = buildList {
+        add(Destination("Your week", "Monday to Sunday, one day at a time",
+            R.drawable.engraving_orion, R.drawable.engraving_orion_ink) { open("orbitara://week") })
+        add(Destination("Birth chart", "Sun, Moon and rising, read in full",
+            R.drawable.engraving_cassiopeia, R.drawable.engraving_cassiopeia_ink) { open("orbitara://natal") })
+        if (RemoteAppConfig.isEnabled("tarot")) {
+            add(Destination("Tarot", "One card or three",
+                R.drawable.engraving_draco, R.drawable.engraving_draco_ink) { open("orbitara://tarot") })
+        }
         if (RemoteAppConfig.isEnabled("compatibility")) {
-            add(Triple("Check a match", "Two birthdays, one honest reading", { open("orbitara://compatibility") }))
+            add(Destination("Match", "Two birthdays, one honest reading",
+                R.drawable.engraving_hounds, R.drawable.engraving_hounds_ink) { open("orbitara://compatibility") })
         }
         if (RemoteAppConfig.isEnabled("palmistry")) {
-            add(Triple("Palmistry", "Your palm, read from a photo of your hand", { open("orbitara://palm") }))
+            add(Destination("Palmistry", "Your palm, read from a photo of your hand",
+                R.drawable.engraving_hercules, R.drawable.engraving_hercules_ink) { open("orbitara://palm") })
         }
-        add(Triple("Wellness", "Breathing, sound and your journal", {
+        add(Destination("Wellness", "Breathing, sound and your journal",
+            R.drawable.engraving_dolphin, R.drawable.engraving_dolphin_ink) {
             open("orbitara://explore")
             DeepLinkRouter.pendingExploreTool.value = "wellness"
-        }))
-        // The one way to Pro on Today, last and quiet, for readers who do not have it. A Pro
-        // reader is sold nothing here.
-        if (!isPro) add(Triple("Orbitara Pro", "Ten questions a day, Deep Readings and your full chart", {
-            com.orbitara.astrology.data.SubscriptionManager.showPaywall()
-        }))
+        })
     }
+    val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
 
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -74,31 +103,62 @@ internal fun TodayContents(
             color = c.ink,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(12.dp))
-        rows.forEachIndexed { i, (title, note, action) ->
-            if (i > 0) TodayHairline()
+        Spacer(Modifier.height(14.dp))
+        // Bleeds to the screen edges so a plate slides out of view rather than being clipped
+        // at the margin; the first one still lines up with the text above.
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp),
+            contentPadding = PaddingValues(end = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(places, key = { it.title }) { p ->
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .pressable(role = Role.Button, onClick = p.open)
+                        .semantics(mergeDescendants = true) { contentDescription = "${p.title}. ${p.about}" }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(88.dp), contentAlignment = Alignment.BottomCenter) {
+                        Image(
+                            painter = painterResource(if (c.isDark) p.night else p.day),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(ink),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.BottomCenter,
+                            alpha = 0.92f,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        p.title,
+                        style = OrbitaraTitle.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                        color = c.ink,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (!isPro) {
+            Spacer(Modifier.height(18.dp))
+            TodayHairline()
             Row(
-                modifier = Modifier
+                Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .pressable(role = Role.Button, onClick = action)
+                    .pressable(role = Role.Button, onClick = { com.orbitara.astrology.data.SubscriptionManager.showPaywall() })
+                    .semantics { contentDescription = "Orbitara Pro. Ten questions a day, Deep Readings and your full chart" }
                     .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    title,
-                    style = OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp),
-                    color = if (title == "Orbitara Pro") c.gold else c.ink,
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "$title. $note" },
-                )
+                Text("Orbitara Pro", style = OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp), color = c.gold, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
-                Icon(
-                    OrbitaraIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = c.inkMuted,
-                    modifier = Modifier.size(18.dp),
-                )
+                Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
             }
+            TodayHairline()
         }
     }
 }

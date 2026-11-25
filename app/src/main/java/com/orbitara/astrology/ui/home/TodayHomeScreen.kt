@@ -459,6 +459,14 @@ fun HomeScreen(
                     // Where to go next, straight under the reading: the week, the chart, a match,
                     // the sky. The quieter things (record, widget, method) close the page instead.
                     SectionBreak()
+                    // The season of life this is: Saturn and Jupiter in the reader's chart, with
+                    // their real dates. Changes every year or two; the thing readers come back to check.
+                    com.orbitara.astrology.ui.home.today.YourChapters(
+                        profile = userProfile,
+                        onAsk = ask,
+                        modifier = Modifier.revealOnView(),
+                    )
+                    SectionBreak()
                     com.orbitara.astrology.ui.home.today.TodayContents(
                         isPro = isPremium,
                     )

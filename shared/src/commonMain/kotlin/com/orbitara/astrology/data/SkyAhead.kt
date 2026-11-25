@@ -169,6 +169,77 @@ object SkyAhead {
         return (slow + year).sortedWith(compareBy<Item>({ it.on }, { WEIGHT[it.planet] ?: 9 }))
     }
 
+    /**
+     * A long stay of a slow planet in one sign: the chapter the reader is living through now.
+     * [since] and [until] are the days it entered and will leave (retrograde returns included,
+     * so a chapter is the whole stay, not one pass).
+     */
+    data class Chapter(
+        val planet: String,
+        val signIndex: Int,
+        val signName: String,
+        val house: Int?,
+        val since: LocalDate,
+        val until: LocalDate,
+        val title: String,
+        val body: String,
+        val prompt: String,
+    )
+
+    /**
+     * Where Saturn and Jupiter stand for the reader today, Saturn first: the two chapters that
+     * set the tone for months and years. Computed from the planets' real positions; nothing is
+     * looked up or written by anyone.
+     */
+    fun chapters(risingSign: Int?, fromMs: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): List<Chapter> {
+        val now = PlanetaryTransitEngine.julianDay(fromMs)
+        return listOf("Saturn", "Jupiter").mapNotNull { planet ->
+            val sign = siderealSign(planet, now) ?: return@mapNotNull null
+            val since = edge(planet, sign, now, -1) ?: return@mapNotNull null
+            val until = edge(planet, sign, now, +1) ?: return@mapNotNull null
+            val house = houseOf(sign, risingSign)
+            val signName = SIGNS[sign]
+            val verb = VERBS[planet] ?: "moves through"
+            Chapter(
+                planet = planet,
+                signIndex = sign,
+                signName = signName,
+                house = house,
+                since = dateOf(since, timeZone),
+                until = dateOf(until, timeZone),
+                title = if (house != null) "$planet in your ${ordinal(house)} house" else "$planet in $signName",
+                body = if (house != null) "$planet $verb ${HOUSE_THEMES[house - 1]}."
+                else "$planet $verb the part of your chart in $signName. Add your birth time to see which part of your life it is.",
+                prompt = house?.let { HOUSE_PROMPTS[it - 1] } ?: "What is $planet in $signName asking of me?",
+            )
+        }
+    }
+
+    /**
+     * The first moment, going [direction] (-1 back, +1 forward) from [jd], at which [planet] is
+     * outside [sign] for good: a retrograde dip back into the sign keeps the chapter open.
+     */
+    private fun edge(planet: String, sign: Int, jd: Double, direction: Int): Double? {
+        val step = (STEP_DAYS[planet] ?: return null) * direction
+        val limit = 1600.0
+        var t = jd
+        var lastInside = jd
+        while (kotlin.math.abs(t - jd) < limit) {
+            t += step
+            val s = siderealSign(planet, t) ?: return null
+            if (s == sign) lastInside = t
+            // Out of the sign and not coming back within a retrograde loop (about 140 days).
+            else if (kotlin.math.abs(t - lastInside) > 160) break
+        }
+        var inside = lastInside
+        var outside = lastInside + step
+        repeat(30) {
+            val mid = (inside + outside) / 2
+            if (siderealSign(planet, mid) == sign) inside = mid else outside = mid
+        }
+        return outside
+    }
+
     /** The next New or Full Moon from [fromMs], with its three steps. */
     fun nextRitual(risingSign: Int?, fromMs: Long, timeZone: TimeZone = TimeZone.currentSystemDefault()): Ritual? {
         val start = PlanetaryTransitEngine.julianDay(fromMs)
