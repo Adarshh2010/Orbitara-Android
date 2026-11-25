@@ -61,8 +61,6 @@ internal fun ReaderVoices(
                 TodayHairline()
             }
             Spacer(Modifier.height(14.dp))
-            RealByHeart()
-            Spacer(Modifier.height(10.dp))
         }
         if (showRating) EarlyReaderRating()
     }
@@ -135,21 +133,3 @@ private fun ReviewLine(review: VerifiedReview) {
 private fun byline(review: VerifiedReview): String =
     listOf(review.author.trim(), review.about.trim()).filter { it.isNotEmpty() }.joinToString(", ")
 
-/** The owner's line under real reviews: "Real, by heart", with a drawn heart, never an emoji. */
-@Composable
-private fun RealByHeart() {
-    val c = rememberTodayColors()
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(
-            OrbitaraIcons.Heart,
-            contentDescription = null,
-            tint = c.gold,
-            modifier = Modifier.padding(end = 8.dp).then(Modifier.height(14.dp)),
-        )
-        Text(
-            text = "Not the made-up reviews other apps show. Real, by heart.",
-            style = TodayCaption,
-            color = c.inkSecondary,
-        )
-    }
-}

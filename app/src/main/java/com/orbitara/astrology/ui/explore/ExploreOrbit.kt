@@ -577,21 +577,8 @@ private fun FeatureTile(f: ExploreFeature, modifier: Modifier, order: Int = -1, 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        // What it does, in plain words, so nobody has to tap to find out. Two lines reserved
-        // so every caption in a row lines up.
-        if (f.hint.isNotBlank()) {
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = f.hint,
-                // Balanced, so a two-line hint never leaves one word on its own.
-                style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
-                color = c.inkSecondary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // No caption under the name: a line under every tile is the tell of a template. What
+        // each one does is still read aloud to screen readers (see the semantics above).
     }
 }
 

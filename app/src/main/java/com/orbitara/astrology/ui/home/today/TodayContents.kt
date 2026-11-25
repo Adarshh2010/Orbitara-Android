@@ -17,9 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.DeepLinkRouter
@@ -32,8 +32,8 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 /**
  * Where to go from Today, set like the contents page of a printed almanac.
  *
- * Under the reading, the four places a reader most often wants next, each one line of name and
- * one line of what it holds, joined by hairlines: the week ahead, the birth chart, a match, and
+ * Under the reading, the four places a reader most often wants next, each its name alone (what
+ * it holds is read aloud to screen readers), joined by hairlines: the week ahead, the birth chart, a match, and
  * the sky tonight. No tiles, no icons in coloured circles, no "Explore more" button: a reader
  * new to the app sees at once what is here and reaches any of it in one tap, and the bar below
  * stays for the five places they live.
@@ -69,16 +69,17 @@ internal fun TodayContents(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 64.dp)
+                    .heightIn(min = 56.dp)
                     .pressable(role = Role.Button, onClick = { open(link) })
                     .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = OrbitaraTitle.copy(fontSize = 20.sp, lineHeight = 26.sp), color = c.ink)
-                    Spacer(Modifier.height(2.dp))
-                    Text(note, style = TodayCaption, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                Text(
+                    title,
+                    style = OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "$title. $note" },
+                )
                 Spacer(Modifier.width(12.dp))
                 Icon(
                     OrbitaraIcons.ChevronRight,

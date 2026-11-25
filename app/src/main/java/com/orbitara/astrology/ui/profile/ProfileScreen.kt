@@ -2543,7 +2543,7 @@ private fun SavedCompatibilityReportRow(
     }
 }
 
-/** A quiet membership entry; the full offer belongs on its own page. */
+/** A quiet membership entry: its name and a chevron, nothing under it. The offer is on its own page. */
 @Composable
 private fun ProfileMembershipCard(isPro: Boolean, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = rememberTodayColors()
@@ -2556,12 +2556,7 @@ private fun ProfileMembershipCard(isPro: Boolean, enabled: Boolean, modifier: Mo
             if (isPro) Text("Active", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
             else Icon(OrbitaraIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.inkSecondary)
         }
-        Text(if (isPro) "Your membership, all in one place."
-            else "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day. Deep Readings. Full planet and house readings in your birth chart.",
-            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary,
-            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
-        Text(if (isPro) "Manage plan" else "Explore Pro", style = TodayCaption.copy(fontSize = 13.sp), color = c.gold,
-            modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight())
+        Spacer(Modifier.height(18.dp))
         com.orbitara.astrology.ui.home.today.TodayHairline()
     }
 }
