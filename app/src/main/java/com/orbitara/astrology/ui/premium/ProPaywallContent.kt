@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -304,13 +305,13 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         Text(option.saving?.let { "SAVE $it%" } ?: if (option.plan == ProPlan.Annual) "BEST VALUE" else " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
+        Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp, fontFeatureSettings = "lnum, tnum"),
             color = colors.ink, textAlign = TextAlign.Center)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // The store's own price over the plan's days, in the reader's currency.
         option.perDay?.let {
             Spacer(Modifier.height(4.dp))
-            Text("$it a day", style = ProSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$it a day", style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "lnum"), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         option.trial?.let {
             Spacer(Modifier.height(4.dp))
@@ -371,12 +372,19 @@ private fun ProPurchaseFooter(
                     com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.inkSecondary)
                     Spacer(Modifier.width(10.dp))
                 }
+                val price = option.price?.substringBefore('/')
                 Text(when {
-                    busy -> processingLabel
-                    entitled -> "Back to Orbitara"
-                    option.price == null -> if (loaded) "Prices unavailable" else "Loading…"
-                    option.trial != null -> "Try ${option.trial}"
-                    else -> "Continue with ${option.plan.title.lowercase()}"
+                    busy -> AnnotatedString(processingLabel)
+                    entitled -> AnnotatedString("Back to Orbitara")
+                    price == null -> AnnotatedString(if (loaded) "Prices unavailable" else "Loading…")
+                    option.trial != null -> AnnotatedString("Try ${option.trial}")
+                    // The price on the button itself, as the store will charge it: no surprise
+                    // on the next screen, and the figure set like a price, not like a label.
+                    else -> buildAnnotatedString {
+                        append("Get Pro  ·  ")
+                        withStyle(SpanStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, fontFeatureSettings = "lnum")) { append(price) }
+                        append(" a ${option.plan.period}")
+                    }
                 }, style = ProLabel.copy(fontSize = 16.sp), textAlign = TextAlign.Center)
             }
             // One centred paragraph under the button: the renewal terms, then the link inline,

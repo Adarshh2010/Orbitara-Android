@@ -233,7 +233,7 @@ internal fun TrialPromoContent(
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(terms.dueToday, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 36.sp, lineHeight = 40.sp), color = colors.ink)
+                        Text(terms.dueToday, style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, fontFeatureSettings = "lnum"), color = colors.ink)
                         Spacer(Modifier.width(8.dp))
                         Text("today", style = PromoBody.copy(fontSize = 17.sp), color = colors.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
                     }

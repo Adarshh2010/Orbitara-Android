@@ -135,6 +135,16 @@ val OrbitaraNoteTitleFamily = FontFamily(
     newsreader(FontWeight.Medium, 36f),
 )
 
+/**
+ * Prices. Newsreader's display cut at semibold: sturdy, warm, full-height figures and a real
+ * rupee sign (DM Sans has none, so a price set in it borrowed the system's ₹). A price should
+ * read as a confident, settled figure, not small print.
+ */
+val OrbitaraPriceFamily = FontFamily(
+    newsreader(FontWeight.SemiBold, 36f),
+    newsreader(FontWeight.Bold, 36f),
+)
+
 // ── Cinzel — the wordmark, and nothing else ──
 val CinzelFamily = FontFamily(
     Font(R.font.cinzel_regular, weight = FontWeight.Normal),
