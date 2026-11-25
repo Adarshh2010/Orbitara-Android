@@ -242,7 +242,7 @@ internal fun TrialPromoContent(
                     // line per real gate, so the promo sells the product and not only the price.
                     Text("What you get", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(6.dp))
-                    proInventory.forEach { item -> TrialBenefitRow(item.title, colors) }
+                    proHighlights.forEach { item -> TrialBenefitRow(item.title, colors) }
                     Spacer(Modifier.height(24.dp))
                 }
             }

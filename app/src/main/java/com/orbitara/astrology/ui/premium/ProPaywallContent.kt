@@ -96,6 +96,21 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("And many more", ""),
     )
 
+/**
+ * What the paywall and the trial promo show: the five things Pro is bought for, then the
+ * owner's closing line. Five read at a glance; fourteen read as a feature dump. Everything is
+ * still in [proInventory], the record of every gate.
+ */
+internal val proHighlights: List<ProBenefit>
+    get() = listOf(
+        ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day, no wait", ""),
+        ProBenefit("Deep Readings", ""),
+        ProBenefit("Your whole birth chart, every planet and house", ""),
+        ProBenefit("Your sky ahead: the next two years in your chart", ""),
+        ProBenefit("Tarot, palm reading and numerology in full", ""),
+        ProBenefit("And many more", ""),
+    )
+
 @Composable
 private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +213,7 @@ internal fun ProPaywallContent(
                     Spacer(Modifier.height(30.dp))
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
-                    proInventory.forEach { item -> ProIncludedRow(item, colors) }
+                    proHighlights.forEach { item -> ProIncludedRow(item, colors) }
                     // Real readers' words, when there are any (the rating sits by the plans).
                     com.orbitara.astrology.ui.components.ReaderVoices(
                         topic = com.orbitara.astrology.data.ReviewTopic.GENERAL,
