@@ -976,8 +976,11 @@ function createApp() {
         dailyCount,
       });
       // The reading this reader already has for the same question, so the verdict holds.
-      const earlierReading = isFreeSystemCall ? null
-        : await askLogService.findEarlierReading({ uid, question: prompt, context: clientContext });
+      const [earlierReading, usedQuestions] = isFreeSystemCall ? [null, []] : await Promise.all([
+        askLogService.findEarlierReading({ uid, question: prompt, context: clientContext }),
+        // The questions this reader's recent answers ended on, so the next one asks something new.
+        askLogService.recentClosingQuestions({ uid }),
+      ]);
       const { result: responseText, usage } = await aiService.withUsage(async () => {
         // Answer and suggestions share one generation, with the complete answer in view.
         const rawResponse = await aiService.generateOracleResponse({
@@ -994,6 +997,7 @@ function createApp() {
           uid, // new_ai_model flag bucketing (aiService.applyModelFlag)
           answerLanguage,
           earlierReading,
+          usedQuestions,
         });
         return isFreeSystemCall ? rawResponse : aiService.normalizeAskFollowUps(rawResponse, prompt, history);
       });

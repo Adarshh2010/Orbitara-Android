@@ -499,3 +499,14 @@ test('the /ask tier default does not switch question routing off; a deliberate o
   await aiService.generateOracleResponse({ prompt: 'Will my ex come back to me?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', modelOverride: pricing.CROSS_PROVIDER_MODEL });
   assert.deepEqual(calls.map((c) => c.model), [pricing.ASK_HEART_MODEL, pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL]);
 });
+
+test('an answer that ends on a question the reader already had is rewritten once', () => {
+  const used = ['What kind of work makes you lose track of time?'];
+  const repeat = 'Your best window runs until June 2027. Update your CV this week. What kind of work makes you lose track of time?';
+  const fresh = 'Your best window runs until June 2027. Update your CV this week. Which company would you apply to first?';
+  assert.equal(guard.review(repeat, { question: 'When will I get a new job?', usedQuestions: used }).needsRetry, true);
+  assert.equal(guard.review(fresh, { question: 'When will I get a new job?', usedQuestions: used }).needsRetry, false);
+  assert.equal(guard.isUsedQuestion('What kind of work makes you lose track of time?', used), true);
+  assert.equal(guard.isUsedQuestion('Which company would you apply to first?', used), false);
+  assert.match(guard.retryNote(guard.review(repeat, { question: 'When will I get a new job?', usedQuestions: used })), /already asked/);
+});

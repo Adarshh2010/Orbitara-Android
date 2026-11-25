@@ -311,7 +311,7 @@ function repeatsEarlierExplanation(body, question, history) {
  * Returns { kind, words, limit, refusals, softWords, hedgeStack, overLength, format, stock,
  *           safety, needsRetry, score }.
  */
-function review(text, { question = '', depth = 'standard', history = [] } = {}) {
+function review(text, { question = '', depth = 'standard', history = [], usedQuestions = [] } = {}) {
   const body = normalise(bodyOf(text));
   const len = lengthFor(question, depth);
   const words = wordCount(text);
@@ -341,17 +341,46 @@ function review(text, { question = '', depth = 'standard', history = [] } = {}) 
   const scriptedOpening = !safety && len.kind !== 'smalltalk' && SCRIPTED_OPENING.test(body);
   const repeatedExplanation = !safety && !feeling && len.kind !== 'smalltalk' &&
     repeatsEarlierExplanation(body, question, history);
+  // The closing question must be new for this reader: never one they were already asked in this
+  // chat or a recent one (aiService passes them), and never a stock line.
+  const repeatedQuestion = !safety && len.kind !== 'smalltalk' && isUsedQuestion(closingQuestion(text), [
+    ...usedQuestions, ...(Array.isArray(history) ? history.map((turn) => closingQuestion(turn?.a)) : []),
+  ]);
   const needsRetry = !safety && (refusals.length > 0 || (!feeling && hedgeStack) ||
-    hollow.length > 0 || repeatedOpening || scriptedOpening || repeatedExplanation);
+    hollow.length > 0 || repeatedOpening || scriptedOpening || repeatedExplanation || repeatedQuestion);
   // Lower is better: what decides between a first answer and its retry.
   const score = refusals.length * 4 + (feeling ? 0 : Math.max(0, soft.length - 1) * 2) + hollow.length * 3
     + format.length + stock.length + (words > len.trimAt ? 1 : 0) + (missingQuestion ? 1 : 0)
-    + (repeatedOpening || scriptedOpening || repeatedExplanation ? 3 : 0);
+    + (repeatedOpening || scriptedOpening || repeatedExplanation ? 3 : 0) + (repeatedQuestion ? 3 : 0);
   return {
     kind: len.kind, feeling, words, limit: len.target[1], trimAt: len.trimAt,
     refusals, softWords: soft, hedgeStack: feeling ? false : hedgeStack, hollow, overLength, format, stock, safety,
-    repeatedOpening, scriptedOpening, repeatedExplanation, missingQuestion, needsRetry, score,
+    repeatedOpening, scriptedOpening, repeatedExplanation, repeatedQuestion, missingQuestion, needsRetry, score,
   };
+}
+
+/** The question an answer ends on, or '' (the visible answer only). */
+function closingQuestion(answer) {
+  const m = bodyOf(String(answer || '')).trim().match(/([^.!?\n]{2,220}\?)["'”’)\]]*\s*$/u);
+  return m ? m[1].trim() : '';
+}
+
+const QUESTION_STOP = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'for', 'and', 'or', 'is', 'are', 'do', 'does', 'you', 'your', 'it', 'that', 'this', 'what', 'how', 'when', 'which', 'who', 'with', 'me', 'my']);
+function questionWords(q) {
+  return new Set(normalise(q).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !QUESTION_STOP.has(w)));
+}
+
+/** True when [question] is one of [used], or nearly (80% of its meaningful words shared). */
+function isUsedQuestion(question, used) {
+  const q = questionWords(question);
+  if (!q.size) return false;
+  return used.some((u) => {
+    const w = questionWords(u);
+    if (!w.size) return false;
+    let shared = 0;
+    q.forEach((x) => { if (w.has(x)) shared += 1; });
+    return shared / Math.max(q.size, w.size) >= 0.8;
+  });
 }
 
 /** The firmer instruction for the one retry, naming what was wrong with the draft. */
@@ -370,6 +399,7 @@ function retryNote(result) {
   if (result.repeatedOpening) problems.push('it started with another bare yes or no');
   if (result.scriptedOpening) problems.push('it used a chart announcement or a vague possibility instead of responding to the reader’s situation');
   if (result.repeatedExplanation) problems.push('it repeated an earlier opening or explanation instead of addressing the new question');
+  if (result.repeatedQuestion) problems.push('it ended with a question this reader was already asked; end with a new one about a different part of their situation');
   return [
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
     'Write it again in plain language. The answer within the first sentence or two should respond to the reader’s exact situation. Use the relevant chart factors together when the question calls for it. Carry a chart fact from the prior reply forward when it helps answer the follow-up, and explain what it adds here. Give the useful observation or next move, then end with one short, warm question to them about their situation.',
@@ -448,6 +478,8 @@ function countChartLimits(text) {
 }
 
 module.exports = {
+  closingQuestion,
+  isUsedQuestion,
   CHART_LIMIT_PATTERNS,
   REFUSAL_PATTERNS,
   SOFT_WORD_PATTERNS,

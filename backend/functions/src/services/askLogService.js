@@ -124,4 +124,28 @@ async function recordAsk(input) {
   } catch (error) { console.warn('[ask logs] write unavailable:', error.code || 'unknown'); }
 }
 
-module.exports = { recordAsk, buildLog, findEarlierReading, questionKey, chartKey, RETENTION_DAYS, RETENTION_MS };
+/**
+ * The questions this reader's recent answers ended on (newest first, at most [max]), so the next
+ * answer asks something new. Never throws: memory must not cost anyone their answer.
+ */
+async function recentClosingQuestions({ uid }, max = 8) {
+  if (process.env.ASK_LOGS_DISABLED === 'true' || !uid) return [];
+  try {
+    const snap = await getFirestore().collection('ask_logs').where('uid', '==', uid).limit(60).get();
+    return snap.docs.map((d) => d.data())
+      .filter((r) => r && r.status === 'completed' && r.answer)
+      .sort((a, b) => (b.atMs || 0) - (a.atMs || 0))
+      .map((r) => {
+        const body = String(r.answer).split('[[ORBITARA_META]]')[0].trim();
+        const m = body.match(/([^.!?\n]{2,220}\?)["'”’)\]]*\s*$/u);
+        return m ? m[1].trim() : '';
+      })
+      .filter(Boolean)
+      .slice(0, max);
+  } catch (error) {
+    console.warn('[ask memory] recent questions unavailable:', error.code || 'unknown');
+    return [];
+  }
+}
+
+module.exports = { recordAsk, buildLog, findEarlierReading, recentClosingQuestions, questionKey, chartKey, RETENTION_DAYS, RETENTION_MS };

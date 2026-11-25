@@ -423,7 +423,9 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
   assert.match(system, /THE REPLY SHAPE/);
   assert.match(system, /End with exactly one short, warm question about their real life/);
-  assert.match(system, /What do you miss most: him, or how you felt with him\?/);
+  assert.match(system, /written fresh for this person and this answer/);
+  // No quotable example lines: models copied them word for word into every answer.
+  assert.doesNotMatch(system, /What do you miss most|doing you wrong|full letter/);
   assert.match(system, /About 80 to 120 words in two or three short paragraphs/);
   assert.match(system, /never how they are calculated/);
   assert.match(system, /One thing a seasoned astrologer would notice/);
@@ -433,4 +435,16 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
     assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /THE REPLY SHAPE/);
   }
+});
+
+test('the closing question is new: questions already asked are listed for the model', () => {
+  const { system } = aiService.buildOracleSystemPrompt({
+    prompt: 'Will I get the job?', systemOverride: 'ctx',
+    history: [{ q: 'Will he come back?', a: 'Not soon. What do you miss most about him?' }],
+    usedQuestions: ['What kind of work makes you lose track of time?'],
+  });
+  assert.match(system, /QUESTIONS ALREADY ASKED/);
+  assert.match(system, /- What do you miss most about him\?/);
+  assert.match(system, /- What kind of work makes you lose track of time\?/);
+  assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system, /\[QUESTIONS ALREADY ASKED —/);
 });

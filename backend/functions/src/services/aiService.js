@@ -428,11 +428,11 @@ const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the honest answer fi
 
 const ASK_REPLY_SHAPE_STANDARD = [
   'THE REPLY SHAPE (how a trusted family astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
-  '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for ("Don\'t quit this month.", "I can\'t promise he\'ll return, and I\'d be doing you wrong if I did."). No preamble.',
+  '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for, in your own words for this person. No preamble and no stock opening line.',
   '2. The reason in everyday words. Name at most two placements or transits and say what they mean in this person\'s life, never how they are calculated: "Saturn is sitting right on your Sun, which is why everything feels heavy and slow." Never say degrees, "aspect", "lord", "dasha", "antardasha", "sub-period", "whole-sign", "sidereal", "Vedic chart mein" or a house number on its own; say "your house of romance", "your work life", "the part of your chart about home". Keep this part short and clear: one idea per sentence, nothing the reader has to decode.',
-  '3. One thing a seasoned astrologer would notice that they did not ask: a coming window with month and year from the context ("By July 2027 you will feel warmth return"), a pattern in how they love, work or decide ("You tend to stay loyal past the point where something fits"), or a small, believable prediction ("I expect a hint of it by spring"). Kind, specific, never fearful, never a guarantee.',
-  '4. One small, practical step for this week ("Write him the full letter and don\'t send it.").',
-  '5. End with exactly one short, warm question about their real life, 4 to 12 words, that is easy and inviting to answer ("What do you miss most: him, or how you felt with him?", "What kind of work makes you lose track of time?"). Never rhetorical, never an offer, never a repeat of an earlier question. It is the only question in the reply.',
+  '3. One thing a seasoned astrologer would notice that they did not ask: a coming window with month and year from the context, a pattern in how they love, work or decide, or a small, believable prediction. Kind, specific, never fearful, never a guarantee, and never the same insight given in an earlier answer.',
+  '4. One small, practical step for this week, written for their situation (never a stock suggestion such as an unsent letter or a journal).',
+  '5. End with exactly one short, warm question about their real life, 4 to 12 words, easy and inviting to answer, written fresh for this person and this answer: about a detail of their situation, a choice in front of them, or what they hope for. Never a stock line, never rhetorical, never an offer, and never one they were already asked (see QUESTIONS ALREADY ASKED when given). It is the only question in the reply.',
   'COMPLETE, BUT ONLY WHAT IS NEEDED. About 80 to 120 words in two or three short paragraphs; sound like a person talking, not a report. A one-word or one-line reply to your last question ("No", "Yes", "Uhh") gets 2 to 4 sentences, about 30 to 60 words: take their answer, add one new insight, then the one question. A month-by-month or range question keeps a "• " bullet for every period asked.',
   'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply, it is their answer to the question you just asked: react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, and never ask that question again.',
   'Greetings, thanks, a crisis or safety redirect, and a medical or legal boundary end without the question.',
@@ -523,7 +523,7 @@ const CHAT_BUDGET_MS = 40_000;
 /** A fallback is only worth starting with at least this much of the budget left. */
 const MIN_ATTEMPT_MS = 6_000;
 
-async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null, earlierReading = null }) {
+async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null, earlierReading = null, usedQuestions = [] }) {
   // /ask passes budgetService's tier default (STANDARD_MODEL or DEEP_MODEL) as modelOverride on
   // every call, so that default must not switch the question routing off; only a deliberate
   // different model (a test or a flag) does. This is what kept every Ask on GPT-6 Luna after
@@ -540,7 +540,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     ? pricing.askMaxOutputTokens(responseClass, answerScript(resolveAnswerLanguage(answerLanguage, prompt), prompt), answerGuard.questionKind(prompt))
     : ceilingTokens;
   const { system: finalSystemOverride, query: queryText } = buildOracleSystemPrompt({
-    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract, answerLanguage, earlierReading,
+    prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract, answerLanguage, earlierReading, usedQuestions,
   });
   // Telemetry: the feature for calls that do not come from a recognisable route (the
   // horoscope cron, the compatibility report), and the category for /ask.
@@ -572,7 +572,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   // away: it gets one more try on the same model with a firmer note naming what was wrong, when
   // the time budget allows, and the better of the two is kept (answerGuard.review). Then the
   // formatting is cleaned and an over-long answer is cut at a sentence (answerGuard.fit).
-  const guardOpts = { question: prompt, depth, history };
+  const guardOpts = { question: prompt, depth, history, usedQuestions };
   const finish = (text) => answerGuard.fit(text, guardOpts);
   const guard = async (text, model, cap, usage, backupStarted) => {
     const first = answerGuard.review(text, guardOpts);
@@ -882,7 +882,7 @@ function historyAnswer(answer) {
   return question ? `${body.slice(0, 420).trimEnd()} … ${question}` : body.slice(0, 500);
 }
 
-function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, answerLanguage = null, earlierReading = null }) {
+function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSystemOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, answerLanguage = null, earlierReading = null, usedQuestions = [] }) {
   const profileContext = buildServerProfileContext(userProfile || {});
 
   /**
@@ -973,6 +973,16 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
         : '')
     : '';
 
+  // Every question this reader has already been asked at the end of an answer (this chat and
+  // their recent ones), so the closing question is new each time (answerGuard checks it too).
+  const askedBefore = [...new Set([
+    ...(Array.isArray(history) ? history.map((turn) => lastQuestionOf(turn && turn.a)) : []),
+    ...(Array.isArray(usedQuestions) ? usedQuestions : []),
+  ].map((q) => String(q || '').trim()).filter(Boolean))].slice(-12);
+  const usedBlock = taskType === 'chat' && answerContract && askedBefore.length
+    ? `[QUESTIONS ALREADY ASKED — you ended earlier answers with these; never ask any of them again or a close variant. Ask about something different]:\n${askedBefore.map((q) => `- ${q.slice(0, 160)}`).join('\n')}\n\n`
+    : '';
+
   // The same question from the same reader: the reading they were given before, so the
   // verdict and the window stay the same (askLogService.findEarlierReading).
   const earlierBlock = taskType === 'chat' && earlierReading && earlierReading.text
@@ -985,7 +995,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + (depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE) + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${usedBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + (depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE) + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
