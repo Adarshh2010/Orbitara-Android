@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -153,6 +154,9 @@ fun ExploreScreen(
 
     // Tools opened from Ask, notifications and shared links.
     val pendingTool by com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool
+    // "Wellness" from Today's Go further lands on the Wellness group, not on one tool.
+    val wellnessTarget = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val wellnessScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(pendingTool) {
         if (pendingTool != null) closeExploreOverlays()
         when (pendingTool) {
@@ -161,6 +165,10 @@ fun ExploreScreen(
             "week", "skyAhead", "moonRitual" -> skyPage = pendingTool
             "orba" -> if (orbaOn) onNavigateToOrba()
             "sound" -> if (soundOn) showSoundSanctuary = true
+            "wellness" -> wellnessScope.launch {
+                kotlinx.coroutines.delay(400)
+                wellnessTarget.bringIntoView()
+            }
         }
         if (pendingTool != null) com.orbitara.astrology.data.DeepLinkRouter.pendingExploreTool.value = null
     }
@@ -379,7 +387,11 @@ fun ExploreScreen(
             groups.filter { it.features.isNotEmpty() }.forEach { group ->
                 Spacer(Modifier.height(40.dp))
                 androidx.compose.runtime.key(group.title) {
-                    Column(Modifier.revealOnView()) { ExploreGroupSection(group) }
+                    Column(
+                        Modifier
+                            .then(if (group.wellness) Modifier.bringIntoViewRequester(wellnessTarget) else Modifier)
+                            .revealOnView(),
+                    ) { ExploreGroupSection(group) }
                 }
             }
 

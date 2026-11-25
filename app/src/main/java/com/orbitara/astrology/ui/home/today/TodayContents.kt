@@ -55,6 +55,10 @@ internal fun TodayContents(
             add(Triple("Check a match", "Two birthdays, one honest reading", { open("orbitara://compatibility") }))
         }
         add(Triple("The sky now", moonLine ?: "Where every planet is, right now", { open("orbitara://sky") }))
+        add(Triple("Wellness", "Breathing, sound and your journal", {
+            open("orbitara://explore")
+            DeepLinkRouter.pendingExploreTool.value = "wellness"
+        }))
         // The one way to Pro on Today, last and quiet, for readers who do not have it. A Pro
         // reader is sold nothing here.
         if (!isPro) add(Triple("Orbitara Pro", "Ten questions a day, Deep Readings and your full chart", {
