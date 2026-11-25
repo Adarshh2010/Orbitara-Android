@@ -359,6 +359,34 @@ private fun ProPurchaseFooter(
                     color = if (isError) MaterialTheme.colorScheme.error else colors.inkSecondary, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
+            // The yearly plan's free trial, said the way people decide on it: what today costs,
+            // in the largest type on the footer, and what comes after, in plain words under it.
+            val trial = option.trial
+            val trialPrice = option.price?.substringBefore('/')
+            if (!entitled && trial != null && trialPrice != null) {
+                val parts = trial.removeSuffix(" free").split(' ')
+                val pill = if (parts.size == 2) "${parts[0]}-${parts[1].removeSuffix("s").uppercase()} FREE TRIAL" else "FREE TRIAL"
+                Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        pill,
+                        style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold),
+                        color = colors.primaryInk,
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(colors.gold).padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Free today",
+                        style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 34.sp),
+                        color = colors.ink,
+                    )
+                }
+                Text(
+                    "then $trialPrice a ${option.plan.period}, cancel anytime",
+                    style = ProSmall.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                    color = colors.ink,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+                )
+            }
             Button(
                 onClick = if (entitled) onClose else onPurchase,
                 enabled = !busy && (entitled || option.price != null),
@@ -377,7 +405,7 @@ private fun ProPurchaseFooter(
                     busy -> AnnotatedString(processingLabel)
                     entitled -> AnnotatedString("Back to Orbitara")
                     price == null -> AnnotatedString(if (loaded) "Prices unavailable" else "Loading…")
-                    option.trial != null -> AnnotatedString("Try ${option.trial}")
+                    option.trial != null -> AnnotatedString("Start free trial")
                     // The price on the button itself, as the store will charge it: no surprise
                     // on the next screen, and the figure set like a price, not like a label.
                     else -> buildAnnotatedString {
