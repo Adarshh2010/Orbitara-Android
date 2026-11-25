@@ -382,7 +382,8 @@ private fun ProPurchaseFooter(
                 }
                 Text(
                     "then $trialPrice a ${option.plan.period}, cancel anytime",
-                    style = ProSmall.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                    // Newsreader, not DM Sans: DM Sans has no rupee sign.
+                    style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 16.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
                     color = colors.ink,
                     modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
                 )
@@ -428,7 +429,7 @@ private fun ProPurchaseFooter(
                         }
                     }
                 },
-                style = ProSmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
+                style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "lnum"),
                 color = colors.inkMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
