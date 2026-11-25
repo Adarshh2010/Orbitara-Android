@@ -26,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -114,7 +116,7 @@ internal fun PalmLineReport(
             }
         }
 
-        if (result.metrics.isNotEmpty()) PalmSignatureCard(result.metrics, reducedMotion, onSelect = { selected = it })
+        // No scores: a palmist reads shapes, not percentages. Each line's length stays beside its name.
 
         // Words with a short gold rule under the chosen one, as in the Library and Journal;
         // a row of filled pills was the last stock chip rail in the app.
@@ -147,14 +149,15 @@ internal fun PalmLineReport(
         val texts = listOf(result.heartLine, result.headLine, result.lifeLine, result.mounts)
         if (selected < 0) {
             PalmAreas.forEachIndexed { index, area ->
-                if (!com.orbitara.astrology.data.PalmReadingAccess.canRead(area.id, isPro)) PalmLockedArea(area, onUnlock)
+                if (!com.orbitara.astrology.data.PalmReadingAccess.canRead(area.id, isPro)) PalmLockedArea(area, texts[index], onUnlock)
                 else PalmAreaText(area, texts[index], result.metrics[area.id])
             }
         } else {
             val area = PalmAreas[selected]
             if (com.orbitara.astrology.data.PalmReadingAccess.canRead(area.id, isPro)) PalmAreaText(area, texts[selected], result.metrics[area.id])
-            else PalmLockedArea(area, onUnlock)
+            else PalmLockedArea(area, texts[selected], onUnlock)
         }
+        if (!isPro) PalmProClose(onUnlock)
         Text("The reading begins with your photograph. Its language draws on the classical palmistry tradition described in Cheiro’s Palmistry for All.",
             style = TodayCaption, color = c.inkSecondary)
         TodayHairline()
@@ -171,12 +174,6 @@ private fun PalmAreaText(area: PalmArea, text: String, metric: PalmMetric?) {
             // The line's length as a plain word beside its name, not a bordered tag.
             metric?.length?.let { Text(it.replaceFirstChar(Char::uppercase), style = TodayCaption, color = c.inkSecondary) }
         }
-        Text(when (area.id) {
-            "heart" -> "The way you let someone in"
-            "head" -> "The conversations inside your head"
-            "life" -> "How you find your feet again"
-            else -> "What you reach for"
-        }, style = TodayCaption, color = c.gold)
         com.orbitara.astrology.theme.readingParagraphs(text).forEach { paragraph ->
             Text(paragraph, style = ReadingTypography.forText(paragraph), color = c.ink,
                 modifier = Modifier.padding(top = 12.dp))
@@ -282,74 +279,66 @@ private fun smoothPath(points: List<List<Float>>, size: Size): Path {
     }
 }
 
-/** Keep each observed area's interpretation separate; there is no overall palm score. */
+/**
+ * A Pro chapter, opened a line's worth: its name, the first sentence of the reader's own
+ * reading of that line fading out, and the way in. The words are theirs, from their photo;
+ * the rest waits behind Pro.
+ */
 @Composable
-private fun PalmSignatureCard(metrics: Map<String, PalmMetric>, reducedMotion: Boolean, onSelect: (Int) -> Unit) {
+private fun PalmLockedArea(area: PalmArea, text: String, onUnlock: () -> Unit) {
     val c = rememberTodayColors()
-    val progress = remember(metrics) { Animatable(if (reducedMotion) 1f else 0f) }
-    LaunchedEffect(metrics, reducedMotion) {
-        if (reducedMotion) progress.snapTo(1f)
-        else progress.animateTo(1f, tween(1000, easing = FastOutSlowInEasing))
+    val opening = remember(text) {
+        com.orbitara.astrology.theme.readingParagraphs(text).firstOrNull()
+            ?.let { p -> Regex("^.+?[.!?](\\s|$)").find(p)?.value?.trim() ?: p }
+            ?.takeIf { it.isNotBlank() }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TodayHairline()
-        TodayEyebrow("The reading at a glance")
-        Text("Traditional themes, drawn from the features visible in this photograph", style = TodayCaption, color = c.inkSecondary)
-        PalmAreas.forEachIndexed { index, area ->
-            PalmMetricRow(area, metrics[area.id], progress.value, onClick = { onSelect(index) })
+    Column(
+        Modifier.fillMaxWidth().selectable(false, role = Role.Button, onClick = onUnlock),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(area.label, style = ReadingTypography.Heading, color = c.ink, modifier = Modifier.weight(1f))
+            Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
         }
-        TodayHairline()
-    }
-}
-
-@Composable
-private fun PalmMetricRow(area: PalmArea, metric: PalmMetric?, progress: Float, onClick: () -> Unit) {
-    val c = rememberTodayColors()
-    val color = area.color(c.isDark)
-    val strength = metric?.strength
-    val ink by animateColorAsState(if (strength == null) c.inkMuted else c.ink, label = "metric_ink")
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(false, role = Role.Button, onClick = onClick).padding(vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text(area.trait, style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = ink)
-                Text(area.label, style = TodayCaption, color = c.inkSecondary)
-            }
-            Text(if (strength != null) "${(strength * progress).toInt()}%" else "—",
-                style = TextStyle(fontFamily = OrbitaraSansFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp, fontFeatureSettings = "tnum"), color = if (strength != null) color else c.inkMuted)
+        if (opening != null) {
+            Text(
+                opening,
+                style = ReadingTypography.forText(opening),
+                color = c.ink,
+                maxLines = 3,
+                modifier = Modifier
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        // The sentence fades as it goes, the way a page turns under your thumb.
+                        drawRect(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to Color.Black, 1f to Color.Transparent),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    },
+            )
         }
-        Spacer(Modifier.height(7.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.ink.copy(alpha = 0.08f))) {
-            if (strength != null) Box(Modifier.fillMaxHeight().fillMaxWidth(strength / 100f * progress).clip(RoundedCornerShape(50))
-                .background(color))
-        }
-        Spacer(Modifier.height(5.dp))
         Text(
-            when {
-                metric == null -> "Not assessed in this photo"
-                strength == null -> "Too faint to interpret, photo clarity ${metric.clarity}%"
-                else -> "Seen in your photo with ${metric.clarity}% clarity"
-            },
-            style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted,
+            if (area.id == "life") "Read your life line with Pro" else "Read your mounts with Pro",
+            style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 44.dp).wrapContentHeight(),
         )
     }
 }
 
-/** Preview the next chapter without exposing its paid reading. */
+/** For free readers, after the chapters: what the rest of their hand holds, and one way in. */
 @Composable
-private fun PalmLockedArea(area: PalmArea, onUnlock: () -> Unit) {
+private fun PalmProClose(onUnlock: () -> Unit) {
     val c = rememberTodayColors()
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).selectable(false, role = Role.Button, onClick = onUnlock)
-            .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(area.label, style = ReadingTypography.Heading.copy(fontSize = 24.sp, lineHeight = 31.sp), color = c.ink, modifier = Modifier.weight(1f))
-            Text("PRO", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = c.gold)
-        }
-        Text(if (area.id == "life") "You’ve read about your heart and mind. Next comes the way you meet change, find your pace, and begin again."
-            else "The raised areas beneath your fingers add another perspective on ambition, expression and what draws your effort. Continue with the mounts in your full reading.",
-            style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary)
-        Text("Open with Pro", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold), color = c.gold)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TodayHairline()
+        Text("Your whole hand, read", style = ReadingTypography.Heading.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink)
+        Text(
+            "Pro reads your life line and every mount from this same photo, and gives you ten questions a day to ask about what your palm shows.",
+            style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),
+            color = c.inkSecondary,
+        )
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill("Open with Pro", onClick = onUnlock, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
     }
 }

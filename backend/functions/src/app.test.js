@@ -963,7 +963,7 @@ test('a palm photo reading charges one question, qualifies one invite and replay
   assert.equal(res.body.lifeLine, 'Long.');
   const sent = JSON.parse(fetchStub.calls.find(c => c.url.startsWith('https://openrouter.ai/')).init.body);
   assert.equal(sent.max_tokens, 3800);
-  assert.match(sent.messages[0].content, /170-220 words/);
+  assert.match(sent.messages[0].content, /70 to 110 words/);
   assert.match(sent.messages[0].content, /Never invent visible features/);
   assert.match(sent.messages[0].content, /Never make health, medical, lifespan or death claims/);
 
