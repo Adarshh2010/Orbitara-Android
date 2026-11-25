@@ -490,3 +490,12 @@ test('a reading ends on one question, and trimming keeps that question', () => {
   assert.equal(guard.review('Yes. Venus is strong. Have you met someone?', { question: 'Will I marry?' }).missingQuestion, false);
   assert.equal(guard.review('Hello Asha, lovely to see you.', { question: 'hi' }).missingQuestion, false);
 });
+
+test('the /ask tier default does not switch question routing off; a deliberate override still wins', async (t) => {
+  const calls = mockModels(t, ['Yes. Jupiter reaches your 10th house in June 2027.']);
+  // /ask always passes budgetService's default (STANDARD_MODEL) as modelOverride.
+  await aiService.generateOracleResponse({ prompt: 'Will my ex come back to me?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', modelOverride: pricing.STANDARD_MODEL });
+  await aiService.generateOracleResponse({ prompt: 'When will I get a new job?', isPremium: true, taskType: 'chat', systemOverride: 'ctx', modelOverride: pricing.STANDARD_MODEL });
+  await aiService.generateOracleResponse({ prompt: 'Will my ex come back to me?', isPremium: false, taskType: 'chat', systemOverride: 'ctx', modelOverride: pricing.CROSS_PROVIDER_MODEL });
+  assert.deepEqual(calls.map((c) => c.model), [pricing.ASK_HEART_MODEL, pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL]);
+});

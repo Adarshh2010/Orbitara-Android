@@ -524,8 +524,13 @@ const CHAT_BUDGET_MS = 40_000;
 const MIN_ATTEMPT_MS = 6_000;
 
 async function generateOracleResponse({ prompt, category, systemOverride: internalSystemOverride, isPremium, modelOverride, taskType = 'chat', depth = 'standard', userProfile = {}, history = [], answerContract = true, followUpContract = false, uid = null, answerLanguage = null, earlierReading = null }) {
-  const routed = taskType === 'chat' && !modelOverride ? routeAskModel(queryOf(prompt), depth, isPremium) : null;
-  const modelToUse = await applyModelFlag(modelOverride || routed || resolveModel(taskType, isPremium), uid, depth);
+  // /ask passes budgetService's tier default (STANDARD_MODEL or DEEP_MODEL) as modelOverride on
+  // every call, so that default must not switch the question routing off; only a deliberate
+  // different model (a test or a flag) does. This is what kept every Ask on GPT-6 Luna after
+  // the routing shipped.
+  const tierDefault = !modelOverride || modelOverride === pricing.STANDARD_MODEL || modelOverride === pricing.DEEP_MODEL;
+  const routed = taskType === 'chat' && tierDefault ? routeAskModel(queryOf(prompt), depth, isPremium) : null;
+  const modelToUse = await applyModelFlag(routed || modelOverride || resolveModel(taskType, isPremium), uid, depth);
   const responseClass = resolveResponseClass({ isPremium, taskType, depth });
   const isChat = taskType === 'chat';
   // Ask is capped per call to its length rules (answer + metadata, scaled for the script); the
