@@ -302,7 +302,7 @@ fun ExploreScreen(
                     .firstOrNull { it.type == CosmicEventsRepository.EventType.RETROGRADE && it.title.startsWith("Mercury") && it.isUpcoming }
                     ?.let { rx -> { selectedCelestialEvent = rx } },
             )
-            YourSkySection(onOpen = { skyPage = it })
+            // Your week, Your sky ahead and the Moon ritual are reached from Today, not repeated here.
             Spacer(Modifier.height(12.dp))
             bigThree?.let { b ->
                 BigThreeRow(bigThree = b, onOpenPoint = { bigThreeAt = it })
