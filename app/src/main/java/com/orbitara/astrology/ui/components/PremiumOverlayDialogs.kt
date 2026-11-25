@@ -151,8 +151,13 @@ fun PremiumOverlayDialogs() {
             .zIndex(150f)
             .blockTouchesBelow()
     ) {
+        val reviewContext = androidx.compose.ui.platform.LocalContext.current
         com.orbitara.astrology.ui.premium.ProCelebrationScreen(
-            onDismiss = { SubscriptionManager.showProCelebrationScreen.value = false }
+            onDismiss = {
+                SubscriptionManager.showProCelebrationScreen.value = false
+                // Just joined and just welcomed: the Play rating sheet, if its budget allows.
+                com.orbitara.astrology.utils.ReviewPrompter.requestReview(reviewContext, "pro_welcomed")
+            }
         )
     }
 
