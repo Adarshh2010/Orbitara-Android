@@ -58,25 +58,21 @@ fun YourPersonCard(
 ) {
     val c = rememberTodayColors()
     val theirSign = remember(person) { person?.let { sunSignOf(it.month, it.day) } }
-    // An iOS inset-grouped cell: continuous 18dp corners, the page's card colour, a hairline
-    // edge by night, a soft lift by day, the tertiary chevron at the trailing edge.
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-    val lift = if (c.isDark) Modifier else Modifier.shadow(8.dp, shape, ambientColor = androidx.compose.ui.graphics.Color(0x10503C28), spotColor = androidx.compose.ui.graphics.Color(0x18503C28))
+    // A row of the page, not a card: hairline above and below, the two seals, the name, a
+    // chevron. The only boxed thing on Today used to be this, and it read as an ad.
+    Column(modifier.fillMaxWidth()) {
+    TodayHairline()
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .then(lift)
-            .clip(shape)
-            .background(c.cardTop)
-            .border(0.6.dp, c.hairline, shape)
-            .heightIn(min = 68.dp)
+            .heightIn(min = 64.dp)
             .pressable(scaleTo = 0.98f, haptic = HapticFeedbackType.Light) {
                 if (person != null) onAsk(person) else onAdd()
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = if (person != null) "You and ${person.name}. Ask about the two of you" else "Add your person"
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(58.dp).height(36.dp)) {
@@ -92,14 +88,6 @@ fun YourPersonCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = if (person != null && theirSign != null) "$yourSign and $theirSign · ask about you two" else "Add their birthday to ask about the two of you",
-                style = TodayCaption,
-                color = c.inkSecondary,
-                // Two lines when it needs them: on one line it was cut off with "…" on most phones.
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         Spacer(Modifier.width(8.dp))
         Icon(
@@ -108,6 +96,8 @@ fun YourPersonCard(
             tint = c.inkMuted,
             modifier = Modifier.size(15.dp),
         )
+    }
+    TodayHairline()
     }
 }
 
