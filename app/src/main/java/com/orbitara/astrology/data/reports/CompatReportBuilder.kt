@@ -94,11 +94,14 @@ object CompatReportBuilder {
             Chapter("feelings", "What you each keep hidden", "feelings", prose?.feelings, "TRY THIS", null),
             Chapter("talking", "How you talk", "talking", prose?.talking, "TRY THIS", null),
             Chapter("love", "What you love in each other", "love", prose?.love, "TRY THIS", "dove"),
+            Chapter("intimacy", "Closeness, chemistry and desire", "intimacy", prose?.intimacy, "TRY THIS", null),
             Chapter("friction", "Where you clash, and how to repair", "friction", prose?.friction, "HOW TO REPAIR", null),
             Chapter("long-run", "How long you last", "long run", prose?.longRun, "TRY THIS", "pegasus"),
             Chapter("together", "Made for you two", "together", prose?.together, "IDEAS FOR YOU TWO", "dolphin"),
         )
         for (ch in chapters) {
+            // A report written before the intimacy chapter existed keeps its original pages.
+            if (ch.id == "intimacy" && prose != null && prose.intimacy == null) continue
             val body = ch.prose?.body?.ifBlank { null } ?: templateChapter(f, ch.theme, you, them)
             val extras = ch.prose?.extras?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() } ?: templateExtras(f, ch.theme)
             val facts = f.aspects.filter { it.theme == ch.theme }.take(3)
@@ -254,6 +257,7 @@ object CompatReportBuilder {
             "feelings" -> "Feelings run on the Moon: what makes each of you feel safe, and what you need after a hard day."
             "talking" -> "Talking runs on Mercury: how each of you thinks, listens and argues."
             "love" -> "${possessive(you)} Venus is in ${f.user.placements["Venus"]?.sign ?: "a different sign"} and ${possessive(them)} is in ${f.partner.placements["Venus"]?.sign ?: "another"}. That is how each of you shows love, and how each of you most wants to receive it."
+            "intimacy" -> "Closeness lives between your Venus, Mars and Moon signs: what makes each of you feel wanted, the pace each of you needs to trust, and how chemistry turns into comfort over time."
             "friction" -> "Every couple has places where they rub. The point is not to avoid them but to know them in advance."
             "long run" -> "The long run is about Saturn and Jupiter: what steadies you, and what helps you grow together."
             else -> "Your elements say a lot about how you like to spend time together. ${elementLine(f)}"

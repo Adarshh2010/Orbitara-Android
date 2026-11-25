@@ -387,7 +387,9 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
                         text = label,
                         enabled = !processing && selectedPack != null && !(price == null && !offeringsLoaded),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                        modifier = Modifier.fillMaxWidth()
+                            .buyGlow(CircleShape, active = !processing && selectedPack != null && price != null)
+                            .semantics { contentDescription = label },
                         onClick = {
                             val pack = selectedPack ?: return@TodayPrimaryPill
                             message = null

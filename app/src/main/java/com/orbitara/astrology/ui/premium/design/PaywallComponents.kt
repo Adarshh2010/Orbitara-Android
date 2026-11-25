@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.premium.design
 
+import com.orbitara.astrology.ui.premium.buyGlow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -453,6 +454,8 @@ fun PremiumCTA(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            // The halo only: this button already has its own band of light below.
+            .buyGlow(shape, active = active, sweep = false)
             .clip(shape)
             .background(baseColor)
             // The highlight, drawn once. Top-weighted and very shallow

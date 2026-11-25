@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -369,6 +370,59 @@ fun PaywallPlanCard(
 // ─────────────────────────────────────────────────────────────── button
 
 /**
+ * What makes a buy button the one the eye lands on: a soft gold halo that slowly breathes, and a
+ * band of light that crosses the button, then rests a few seconds. Never a size change (no bounce),
+ * still under Reduce Motion (the halo stays, quietly). Put it before the button's own clip and
+ * background; [shape] must match the button. iOS: BuyGlow in Theme/BuyGlow.swift.
+ */
+@Composable
+fun Modifier.buyGlow(
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    active: Boolean = true,
+    sweep: Boolean = true,
+): Modifier {
+    if (!active) return this
+    val gold = rememberTodayColors().gold
+    val still = LocalMotionPreferences.current.reduceMotion
+    val t = rememberInfiniteTransition(label = "buy_glow")
+    val breathe by t.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "buy_glow_breathe",
+    )
+    // -0.6 to 3.0 of the width: the band crosses in the first third, then the button rests.
+    val band by t.animateFloat(
+        initialValue = -0.6f, targetValue = 3.0f,
+        animationSpec = infiniteRepeatable(tween(4500, easing = LinearEasing), RepeatMode.Restart),
+        label = "buy_glow_band",
+    )
+    val b = if (still) 0.5f else breathe
+    return this
+        .shadow(
+            elevation = (10f + 10f * b).dp,
+            shape = shape,
+            clip = false,
+            ambientColor = gold.copy(alpha = 0.35f + 0.35f * b),
+            spotColor = gold.copy(alpha = 0.55f + 0.35f * b),
+        )
+        .clip(shape)
+        .drawWithContent {
+            drawContent()
+            if (sweep && !still && band < 1.2f) {
+                val w = size.width * 0.35f
+                val x = size.width * band
+                drawRect(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.30f), Color.Transparent),
+                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                        end = androidx.compose.ui.geometry.Offset(x + w, size.height),
+                    ),
+                )
+            }
+        }
+}
+
+/**
  * The one primary action: solid ivory on dark, obsidian on light, with a single soft band of
  * light crossing it every few seconds so the eye finds it. Still when motion is reduced.
  */
@@ -385,6 +439,7 @@ fun PaywallCtaButton(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
+            .buyGlow(CircleShape, active = enabled && !loading)
             .pressable(enabled = !loading && enabled, haptic = null, onClick = onClick)
             .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
             .clip(CircleShape)

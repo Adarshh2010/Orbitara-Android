@@ -190,4 +190,6 @@ data class CompatProse(
     val together: ChapterProse,         // extras: 5 ideas made for these two
     val questions: List<String>,        // 5
     val letter: String,
+    /** Closeness, chemistry and desire, tasteful and never graphic. Null in reports written before it. */
+    val intimacy: ChapterProse? = null,
 )

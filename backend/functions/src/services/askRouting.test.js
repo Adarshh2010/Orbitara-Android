@@ -29,7 +29,8 @@ test('normalization preserves answer-specific follow-ups and evidence', () => {
   const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["Who will it be?","When exactly?","What should I do now?"],"basis":{"label":"Venus in 7th"}}';
   const out = normalizeAskFollowUps(raw);
   const meta = JSON.parse(out.split('[[ORBITARA_META]]')[1]);
-  assert.deepEqual(meta.followUps, ['Who will it be?', 'When exactly?', 'What should I do now?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(meta.followUps, []);
   assert.equal(meta.basis.label, 'Venus in 7th');
   assert.ok(out.startsWith('Likely by spring.'));
 });
@@ -42,7 +43,8 @@ test('normalization puts flat chart evidence in basis and drops dates the readin
   });
   const meta = JSON.parse(normalizeAskFollowUps(raw).split('[[ORBITARA_META]]')[1]);
   assert.deepEqual(meta.basis, { label: 'Vedic birth chart', evidence: [{ title: 'Venus in Capricorn', detail: 'Twelfth house' }] });
-  assert.deepEqual(meta.followUps, ['What would show that we are ready?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(meta.followUps, []);
 });
 
 test('suggestions keep decisions with the reader instead of asking which friend will act', () => {
@@ -53,14 +55,16 @@ test('suggestions keep decisions with the reader instead of asking which friend 
     'How can I ask someone else to make the next plan?',
   ] });
   const meta = JSON.parse(normalizeAskFollowUps(raw).split('[[ORBITARA_META]]')[1]);
-  assert.deepEqual(meta.followUps, ['Which friend would you reach out to?', 'How can I ask someone else to make the next plan?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(meta.followUps, []);
 });
 
 test('a short suggestion list is never padded by another model or generic filler', () => {
   const raw = 'Likely by spring.\n[[ORBITARA_META]]\n{"followUps":["How could I prepare for spring?"],"basis":{"label":"Venus in 7th"}}';
   const out = normalizeAskFollowUps(raw);
   const meta = JSON.parse(out.split('[[ORBITARA_META]]')[1]);
-  assert.deepEqual(meta.followUps, ['How could I prepare for spring?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(meta.followUps, []);
   assert.equal(meta.basis.label, 'Venus in 7th');
 });
 
@@ -81,8 +85,8 @@ test('fenced metadata survives, but duplicate, repeated, retired and runaway que
     'What hidden lesson is in my chart?', 42, 'x'.repeat(141), 'Where could I volunteer?'];
   const raw = 'Life path 9 favours empathy.\n[[ORBITARA_META]]\n```json\n' + JSON.stringify({ followUps: questions }) + '\n```';
   const out = normalizeAskFollowUps(raw, 'What is my life path?', [{ q: 'How can I set boundaries?', a: 'Start small.' }]);
-  assert.deepEqual(JSON.parse(out.split('[[ORBITARA_META]]')[1]).followUps,
-    ['How can I use my creativity?', 'Where could I volunteer?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(JSON.parse(out.split('[[ORBITARA_META]]')[1]).followUps, []);
 });
 
 test('chat owns an answer-aware follow-up contract; other output formats remain intact', () => {
@@ -99,7 +103,8 @@ test('follow-ups deduplicate Unicode punctuation, spacing and previous questions
     'How can I set boundaries？', 'How  can I set boundaries?', 'Where can I use my creativity?', 'Where can I use my creativity?!',
   ]});
   const result = normalizeAskFollowUps(response, 'How can I set boundaries?', [null]);
-  assert.deepEqual(JSON.parse(result.split('[[ORBITARA_META]]')[1]).followUps, ['Where can I use my creativity?']);
+  // Follow-ups are no longer offered (each answer ends with its own question): always empty.
+  assert.deepEqual(JSON.parse(result.split('[[ORBITARA_META]]')[1]).followUps, []);
 });
 
 test('history metadata is never recycled into the model conversation', () => {
@@ -115,4 +120,15 @@ test('Ask brevity does not truncate paid reports, horoscopes or structured outpu
   for (const args of [{taskType:'report'},{taskType:'horoscope'},{answerContract:false}]) {
     assert.doesNotMatch(buildOracleSystemPrompt({prompt:'q',...args}).system, /Visible answer:/);
   }
+});
+
+test('hidden answer data never shows: missing or misspelled markers and cut fragments are cleaned', () => {
+  const { normalizeAskFollowUps } = require('./aiService');
+  const visible = (t) => normalizeAskFollowUps(t, 'q', []).split('[[ORBITARA_META]]')[0].trim();
+  assert.equal(visible('A smoother rhythm settles in after August 2028.\n, "How does he show he cares when he is stressed?"]'), 'A smoother rhythm settles in after August 2028.');
+  assert.equal(visible('A smoother rhythm settles in.\n{"followUps":["Will he call?"]}'), 'A smoother rhythm settles in.');
+  assert.equal(visible('A smoother rhythm settles in.\n[[ORBITARA META]]\n{"followUps":["Will he call?"]}'), 'A smoother rhythm settles in.');
+  assert.equal(visible('He said "I am fine" and meant it. What will you ask him?'), 'He said "I am fine" and meant it. What will you ask him?');
+  // Follow-ups are no longer offered, whatever the model wrote.
+  assert.deepEqual(JSON.parse(normalizeAskFollowUps('Answer.\n[[ORBITARA_META]]\n{"followUps":["Will he call?"]}').split('[[ORBITARA_META]]')[1]).followUps, []);
 });

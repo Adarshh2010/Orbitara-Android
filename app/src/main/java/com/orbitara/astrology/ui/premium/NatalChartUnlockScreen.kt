@@ -571,6 +571,7 @@ private fun NatalBuyButton(
                 scaleX = scale
                 scaleY = scale
             }
+            .buyGlow(RoundedCornerShape(26.dp), active = !isProcessing)
             .clip(RoundedCornerShape(26.dp))
             .background(if (isProcessing) tc.primaryFill.copy(alpha = 0.6f) else tc.primaryFill)
             .clickable(

@@ -431,7 +431,8 @@ test('Ask generates and replays answer-specific suggestions together in one call
   const again = await api.call('POST', '/ask', { body });
   assert.equal(first.status, 200);
   assert.equal(again.body.responseText, first.body.responseText);
-  assert.deepEqual(JSON.parse(first.body.responseText.split('[[ORBITARA_META]]')[1]).followUps, followUps);
+  // Follow-ups are no longer offered: the stored answer carries an empty list.
+  assert.deepEqual(JSON.parse(first.body.responseText.split('[[ORBITARA_META]]')[1]).followUps, []);
   assert.equal(api.aiCalls.length, 1);
   assert.equal(api.aiCalls[0].followUpContract, true);
   assert.equal(api.followUpCalls.length, 0, 'no separate suggestion generation, even if its error is caught');

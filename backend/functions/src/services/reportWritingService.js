@@ -583,8 +583,9 @@ function compatParts() {
     },
     {
       key: 'second',
-      maxTokens: 3200,
+      maxTokens: 4200,
       template: {
+        intimacy: chapter(220, tryThis),
         friction: chapter(230, ['repair step 1, about 25 words', 'repair step 2, about 25 words', 'repair step 3, about 25 words']),
         longRun: chapter(230, tryThis),
         together: chapter(150, [1, 2, 3, 4, 5].map((i) => `idea ${i}: a date or ritual made for these two signs and elements, about 18 words`)),
@@ -592,7 +593,8 @@ function compatParts() {
         letter: `${w(170)}: a closing letter to both of them by name`,
       },
       instructions: [
-        'Write the chapters friction, longRun and together, the questions and the letter of their compatibility report.',
+        'Write the chapters intimacy, friction, longRun and together, the questions and the letter of their compatibility report.',
+        'intimacy is the private side of their love: chemistry, desire, touch and closeness, read from the Venus and Mars contacts, each person\'s Venus and Mars signs and, when known, their Moons. Name, by first name, what makes each one feel wanted, the pace each needs before they trust, how they read each other up close, and how the spark turns into comfort over the years. Adult, warm and frank, never graphic: talk about desire, chemistry, trust, timing and communication, never a description of sexual acts. If reader.age is under 18, write it as affection and emotional closeness only, with no desire or physical talk. extras are two tender, concrete things to try.',
         'friction uses the square and opposite contacts in "aspects": name the pattern honestly and kindly; extras are three repair steps, in the order to try them.',
         'longRun uses the Saturn and Jupiter contacts and how their Suns relate (sunAspect): how this bond lasts, what keeps them together over the years, what could slowly wear them down, and how to protect it.',
         'together is what they do best as a pair; extras are five date or ritual ideas made for their particular signs and elements, each different in kind.',
@@ -966,6 +968,7 @@ const COMPAT_SPEC = O({
   feelings: CHAPTER(230, 2, 20),
   talking: CHAPTER(230, 2, 20),
   love: CHAPTER(230, 2, 20),
+  intimacy: CHAPTER(220, 2, 20),
   friction: CHAPTER(230, 3, 25),
   longRun: CHAPTER(230, 2, 20),
   together: CHAPTER(150, 5, 18),
@@ -1074,7 +1077,7 @@ function mergeParts(kind, parts, ctx) {
   }
   const merged = {
     ...unwrap(parts.first, ['openingTitle', 'opening', 'attraction', 'feelings', 'talking', 'love']),
-    ...unwrap(parts.second, ['friction', 'longRun', 'together', 'questions', 'letter']),
+    ...unwrap(parts.second, ['intimacy', 'friction', 'longRun', 'together', 'questions', 'letter']),
   };
   return coerce(merged, COMPAT_SPEC, ctx);
 }

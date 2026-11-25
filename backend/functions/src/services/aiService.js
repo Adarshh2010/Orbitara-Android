@@ -550,7 +550,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   // on to the next model, and if every model fails the route refunds and returns an error.
   const accept = (text) => {
     if (isChat && isCannedAnswer(text)) throw new Error('Canned answer rejected');
-    return isChat ? tidyAnswerDashes(text) : text;
+    return isChat ? tidyAnswerDashes(separateLeakedMeta(text)) : text;
   };
   // An Ask answer has one budget for every attempt together, shorter than the app's wait, so
   // an answer that arrives is never one the app already gave up on (and charged for).
@@ -1014,13 +1014,45 @@ const ASK_FOLLOW_UP_RULES = [
 
 const META = '[[ORBITARA_META]]';
 
+/**
+ * The model's hidden data must never show in the answer. A model sometimes skips or misspells
+ * the marker ("[[ORBITARA META]]", "[ORBITARA_META]") or writes the JSON straight after the
+ * answer; the length trimmer then cut it and the reader saw a fragment such as
+ * `, "How does he show he cares?"]`. This puts the real marker in front of any such JSON and
+ * drops leftover fragments (bare quoted questions, brackets, a "followUps" key) from the end.
+ */
+function separateLeakedMeta(text) {
+  if (typeof text !== 'string') return text;
+  let t = text.replace(/\[{1,2}\s*ORBITARA[\s_-]*META\s*\]{1,2}/gi, META);
+  if (!t.includes(META)) {
+    const m = t.match(/\n?[ \t]*(?:```(?:json)?\s*)?\{\s*"?(?:followUps|basis|follow_ups)"?\s*:/i);
+    if (m) t = `${t.slice(0, m.index).trimEnd()}\n${META}\n${t.slice(m.index).trim()}`;
+  }
+  const idx = t.indexOf(META);
+  let body = idx < 0 ? t : t.slice(0, idx);
+  const rest = idx < 0 ? '' : t.slice(idx);
+  // Drop trailing lines that are data, not prose: a lone quoted question, brackets, commas, a key.
+  const lines = body.trimEnd().split('\n');
+  const isFragment = (line) => {
+    const l = line.trim();
+    if (!l) return false;
+    if (/^[\[\]{},"'\s:]+$/.test(l)) return true;
+    if (/"?(followUps|basis|evidence)"?\s*:/i.test(l)) return true;
+    return /^[,\[\s]*"[^"]{2,240}"[\s,\]}]*$/.test(l) && /[\],]|^,/.test(l);
+  };
+  while (lines.length && isFragment(lines[lines.length - 1])) lines.pop();
+  body = lines.join('\n').trimEnd();
+  return rest ? `${body}\n${rest}` : body;
+}
+
 /** Follow-ups render as full-width cards now; this only guards against runaway output. */
 const FOLLOW_UP_MAX_CHARS = 140;
 const GUESS_WHO_REACHES_OUT = /^(?:who(?: (?:among|in) (?:my|the) (?:friends|group))?|which (?:of my )?friends?) (?:will|would|might) (?:(?:actually|ever|first) )?(?:reach out|contact|text|message|call|initiate|make plans)\b|^(?:kaun\s*(?:se|sa|si)? (?:dost|friend)|kaun)\b[^?]*(?:contact|message|text|call|mujhse mil|plan)[^?]*(?:karega|karenge|karegi|kare|aayega|aayenge)/iu;
 
 /** Deterministic validation only: never makes another model call or invents suggestions. */
-function normalizeAskFollowUps(responseText, question = '', history = []) {
-  if (typeof responseText !== 'string') return responseText;
+function normalizeAskFollowUps(rawText, question = '', history = []) {
+  if (typeof rawText !== 'string') return rawText;
+  const responseText = separateLeakedMeta(rawText);
   const idx = responseText.lastIndexOf(META);
   if (idx < 0) return responseText;
   const body = responseText.slice(0, idx).trimEnd();
@@ -1044,7 +1076,10 @@ function normalizeAskFollowUps(responseText, question = '', history = []) {
   ].map(key));
   const yearsIn = (s) => s.normalize('NFKC').match(/\b20\d{2}\b/g) || [];
   const discussedYears = new Set(yearsIn(`${question}\n${body}`));
-  meta.followUps = (Array.isArray(meta.followUps) ? meta.followUps : []).filter((s) => {
+  // No suggested follow-ups any more (the answer ends with its own question to the reader):
+  // whatever a model still wrote there is dropped.
+  meta.followUps = [];
+  meta.followUps = meta.followUps.filter((s) => {
     if (typeof s !== 'string' || s.trim().length < 2 || s.trim().length > FOLLOW_UP_MAX_CHARS || seen.has(key(s))) return false;
     if (GUESS_WHO_REACHES_OUT.test(s.trim())) return false;
     if (yearsIn(s).some((year) => !discussedYears.has(year))) return false;
@@ -1059,6 +1094,7 @@ module.exports = {
   withUsage,
   noteUsage,
   normalizeAskFollowUps,
+  separateLeakedMeta,
   ASK_FOLLOW_UP_RULES,
   callOpenRouter,
   openRouterCandidates,

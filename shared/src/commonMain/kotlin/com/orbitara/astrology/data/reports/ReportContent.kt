@@ -22,7 +22,7 @@ object ReportContent {
         val prose = proseJson?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }?.let { p ->
             CompatProse(p.text("openingTitle"), p.lines("opening"), p.chapter("attraction"), p.chapter("feelings"),
                 p.chapter("talking"), p.chapter("love"), p.chapter("friction"), p.chapter("longRun"), p.chapter("together"),
-                p.lines("questions"), p.text("letter"))
+                p.lines("questions"), p.text("letter"), intimacy = p.chapter("intimacy").takeIf { it.body.isNotBlank() })
         }
         val doc = CompatReportBuilder.build(facts, prose)
         return encode(doc)

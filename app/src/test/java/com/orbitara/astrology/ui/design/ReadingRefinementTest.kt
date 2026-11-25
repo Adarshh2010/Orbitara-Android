@@ -141,7 +141,7 @@ class ReadingRefinementTest {
         } }
         capture("compatibility_chapters")
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
-        compose.onNodeWithText("The private patterns in your love").performScrollTo().performClick()
+        compose.onNodeWithText("The private patterns and intimacy in your love").performScrollTo().performClick()
         assertTrue(opened)
     }
 }

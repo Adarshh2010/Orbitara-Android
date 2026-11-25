@@ -235,5 +235,6 @@ object ReportWriting {
         together = json.chapter("together"),
         questions = json.list("questions"),
         letter = json.s("letter"),
+        intimacy = json.chapter("intimacy").takeIf { it.body.isNotBlank() },
     )
 }

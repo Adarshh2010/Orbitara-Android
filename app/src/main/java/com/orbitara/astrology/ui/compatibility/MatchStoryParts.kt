@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.compatibility
 
+import com.orbitara.astrology.ui.premium.buyGlow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -217,6 +218,7 @@ internal fun RestOfStoryCard(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
+                .buyGlow(CircleShape)
                 .clip(CircleShape)
                 .background(c.primaryFill)
                 .pressable(onClick = onUnlock),
@@ -250,13 +252,13 @@ internal fun FoldedReportCard(
         eyebrow = "Inside your full report",
         headline = "Written only for ${if (you == "You") "you" else you} and $them",
         lines = listOf(
-            "The private patterns in your love",
+            "The private patterns and intimacy in your love",
             "What draws $them to you",
             "What draws you to $them",
             "The way you grow together",
         ),
         details = listOf(
-            "How closeness, trust and independence meet in your two charts",
+            "Chemistry, desire and closeness: what makes each of you feel wanted, and the pace you each need to trust",
             "The qualities your chart brings into this connection",
             "Where their way of loving meets what matters to you",
             "Your shared strengths, recurring tensions and ways to care for the bond",
