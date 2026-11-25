@@ -112,9 +112,8 @@ internal fun JournalHomeContent(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(20.dp))
-                            Text(theme.invitation, style = TodayCaption, color = c.inkSecondary)
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(24.dp))
+                            // The question alone: no line above it explaining the theme.
                             Text(prompt, style = JournalDisplay.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink)
                             Spacer(Modifier.height(22.dp))
                             TodayPrimaryPill(
