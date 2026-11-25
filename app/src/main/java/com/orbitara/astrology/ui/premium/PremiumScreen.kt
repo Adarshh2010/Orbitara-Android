@@ -80,6 +80,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     LaunchedEffect(loaded, annual, monthly, weekly) {
         if (loaded && products[selected] == null) products.entries.firstOrNull { it.value != null }?.key?.let { selected = it }
     }
+    val reminderContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(result, purchaseState.surface, entitled) {
         val relevant = purchaseState.surface == AnalyticsManager.PaywallSurface.Subscription
         if (!relevant) return@LaunchedEffect
@@ -90,6 +91,17 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
                 error = null
                 if (entitled && !completed) {
                     completed = true
+                    // The reminder the trial line promised: the day before the yearly charge.
+                    if (selected == ProPlan.Annual) {
+                        val annualProduct = products[ProPlan.Annual]
+                        val period = trialPeriod(annualProduct)
+                        val days = period?.let { if (it.unit.name == "DAY") it.value else if (it.unit.name == "WEEK") it.value * 7 else null }
+                        val ends = trialEndLabel(annualProduct)
+                        val price = PricingFormatter.priceLabel(annualProduct, "/year")?.substringBefore('/')
+                        if (days != null && ends != null && price != null) {
+                            com.orbitara.astrology.notifications.TrialReminder.schedule(reminderContext, System.currentTimeMillis(), days, ends, price)
+                        }
+                    }
                     AnalyticsManager.logUnlockConfirmed(AnalyticsManager.PaywallSurface.Subscription, selected.productId)
                     SubscriptionManager.showCelebration("Orbitara Pro ${selected.title}")
                     billing?.consumePurchaseResult()

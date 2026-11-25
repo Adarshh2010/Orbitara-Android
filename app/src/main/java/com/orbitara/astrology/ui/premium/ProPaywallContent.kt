@@ -287,6 +287,43 @@ internal fun ProPaywallContent(
     }
 }
 
+/**
+ * The trial as three dates under one hairline, like a line of an almanac: the first in gold
+ * (it is now), the date small above what happens, the last with its price in the price face.
+ */
+@Composable
+private fun TrialTimeline(steps: List<Pair<String, String>>, colors: TodayColors, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+        contentDescription = steps.joinToString(". ") { (d, w) -> "$d: $w" }
+    }) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            steps.forEachIndexed { i, _ ->
+                Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == 0) colors.gold else colors.inkMuted.copy(alpha = 0.5f)))
+                if (i < steps.lastIndex) Box(Modifier.weight(1f).height(1.dp).background(colors.hairline))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth()) {
+            steps.forEachIndexed { i, (date, what) ->
+                Column(
+                    Modifier.weight(1f),
+                    horizontalAlignment = when (i) { 0 -> Alignment.Start; steps.lastIndex -> Alignment.End; else -> Alignment.CenterHorizontally },
+                ) {
+                    Text(date.uppercase(), style = ProSmall.copy(fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), color = if (i == 0) colors.gold else colors.inkSecondary, maxLines = 1)
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        what,
+                        style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 14.sp, lineHeight = 19.sp, fontFeatureSettings = "lnum"),
+                        color = colors.ink,
+                        textAlign = when (i) { 0 -> TextAlign.Start; steps.lastIndex -> TextAlign.End; else -> TextAlign.Center },
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** One plan as a column in the pinned selector: its name, local price and a daily figure. */
 @Composable
 private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Boolean, enabled: Boolean, colors: TodayColors, modifier: Modifier, onClick: () -> Unit) {
@@ -359,34 +396,27 @@ private fun ProPurchaseFooter(
                     color = if (isError) MaterialTheme.colorScheme.error else colors.inkSecondary, textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
-            // The yearly plan's free trial, said the way people decide on it: what today costs,
-            // in the largest type on the footer, and what comes after, in plain words under it.
+            // The yearly plan's trial as three dates on one line, the way an almanac sets a
+            // week: today Pro opens, the day before it ends we remind you, then the first charge.
+            // Every date is worked out from the trial Play offers this account.
             val trial = option.trial
             val trialPrice = option.price?.substringBefore('/')
             if (!entitled && trial != null && trialPrice != null) {
                 val parts = trial.removeSuffix(" free").split(' ')
-                val pill = if (parts.size == 2) "${parts[0]}-${parts[1].removeSuffix("s").uppercase()} FREE TRIAL" else "FREE TRIAL"
-                Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        pill,
-                        style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold),
-                        color = colors.primaryInk,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(colors.gold).padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "Free today",
-                        style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 34.sp),
-                        color = colors.ink,
+                val days = parts.firstOrNull()?.toIntOrNull()?.let { n -> if (parts.getOrNull(1)?.startsWith("week") == true) n * 7 else n }
+                if (days != null && days >= 2) {
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault())
+                    val today = java.time.LocalDate.now()
+                    TrialTimeline(
+                        steps = listOf(
+                            "Today" to "Everything in Pro",
+                            today.plusDays((days - 1).toLong()).format(fmt) to "A reminder from us",
+                            today.plusDays(days.toLong()).format(fmt) to "$trialPrice for the year",
+                        ),
+                        colors = colors,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 2.dp),
                     )
                 }
-                Text(
-                    "then $trialPrice a ${option.plan.period}, cancel anytime",
-                    // Newsreader, not DM Sans: DM Sans has no rupee sign.
-                    style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 16.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
-                    color = colors.ink,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-                )
             }
             Button(
                 onClick = if (entitled) onClose else onPurchase,
@@ -406,7 +436,7 @@ private fun ProPurchaseFooter(
                     busy -> AnnotatedString(processingLabel)
                     entitled -> AnnotatedString("Back to Orbitara")
                     price == null -> AnnotatedString(if (loaded) "Prices unavailable" else "Loading…")
-                    option.trial != null -> AnnotatedString("Start free trial")
+                    option.trial != null -> AnnotatedString("Begin your ${option.trial.removeSuffix(" free")} of Pro")
                     // The price on the button itself, as the store will charge it: no surprise
                     // on the next screen, and the figure set like a price, not like a label.
                     else -> buildAnnotatedString {
