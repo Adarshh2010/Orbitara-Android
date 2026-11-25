@@ -354,23 +354,17 @@ fun HomeScreen(
                             com.orbitara.astrology.theme.ThemePreferences.toggleFromUser(context, dark)
                         },
                         onProfile = onNavigateToProfile,
+                        streak = {
+                            HomeStreakMark(
+                                current = streak.currentStreak,
+                                recoverable = streak.recoverableStreak,
+                                onClick = { showRoadmap = true },
+                            )
+                        },
                     )
-                    // The streak sits centred on the switch/avatar row (40dp tall).
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .height(40.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        HomeStreakMark(
-                            current = streak.currentStreak,
-                            recoverable = streak.recoverableStreak,
-                            onClick = { showRoadmap = true },
-                        )
-                    }
                   }
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
                 // One continuous page, not a stack of boxes: each section is open type on the
                 // canvas, separated by a hairline and generous space.
                 Column(
@@ -443,11 +437,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(22.dp))
-                    TodayHairline()
-                    com.orbitara.astrology.ui.components.ObservatorySignature(
-                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
-                    )
                     if (personFirst) personCard()
                     // A tense sky: one quiet line and a way to put it down, only on days that are.
                     val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
@@ -467,17 +456,11 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                     }
 
-                    if (!personFirst) personCard()
-
-                    com.orbitara.astrology.ui.home.today.AddWidgetLink(
-                        kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,
-                        label = "Put today's reading on your home screen",
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                    com.orbitara.astrology.ui.home.today.OnRecordStrip(
-                        today = today,
-                        modifier = Modifier.padding(top = 32.dp),
-                        signName = sign.name,
+                    // Where to go next, straight under the reading: the week, the chart, a match,
+                    // the sky. The quieter things (record, widget, method) close the page instead.
+                    SectionBreak()
+                    com.orbitara.astrology.ui.home.today.TodayContents(
+                        moonLine = moonStay?.let { "The Moon in ${it.sign}, and every planet" },
                     )
                     SectionBreak()
                     // Below the fold, sections arrive as the thumb brings them up, not while
@@ -497,6 +480,22 @@ fun HomeScreen(
                         questions = shuffledQuestions,
                         onAsk = ask,
                         modifier = Modifier.revealOnView(),
+                    )
+                    if (!personFirst) personCard()
+                    com.orbitara.astrology.ui.home.today.OnRecordStrip(
+                        today = today,
+                        modifier = Modifier.padding(top = 32.dp),
+                        signName = sign.name,
+                    )
+                    Spacer(Modifier.height(32.dp))
+                    TodayHairline()
+                    com.orbitara.astrology.ui.components.ObservatorySignature(
+                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
+                    )
+                    com.orbitara.astrology.ui.home.today.AddWidgetLink(
+                        kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,
+                        label = "Put today's reading on your home screen",
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                     // The page closes like a printed one instead of running out into blank canvas.
                     Spacer(Modifier.height(64.dp))
