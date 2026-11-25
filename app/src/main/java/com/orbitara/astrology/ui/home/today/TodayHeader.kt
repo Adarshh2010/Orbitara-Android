@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -46,7 +47,8 @@ fun TodayLargeHeader(
     val c = rememberTodayColors()
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(40.dp),
+            // At least the avatar's height; taller when large text wraps the date.
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) { TodayEyebrow(dateLine, color = c.inkMuted) }

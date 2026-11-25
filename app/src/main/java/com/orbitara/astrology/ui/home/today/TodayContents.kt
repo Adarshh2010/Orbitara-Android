@@ -95,6 +95,10 @@ internal fun TodayContents(
         })
     }
     val ink = if (c.isDark) Color(0xFFEDE3D0) else Color(0xFF4A3828)
+    // Plates grow with the reader's text size, so a name never clips, and the row keeps the
+    // same rhythm on a small phone, a large one, a foldable or a tablet.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    val plate = 96.dp * scale
 
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -114,13 +118,13 @@ internal fun TodayContents(
             items(places, key = { it.title }) { p ->
                 Column(
                     Modifier
-                        .width(96.dp)
+                        .width(plate)
                         .pressable(role = Role.Button, onClick = p.open)
                         .semantics(mergeDescendants = true) { contentDescription = "${p.title}. ${p.about}" }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(88.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().height(88.dp * scale.coerceAtMost(1.2f)), contentAlignment = Alignment.BottomCenter) {
                         Image(
                             painter = painterResource(if (c.isDark) p.night else p.day),
                             contentDescription = null,
@@ -137,7 +141,7 @@ internal fun TodayContents(
                         style = OrbitaraTitle.copy(fontSize = 17.sp, lineHeight = 21.sp),
                         color = c.ink,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = 2,
                     )
                 }
             }
