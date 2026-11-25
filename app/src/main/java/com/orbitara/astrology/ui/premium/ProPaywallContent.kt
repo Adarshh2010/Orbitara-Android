@@ -143,10 +143,10 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Spacer(Modifier.width(30.dp))
+            Spacer(Modifier.width(32.dp))
             Text(
                 if (open) "Show less" else "And many more",
-                style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 22.sp),
+                style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp),
                 color = colors.gold,
             )
             Spacer(Modifier.width(6.dp))
@@ -162,13 +162,13 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
 
 @Composable
 private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(
             com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null,
-            tint = colors.gold, modifier = Modifier.size(16.dp),
+            tint = colors.gold, modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(item.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 26.sp), color = colors.ink)
+        Text(item.title, style = ProLabel.copy(fontSize = 18.sp, lineHeight = 23.sp), color = colors.ink)
     }
 }
 
