@@ -426,7 +426,7 @@ const ASK_VOICE_RULES = [
 /** Repeated as the last line of an Ask prompt: the instruction nearest the end is the one a model holds. */
 const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the honest answer first, the reason in everyday words (at most two placements or transits, said by what they mean for this person, no jargon), one thing a seasoned astrologer would notice that they did not ask (a coming window with month and year, a pattern, a small prediction), one small step for this week, about 80 to 120 words in two or three short paragraphs (30 to 60 for a one-word reply), and it ends with exactly one short, warm question about their real life. Greetings, thanks and safety replies end without it.';
 
-const ASK_REPLY_SHAPE = [
+const ASK_REPLY_SHAPE_STANDARD = [
   'THE REPLY SHAPE (how a trusted family astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
   '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for ("Don\'t quit this month.", "I can\'t promise he\'ll return, and I\'d be doing you wrong if I did."). No preamble.',
   '2. The reason in everyday words. Name at most two placements or transits and say what they mean in this person\'s life, never how they are calculated: "Saturn is sitting right on your Sun, which is why everything feels heavy and slow." Never say degrees, "aspect", "lord", "dasha", "antardasha", "sub-period", "whole-sign", "sidereal", "Vedic chart mein" or a house number on its own; say "your house of romance", "your work life", "the part of your chart about home". Keep this part short and clear: one idea per sentence, nothing the reader has to decode.',
@@ -437,6 +437,13 @@ const ASK_REPLY_SHAPE = [
   'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply, it is their answer to the question you just asked: react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, and never ask that question again.',
   'Greetings, thanks, a crisis or safety redirect, and a medical or legal boundary end without the question.',
 ].join('\n');
+
+// A Deep Reading keeps the same voice and order, at its own length: the extra room goes to how it
+// plays out, the timing and a second thing the astrologer notices, never to jargon.
+const DEEP_LENGTH = 'A DEEP READING, SO GO FURTHER. 220 to 340 words in four or five short paragraphs: the honest answer; the reason in everyday words (up to three placements or transits, each said by what it means for them); how it will actually play out in their life, concretely; the timing, as months and a year, with a nearer step in the coming months; two things a seasoned astrologer notices that they did not ask; one step for this week; then the one question. Sound like a person talking, not a report.';
+const ASK_REPLY_SHAPE = ASK_REPLY_SHAPE_STANDARD;
+const ASK_REPLY_SHAPE_DEEP = ASK_REPLY_SHAPE_STANDARD.split('\n').map((line) => (line.startsWith('COMPLETE, BUT ONLY WHAT IS NEEDED.') ? DEEP_LENGTH : line)).join('\n');
+const ASK_REPLY_SHAPE_LAST_DEEP = ASK_REPLY_SHAPE_LAST.replace('about 80 to 120 words in two or three short paragraphs', '220 to 340 words in four or five short paragraphs (it is a Deep Reading: add how it plays out, the timing and a second thing you notice)');
 
 // Heart mode: added last, only when the message shares a feeling ("why do I never feel heard",
 // "koi samajhta nahi"). Built from how counselling astrologers and validation research say
@@ -548,7 +555,14 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   // A normal answer usually arrives in 4 to 9 seconds (Deep Reading in 6 to 14); past that the
   // cross-provider model is asked as well, and the first good answer wins.
   const startedAt = Date.now();
-  const hedgeAfterMs = Number(process.env.ASK_HEDGE_AFTER_MS) || (depth === 'deep' ? 14_000 : 8_000);
+  // The two thinking models take longer (measured Nov 2026: Sonnet 9 to 17 s for a Deep Reading,
+  // Gemini 3.6 5 to 8 s), so the backup waits longer for them; otherwise the quick backup won
+  // the race and the reader got the cheaper voice. 22 s plus a Gemini 3.6 answer still fits the
+  // 40 s budget.
+  const hedgeDefault = modelToUse === pricing.ASK_HEART_MODEL ? (depth === 'deep' ? 22_000 : 16_000)
+    : modelToUse === pricing.ASK_TIMING_MODEL ? (depth === 'deep' ? 16_000 : 12_000)
+      : (depth === 'deep' ? 14_000 : 8_000);
+  const hedgeAfterMs = Number(process.env.ASK_HEDGE_AFTER_MS) || hedgeDefault;
   // An answer that refuses, disclaims or stacks hedges is still an answer, so it is not thrown
   // away: it gets one more try on the same model with a firmer note naming what was wrong, when
   // the time budget allows, and the better of the two is kept (answerGuard.review). Then the
@@ -599,7 +613,10 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
           throw error;
         });
     };
-    const backupModel = modelToUse !== pricing.CROSS_PROVIDER_MODEL ? pricing.CROSS_PROVIDER_MODEL : pricing.ASK_TIMING_MODEL;
+    // Sonnet's backup is Gemini 3.6 (another provider, and the nearer voice); the others fall
+    // back to the cross-provider model, and that one to Gemini 3.6.
+    const backupModel = modelToUse === pricing.ASK_HEART_MODEL ? pricing.ASK_TIMING_MODEL
+      : modelToUse !== pricing.CROSS_PROVIDER_MODEL ? pricing.CROSS_PROVIDER_MODEL : pricing.ASK_TIMING_MODEL;
     const backup = ask(backupModel);
     try {
       const { value, model } = await firstAnswer(ask(modelToUse), backup, hedgeAfterMs, modelToUse, backupModel);
@@ -963,7 +980,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + ASK_REPLY_SHAPE + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${ASK_REPLY_SHAPE_LAST}` : ''}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + (depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE) + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
