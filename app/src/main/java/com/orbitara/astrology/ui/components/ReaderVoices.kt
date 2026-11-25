@@ -7,6 +7,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,8 +33,8 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.ui.home.today.TodayReading
 
 /**
- * What readers said, on the pages where something is bought (Pro, question packs, the 2027 and
- * compatibility reports; never the birth chart report). Only [SocialProof.verifiedReviews]:
+ * What readers said, on the pages where something is bought (Pro, question packs, the birth chart,
+ * the 2027 and compatibility reports), two at most, each page its own. Only [SocialProof.verifiedReviews]:
  * real words from real readers who agreed to be shown, with how they agreed to be named. With
  * none recorded the quotes are simply absent and only the early readers' rating remains.
  *
@@ -62,51 +68,69 @@ internal fun ReaderVoices(
             }
             Spacer(Modifier.height(14.dp))
         }
-        if (showRating) EarlyReaderRating()
+        if (showRating) EarlyReaderRating(modifier = Modifier.padding(top = 2.dp))
     }
 }
 
-/** One quote, compact: for the small action area of a report page. Nothing when none exist. */
+/**
+ * One quote at a time, compact, for the small action area of a report page: the page's two
+ * readers take turns every eight seconds in the same space, so the dock never grows. Still
+ * under reduce-motion. Nothing when none exist.
+ */
 @Composable
 fun ReaderVoiceLine(topic: ReviewTopic, modifier: Modifier = Modifier) {
-    val review = SocialProof.featured(topic, 1).firstOrNull() ?: return
+    val reviews = remember(topic) { SocialProof.featured(topic, 2) }
+    if (reviews.isEmpty()) return
     val c = rememberTodayColors()
-    Column(modifier.fillMaxWidth()) {
-        Text(
-            text = "“${review.quote}”",
-            style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
-            color = c.ink,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = byline(review),
-            style = TodayCaption.copy(fontSize = 12.sp),
-            color = c.inkMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    val still = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reviews.size, still) {
+        if (still || reviews.size < 2) return@LaunchedEffect
+        while (true) { kotlinx.coroutines.delay(8000); index = (index + 1) % reviews.size }
+    }
+    androidx.compose.animation.Crossfade(targetState = reviews[index], animationSpec = androidx.compose.animation.core.tween(600), label = "reader_voice", modifier = modifier.fillMaxWidth()) { review ->
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = "“${review.quote}”",
+                style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
+                color = c.ink,
+                textAlign = TextAlign.Center,
+                minLines = 3,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = byline(review),
+                style = TodayCaption.copy(fontSize = 12.sp),
+                color = c.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
-/** "★★★★★ 4.9 · rated by Orbitarians", the private beta's own result. */
+/**
+ * "★ 4.9 · rated by Orbitarians", the private beta's own result, said quietly: one star, small,
+ * at reduced strength under the readers' words, never a banner.
+ */
 @Composable
 fun EarlyReaderRating(modifier: Modifier = Modifier, centered: Boolean = false) {
     val c = rememberTodayColors()
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = c.gold, fontStyle = FontStyle.Normal, letterSpacing = 2.sp, fontSize = 13.sp)) { append("★★★★★") }
-            append("   ${SocialProof.EARLY_READER_RATING} · rated by Orbitarians")
+            withStyle(SpanStyle(color = c.gold)) { append("★") }
+            append("  ${SocialProof.EARLY_READER_RATING}  ·  rated by Orbitarians")
         },
-        // Lining figures: the serif's old-style "4.9" sits small and low beside the stars.
-        style = OrbitaraRitual.copy(fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
-        color = c.inkSecondary,
+        style = TodayCaption.copy(fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "lnum"),
+        color = c.inkMuted,
         textAlign = if (centered) TextAlign.Center else TextAlign.Start,
         maxLines = 1,
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = 0.8f }
             .semantics { contentDescription = "Rated ${SocialProof.EARLY_READER_RATING} out of 5 by Orbitarians" },
     )
 }
@@ -123,9 +147,9 @@ private fun ReviewLine(review: VerifiedReview) {
             )
             Spacer(Modifier.height(6.dp))
         }
-        Text(text = "“${review.quote}”", style = TodayReading, color = c.ink)
-        Spacer(Modifier.height(8.dp))
-        Text(text = byline(review), style = TodayCaption, color = c.inkMuted)
+        Text(text = "“${review.quote}”", style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp), color = c.ink)
+        Spacer(Modifier.height(10.dp))
+        Text(text = "— " + byline(review), style = TodayCaption.copy(fontSize = 13.sp), color = c.inkMuted)
     }
 }
 

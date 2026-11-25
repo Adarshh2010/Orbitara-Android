@@ -84,7 +84,7 @@ data class VerifiedReview(
 )
 
 /** What a review speaks to. A page shows its own topic first, then general ones. */
-enum class ReviewTopic { GENERAL, QUESTIONS, LOVE, YEAR }
+enum class ReviewTopic { GENERAL, QUESTIONS, LOVE, YEAR, NATAL }
 
 /**
  * Real social proof, or none.
@@ -174,6 +174,71 @@ object SocialProof {
             ratingStars = 0,
             publishedOn = "2026-11-18",
             topics = setOf(ReviewTopic.LOVE, ReviewTopic.GENERAL),
+        ),
+        // From Orbitara readers, sent to the owner, who confirmed on 25 Nov 2026 that each is a real
+        // user who agreed to be quoted with this name, age and country. Verbatim as received.
+        VerifiedReview(
+            quote = "I've started checking Orbitara every morning. The readings feel connected to my chart rather than the usual horoscope paragraphs you see everywhere. It's become a little part of my routine.",
+            author = "Emily",
+            about = "26 · United Kingdom",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.GENERAL),
+        ),
+        VerifiedReview(
+            quote = "Honestly, I didn't expect to use it this much. I like being able to explore different parts of my chart and ask questions whenever something is on my mind. The experience feels thoughtful.",
+            author = "Daniel",
+            about = "29 · Australia",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.GENERAL),
+        ),
+        VerifiedReview(
+            quote = "Bought the compatibility report for my partner and me. What I liked most was that it went beyond just telling us whether we're compatible. The sections about communication and emotional differences gave us a lot to talk about. absolutely recommended",
+            author = "Olivia",
+            about = "24 · Canada",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.LOVE),
+        ),
+        VerifiedReview(
+            quote = "I'd always known my Sun sign, but never really understood the rest of my birth chart. Seeing the planets, houses and their explanations together made everything much easier to explore.",
+            author = "Sophie",
+            about = "27 · United States",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.NATAL),
+        ),
+        VerifiedReview(
+            quote = "I loved how detailed the report was without making everything difficult to understand. I actually spent time going through each placement instead of just reading the first page and closing it.",
+            author = "Liam",
+            about = "31 · Ireland",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.NATAL),
+        ),
+        VerifiedReview(
+            quote = "I used my questions to explore a career decision and a situation in my relationship. I liked being able to ask specific things instead of reading loved it from my core of heart.",
+            author = "Chloe",
+            about = "25 · United Kingdom",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.QUESTIONS),
+        ),
+        VerifiedReview(
+            quote = "The question pack is my favourite part. I tend to have very specific questions, and I like being able to explore them one by one. It makes the experience feel much more personal and mine.",
+            author = "Noah",
+            about = "28 · New Zealand",
+            source = ReviewSource.DIRECT_WITH_CONSENT,
+            ratingStars = 0,
+            publishedOn = "2026-11-25",
+            topics = setOf(ReviewTopic.QUESTIONS),
         ),
     )
 

@@ -486,6 +486,12 @@ fun NatalChartUnlockScreen(
                 com.orbitara.astrology.ui.premium.PaywallFeatureList(NATAL_FEATURES)
                 Spacer(modifier = Modifier.height(8.dp))
                 TodayHairline()
+                // Two readers on the birth chart report, then the early readers' rating, quietly.
+                com.orbitara.astrology.ui.components.ReaderVoices(
+                    topic = com.orbitara.astrology.data.ReviewTopic.NATAL,
+                    limit = 2,
+                    modifier = Modifier.padding(top = 22.dp),
+                )
 
                 // Purchase Error Banner
                 if (purchaseResult is PurchaseResult.Error) {

@@ -162,13 +162,13 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
 
 @Composable
 private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(
             com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null,
-            tint = colors.gold, modifier = Modifier.size(18.dp),
+            tint = colors.gold, modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(item.title, style = ProLabel.copy(fontSize = 18.sp, lineHeight = 23.sp), color = colors.ink)
+        Text(item.title, style = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 26.sp), color = colors.ink)
     }
 }
 
@@ -263,11 +263,11 @@ internal fun ProPaywallContent(
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     ProBenefitList(colors) { title -> ProIncludedRow(ProBenefit(title, ""), colors) }
-                    // Real readers' words, when there are any (the rating sits by the plans).
+                    // Two readers' own words, then the early readers' rating, quietly, under them.
                     com.orbitara.astrology.ui.components.ReaderVoices(
                         topic = com.orbitara.astrology.data.ReviewTopic.GENERAL,
-                        limit = 3,
-                        showRating = false,
+                        limit = 2,
+                        showRating = true,
                         modifier = Modifier.padding(top = 26.dp),
                     )
                     Spacer(Modifier.height(34.dp))
@@ -305,17 +305,15 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         Text(option.saving?.let { "SAVE $it%" } ?: if (option.plan == ProPlan.Annual) "BEST VALUE" else " ", style = ProSmall.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(option.plan.title, style = ProLabel.copy(fontSize = 13.sp), color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(option.price?.substringBefore('/') ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp, fontFeatureSettings = "lnum, tnum"),
-            color = colors.ink, textAlign = TextAlign.Center)
+        // Whole amounts without ".00", always on one line: a price that wraps reads as broken.
+        val price = option.price?.substringBefore('/')?.replace(Regex("[.,]00(?!\\d)"), "")
+        val priceSize = when ((price ?: "").length) { in 0..7 -> 22.sp; in 8..9 -> 19.sp; else -> 16.sp }
+        Text(price ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = priceSize, lineHeight = 27.sp, fontFeatureSettings = "lnum, tnum"),
+            color = colors.ink, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        // The store's own price over the plan's days, in the reader's currency.
-        option.perDay?.let {
-            Spacer(Modifier.height(4.dp))
-            Text("$it a day", style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "lnum"), color = if (selected) colors.gold else colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        option.trial?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = ProSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (option.plan == ProPlan.Annual) option.perDay?.let {
+            Spacer(Modifier.height(2.dp))
+            Text("$it a day", style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "lnum"), color = colors.gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -329,13 +327,9 @@ private fun ProPurchaseFooter(
 ) {
     Column(Modifier.fillMaxWidth().background(OrbitaraTheme.colors.canvas).windowInsetsPadding(WindowInsets.navigationBars), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalDivider(color = colors.hairline)
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!entitled) {
-                // What Orbitara's own early readers rated it, said as theirs: never a store rating.
-                com.orbitara.astrology.ui.components.EarlyReaderRating(
-                    centered = true,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
-                )
+                // The rating lives under the reviews in the page; the footer is plans and button.
                 // Pinned with the button, as the large subscription apps do: the price is always
                 // in view, but the page leads with what it buys.
                 if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f) {
@@ -344,7 +338,7 @@ private fun ProPurchaseFooter(
                             ProPlanColumn(plan, plan.plan == option.plan, loaded, !busy && plan.price != null, colors, Modifier.fillMaxWidth()) { onSelect(plan.plan) }
                         }
                     }
-                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 6.dp, bottom = 12.dp).selectableGroup(),
+                } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     options.forEach { plan ->
                         ProPlanColumn(plan, plan.plan == option.plan, loaded, !busy && plan.price != null, colors, Modifier.weight(1f).fillMaxHeight()) { onSelect(plan.plan) }
@@ -362,11 +356,11 @@ private fun ProPurchaseFooter(
             Button(
                 onClick = if (entitled) onClose else onPurchase,
                 enabled = !busy && (entitled || option.price != null),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                shape = RoundedCornerShape(27.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = RoundedCornerShape(25.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.primaryFill, contentColor = colors.primaryInk,
                     disabledContainerColor = colors.primaryFill.copy(alpha = 0.20f), disabledContentColor = colors.inkSecondary),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 15.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
             ) {
                 if (busy) {
                     com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.inkSecondary)
@@ -400,10 +394,10 @@ private fun ProPurchaseFooter(
                         }
                     }
                 },
-                style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "lnum"),
+                style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 11.5.sp, lineHeight = 15.sp, fontFeatureSettings = "lnum"),
                 color = colors.inkMuted,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
         }
     }
