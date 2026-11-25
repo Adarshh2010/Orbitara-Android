@@ -41,19 +41,25 @@ import com.orbitara.astrology.ui.components.OrbitaraIcons
 @Composable
 internal fun TodayContents(
     moonLine: String?,
+    isPro: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val c = rememberTodayColors()
     val context = LocalContext.current
     fun open(link: String) { DeepLinkRouter.handle(context, Uri.parse(link)) }
 
-    val rows = buildList {
-        add(Triple("Your week ahead", "Monday to Sunday, one day at a time", "orbitara://week"))
-        add(Triple("Your birth chart", "Sun, Moon and rising, read in full", "orbitara://natal"))
+    val rows = buildList<Triple<String, String, () -> Unit>> {
+        add(Triple("Your week ahead", "Monday to Sunday, one day at a time", { open("orbitara://week") }))
+        add(Triple("Your birth chart", "Sun, Moon and rising, read in full", { open("orbitara://natal") }))
         if (RemoteAppConfig.isEnabled("compatibility")) {
-            add(Triple("Check a match", "Two birthdays, one honest reading", "orbitara://compatibility"))
+            add(Triple("Check a match", "Two birthdays, one honest reading", { open("orbitara://compatibility") }))
         }
-        add(Triple("The sky now", moonLine ?: "Where every planet is, right now", "orbitara://sky"))
+        add(Triple("The sky now", moonLine ?: "Where every planet is, right now", { open("orbitara://sky") }))
+        // The one way to Pro on Today, last and quiet, for readers who do not have it. A Pro
+        // reader is sold nothing here.
+        if (!isPro) add(Triple("Orbitara Pro", "Ten questions a day, Deep Readings and your full chart", {
+            com.orbitara.astrology.data.SubscriptionManager.showPaywall()
+        }))
     }
 
     Column(modifier.fillMaxWidth()) {
@@ -64,20 +70,20 @@ internal fun TodayContents(
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
-        rows.forEachIndexed { i, (title, note, link) ->
+        rows.forEachIndexed { i, (title, note, action) ->
             if (i > 0) TodayHairline()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .pressable(role = Role.Button, onClick = { open(link) })
+                    .pressable(role = Role.Button, onClick = action)
                     .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     title,
                     style = OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp),
-                    color = c.ink,
+                    color = if (title == "Orbitara Pro") c.gold else c.ink,
                     modifier = Modifier.weight(1f).semantics { contentDescription = "$title. $note" },
                 )
                 Spacer(Modifier.width(12.dp))

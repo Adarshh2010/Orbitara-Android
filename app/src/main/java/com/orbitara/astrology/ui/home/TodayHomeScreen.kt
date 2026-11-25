@@ -461,6 +461,7 @@ fun HomeScreen(
                     SectionBreak()
                     com.orbitara.astrology.ui.home.today.TodayContents(
                         moonLine = moonStay?.let { "The Moon in ${it.sign}, and every planet" },
+                        isPro = isPremium,
                     )
                     SectionBreak()
                     // Below the fold, sections arrive as the thumb brings them up, not while
