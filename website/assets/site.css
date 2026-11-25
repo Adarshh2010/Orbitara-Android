@@ -668,3 +668,8 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
   [data-reveal], .tiles .tile, .ephem-rows li { opacity: 1; transform: none; }
 }
+
+/* App Store link (iPhone is live; the beta is Android only) */
+.hero-android { margin-top: 14px; }
+.hero-android a, .beta-store + .beta-form a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.beta-store { margin: 8px 0 24px; }
