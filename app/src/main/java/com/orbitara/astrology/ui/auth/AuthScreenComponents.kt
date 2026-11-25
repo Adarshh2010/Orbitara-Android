@@ -19,6 +19,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +90,11 @@ import com.orbitara.astrology.ui.components.GoogleSignInButton
 import com.orbitara.astrology.ui.components.StarfieldBackground
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
+/**
+ * Sign up and log in, set like the rest of Orbitara (Today): the page follows day and night, a
+ * small gold eyebrow, the title in the serif, plain underlined fields, one primary action, a quiet
+ * "or", then Google. No glass card, no pill, no icons inside fields. iOS: AuthForm.swift.
+ */
 @Composable
 fun PremiumAuthScaffold(
     title: String,
@@ -102,16 +110,17 @@ fun PremiumAuthScaffold(
     topInset: Int = 12,
     /** Non-failure feedback, e.g. "reset link sent". Rendered below the error banner. */
     noticeMessage: String? = null,
+    /** Lines under Google (the "Log in instead" link, the terms). */
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    val canvas = com.orbitara.astrology.theme.OrbitaraTheme.colors.canvas
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SystemDarkBackground)
+            .background(canvas)
     ) {
-        StarfieldBackground()
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -119,46 +128,41 @@ fun PremiumAuthScaffold(
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .padding(top = topInset.dp, bottom = 28.dp),
+                .padding(horizontal = 24.dp)
+                .padding(top = topInset.dp, bottom = 32.dp),
         ) {
             if (onBack != null) {
-                com.orbitara.astrology.ui.components.IosNavigationBar(
-                    title = "",
-                    onBack = onBack,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = "Back",
+                    style = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontWeight = FontWeight.Medium),
+                    color = c.inkSecondary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onBack)
+                        .padding(vertical = 10.dp, horizontal = 2.dp),
                 )
             } else {
-                Spacer(modifier = Modifier.height(44.dp))
+                Spacer(modifier = Modifier.height(32.dp))
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
-            AuthHero(
-                eyebrow = eyebrow,
-                title = title,
-                subtitle = subtitle,
-                isLoading = isLoading,
-            )
+            AuthHero(eyebrow = eyebrow, title = title, subtitle = subtitle, isLoading = isLoading)
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
-            AuthGlassPanel {
-                content()
-            }
+            content()
 
-            Spacer(modifier = Modifier.height(14.dp))
-
+            Spacer(modifier = Modifier.height(8.dp))
             AuthErrorBanner(errorMessage = errorMessage)
-
             AuthNoticeBanner(noticeMessage = noticeMessage)
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            GoldenButton(
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
                 text = if (isLoading) "One moment…" else primaryActionText,
                 enabled = !isLoading,
                 onClick = onPrimaryAction,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
             )
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -169,6 +173,11 @@ fun PremiumAuthScaffold(
                 enabled = !isLoading,
                 onClick = onGoogleAction,
             )
+
+            if (footer != null) {
+                Spacer(modifier = Modifier.height(26.dp))
+                footer()
+            }
         }
     }
 }
@@ -180,75 +189,57 @@ private fun AuthHero(
     subtitle: String,
     isLoading: Boolean,
 ) {
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AuthPill(text = eyebrow)
+            Text(text = eyebrow.uppercase(), style = com.orbitara.astrology.theme.OrbitaraEyebrow, color = c.gold)
             if (isLoading) {
                 com.orbitara.astrology.ui.components.ActivityIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = AccentIvory,
+                    modifier = Modifier.size(16.dp),
+                    color = c.gold,
                     strokeWidth = 2.dp,
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 40.sp,
-                lineHeight = 44.sp,
-            ),
-            color = LabelPrimary,
-            fontWeight = FontWeight.Bold,
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 40.sp, lineHeight = 44.sp),
+            color = c.ink,
         )
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = LabelSecondary,
-            lineHeight = 22.sp,
-            modifier = Modifier.widthIn(max = 330.dp),
+            style = com.orbitara.astrology.ui.home.today.TodayBody,
+            color = c.inkSecondary,
+            modifier = Modifier.widthIn(max = 340.dp),
         )
     }
 }
 
+/** A quiet text action in gold: "Log in instead", "Forgot password?". */
 @Composable
-private fun AuthPill(text: String) {
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(SystemDarkElevated.copy(alpha = 0.72f))
-            .border(0.5.dp, SeparatorColor, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = text,
-            color = AccentIvory,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.sp,
-        )
-    }
+fun AuthTextLink(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    Text(
+        text = text,
+        style = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+        color = if (enabled) c.gold else c.inkMuted,
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 2.dp),
+    )
 }
 
-@Composable
-private fun AuthGlassPanel(content: @Composable () -> Unit) {
-    com.orbitara.astrology.ui.components.LiquidGlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 28.dp,
-        borderAlpha = 0.2f
-    ) {
-        content()
-    }
-}
-
-
+/**
+ * One field: a small label above, the value in body type, a hairline under it that turns gold
+ * while the field is in use. [trailingContent] sits at the right end of the line.
+ */
 @Composable
 fun PremiumAuthTextField(
     value: String,
@@ -260,83 +251,51 @@ fun PremiumAuthTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = {
-            Text(
-                text = placeholder,
-                color = LabelTertiary,
-                fontSize = 15.sp,
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(text = placeholder, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = c.inkMuted)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                visualTransformation = visualTransformation,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                textStyle = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 17.sp, color = c.ink),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.gold),
+                interactionSource = interaction,
+                modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
             )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = LabelSecondary,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        trailingIcon = trailingContent,
-        singleLine = true,
-        visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = TextFieldDefaults.colors(
-            focusedTextColor = LabelPrimary,
-            unfocusedTextColor = LabelPrimary,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = AccentGold,
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 58.dp),
-    )
+            if (trailingContent != null) trailingContent()
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(if (focused) 1.dp else 0.7.dp)
+                .background(if (focused) c.gold else c.inkMuted.copy(alpha = 0.45f)),
+        )
+    }
 }
 
+/** "Show" / "Hide": a word, not an icon in a bubble. */
 @Composable
 fun PremiumPasswordToggle(
     passwordVisible: Boolean,
     onToggle: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.9f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "password_toggle_scale",
-    )
-
-    Box(
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+    Text(
+        text = if (passwordVisible) "Hide" else "Show",
+        style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontWeight = FontWeight.Medium),
+        color = c.gold,
         modifier = Modifier
-            .padding(end = 10.dp)
-            .size(34.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(SystemDarkGrouped.copy(alpha = 0.72f))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onToggle,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (passwordVisible) OrbitaraIcons.EyeOff else OrbitaraIcons.Eye,
-            contentDescription = if (passwordVisible) "Hide password" else "Show password",
-            tint = LabelSecondary,
-            modifier = Modifier.size(18.dp),
-        )
-    }
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onToggle)
+            .semantics { contentDescription = if (passwordVisible) "Hide password" else "Show password" }
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -352,7 +311,7 @@ fun EmailField(
     PremiumAuthTextField(
         value = email,
         onValueChange = onEmailChange,
-        placeholder = "Email address",
+        placeholder = "Email",
         icon = OrbitaraIcons.Mail,
         keyboardType = KeyboardType.Email,
     )
@@ -371,6 +330,7 @@ fun PasswordField(
         onValueChange = onPasswordChange,
         placeholder = placeholder,
         icon = OrbitaraIcons.Lock,
+        keyboardType = KeyboardType.Password,
         visualTransformation = PasswordTransformation(passwordVisible),
         trailingContent = {
             PremiumPasswordToggle(
@@ -381,132 +341,85 @@ fun PasswordField(
     )
 }
 
+/** Fields stand apart on their own; kept for callers, draws a little air. */
 @Composable
 fun AuthFieldDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 54.dp),
-        color = SeparatorColor.copy(alpha = 0.55f),
-        thickness = 0.5.dp,
-    )
+    Spacer(modifier = Modifier.height(10.dp))
 }
 
 @Composable
 private fun AuthDivider() {
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            color = SeparatorColor.copy(alpha = 0.42f),
-            thickness = 0.5.dp,
-        )
+        Box(Modifier.weight(1f).height(0.7.dp).background(c.hairline))
         Text(
-            text = "or continue with",
+            text = "or",
             modifier = Modifier.padding(horizontal = 14.dp),
-            color = LabelTertiary,
-            style = MaterialTheme.typography.labelSmall,
+            color = c.inkMuted,
+            style = com.orbitara.astrology.ui.home.today.TodayCaption,
             textAlign = TextAlign.Center,
         )
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            color = SeparatorColor.copy(alpha = 0.42f),
-            thickness = 0.5.dp,
-        )
+        Box(Modifier.weight(1f).height(0.7.dp).background(c.hairline))
     }
 }
 
+/** A sent reset link and similar news: one line in gold, no box. */
 @Composable
 private fun AuthNoticeBanner(noticeMessage: String?) {
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     AnimatedVisibility(
         visible = noticeMessage != null,
         enter = fadeIn(animationSpec = tween(260)) + expandVertically(animationSpec = tween(260)),
         exit = fadeOut(animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AccentMint.copy(alpha = 0.12f))
-                .border(0.7.dp, AccentMint.copy(alpha = 0.30f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = OrbitaraIcons.Mail,
-                contentDescription = null,
-                tint = AccentMint,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = noticeMessage.orEmpty(),
-                color = LabelPrimary,
-                style = MaterialTheme.typography.bodySmall,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-            )
-        }
+        Text(
+            text = noticeMessage.orEmpty(),
+            color = c.inkSecondary,
+            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
     }
 }
 
-/**
- * The "Forgot password?" affordance. Right-aligned under the password field, styled as a
- * quiet secondary action so it never competes with the primary Log In button.
- */
+/** "Forgot password?" under the password line, at its right end. */
 @Composable
 fun ForgotPasswordLink(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(end = 14.dp, top = 2.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
     ) {
-        Text(
-            text = "Forgot password?",
-            color = if (enabled) AccentBlue else LabelTertiary,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
+        AuthTextLink(text = "Forgot password?", enabled = enabled, onClick = onClick)
     }
 }
 
+/** A problem, said plainly in one line with a small red mark, never a red box. */
 @Composable
 private fun AuthErrorBanner(errorMessage: String?) {
+    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     AnimatedVisibility(
         visible = errorMessage != null,
         enter = fadeIn(animationSpec = tween(260)) + expandVertically(animationSpec = tween(260)),
         exit = fadeOut(animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(180)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(DestructiveRed.copy(alpha = 0.14f))
-                .border(0.7.dp, DestructiveRed.copy(alpha = 0.32f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = OrbitaraIcons.Alert,
-                contentDescription = null,
-                tint = DestructiveRed,
-                modifier = Modifier.size(18.dp),
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier
+                    .padding(top = 7.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(DestructiveRed),
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = errorMessage.orEmpty(),
-                color = LabelPrimary,
-                style = MaterialTheme.typography.bodySmall,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                color = c.ink,
+                style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
             )
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,10 +90,43 @@ fun SignupScreen(
         label = "signup_screen_visibility",
     ) {
         PremiumAuthScaffold(
-            title = "Save your stars",
-            subtitle = "Create your private account so your birth chart, readings, and progress stay with you.",
-            eyebrow = "SECURE PROFILE",
-            primaryActionText = "Save My Profile & Continue",
+            footer = {
+                Column {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(
+                            "Already have an account?",
+                            style = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 15.sp),
+                            color = com.orbitara.astrology.ui.home.today.rememberTodayColors().inkSecondary,
+                        )
+                        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.padding(start = 6.dp))
+                        AuthTextLink(text = "Log in", enabled = !isLoading) { onLoginClick(email.trim()) }
+                    }
+                    // Signing up accepts the Terms and Privacy Policy, which include the weekly email
+                    // (backend weeklyEmailService.js); every email carries a one-click unsubscribe.
+                    val linkStyle = androidx.compose.ui.text.TextLinkStyles(
+                        style = androidx.compose.ui.text.SpanStyle(
+                            color = com.orbitara.astrology.ui.home.today.rememberTodayColors().ink,
+                            textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                        ),
+                    )
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            append("By creating an account you agree to the ")
+                            withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/terms", linkStyle)) { append("Terms") }
+                            append(" and ")
+                            withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/privacy", linkStyle)) { append("Privacy Policy") }
+                            append(", including a weekly email you can unsubscribe from at any time.")
+                        },
+                        style = com.orbitara.astrology.ui.home.today.TodayCaption,
+                        color = com.orbitara.astrology.ui.home.today.rememberTodayColors().inkMuted,
+                        modifier = androidx.compose.ui.Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
+            title = "Keep your sky",
+            subtitle = "Your chart, your readings and your questions, saved to an account that is yours alone.",
+            eyebrow = "Your account",
+            primaryActionText = "Save my profile and continue",
             isLoading = isLoading,
             errorMessage = errorMessage,
             topInset = 48,
@@ -155,26 +189,9 @@ fun SignupScreen(
                         password = it
                         clearError()
                     },
-                    placeholder = "Create password",
+                    placeholder = "Create a password",
                     passwordVisible = passwordVisible,
                     onToggleVisibility = { passwordVisible = !passwordVisible },
-                )
-                TextButton(onClick = { onLoginClick(email.trim()) }, enabled = !isLoading) {
-                    Text("Already have an account? Log In")
-                }
-                // Signing up accepts the Terms and Privacy Policy, which include the weekly email
-                // (backend weeklyEmailService.js); every email carries a one-click unsubscribe.
-                Text(
-                    text = androidx.compose.ui.text.buildAnnotatedString {
-                        append("By creating an account you agree to the ")
-                        withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/terms")) { append("Terms") }
-                        append(" and ")
-                        withLink(androidx.compose.ui.text.LinkAnnotation.Url("https://myorbitara.app/privacy")) { append("Privacy Policy") }
-                        append(", including a weekly email you can unsubscribe from at any time.")
-                    },
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = com.orbitara.astrology.ui.home.today.rememberTodayColors().inkSecondary,
-                    modifier = androidx.compose.ui.Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                 )
             }
         }

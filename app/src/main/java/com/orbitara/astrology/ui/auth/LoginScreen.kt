@@ -95,8 +95,8 @@ fun LoginScreen(
         PremiumAuthScaffold(
             title = "Welcome back",
             subtitle = "Your chart, readings, questions and streak are where you left them.",
-            eyebrow = "ORBITARA",
-            primaryActionText = "Log In",
+            eyebrow = "Orbitara",
+            primaryActionText = "Log in",
             isLoading = isLoading,
             errorMessage = errorMessage,
             noticeMessage = noticeMessage,
