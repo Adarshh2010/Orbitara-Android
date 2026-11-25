@@ -123,7 +123,9 @@ const DEEP_MODEL = 'openai/gpt-6-luna';
 const STANDARD_MODEL = 'openai/gpt-6-luna';
 // The daily horoscope is back on the model that wrote it before the GPT-6 switch (13 Oct):
 // the owner preferred those readings.
-const HOROSCOPE_MODEL = 'openai/gpt-5.4';
+// Sonnet 5.5: the most human voice in the Nov 2026 astrologer test, and cheaper than GPT-5.4
+// (about $0.022 a sign a day). Written once per sign per day, only for signs people read.
+const HOROSCOPE_MODEL = 'anthropic/claude-sonnet-5.5';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 
 // Ask, by kind of question (Nov 2026, from the owner's side-by-side test of five models as the
@@ -157,7 +159,9 @@ const FAILOVER_MODEL = 'google/gemini-2.5-flash';
  */
 // GPT-6.1 Sol writes the paid reports: it scored level with Claude Sonnet 5.5 on our readings
 // at about half the price of Opus 5.5, and shares the GPT family with the JSON retry model.
-const REPORT_MODEL = 'openai/gpt-6.1-sol';
+// Sonnet 5.5 writes the paid reports: same price as GPT-6.1 Sol (about $0.06 a report), warmer
+// and plainer long-form. GPT-6.1 Sol stays as its backup (aiService OPENROUTER_LADDERS).
+const REPORT_MODEL = 'anthropic/claude-sonnet-5.5';
 
 /** Output-token ceiling per response class. The dominant COGS lever. */
 const MAX_OUTPUT_TOKENS = {
@@ -171,7 +175,7 @@ const MAX_OUTPUT_TOKENS = {
   // (A range answer, every month asked, can use up to the ceiling; see ASK_RANGE_EXTRA_TOKENS.)
   // Deep Reading: a longer reading (120 to 220 words), still never an essay.
   deep: 1500,
-  horoscope: 1400,
+  horoscope: 2400,
   // The in-app written reading: six chapters at roughly 340 words each.
   //
   // This budget no longer sizes the PDF. The Compatibility and 2027 PDFs are

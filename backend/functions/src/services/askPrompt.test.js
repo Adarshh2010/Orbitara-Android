@@ -264,7 +264,7 @@ test('the previous app context (lean, 140 to 350 words, Deep advice) is brought 
     assert.doesNotMatch(context, gone, String(gone));
   }
   assert.match(context, /1\. THE ANSWER, EARLY\./);
-  assert.match(context, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./);
+  assert.match(context, /2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./);
   assert.match(context, /- Astrology answer: the plain verdict first, then the one or two chart reasons that decide it/);
   assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
@@ -399,7 +399,7 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
   for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /60 to 120 words/, /220 to 340 words in total/,
+  for (const kept of [/2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /60 to 120 words/, /220 to 340 words in total/,
     /One continuous reading, 60 to 120 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
@@ -412,7 +412,7 @@ test('the v99 app context (reasons explained, how it plays out) is brought to th
     '4. WHEN, IN TWO LAYERS. What moves in the next few months (a month-level window from the sub-sub-periods or a transit), then the bigger window with its year. Close on that next turning point.',
   ].join('\n');
   const { context } = aiService.upgradeLegacyContext(v99);
-  assert.match(context, /2\. THE CHART BEHIND IT, IN AN ASTROLOGER'S SHORTHAND\./);
+  assert.match(context, /2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./);
   assert.match(context, /3\. WHAT WILL HAPPEN\./);
   assert.equal((context.match(/^4\. WHEN\b/gm) || []).length, 1, 'the fourth step once');
   assert.match(context, /WRITE LIKE A PERSON, NOT LIKE GENERATED TEXT/);

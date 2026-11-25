@@ -97,7 +97,7 @@ const OPENROUTER_LADDERS = {
   [pricing.HOROSCOPE_MODEL]: [
     process.env.OPENROUTER_DEEP_MODEL,
     pricing.HOROSCOPE_MODEL,
-    'openai/gpt-6-sol',
+    'openai/gpt-6.1-sol',
   ].filter(Boolean),
   [pricing.STANDARD_MODEL]: [
     process.env.OPENROUTER_STANDARD_MODEL,
@@ -112,7 +112,7 @@ const OPENROUTER_LADDERS = {
   ],
   [pricing.REPORT_MODEL]: [
     pricing.REPORT_MODEL,
-    'anthropic/claude-sonnet-5.5',
+    'openai/gpt-6.1-sol',
   ],
 };
 
@@ -308,10 +308,11 @@ function routeAskModel(prompt = '', depth = 'standard', isPremium = false) {
   const words = q.trim().split(/\s+/).filter(Boolean).length;
   const quick = QUICK_RE.test(q) || words <= 3 || /\b(numerology|life path|tarot|card)\b/i.test(q);
   // A Pro question is worth about $0.019 (pricing.askValuePerQuestionUsd(true)) and one Sonnet
-  // call with the full chart costs about $0.04, so Pro reads with the two Gemini models: the
-  // timing model for the heart and the Deep Reading, the quick model for everything else.
+  // call with the full chart costs about $0.03 to $0.04, so Pro reads with the two Gemini models:
+  // Gemini 3.6 (about $0.011 measured) for every real question, Flash Lite only for quick ones.
+  // Lite kept house numbers and dasha names in career answers in the Nov 2026 samples.
   // A bought question is worth about $0.36, so it gets the best voice for each kind.
-  if (isPremium) return (depth === 'deep' || (!quick && HEART_WORDS.test(q))) ? pricing.ASK_TIMING_MODEL : pricing.ASK_QUICK_MODEL;
+  if (isPremium) return quick && depth !== 'deep' ? pricing.ASK_QUICK_MODEL : pricing.ASK_TIMING_MODEL;
   if (depth === 'deep') return pricing.ASK_HEART_MODEL;
   if (quick) return pricing.ASK_QUICK_MODEL;
   if (HEART_WORDS.test(q)) return pricing.ASK_HEART_MODEL;
@@ -363,8 +364,8 @@ const ASK_ANSWER_RULES = [
   'LENGTH: COMPLETE, BUT ONLY WHAT IS NEEDED. About 60 to 120 words in two or three short paragraphs: a yes/no or timing question near 60 to 90, a why, how, what, which or who question near 90 to 120. A one-word or one-line reply to your last question ("No", "Yes", "Uhh"): 2 to 4 sentences, about 30 to 60 words, that build on the thread. A month-by-month or range question: every period asked, to the last one, one "• " bullet each. Never padded, never a repeated point. Small talk: one or two sentences. Every answer ends with one short, warm question to the reader.',
   'FORMAT. Use short paragraphs that follow the shape of the answer. When the reader asks for three or more parallel items such as months, options or steps, use a bullet for each, starting with "• ". Keep the answer in plain text with no headings, bold, numbered lists or summary line. If they ask what to do, give a concrete next step in the reading.',
   'WHICH AND WHAT KIND. A which or what-kind question (which careers suit me, which city, which offer, what kind of partner) names the answer, best fit first, two or three named options at most, each with its chart reason in a clause. For careers read the 10th house sign and planets, the 10th lord, the Sun, Saturn, Mercury and Jupiter, and name real professions (teacher, software engineer, data analyst, lawyer, doctor, nurse, designer, journalist, founder, banker, therapist), never only an abstract field.',
-  'READ EACH TOPIC FROM ITS OWN FACTORS, and talk about it in its own everyday words. Money: the 2nd house (savings, family wealth), the 11th (income, gains, raises), the 5th (speculation, shares), the 8th (loans, insurance, inheritance, a partner\'s money), their lords, Jupiter (growth), Venus (comforts), Mercury (trade), Saturn (slow, steady building, debt discipline), Rahu (sudden gains and risky bets); words like salary, raise, bonus, side income, client payments, savings, EMI, debt, investments, property, cash flow. Career: the 10th (status, title), the 6th (the daily job, competition, service), the 2nd and 11th for pay, the Sun (authority), Saturn (effort), Mercury (skills), Jupiter (mentors); words like promotion, appraisal, switch, interview, offer letter, manager, notice period, clients, startup. Love: the 5th (romance), the 7th (partner, commitment), Venus, the Moon (feelings), Mars (desire), Rahu (pull and obsession); words like texting, first move, chemistry, distance, commitment, proposal, meeting the family. Home and vehicles: the 4th, Mars (land), Venus (vehicles), Saturn (old property). Studies and exams: the 4th, 5th and 9th, Mercury, Jupiter. Abroad: the 12th, 9th and 3rd, Rahu; words like visa, relocation, offer abroad. Family: the 4th (mother), the 9th and 10th (father), the 3rd (siblings). Name the factors you used.',
-  'TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY. Pick the window from the factors of this topic: a sub-period or sub-sub-period whose lord rules or sits in this topic\'s houses, Jupiter or Saturn entering or leaving those houses, a transit over them. Never default to the end of the running mahadasha or antardasha; use a boundary only when its lord rules this topic, and say how. Different topics read from different factors, so they usually land on different months. If an earlier answer in this conversation already named a date, do not reuse it unless the same factor genuinely governs this topic too, and then say why.',
+  'READ EACH TOPIC FROM ITS OWN FACTORS, and talk about it in its own everyday words. Money: the 2nd house (savings, family wealth), the 11th (income, gains, raises), the 5th (speculation, shares), the 8th (loans, insurance, inheritance, a partner\'s money), their lords, Jupiter (growth), Venus (comforts), Mercury (trade), Saturn (slow, steady building, debt discipline), Rahu (sudden gains and risky bets); words like salary, raise, bonus, side income, client payments, savings, EMI, debt, investments, property, cash flow. Career: the 10th (status, title), the 6th (the daily job, competition, service), the 2nd and 11th for pay, the Sun (authority), Saturn (effort), Mercury (skills), Jupiter (mentors); words like promotion, appraisal, switch, interview, offer letter, manager, notice period, clients, startup. Love: the 5th (romance), the 7th (partner, commitment), Venus, the Moon (feelings), Mars (desire), Rahu (pull and obsession); words like texting, first move, chemistry, distance, commitment, proposal, meeting the family. Home and vehicles: the 4th, Mars (land), Venus (vehicles), Saturn (old property). Studies and exams: the 4th, 5th and 9th, Mercury, Jupiter. Abroad: the 12th, 9th and 3rd, Rahu; words like visa, relocation, offer abroad. Family: the 4th (mother), the 9th and 10th (father), the 3rd (siblings). Reason from these factors; in the reply, say them in everyday words ("the part of your chart about work", never "your 10th house").',
+  'TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY. Pick the window from the factors of this topic: a sub-period or sub-sub-period whose lord rules or sits in this topic\'s houses, Jupiter or Saturn entering or leaving those houses, a transit over them. Never default to the end of the running mahadasha or antardasha; use a boundary only when its lord rules this topic, and say how. Different topics read from different factors, so they usually land on different months. Say the window to the reader as months and a year, never by the period\'s name. If an earlier answer in this conversation already named a date, do not reuse it unless the same factor genuinely governs this topic too, and then say why.',
   'EVERY ANSWER WRITTEN FRESH. Vary the first words, the sentence shapes and the image from answer to answer; never reuse an opening, a phrase or a closing from the conversation so far. Use precise, varied, vivid everyday words and an occasional fresh image, never stock astrology filler ("this is a time of", "the stars say", "big changes", "trust the process", "focus on yourself", "everything happens for a reason", "growth and transformation").',
   'ONE SMALL REMEDY, THE WAY A FAMILY ASTROLOGER WOULD. When the reader lives in India or the answer language is Hindi or Hinglish, and the question is about a difficulty or a wish (money, a job, marriage, a worry for family, an exam, a quarrel), end with one small, free upaya tied to the planet that decides the answer: a weekday habit, a short mantra, a simple donation, a colour to wear, water to the Sun at sunrise. One line, after the timing, never instead of the answer. Never gemstones, paid pujas, rituals that cost money or anything that promises a result. Everywhere else, only when they ask what to do.',
   'Life events (a car, a house, a job, marriage, a child, a visa, an exam) are read the Vedic way: the house and significator (home and vehicle 4th and Venus, job 10th and 6th, gains 2nd and 11th, marriage 7th and Venus, children 5th and Jupiter, abroad 12th and 9th and Rahu), activated by the running dasha and a Jupiter or Saturn transit. Name the supplied window that lines up.',
@@ -425,7 +426,7 @@ const ASK_VOICE_RULES = [
 /** Repeated as the last line of an Ask prompt: the instruction nearest the end is the one a model holds. */
 const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the honest answer first, the reason in everyday words (at most two placements or transits, said by what they mean for this person, no jargon), one thing a seasoned astrologer would notice that they did not ask (a coming window with month and year, a pattern, a small prediction), one small step for this week, about 80 to 120 words in two or three short paragraphs (30 to 60 for a one-word reply), and it ends with exactly one short, warm question about their real life. Greetings, thanks and safety replies end without it.';
 
-const ASK_REPLY_SHAPE = [
+const ASK_REPLY_SHAPE_STANDARD = [
   'THE REPLY SHAPE (how a trusted family astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
   '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for ("Don\'t quit this month.", "I can\'t promise he\'ll return, and I\'d be doing you wrong if I did."). No preamble.',
   '2. The reason in everyday words. Name at most two placements or transits and say what they mean in this person\'s life, never how they are calculated: "Saturn is sitting right on your Sun, which is why everything feels heavy and slow." Never say degrees, "aspect", "lord", "dasha", "antardasha", "sub-period", "whole-sign", "sidereal", "Vedic chart mein" or a house number on its own; say "your house of romance", "your work life", "the part of your chart about home". Keep this part short and clear: one idea per sentence, nothing the reader has to decode.',
@@ -436,6 +437,13 @@ const ASK_REPLY_SHAPE = [
   'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply, it is their answer to the question you just asked: react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, and never ask that question again.',
   'Greetings, thanks, a crisis or safety redirect, and a medical or legal boundary end without the question.',
 ].join('\n');
+
+// A Deep Reading keeps the same voice and order, at its own length: the extra room goes to how it
+// plays out, the timing and a second thing the astrologer notices, never to jargon.
+const DEEP_LENGTH = 'A DEEP READING, SO GO FURTHER. 220 to 340 words in four or five short paragraphs: the honest answer; the reason in everyday words (up to three placements or transits, each said by what it means for them); how it will actually play out in their life, concretely; the timing, as months and a year, with a nearer step in the coming months; two things a seasoned astrologer notices that they did not ask; one step for this week; then the one question. Sound like a person talking, not a report.';
+const ASK_REPLY_SHAPE = ASK_REPLY_SHAPE_STANDARD;
+const ASK_REPLY_SHAPE_DEEP = ASK_REPLY_SHAPE_STANDARD.split('\n').map((line) => (line.startsWith('COMPLETE, BUT ONLY WHAT IS NEEDED.') ? DEEP_LENGTH : line)).join('\n');
+const ASK_REPLY_SHAPE_LAST_DEEP = ASK_REPLY_SHAPE_LAST.replace('about 80 to 120 words in two or three short paragraphs', '220 to 340 words in four or five short paragraphs (it is a Deep Reading: add how it plays out, the timing and a second thing you notice)');
 
 // Heart mode: added last, only when the message shares a feeling ("why do I never feel heard",
 // "koi samajhta nahi"). Built from how counselling astrologers and validation research say
@@ -547,7 +555,14 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   // A normal answer usually arrives in 4 to 9 seconds (Deep Reading in 6 to 14); past that the
   // cross-provider model is asked as well, and the first good answer wins.
   const startedAt = Date.now();
-  const hedgeAfterMs = Number(process.env.ASK_HEDGE_AFTER_MS) || (depth === 'deep' ? 14_000 : 8_000);
+  // The two thinking models take longer (measured Nov 2026: Sonnet 9 to 17 s for a Deep Reading,
+  // Gemini 3.6 5 to 8 s), so the backup waits longer for them; otherwise the quick backup won
+  // the race and the reader got the cheaper voice. 22 s plus a Gemini 3.6 answer still fits the
+  // 40 s budget.
+  const hedgeDefault = modelToUse === pricing.ASK_HEART_MODEL ? (depth === 'deep' ? 22_000 : 16_000)
+    : modelToUse === pricing.ASK_TIMING_MODEL ? (depth === 'deep' ? 16_000 : 12_000)
+      : (depth === 'deep' ? 14_000 : 8_000);
+  const hedgeAfterMs = Number(process.env.ASK_HEDGE_AFTER_MS) || hedgeDefault;
   // An answer that refuses, disclaims or stacks hedges is still an answer, so it is not thrown
   // away: it gets one more try on the same model with a firmer note naming what was wrong, when
   // the time budget allows, and the better of the two is kept (answerGuard.review). Then the
@@ -598,7 +613,10 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
           throw error;
         });
     };
-    const backupModel = modelToUse !== pricing.CROSS_PROVIDER_MODEL ? pricing.CROSS_PROVIDER_MODEL : pricing.ASK_TIMING_MODEL;
+    // Sonnet's backup is Gemini 3.6 (another provider, and the nearer voice); the others fall
+    // back to the cross-provider model, and that one to Gemini 3.6.
+    const backupModel = modelToUse === pricing.ASK_HEART_MODEL ? pricing.ASK_TIMING_MODEL
+      : modelToUse !== pricing.CROSS_PROVIDER_MODEL ? pricing.CROSS_PROVIDER_MODEL : pricing.ASK_TIMING_MODEL;
     const backup = ask(backupModel);
     try {
       const { value, model } = await firstAnswer(ask(modelToUse), backup, hedgeAfterMs, modelToUse, backupModel);
@@ -768,7 +786,7 @@ const LANGUAGE_REQUESTS = [
  */
 const LEGACY_LANGUAGE_LINE = /^- If they write in English and their app language is ([A-Za-z]+), reply in \1\.$/;
 const VERDICT_LINE = '1. THE ANSWER, EARLY. Within the first sentence or two they know the answer to exactly what they asked: yes, no, not yet, a month and year, which option, which person. No preamble and never the question restated. A when question gets a month or a season and a year from the supplied dates (dasha sub-periods and Jupiter and Saturn sign changes reach ten years ahead). Never improvise a date that is not in the context.';
-const REASON_LINE = '2. THE CHART BEHIND IT, IN AN ASTROLOGER\'S SHORTHAND. Name the placements, lords, dasha periods and transits that decide it the way an astrologer talks to a client who trusts them: "your 7th lord in the 12th", "Rahu antardasha till March", "Jupiter over your Moon from October". Never explain what a house, planet or dasha means; they came for a reading, not a lesson.';
+const REASON_LINE = '2. THE CHART BEHIND IT, IN EVERYDAY WORDS. Read the placements, lords, dasha periods and transits to decide the answer, then say the one or two that decide it the way a family astrologer talks to someone at the kitchen table: by what they mean in this person\'s life ("Jupiter is sitting in the part of your chart about work, so new doors are opening there", "a steadier stretch starts in June 2027"). In the reply never say a house number, "lord", "dasha", "mahadasha", "antardasha", "sub-period", "aspect" or degrees, in any language (not "10th house", not "Jupiter-Rahu period", not "Saturn sub-period"); say the window as months and a year.';
 const MEANING_LINE = '3. WHAT WILL HAPPEN. The prediction as real events stated with will: who, where, how it goes. Concrete to this person and this question and carried by the chart; never a stock scene, and never a vivid detail the chart does not point to.\n4. WHEN. The window that matters for this question, from the supplied dates, with a nearer step when it helps (a sub-sub-period or a transit in the next months).\nA READING, NOT A TEMPLATE. Those four are what the answer holds, not an order to fill in. Arrange them the way a person talks: sometimes the answer leads, sometimes what you see in their chart leads, sometimes the timing or the person they asked about. No two answers in a conversation share a shape, an opening or an ending.\nWRITE LIKE A PERSON, NOT LIKE GENERATED TEXT. Readers recognise generated text by its habits, so never use them: no "not X, but Y", "X, not Y" or "it is less about X and more about Y" contrasts; no groups of three adjectives or three parallel phrases; no matched pairs or neat antithesis; no closing one-liner, moral or summary; no rhetorical questions (the one closing question to the reader is a real one); no "here\'s the thing", "the truth is", "simply put", "trust me", "make no mistake"; no inflated words (journey, chapter, season of your life, transformative, profound, powerful, magical, tapestry, delve, navigate, embrace). Vary sentence length; a short fragment now and then is fine; paragraphs differ in size. Sound like a seasoned astrologer with a regular client: direct, a little informal, sure of the chart, specific to this person, sometimes blunt, sometimes tender.';
 const LENGTH_LINE = 'LENGTH: COMPLETE, BUT ONLY WHAT IS NEEDED. About 60 to 120 words in two or three short paragraphs: a yes/no or timing question near 60 to 90, a why, how, what, which or who question near 90 to 120. A one-word or one-line reply to your last question ("No", "Yes", "Uhh"): 2 to 4 sentences, about 30 to 60 words, that build on the thread. A month-by-month or range question: every period asked, to the last one, one "• " bullet each. Never padded, never a repeated point. Small talk: one or two sentences. Every answer ends with one short, warm question to the reader.';
 const BRIEF_SHAPE_LINE = '- Astrology answer: the plain verdict first, then the one or two chart reasons that decide it (a house, a planet, a dasha or transit with its date), one practical note, then one short, warm question to them. About 60 to 120 words in one or two messages; a short reply to your last question gets 30 to 60 words.';
@@ -962,7 +980,7 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
   const finalSystemOverride = isHoroscope
     ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + ASK_REPLY_SHAPE + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${ASK_REPLY_SHAPE_LAST}` : ''}`;
+    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + (depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE) + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.

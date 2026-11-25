@@ -23,4 +23,16 @@ class RecommendedQuestionsPersonalTest {
         assertTrue(RecommendedQuestions.ageQuestions(InsightCategory.FAMILY, 52).any { it.contains("children") })
         assertTrue(RecommendedQuestions.ageQuestions(InsightCategory.LOVE, null).isEmpty())
     }
+
+    @Test
+    fun lifeRatingLeadsWithAQuestionForWhereTheirLifeIs() {
+        val hard = RecommendedQuestions.forToday(dayOfYear = 5, isPremium = false, lifeScore = 2)
+        assertTrue(hard.first().question, hard.first().question in RecommendedQuestions.lifeQuestions(2))
+        assertEquals(InsightCategory.MIND, hard.first().category)
+        assertEquals(1, hard.count { it.category == InsightCategory.MIND })
+        val good = RecommendedQuestions.forToday(dayOfYear = 5, isPremium = false, lifeScore = 9, language = "Hinglish")
+        assertTrue(good.first().question, good.first().question in RecommendedQuestions.lifeQuestions(9, hinglish = true))
+        val none = RecommendedQuestions.forToday(dayOfYear = 5, isPremium = false)
+        assertTrue(none.none { it.question in RecommendedQuestions.lifeQuestions(2) + RecommendedQuestions.lifeQuestions(5) + RecommendedQuestions.lifeQuestions(9) })
+    }
 }

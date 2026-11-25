@@ -118,10 +118,9 @@ test('horoscopes do not route premium users to the deep output ceiling', () => {
     aiService.resolveResponseClass({ isPremium: true, taskType: 'horoscope', depth: 'deep' }),
     'horoscope'
   );
-  assert.ok(
-    pricing.MAX_OUTPUT_TOKENS.horoscope < pricing.MAX_OUTPUT_TOKENS.deep,
-    'horoscope ceiling must stay below the deep ceiling'
-  );
+  // Written once per sign per day (only for signs people read), so its ceiling is not a
+  // per-reader cost: it leaves room for Sonnet's light thinking and stays bounded.
+  assert.ok(pricing.MAX_OUTPUT_TOKENS.horoscope <= 2400, 'horoscope ceiling stays bounded');
 });
 
 test('response class is bounded for free users regardless of requested depth', () => {
@@ -180,8 +179,8 @@ test('Ask requests carry no sampling settings; normal answers are written withou
   assert.ok(pricing.estimateCallCost(usage.modelId, usage.inputTokens, usage.outputTokens) > 0);
 
   await aiService.callOpenRouter(pricing.REPORT_MODEL, 'q', 's', 4000);
-  assert.equal(requests[1].model, 'openai/gpt-6.1-sol');
-  // Sol (the report writer) thinks lightly, so it lands inside its deadlines.
+  assert.equal(requests[1].model, 'anthropic/claude-sonnet-5.5');
+  // Sonnet (the report writer) thinks lightly, so it lands inside its deadlines.
   assert.deepEqual(requests[1].reasoning, { effort: 'low', exclude: true });
   assert.equal(requests[1].temperature, undefined);
 });
