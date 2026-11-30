@@ -25,7 +25,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
   assert.match(system, /EVERY ANSWER WRITTEN FRESH\./);
   assert.match(system, /REMEDIES ONLY WHEN THEY HELP.*Give no remedy by default.*Never gemstones, paid pujas/);
-  assert.match(system, /PREDICT, ABOUT EXACTLY WHAT THEY ASKED/);
+  assert.match(system, /THE PREDICTION, ABOUT EXACTLY WHAT THEY ASKED/);
   // The four things readers ask most each have a playbook.
   assert.match(system, /WHAT THEY ASK MOST, AND HOW TO ANSWER IT BRILLIANTLY/);
   for (const topic of ['LOVE AND RELATIONSHIPS.', 'MARRIAGE.', 'CAREER.', 'SEX AND INTIMACY.']) assert.ok(system.includes(topic), topic);
@@ -73,13 +73,12 @@ test('the user question never lands in the system prompt', () => {
 test('deep and standard readings keep their own length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
-  assert.match(deep, /Deep Reading is on: the fuller reading, 220 to 340 words/);
-  assert.match(deep, /full consultation with a senior astrologer/);
-  assert.match(deep, /never gemstones, paid pujas/);
+  // Each length rule lives once: the reply shape owns Ask length (Dec 2026).
+  assert.match(deep, /A DEEP READING, SO GO FURTHER\. 220 to 340 words/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /Complete, but only what is needed: about 60 to 120 words/);
-  assert.match(std, /LENGTH: COMPLETE, BUT ONLY WHAT IS NEEDED\. About 60 to 120 words/);
-  assert.match(deep, /close with one short, warm question to them/);
+  assert.match(std, /COMPLETE, BUT ONLY WHAT IS NEEDED\. About 50 to 90 words in two short paragraphs/);
+  assert.equal(std.split('50 to 90 words').length - 1, 2, 'once in the shape, once in the last check');
+  assert.doesNotMatch(std, /\[Tone & Depth\]/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
 
@@ -249,7 +248,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /1\. THE ANSWER, EARLY\./);
-    assert.match(context, /60 to 120 words/);
+    assert.match(context, /50 to 90 words/);
     assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
@@ -280,7 +279,7 @@ test('the server owns the Ask rules: the current Android app sends chart data, n
   // The server still adds its full answer rules around whatever context the app sends.
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'Will I get the job?', systemOverride: 'Verified User Profile:\nName: Asha' });
   assert.match(system, /THE REPLY SHAPE/);
-  assert.match(system, /PREDICT, ABOUT EXACTLY WHAT THEY ASKED/);
+  assert.match(system, /THE PREDICTION, ABOUT EXACTLY WHAT THEY ASKED/);
 });
 
 test('personal connection overrides installed client voice rules without changing chart data or history', () => {
@@ -359,9 +358,9 @@ test('older installed clients receive the v4 lengths without changing their char
   const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
   const { context } = aiService.upgradeLegacyContext(legacy);
   assert.match(context, /Sun in Pisces/);
-  assert.match(context, /60 to 120 words/);
+  assert.match(context, /50 to 90 words/);
   assert.match(context, /220 to 340 words in total/);
-  assert.match(context, /One continuous reading, 60 to 120 words/);
+  assert.match(context, /One continuous reading, 50 to 90 words/);
   assert.doesNotMatch(context, /60 to 110|180 to 320|90 to 170/);
 });
 
@@ -389,8 +388,8 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
   for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /60 to 120 words/, /220 to 340 words in total/,
-    /One continuous reading, 60 to 120 words/, /Sun in Pisces/]) {
+  for (const kept of [/2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /50 to 90 words/, /220 to 340 words in total/,
+    /One continuous reading, 50 to 90 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
 });
@@ -416,9 +415,9 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   assert.match(system, /written fresh for this person and this answer/);
   // No quotable example lines: models copied them word for word into every answer.
   assert.doesNotMatch(system, /What do you miss most|doing you wrong|full letter/);
-  assert.match(system, /About 80 to 120 words in two or three short paragraphs/);
+  assert.match(system, /About 50 to 90 words in two short paragraphs/);
   assert.match(system, /never how they are calculated/);
-  assert.match(system, /One thing a seasoned astrologer would notice/);
+  assert.match(system, /3\. THE PREDICTION/);
   // It comes after the voice rules, so it decides the length and the ending.
   assert.ok(system.indexOf('THE REPLY SHAPE') > system.indexOf('VOICE AND CONNECTION'));
   assert.doesNotMatch(system, /90 to 140 words/);

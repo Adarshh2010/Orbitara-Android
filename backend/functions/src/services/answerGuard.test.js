@@ -205,10 +205,10 @@ test('question kinds set the length: yes/no and timing short, why/how/what open,
     assert.equal(guard.questionKind(q), 'open', q);
   }
   assert.equal(guard.questionKind('hi'), 'smalltalk');
-  assert.equal(guard.lengthFor('Will I get the job?').target[1], 90);
-  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 120);
+  assert.equal(guard.lengthFor('Will I get the job?').target[1], 70);
+  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 90);
   // "Why am I stuck?" shares a feeling: heart mode, long enough to feel understood.
-  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 120);
+  assert.equal(guard.lengthFor('Why am I stuck?').target[1], 100);
   assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 340);
 });
 
@@ -255,7 +255,7 @@ test('the retry note is firmer and names what went wrong', () => {
   assert.match(note, /^REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed .* and it hedged \d times/);
   assert.match(note, /The answer within the first sentence or two/);
   assert.match(note, /timing window only when a supplied fact supports it/);
-  assert.match(note, /At most 90 words/);
+  assert.match(note, /At most 70 words/);
   assert.match(note, /Use only placements, periods and dates present in the context/);
 });
 

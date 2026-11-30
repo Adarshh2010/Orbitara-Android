@@ -229,14 +229,14 @@ function endsWithQuestion(text) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  // The reply shape (Nov 23 2026): complete but only what is needed, about 60 to 120 words,
+  // The reply shape (Dec 2026): complete but only what is needed, about 50 to 90 words,
   // always ending on one short question. A one-word reply to that question ("No", "Yess")
   // gets a short answer that builds on the thread.
-  short: { target: [60, 90], trimAt: 120 },
-  open: { target: [80, 120], trimAt: 150 },
+  short: { target: [50, 70], trimAt: 100 },
+  open: { target: [60, 90], trimAt: 120 },
   reply: { target: [25, 60], trimAt: 85 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
-  feeling: { target: [60, 120], trimAt: 150 },
+  feeling: { target: [60, 100], trimAt: 130 },
   deep: { target: [220, 340], trimAt: 380 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
   range: { target: [140, 400], trimAt: 480 },
