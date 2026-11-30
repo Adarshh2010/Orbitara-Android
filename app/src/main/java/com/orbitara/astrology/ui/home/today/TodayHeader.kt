@@ -43,6 +43,8 @@ fun TodayLargeHeader(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     streak: @Composable () -> Unit = {},
+    /** A Pro reader's gold seal beside the greeting (iOS: ProBadge). */
+    isPro: Boolean = false,
 ) {
     val c = rememberTodayColors()
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -63,12 +65,18 @@ fun TodayLargeHeader(
             )
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = greeting,
-            style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 38.sp),
-            color = c.ink,
-            modifier = Modifier.semantics { heading() },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = greeting,
+                style = OrbitaraHeroHeadline.copy(fontSize = 32.sp, lineHeight = 38.sp),
+                color = c.ink,
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+            )
+            if (isPro) {
+                Spacer(Modifier.width(10.dp))
+                com.orbitara.astrology.ui.components.ProSeal(size = 22.dp)
+            }
+        }
     }
 }
 

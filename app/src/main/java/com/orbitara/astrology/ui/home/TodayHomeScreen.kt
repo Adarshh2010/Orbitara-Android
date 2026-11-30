@@ -362,6 +362,7 @@ fun HomeScreen(
                                 onClick = { showRoadmap = true },
                             )
                         },
+                        isPro = isPremium,
                     )
                   }
                 }

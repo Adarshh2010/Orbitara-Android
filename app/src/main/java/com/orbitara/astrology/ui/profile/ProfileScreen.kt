@@ -568,16 +568,24 @@ fun ProfileScreen(
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = effectiveUserProfile.name.ifBlank { "Add your name" },
-                            style = ProfileLargeTitle,
-                            color = if (effectiveUserProfile.name.isBlank()) tc.inkMuted else tc.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClickLabel = "Edit name") { showEditNameDialog = true },
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = effectiveUserProfile.name.ifBlank { "Add your name" },
+                                style = ProfileLargeTitle,
+                                color = if (effectiveUserProfile.name.isBlank()) tc.inkMuted else tc.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClickLabel = "Edit name") { showEditNameDialog = true },
+                            )
+                            // A Pro reader's gold seal (iOS: ProBadge).
+                            if (isPremiumMember) {
+                                Spacer(Modifier.width(8.dp))
+                                com.orbitara.astrology.ui.components.ProSeal(size = 20.dp)
+                            }
+                        }
                         // The plan itself is the row under the big three; here only what is worth
                         // showing off: membership and the streak.
                         val status = listOfNotNull(
