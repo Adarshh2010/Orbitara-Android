@@ -151,6 +151,25 @@ class DesignRenders {
         }
     }
 
+    /** The Pro greeting seal and the Go further plates (Dec 2026). */
+    @Test @Config(qualifiers = "w412dp-h640dp-xhdpi")
+    fun goFurtherAndProSeal() {
+        for (dark in listOf(false, true)) {
+            captureRoboImage(out("go_further_${if (dark) "dark" else "light"}")) {
+                Themed(dark = dark) {
+                    Column(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(top = 44.dp)) {
+                        TodayLargeHeader(dateLine = "Tuesday, 1 December", greeting = "Good evening, Marsh", avatarId = "",
+                            userName = "Marsh", isDark = dark, onToggleTheme = {}, onProfile = {}, isPro = true)
+                        Spacer(Modifier.height(40.dp))
+                        Column(Modifier.padding(start = 24.dp)) {
+                            com.orbitara.astrology.ui.home.today.TodayContents(isPro = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun todayDark() = captureRoboImage(out("today_dark")) { Themed(dark = true) { TodayPage() } }
 
     private val profile = com.orbitara.astrology.data.UserProfile(

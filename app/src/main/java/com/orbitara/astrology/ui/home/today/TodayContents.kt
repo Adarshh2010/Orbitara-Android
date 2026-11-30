@@ -3,6 +3,8 @@ package com.orbitara.astrology.ui.home.today
 import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -98,7 +101,9 @@ internal fun TodayContents(
     // Plates grow with the reader's text size, so a name never clips, and the row keeps the
     // same rhythm on a small phone, a large one, a foldable or a tablet.
     val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
-    val plate = 96.dp * scale
+    val plate = 124.dp * scale
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     Column(modifier.fillMaxWidth()) {
         Text(
@@ -107,35 +112,40 @@ internal fun TodayContents(
             color = c.ink,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(14.dp))
-        // Bleeds to the screen edges so a plate slides out of view rather than being clipped
-        // at the margin; the first one still lines up with the text above.
+        Spacer(Modifier.height(16.dp))
+        // One printed plate per place, framed by a hairline like a plate in an atlas. The row
+        // snaps plate by plate, and the next plate always shows at the edge, so it reads as a
+        // row to slide along without any instruction.
         LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp),
+            state = rowState,
+            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(end = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(places, key = { it.title }) { p ->
                 Column(
                     Modifier
                         .width(plate)
+                        .clip(shape)
+                        .background(c.ink.copy(alpha = if (c.isDark) 0.05f else 0.03f), shape)
+                        .border(1.dp, c.hairline, shape)
                         .pressable(role = Role.Button, onClick = p.open)
                         .semantics(mergeDescendants = true) { contentDescription = "${p.title}. ${p.about}" }
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(88.dp * scale.coerceAtMost(1.2f)), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().height(84.dp * scale.coerceAtMost(1.2f)), contentAlignment = Alignment.Center) {
                         Image(
                             painter = painterResource(if (c.isDark) p.night else p.day),
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(ink),
                             contentScale = ContentScale.Fit,
-                            alignment = Alignment.BottomCenter,
                             alpha = 0.92f,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         p.title,
                         style = OrbitaraTitle.copy(fontSize = 16.sp, lineHeight = 21.sp),

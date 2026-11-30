@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.home.today
 
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ fun TodayLargeHeader(
     onProfile: () -> Unit,
     modifier: Modifier = Modifier,
     streak: @Composable () -> Unit = {},
+    isPro: Boolean = false,
 ) {
     val c = rememberTodayColors()
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -63,10 +65,18 @@ fun TodayLargeHeader(
             )
         }
         Spacer(Modifier.height(10.dp))
+        // A Pro reader's greeting carries the gold seal, set into the line like a signature mark.
+        val text = if (isPro) androidx.compose.ui.text.buildAnnotatedString {
+            append(greeting); append(" ")
+            appendInlineContent("pro", "Orbitara Pro")
+        } else androidx.compose.ui.text.AnnotatedString(greeting)
         Text(
-            text = greeting,
+            text = text,
             style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 38.sp),
             color = c.ink,
+            inlineContent = mapOf("pro" to androidx.compose.foundation.text.InlineTextContent(
+                androidx.compose.ui.text.Placeholder(22.sp, 22.sp, androidx.compose.ui.text.PlaceholderVerticalAlign.Center),
+            ) { com.orbitara.astrology.ui.components.ProBadge(size = 22.dp) }),
             modifier = Modifier.semantics { heading() },
         )
     }

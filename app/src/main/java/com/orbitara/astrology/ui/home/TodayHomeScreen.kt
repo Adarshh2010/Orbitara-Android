@@ -356,6 +356,7 @@ fun HomeScreen(
                             com.orbitara.astrology.theme.ThemePreferences.toggleFromUser(context, dark)
                         },
                         onProfile = onNavigateToProfile,
+                        isPro = isPremium,
                         streak = {
                             HomeStreakMark(
                                 current = streak.currentStreak,
