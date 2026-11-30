@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
 import com.orbitara.astrology.data.PricingFormatter
+import com.orbitara.astrology.data.ProWelcomeAction
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.theme.OrbitaraSansFamily
@@ -97,22 +98,18 @@ internal fun trialDisclosure(terms: TrialTerms) =
 private val PromoBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 21.sp)
 
 /**
- * Onboarding's offer step. Readers who can still start the yearly plan's free trial see the
- * trial promo first; "See all plans" opens the full Pro paywall, and so does any account the
- * store offers no trial to.
+ * The contextual Ask offer. If the store already confirmed a yearly trial, show its terms.
+ * Otherwise open the plan selector immediately and let it load the available prices.
  */
 @Composable
-fun OnboardingOfferScreen(onDismiss: () -> Unit, paywallContext: com.orbitara.astrology.data.PaywallContext) {
+fun AskProOfferScreen(onDismiss: () -> Unit) {
     val billing = SubscriptionManager.billingManager
-    val annual by billing?.yearlyProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
-    val loaded by billing?.offeringsLoaded?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
-    var showsPlans by rememberSaveable { mutableStateOf(false) }
+    val annual by billing?.yearlyProductDetails?.collectAsState() ?: remember { mutableStateOf(null) }
     val terms = remember(annual) { trialTerms(annual) }
-    LaunchedEffect(Unit) { billing?.refreshOfferings() }
+    var showsPlans by rememberSaveable { mutableStateOf(terms == null) }
     when {
-        showsPlans || (loaded && terms == null) || billing == null ->
-            PremiumScreen(onDismiss = onDismiss, paywallContext = paywallContext)
-        terms == null -> Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas))
+        showsPlans || terms == null ->
+            PremiumScreen(onDismiss = onDismiss, paywallContext = com.orbitara.astrology.data.PaywallContext.AskLimit)
         else -> TrialPromoScreen(annual!!, terms, onDismiss = onDismiss, onSeePlans = { showsPlans = true })
     }
 }
@@ -128,30 +125,34 @@ private fun TrialPromoScreen(annual: StoreProduct, terms: TrialTerms, onDismiss:
     var error by remember { mutableStateOf<String?>(null) }
     var completed by remember { mutableStateOf(false) }
     val result = purchaseState.result
-    val busy = result is PurchaseResult.InProgress || (result is PurchaseResult.Success && result.deliveryPending)
+    val pendingDelivery = billing?.isProActivationPending == true
+    val busy = result is PurchaseResult.InProgress
     val entitled = SubscriptionManager.isPremiumUser.value
     val stayFree = {
         if (result !is PurchaseResult.InProgress) {
             // Closing an offer is not the moment to ask for a rating.
-            com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
-            AnalyticsManager.logPaywallDismissed(AnalyticsManager.PaywallSurface.Subscription, TRIAL_PROMO_PLACEMENT, annual.id, 0L)
+            if (!completed && !pendingDelivery) {
+                com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
+                AnalyticsManager.logPaywallDismissed(AnalyticsManager.PaywallSurface.Subscription, TRIAL_PROMO_PLACEMENT, annual.id, 0L)
+            }
             onDismiss()
         }
     }
     BackHandler { stayFree() }
     LaunchedEffect(Unit) {
-        if (purchaseState.result !is PurchaseResult.InProgress) billing?.consumePurchaseResult()
+        if (purchaseState.result !is PurchaseResult.InProgress && !pendingDelivery) billing?.consumePurchaseResult()
         AnalyticsManager.logPaywallViewed(AnalyticsManager.PaywallSurface.Subscription, TRIAL_PROMO_PLACEMENT, entitled)
+        billing?.recoverProActivation()
     }
     LaunchedEffect(result, purchaseState.surface, entitled) {
         if (purchaseState.surface != AnalyticsManager.PaywallSurface.Subscription) return@LaunchedEffect
         when (result) {
             is PurchaseResult.Error -> error = result.message
-            is PurchaseResult.Success -> if (entitled && !completed) {
+            is PurchaseResult.Success -> if (showSubscriptionConfirmation(result, entitled) && !completed) {
                 completed = true
                 TrialReminder.schedule(context, System.currentTimeMillis(), terms.days, terms.billingDate, terms.price.substringBefore('/'))
                 AnalyticsManager.logUnlockConfirmed(AnalyticsManager.PaywallSurface.Subscription, annual.id)
-                SubscriptionManager.showCelebration("Orbitara Pro Yearly")
+                SubscriptionManager.showCelebration("Orbitara Pro Yearly", ProWelcomeAction.BACK_TO_ASK)
                 billing?.consumePurchaseResult()
                 onDismiss()
             }
@@ -159,16 +160,22 @@ private fun TrialPromoScreen(annual: StoreProduct, terms: TrialTerms, onDismiss:
             else -> Unit
         }
     }
+    if (pendingDelivery) {
+        ProActivationScreen(billing, onDismiss = stayFree)
+        return
+    }
     TrialPromoContent(
         terms = terms,
         firstName = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 20 },
         signName = profile?.zodiacSign?.name,
-        busy = busy, message = error,
+        busy = busy, message = error, entitled = entitled,
         onStart = {
-            if (!busy && !entitled) {
+            if (entitled) {
+                onDismiss()
+            } else if (!busy) {
                 error = null
                 AnalyticsManager.logPaywallCtaTapped(AnalyticsManager.PaywallSurface.Subscription, annual.id, true)
-                billing?.purchaseSubscription(annual, useTrial = true)
+                billing?.purchaseSubscription(annual, useTrial = true, fromAsk = true)
             }
         },
         onSeePlans = { if (!busy) onSeePlans() },
@@ -178,7 +185,7 @@ private fun TrialPromoScreen(annual: StoreProduct, terms: TrialTerms, onDismiss:
     if (showTerms) TermsAndPrivacySheet(palette = PaywallPalette.Pro, onDismiss = { showTerms = false })
 }
 
-internal const val TRIAL_PROMO_PLACEMENT = "onboarding_trial_promo_v1"
+internal const val TRIAL_PROMO_PLACEMENT = "ask_limit_trial_promo_v1"
 
 /** The trial promo itself, stateless so it renders in previews and Roborazzi. */
 @Composable
@@ -193,6 +200,7 @@ internal fun TrialPromoContent(
     onStayFree: () -> Unit,
     onTerms: () -> Unit,
     modifier: Modifier = Modifier,
+    entitled: Boolean = false,
 ) {
     val colors = rememberTodayColors()
     val plate = remember(signName) { signName?.let { s -> SkyPlate.entries.firstOrNull { it.key.equals(s, ignoreCase = true) } } ?: SkyPlate.ORION }
@@ -210,7 +218,7 @@ internal fun TrialPromoContent(
                         modifier = Modifier.border(1.dp, colors.gold.copy(alpha = 0.45f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 3.dp))
                 }
                 TextButton(onClick = onStayFree, enabled = !busy, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                    Text("Stay on free", style = PromoBody.copy(fontSize = 12.sp), color = colors.inkSecondary)
+                    Text(if (entitled) "Continue" else "Stay on free", style = PromoBody.copy(fontSize = 12.sp), color = colors.inkSecondary)
                 }
             }
             Column(
@@ -265,17 +273,25 @@ internal fun TrialPromoContent(
                             com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.inkSecondary)
                             Spacer(Modifier.width(10.dp))
                         }
-                        Text(if (busy) "Opening checkout…" else "Start my free trial", style = PromoBody.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
+                        Text(when {
+                            busy -> "Opening checkout…"
+                            entitled -> "Back to Orbitara"
+                            else -> "Start my free trial"
+                        }, style = PromoBody.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
                     }
-                    TextButton(onClick = onSeePlans, enabled = !busy) {
+                    if (!entitled) TextButton(onClick = onSeePlans, enabled = !busy) {
                         Text("See all plans", style = PromoBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = colors.gold)
                     }
                     Text(
                         buildAnnotatedString {
-                            append(trialDisclosure(terms))
-                            append("  ")
-                            withLink(LinkAnnotation.Clickable("terms", TextLinkStyles(SpanStyle(color = colors.inkSecondary, textDecoration = TextDecoration.Underline))) { onTerms() }) {
-                                append("Terms & Privacy")
+                            if (entitled) {
+                                append("Orbitara Pro is active on your account.")
+                            } else {
+                                append(trialDisclosure(terms))
+                                append("  ")
+                                withLink(LinkAnnotation.Clickable("terms", TextLinkStyles(SpanStyle(color = colors.inkSecondary, textDecoration = TextDecoration.Underline))) { onTerms() }) {
+                                    append("Terms & Privacy")
+                                }
                             }
                         },
                         style = PromoBody.copy(fontSize = 12.sp, lineHeight = 17.sp), color = colors.inkMuted,

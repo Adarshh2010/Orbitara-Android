@@ -30,12 +30,16 @@ RevenueCat and Google Play provide purchase processing. Orbitara is completely a
 Orbitara does not sell personal information. Providers process only the data needed for their
 service and remain subject to their own privacy terms.
 
+**Ask personalization.** Ask can use your profile, stated focus, life score, and relevant details
+you previously shared in Ask. Ask can automatically use a short, relevant excerpt from a saved
+report in your account to answer a related question. Journal entry text is shared with Ask when
+you send it in a question.
+
 **The weekly email.** Once a week we may email you "Your week" through our email provider,
 Resend: what the week brings in your chart, one practice and one question to write about. It goes
 to the email address on your account, even if you have removed the app, until you turn it off. Agreeing
 to this policy when you sign up includes this email. Every email has an
-unsubscribe link, and the switch is in the app under Notifications. Deleting your account stops it
-and removes your address.
+unsubscribe link. Deleting your account stops it and removes your address.
 
 ## Storage and security
 

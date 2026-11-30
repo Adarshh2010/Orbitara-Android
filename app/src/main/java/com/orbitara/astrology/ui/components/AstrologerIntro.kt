@@ -116,116 +116,60 @@ fun AstrologerIntroCard(
     }
 }
 
-/**
- * The full disclosure, as a sheet.
- *
- * Reachable from [AstrologerIntroCard] and from Profile, so it remains available after the
- * empty state is gone — a one-time notice the reader can never find again is not a notice.
- */
+/** The chart information behind Ask, available from the conversation header. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
+    val colors = com.orbitara.astrology.theme.OrbitaraTheme.colors
+    val typography = com.orbitara.astrology.theme.ReadingTypography
     ModalBottomSheet(
-        dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
+        dragHandle = { OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = SystemDarkElevated,
+        containerColor = colors.canvas,
+        contentColor = colors.textPrimary,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight().verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CosmicSpacing.Large.dp)
                 .padding(bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "How your readings are made",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = LabelPrimary,
-                    fontWeight = FontWeight.Bold,
+                    "How Ask reads your chart",
+                    style = typography.Heading,
                     modifier = Modifier.weight(1f),
                 )
-                // 48dp, not 32dp. Android's accessibility guidance and WCAG 2.5.5 both put the
-                // minimum touch target at 48dp; a 32dp close button is a target a third smaller
-                // by area than it should be, and it is the control someone with a tremor or
-                // limited dexterity needs most — a dismiss they cannot hit traps them in a sheet.
-                // The icon inside keeps its own size, so this grows the target without changing
-                // the design.
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = OrbitaraIcons.Close,
-                        contentDescription = "Close",
-                        tint = LabelSecondary,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Icon(OrbitaraIcons.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Rendered as one block of prose on purpose. The text is written to be read
-            // start to finish, and chopping it into collapsible sections is how a
-            // disclosure becomes something people skip.
             Text(
-                text = AstrologerPersona.DISCLOSURE_FULL,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LabelSecondary,
-                lineHeight = 22.sp,
+                "Your birth details set the chart. Your question decides which parts matter.",
+                style = typography.Body,
             )
-
-            var showComparisonSheet by remember { mutableStateOf(false) }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            IosGroupedCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            role = Role.Button,
-                            onClick = { showComparisonSheet = true }
-                        )
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = OrbitaraIcons.Verified,
-                        contentDescription = null,
-                        tint = AccentGold,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Orbitara vs. other apps",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LabelPrimary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "See how our chart accuracy compares to general chat apps, Co-Star and Astrotalk.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LabelSecondary,
-                            lineHeight = 15.sp
-                        )
-                    }
-                    Icon(
-                        imageVector = OrbitaraIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = LabelTertiary,
-                        modifier = Modifier.size(18.dp)
-                    )
+            val chartDetails = listOf(
+                "Vedic chart" to "Sidereal planet degrees, nakshatras and their rulers, and the signs and rulers of all 12 houses. Dasha periods and current transits can help explain timing.",
+                "Western chart" to "Tropical planet placements, degrees, and houses. The planet and sign describe a tendency, and its house gives it an area of life.",
+                "Planetary aspects" to "Calculated conjunctions, sextiles, squares, trines, and oppositions. The angle and how close it is to exact help the reading explain how two chart themes interact.",
+            )
+            chartDetails.forEach { (title, detail) ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, style = typography.Heading.copy(fontSize = 20.sp), color = colors.accentGold)
+                    Text(detail, style = typography.Body)
                 }
             }
-
-            if (showComparisonSheet) {
-                OrbitaraComparisonSheet(onDismiss = { showComparisonSheet = false })
-            }
+            Text(
+                "When it appears beneath an answer, open “The astrology behind this” to see the chart details that shaped it.",
+                style = typography.Body,
+            )
+            Text(
+                "With a birth date alone, Ask uses approximate signs. Readings are written from your calculated chart by a third-party service.",
+                style = typography.Caption,
+                color = colors.textSecondary,
+            )
         }
     }
 }

@@ -8,6 +8,7 @@ import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.BillingManager
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.PricingFormatter
+import com.orbitara.astrology.data.ProWelcomeAction
 import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.RemoteAppConfig
 import com.orbitara.astrology.data.SubscriptionManager
@@ -40,7 +41,13 @@ internal const val PRO_PAYWALL_PLACEMENT = "pro_paywall_v5_editorial"
 
 /** Billing stays in the existing store path; this screen presents its live products. */
 @Composable
-fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null, modifier: Modifier = Modifier) {
+fun PremiumScreen(
+    onDismiss: () -> Unit,
+    paywallContext: PaywallContext? = null,
+    modifier: Modifier = Modifier,
+    fromAskWallet: Boolean = false,
+    fromWallet: Boolean = false,
+) {
     val billing = SubscriptionManager.billingManager
     val annual by billing?.yearlyProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val monthly by billing?.premiumProductDetails?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
@@ -48,7 +55,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
     val loaded by billing?.offeringsLoaded?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     val purchaseState by billing?.purchaseState?.collectAsState(initial = BillingManager.PurchaseState())
         ?: remember { mutableStateOf(BillingManager.PurchaseState()) }
-    var selected by rememberSaveable { mutableStateOf(ProPlan.Annual) }
+    var selected by rememberSaveable { mutableStateOf(ProPlan.Monthly) }
     var showTerms by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -57,14 +64,15 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         mapOf(ProPlan.Annual to annual, ProPlan.Monthly to monthly, ProPlan.Weekly to weekly)
     }
     val result = purchaseState.result
-    val pendingDelivery = result is PurchaseResult.Success && result.deliveryPending
+    val pendingDelivery = billing?.isProActivationPending == true
     val busy = result is PurchaseResult.InProgress || pendingDelivery
     val entitled = SubscriptionManager.isPremiumUser.value
+    val activeContext = paywallContext ?: SubscriptionManager.paywallContext.value
     val openedAt = remember { System.currentTimeMillis() }
     val dismiss = {
         // A paywall closed without buying is not the moment to ask for a rating.
-        if (!completed) com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
-        if (!completed) AnalyticsManager.logPaywallDismissed(
+        if (!completed && !pendingDelivery) com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
+        if (!completed && !pendingDelivery) AnalyticsManager.logPaywallDismissed(
             AnalyticsManager.PaywallSurface.Subscription, PRO_PAYWALL_PLACEMENT,
             selected.productId, (System.currentTimeMillis() - openedAt) / 1_000L,
         )
@@ -76,6 +84,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
         if (purchaseState.result !is PurchaseResult.InProgress && !pendingDelivery) billing?.consumePurchaseResult()
         billing?.refreshOfferings()
         AnalyticsManager.logPaywallViewed(AnalyticsManager.PaywallSurface.Subscription, PRO_PAYWALL_PLACEMENT, entitled)
+        billing?.recoverProActivation()
     }
     LaunchedEffect(loaded, annual, monthly, weekly) {
         if (loaded && products[selected] == null) products.entries.firstOrNull { it.value != null }?.key?.let { selected = it }
@@ -89,7 +98,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             is PurchaseResult.Success -> {
                 note = result.message
                 error = null
-                if (entitled && !completed) {
+                if (showSubscriptionConfirmation(result, entitled) && !completed) {
                     completed = true
                     // The reminder the trial line promised: the day before the yearly charge.
                     if (selected == ProPlan.Annual) {
@@ -103,7 +112,7 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
                         }
                     }
                     AnalyticsManager.logUnlockConfirmed(AnalyticsManager.PaywallSurface.Subscription, selected.productId)
-                    SubscriptionManager.showCelebration("Orbitara Pro ${selected.title}")
+                    SubscriptionManager.showCelebration("Orbitara Pro ${selected.title}", proWelcomeAction(activeContext, fromAskWallet, fromWallet))
                     billing?.consumePurchaseResult()
                     onDismiss()
                 }
@@ -112,7 +121,10 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             else -> Unit
         }
     }
-    val activeContext = paywallContext ?: SubscriptionManager.paywallContext.value
+    if (pendingDelivery) {
+        ProActivationScreen(billing, onDismiss = dismiss, modifier = modifier)
+        return
+    }
     val profile by com.orbitara.astrology.data.UserManager.profileFlow.collectAsState()
     val remoteCopy = remember { RemoteAppConfig.current.paywallFor("pro") }
     val copy = proPaywallCopy(activeContext)
@@ -136,13 +148,20 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             perDay = PricingFormatter.perUnitPriceLabel(product, when (plan) { ProPlan.Annual -> 365; ProPlan.Monthly -> 30; ProPlan.Weekly -> 7 }),
         )
     }
+    val showDeepReadingExample = activeContext == PaywallContext.FeatureGate("Deep Reading")
+    val usesFeatureCopy = activeContext == PaywallContext.FeatureGate("Your week") ||
+        activeContext == PaywallContext.FeatureGate("Your sky ahead") ||
+        activeContext == PaywallContext.FeatureGate("Moon ritual") ||
+        activeContext == PaywallContext.FeatureGate("Sound: all tones") ||
+        showDeepReadingExample ||
+        activeContext == PaywallContext.FeatureGate("Longer questions")
     ProPaywallContent(
         // The onboarding paywall answers what the reader just said is on their mind, ahead of any
         // remote copy written for every reader.
         // Every general Pro paywall (and the onboarding one) leads with what the reader came for,
         // from their onboarding answer: "What happens next for you in love." The pages opened
         // from one feature (Ask's limit, tarot, a relationship question) keep their own words.
-        headline = when (activeContext) {
+        headline = if (usesFeatureCopy) copy.first else when (activeContext) {
             is PaywallContext.DestinyBlueprint -> activeContext.focus
             is PaywallContext.AskLimit, is PaywallContext.Tarot, is PaywallContext.Relationship -> null
             else -> profile?.coreFocus
@@ -150,10 +169,11 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
             ?.let(com.orbitara.astrology.data.ReaderFocus::primary)
             ?.let(com.orbitara.astrology.data.ReaderFocus::paywallHeadline)
             ?: remoteCopy?.headline?.takeIf(String::isNotBlank) ?: copy.first,
-        subtitle = remoteCopy?.subtitle?.takeIf(String::isNotBlank) ?: copy.second,
+        subtitle = copy.second.takeIf { usesFeatureCopy },
+        showDeepReadingExample = showDeepReadingExample,
         benefits = proBenefits(activeContext), options = options, selected = selected,
         loaded = loaded || billing == null, busy = busy,
-        processingLabel = if (pendingDelivery) "Activating Pro…" else "Opening checkout…",
+        processingLabel = "Opening checkout…",
         entitled = entitled, message = error ?: note, isError = error != null,
         onSelect = { plan ->
             selected = plan; error = null; note = null
@@ -165,7 +185,11 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
                 error = null; note = null
                 AnalyticsManager.logPaywallCtaTapped(AnalyticsManager.PaywallSurface.Subscription, selected.productId, true)
                 // Only the yearly plan starts with the free trial; the others buy their base plan.
-                billing?.purchaseSubscription(product!!, useTrial = selected == ProPlan.Annual)
+                billing?.purchaseSubscription(
+                    product!!,
+                    useTrial = selected == ProPlan.Annual,
+                    fromAsk = activeContext == PaywallContext.AskLimit || fromAskWallet || showDeepReadingExample,
+                )
             }
         },
         onRetry = { error = null; billing?.refreshOfferings() },
@@ -180,21 +204,51 @@ fun PremiumScreen(onDismiss: () -> Unit, paywallContext: PaywallContext? = null,
 
 internal fun canPurchasePro(hasProduct: Boolean, busy: Boolean, entitled: Boolean) = hasProduct && !busy && !entitled
 
+internal fun proWelcomeAction(context: PaywallContext, fromAskWallet: Boolean, fromWallet: Boolean = false): ProWelcomeAction {
+    return when (context) {
+        PaywallContext.FeatureGate("Your week"), PaywallContext.FeatureGate("Your sky ahead") -> ProWelcomeAction.BACK_TO_FORECAST
+        PaywallContext.FeatureGate("Moon ritual") -> ProWelcomeAction.BACK_TO_RITUAL
+        PaywallContext.FeatureGate("Sound: all tones") -> ProWelcomeAction.BACK_TO_SOUND
+        PaywallContext.FeatureGate("Longer questions") -> ProWelcomeAction.BACK_TO_DRAFT
+        PaywallContext.AskLimit, PaywallContext.FeatureGate("Deep Reading") -> ProWelcomeAction.BACK_TO_ASK
+        is PaywallContext.DestinyBlueprint -> ProWelcomeAction.BACK_TO_CHART
+        is PaywallContext.Tarot, PaywallContext.Relationship, PaywallContext.FeatureGate("Intimacy"),
+        PaywallContext.FeatureGate("Palm Reading"), PaywallContext.FeatureGate("Numerology") -> ProWelcomeAction.BACK_TO_READING
+        else -> when {
+            fromAskWallet -> ProWelcomeAction.BACK_TO_ASK
+            fromWallet -> ProWelcomeAction.CONTINUE
+            context is PaywallContext.FeatureGate && context.feature != "Profile Insights" -> ProWelcomeAction.CONTINUE
+            else -> ProWelcomeAction.START_ASKING
+        }
+    }
+}
+
+internal fun showSubscriptionConfirmation(result: PurchaseResult, entitled: Boolean) =
+    result is PurchaseResult.Success && !result.deliveryPending && entitled
+
 internal fun proPaywallCopy(context: PaywallContext): Pair<String, String> = when (context) {
     PaywallContext.AskLimit -> "There’s more\nto your question." to "Keep exploring love, work and what comes next with Orbitara Pro."
     is PaywallContext.Tarot -> "One question.\nA wider perspective." to "Open the three-card spread, with more ways to explore what’s on your mind."
     PaywallContext.Relationship -> "Understand how\nyou connect." to "Explore your relationship questions with deeper, personal readings."
     is PaywallContext.DestinyBlueprint -> "Get to know\nyour whole chart." to "Explore every planet and house interpretation, and ask what it means for you."
+    PaywallContext.FeatureGate("Your week") -> "Read the rest\nof your week." to "See seven days of Moon placements, the week’s transits and a journal prompt."
+    PaywallContext.FeatureGate("Your sky ahead") -> "See more of\nyour sky ahead." to "See the next two years of changes in your chart and ask about any date."
+    PaywallContext.FeatureGate("Moon ritual") -> "Read the rest\nof your Moon ritual." to "Open all three steps for the next New or Full Moon in your chart."
+    PaywallContext.FeatureGate("Sound: all tones") -> "Find the right\nsound for today." to "Open every frequency in the sound library."
+    PaywallContext.FeatureGate("Deep Reading") -> "See what changes\nthe reading." to "Ask about the same situation and see which chart factors carry the most weight. A Deep Reading uses one of your Ask questions."
+    PaywallContext.FeatureGate("Longer questions") -> "Room for the\nwhole question." to "Give your question more context. Pro supports longer drafts, and yours will be waiting when you return."
     else -> "Everything your\nchart can answer." to "Every reading, every tool and up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, all read from your own chart."
 }
 
 internal fun proBenefits(context: PaywallContext): List<ProBenefit> {
     val ask = ProBenefit("Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day", "Personal answers. No pause between asks.")
-    val depth = ProBenefit("Deep Reading, when it matters", "Longer answers with more personal context.")
+    val depth = ProBenefit("Deep Reading, when it matters", "How the chart factors fit together and what would change the interpretation.")
     val discovery = ProBenefit("Explore more of yourself", "Three-card tarot, palmistry and numerology.")
     return when (context) {
         is PaywallContext.Tarot -> listOf(ProBenefit("The full three-card spread", "Explore past, present and future together."), ask, depth)
         is PaywallContext.DestinyBlueprint -> listOf(ProBenefit("Every planet. All 12 houses.", "Full in-app interpretations of your birth chart."), ask, depth)
+        PaywallContext.FeatureGate("Your week") -> listOf(ProBenefit("Your full week", "Daily Moon placements and a journal prompt."), ask, depth)
+        PaywallContext.FeatureGate("Deep Reading") -> listOf(depth, ask, discovery)
         else -> listOf(ask, depth, discovery)
     }
 }

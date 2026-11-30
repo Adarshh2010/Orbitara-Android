@@ -16,7 +16,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.UUID
 
-class PremiumRequiredException : Exception("Premium entitlement required")
+class PremiumRequiredException(val deepReading: Boolean = false) : Exception("Premium entitlement required")
 
 /** The request needs a Firebase-authenticated session and none was attached. */
 class SignInRequiredException : java.io.IOException("A signed-in session is required")
@@ -41,7 +41,7 @@ class AskClientRequestException(statusCode: Int, detail: String?) : AskBackendEx
     message = "Request rejected by /ask (${detail ?: "http $statusCode"})",
     statusCode = statusCode,
 )
-class AskReleasedException : AskBackendException("The question was returned")
+class AskReleasedException(val retryAfterSeconds: Int? = null) : AskBackendException("The question was returned")
 /** A Pro reader has used today's questions and holds no purchased ones. */
 class ProDailyCapException(message: String?) : AskBackendException(
     message = message ?: "You've used today's Pro questions. They come back at midnight, or you can keep going with a question pack.",
@@ -131,6 +131,16 @@ sealed interface PartnerCallResult {
  * Backend API client for secure server-side API calls.
  * Falls back to direct API calls if backend is unavailable.
  */
+private val askClosingQuestion = Regex("""[^.!?।。！？؟\n]+[?？؟]["'”’）)\]]*$""")
+
+internal fun boundedAskHistoryAnswer(answer: String): String {
+    val body = answer.substringBefore("[[ORBITARA_META]]").trim()
+    if (body.length <= 500) return body
+    val closing = askClosingQuestion.find(body)?.value?.trim()?.takeIf { it.length <= 200 }
+        ?: return body.take(500)
+    return body.take(497 - closing.length).trimEnd() + " …\n" + closing
+}
+
 object BackendApiClient {
     
     private const val BACKEND_URL = BuildConfig.BACKEND_URL
@@ -314,7 +324,7 @@ object BackendApiClient {
                     history.takeLast(4).forEach { (q, a) ->
                         put(JSONObject().apply {
                             put("q", q.take(300))
-                            put("a", a.take(500))
+                            put("a", boundedAskHistoryAnswer(a))
                         })
                     }
                 })
@@ -363,9 +373,9 @@ object BackendApiClient {
                 }
             }
             // The app believed this account was Pro (a debug entitlement, or a subscription
-            // that lapsed mid-session) but the server does not. For a question the reader typed,
-            // retry once as a free question from their allowance instead of failing the chat.
-            if (call.code == 403 && !metered && surfaceErrors &&
+            // that lapsed mid-session) but the server does not. A standard question can
+            // still use the allowance. Deep Reading must keep the requested depth.
+            if (call.code == 403 && !metered && !deepAnalysis && surfaceErrors &&
                 category !in setOf("compat_insight", "transit_notification", "streak_reveal")
             ) {
                 val peek = runCatching { call.peekBody(2048).string() }.getOrDefault("")
@@ -393,7 +403,7 @@ object BackendApiClient {
                 val backendError = json?.optString("error")?.takeIf { it.isNotBlank() }
 
                 when (response.code) {
-                    403 -> throw PremiumRequiredException()
+                    403 -> throw PremiumRequiredException(deepReading = json?.optString("code") == "deep_pro_required")
                     401 -> {
                         AnalyticsManager.logBreadcrumb("ask /ask http=401 ${backendError ?: ""}")
                         if (surfaceErrors) throw AskAuthConfigurationException(401, backendError)
@@ -403,17 +413,17 @@ object BackendApiClient {
                 if (!response.isSuccessful) {
                     AnalyticsManager.logBreadcrumb("ask /ask http=${response.code}")
                     if (surfaceErrors) {
+                        val wait = if (response.code == 429 || response.code == 503) {
+                            response.header("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+                                ?: json?.optLong("retryAfterMs")?.takeIf { it > 0 }
+                                    ?.let { ((it - 1) / 1_000 + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+                        } else null
                         if ((response.code == 409 || response.code == 503) && json?.optString("code") == "ask_released" &&
-                            json.optString("requestId") == requestId) throw AskReleasedException()
+                            json.optString("requestId") == requestId) throw AskReleasedException(wait)
                         if (response.code == 429 && json?.optString("code") == "pro_daily_cap") {
                             throw ProDailyCapException(backendError)
                         }
                         if (response.code == 429 || response.code >= 500) {
-                            val wait = if (response.code == 429 || response.code == 503) {
-                                response.header("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-                                    ?: json?.optLong("retryAfterMs")?.takeIf { it > 0 }
-                                        ?.let { ((it - 1) / 1_000 + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
-                            } else null
                             throw AskUpstreamException(response.code, backendError, wait)
                         }
                         throw AskClientRequestException(response.code, backendError)
@@ -1378,12 +1388,13 @@ object BackendApiClient {
      * `{ events, context }` document. Returns the HTTP status, or -1 when the backend is not
      * configured or unreachable. Never throws.
      */
-    suspend fun postOpsEvents(jsonBody: String): Int = withContext(Dispatchers.IO) {
+    suspend fun postOpsEvents(jsonBody: String, owner: String): Int = withContext(Dispatchers.IO) {
         if (!isBackendAvailable()) return@withContext -1
         try {
+            val token = FirebaseAuthTokenProvider.tokenForAccount(owner, allowAnonymous = true) ?: return@withContext -1
             val request = Request.Builder()
                 .url("$BACKEND_URL/events")
-                .withStandardHeaders()
+                .withStandardHeaders(sessionToken = token)
                 .addHeader("content-type", "application/json")
                 .post(jsonBody.toRequestBody("application/json".toMediaType()))
                 .build()

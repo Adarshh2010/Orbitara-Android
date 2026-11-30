@@ -39,6 +39,25 @@ class AskSessionTest {
         assertNotEquals(old.id, fresh.id)
     }
 
+    @Test fun `Today resumes the latest completed public topic only within this session`() {
+        val session = AskSessionState()
+        val histories = mapOf("Self" to listOf(reply), "Love" to listOf(reply), "Intimacy" to listOf(reply))
+        session.save(histories)
+        assertNull(session.resumeCategory.value)
+        session.save(histories, completedCategory = "Self")
+        session.save(histories, completedCategory = "Love")
+        session.save(histories, completedCategory = "Intimacy")
+        session.save(histories)
+        session.onActivityCreated(restoringState = true)
+        assertEquals("Love", session.resumeCategory.value)
+        assertEquals(listOf(reply), session.history()["Love"])
+        session.save(emptyMap())
+        assertNull(session.resumeCategory.value)
+        session.save(histories, completedCategory = "Self")
+        session.onActivityCreated(restoringState = false)
+        assertNull(session.resumeCategory.value)
+    }
+
     @Test fun `saving copies mutable caller collections and account clear removes them`() {
         val session = AskSessionState()
         val suggestions = mutableListOf("Where can I use my creativity?")

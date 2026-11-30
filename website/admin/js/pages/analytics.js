@@ -102,12 +102,12 @@ function funnelView(d) {
   for (const st of stages) {
     rows.push(h('tr', null, h('td', { colspan: '4', style: { background: 'var(--surface-2)', fontWeight: 600, fontSize: '12px', color: 'var(--text-2)', padding: '7px 14px' } }, st.group)));
     for (const s of st.steps || []) {
-      const ofTop = typeof s.users === 'number' && first ? s.users / first : null;
+      const ofTop = !st.independent && typeof s.users === 'number' && first ? s.users / first : null;
       rows.push(h('tr', null,
         h('td', null, s.label || fmt.label(s.key), s.hint ? h('div', { class: 'cell-sub' }, s.hint) : null),
         h('td', { class: 'num' }, fmt.num(s.users)),
         h('td', { class: 'num' }, s.conversionFromPrev == null ? DASH : fmt.ratio(s.conversionFromPrev)),
-        h('td', { style: { width: '34%' } }, h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, pctBar(ofTop), h('span', { class: 'tiny muted tabular', style: { width: '48px' } }, fmt.ratio(ofTop))))));
+        h('td', { style: { width: '34%' } }, st.independent ? DASH : h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, pctBar(ofTop), h('span', { class: 'tiny muted tabular', style: { width: '48px' } }, fmt.ratio(ofTop))))));
     }
   }
   return h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },

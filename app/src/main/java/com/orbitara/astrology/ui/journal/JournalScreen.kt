@@ -54,9 +54,13 @@ fun JournalScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAsk: () -> Unit = {},
     modifier: Modifier = Modifier,
+    openSavedReadings: Boolean = false,
+    onSavedReadingsOpened: () -> Unit = {},
 ) {
     val journalSession = JournalManager.session()
-    key(journalSession) { JournalAccountScreen(journalSession, onNavigateToAsk, modifier) }
+    key(journalSession) {
+        JournalAccountScreen(journalSession, onNavigateToAsk, modifier, openSavedReadings, onSavedReadingsOpened)
+    }
 }
 
 @Composable
@@ -64,6 +68,8 @@ private fun JournalAccountScreen(
     journalSession: JournalManager.Session,
     onNavigateToAsk: () -> Unit,
     modifier: Modifier,
+    openSavedReadings: Boolean,
+    onSavedReadingsOpened: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -198,6 +204,11 @@ private fun JournalAccountScreen(
             onOptions = { entry, filter -> actionTarget = JournalReaderRoute(entry.id, filter) },
             onShare = { shareTarget = it },
             onRetry = { loading = true; reloadKey++ },
+            openSavedReadings = openSavedReadings,
+            onSavedReadingsOpened = {
+                closeReader()
+                onSavedReadingsOpened()
+            },
         )
     }
 
@@ -265,7 +276,8 @@ private fun JournalAccountScreen(
                     actionTarget = null
                     openReader(actionEntry, actions.filter)
                 })
-                add(IosActionItem("Talk it through", icon = OrbitaraIcons.Message) { actionTarget = null; askAbout(actionEntry) })
+                val askLabel = if (actionEntry.isSavedReading) "Ask a follow-up" else "Talk it through"
+                add(IosActionItem(askLabel, icon = OrbitaraIcons.Message) { actionTarget = null; askAbout(actionEntry) })
                 add(IosActionItem("Make a share card", icon = OrbitaraIcons.Share) { actionTarget = null; shareTarget = actionEntry })
                 if (!actionEntry.isSavedReading) {
                     add(IosActionItem("Edit", icon = OrbitaraIcons.Edit) { actionTarget = null; openComposer(actionEntry) })

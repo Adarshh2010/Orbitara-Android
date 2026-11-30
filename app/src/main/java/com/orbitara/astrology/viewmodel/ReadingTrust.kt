@@ -38,6 +38,7 @@ internal data class ParsedAskResponse(
     val basis: ReadingBasis? = null,
     /** Short durable life facts the reading chose to remember; see [com.orbitara.astrology.data.AskMemoryManager]. */
     val remember: List<com.orbitara.astrology.data.AskMemoryManager.Incoming> = emptyList(),
+    val readingDepth: String? = null,
 )
 
 internal data class ImmediateSafetyResponse(
@@ -156,6 +157,7 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
     var followUps = emptyList<String>()
     var basis: ReadingBasis? = null
     var remember = emptyList<com.orbitara.astrology.data.AskMemoryManager.Incoming>()
+    var readingDepth: String? = null
 
     // 1. Explicit [[ORBITARA_META]] marker
     val markerIndex = text.lastIndexOf(CosmicOracleManager.MESSAGE_BREAK_META)
@@ -169,6 +171,8 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
             followUps = extracted.followUps
             basis = extracted.basis
             remember = extracted.remember
+            readingDepth = (metadata["readingDepth"] as? JsonPrimitive)?.contentOrNull
+                ?.takeIf { it == "deep" || it == "standard" }
         }
     }
 
@@ -219,5 +223,5 @@ internal fun parseAskResponse(raw: String): ParsedAskResponse {
         .replace(CosmicOracleManager.MESSAGE_BREAK_META, "")
         .trim()
 
-    return ParsedAskResponse(text, followUps, basis, remember)
+    return ParsedAskResponse(text, followUps, basis, remember, readingDepth)
 }

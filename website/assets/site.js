@@ -425,13 +425,13 @@
   const GROUPS = [
     ['Your chart', [
       ['Daily reading', sunKey, 'Today\'s sky against your chart.'],
-      ['Birth chart', 'orion', 'Western and Vedic, every planet and house in plain words.'],
+      ['Birth chart', 'orion', 'Vedic and Western placements, houses and planetary aspects.'],
       ['Your 2027', 'argo', 'Your year ahead, month by month.'],
     ]],
     ['Love', [
       ['Compatibility', 'cassiopeia', 'Two charts, read together.'],
-      ['Your person', 'dove', 'Every love question reads both charts.'],
-      ['Orbitara Astrologer', 'cygnus', 'Ask anything. Every answer names its placement.'],
+      ['My person', 'dove', 'Every love question reads both charts.'],
+      ['Orbitara Astrologer', 'cygnus', 'Ask a question and see the chart details behind your reading.'],
     ]],
     ['Readings', [
       ['Tarot', 'draco', 'One card for today, or a full spread.'],
@@ -640,6 +640,31 @@
   $$('a[href="#beta"]').forEach((a) => a.addEventListener('click', () => {
     if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 700);
   }));
+
+  // ------------------------------------------------------------------
+  // Pre-launch sheet: light-dismiss fallback and clean jump to early access.
+  // ------------------------------------------------------------------
+  const launchSheet = $('#launch-sheet');
+  if (launchSheet) {
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = launchSheet.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      launchSheet.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+      launchSheet.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) launchSheet.close(); });
+    }
+    launchSheet.addEventListener('close', () => { launchSheet.returnValue = ''; });
+    const betaTrigger = $('[data-sheet-beta]', launchSheet);
+    if (betaTrigger) {
+      betaTrigger.addEventListener('click', () => {
+        launchSheet.close();
+        document.getElementById('beta')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+        if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 650);
+      });
+    }
+  }
   wireForm({
     form: betaForm,
     url: WAITLIST_URL,

@@ -3,10 +3,14 @@ package com.orbitara.astrology.data
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.revenuecat.purchases.CustomerInfo
 import com.revenuecat.purchases.EntitlementInfo
 import com.revenuecat.purchases.EntitlementInfos
 import com.revenuecat.purchases.Package
+import com.revenuecat.purchases.PeriodType
 import com.revenuecat.purchases.ProductType
 import com.revenuecat.purchases.interfaces.GetStoreProductsCallback
 import com.revenuecat.purchases.models.StoreProduct
@@ -158,10 +162,14 @@ class BillingManager(context: Context) {
         val result: PurchaseResult = PurchaseResult.Idle,
         val owner: String? = null,
         val ownerEpoch: Int? = null,
+        internal val askProStartEvent: String? = null,
     )
 
     private val _purchaseState = MutableStateFlow(PurchaseState())
     val purchaseState: StateFlow<PurchaseState> = _purchaseState.asStateFlow()
+    private var pendingProAccount by mutableStateOf<BillingAccount?>(null)
+    internal val isProActivationPending: Boolean
+        get() = pendingProAccount?.isCurrent() == true
 
     /** True once offerings have loaded, so screens can tell "loading" from "unavailable". */
     private val _offeringsLoaded = MutableStateFlow(false)
@@ -985,8 +993,19 @@ class BillingManager(context: Context) {
      * on one path. The paywall previously cast its Compose context to an Activity and
      * had an empty `onError`, so a failed purchase just silently reset the button.
      */
-    fun purchaseSubscription(pkg: StoreProduct, useTrial: Boolean = false) {
+    fun purchaseSubscription(pkg: StoreProduct, useTrial: Boolean = false, fromAsk: Boolean = false) {
         val surface = AnalyticsManager.PaywallSurface.Subscription
+        if (_purchaseState.value.result == PurchaseResult.InProgress || isProActivationPending) return
+        val account = billingAccount()
+        if (account == null) {
+            failBeforeCheckout(surface, "Sign in before purchasing Pro.")
+            return
+        }
+        if (!isBound(account)) {
+            bindToUser(account.owner)
+            failBeforeCheckout(surface, "Couldn't connect to your account. Please try again.")
+            return
+        }
         val activity = currentActivity()
         if (activity == null) {
             failBeforeCheckout(surface, "Couldn't open checkout. Please reopen the app and try again.")
@@ -1004,42 +1023,102 @@ class BillingManager(context: Context) {
             PurchaseParams.Builder(activity, pkg).build()
         }
 
-        beginPurchase(surface)
+        beginPurchase(surface, account)
+        val operation = _purchaseState.value
         AnalyticsManager.logPurchaseInitiated(pkg.id, pkg.majorUnitAmount, pkg.currencyCode)
 
         Purchases.sharedInstance.purchase(
             purchaseParams = purchaseParams,
             callback = object : PurchaseCallback {
                 override fun onCompleted(storeTransaction: StoreTransaction, customerInfo: CustomerInfo) {
-                    handleCustomerInfo(customerInfo)
-
-                    // creditsGranted stays 0 for every subscription purchase. This block used to
-                    // infer an allowance from the package type and the product id — that
-                    // allowance no longer exists, because a subscription does not top up a
-                    // wallet. What the purchase delivers is the removal of the meter, which the
-                    // celebration screen states directly instead of quoting a credit figure.
-                    val entitlementActive = SubscriptionManager.isPremiumUser.value
-                    _purchaseState.value = _purchaseState.value.copy(
+                    if (_purchaseState.value !== operation) return
+                    if (!isBound(account)) {
+                        _purchaseState.value = PurchaseState()
+                        return
+                    }
+                    pendingProAccount = account
+                    val askStartEvent = if (fromAsk) {
+                        val entitlement = activeProEntitlement(customerInfo.entitlements, SubscriptionManager.PREMIUM_ENTITLEMENT_IDS)
+                            ?.takeIf { it.productIdentifier.substringBefore(':') == pkg.id.substringBefore(':') }
+                        when (entitlement?.periodType) {
+                            PeriodType.TRIAL -> "ask_pro_trial_started"
+                            PeriodType.NORMAL, PeriodType.PREPAID ->
+                                if (pkg.price.amountMicros > 0) "ask_pro_paid_started" else "ask_pro_activated"
+                            else -> "ask_pro_activated"
+                        }
+                    } else null
+                    _purchaseState.value = operation.copy(
                         result = PurchaseResult.Success(
-                            message = if (entitlementActive) {
-                                "You're all set — welcome to Orbitara Pro."
-                            } else {
-                                "Payment confirmed. Your Pro access is still being verified."
-                            },
-                            creditsGranted = 0,
-                            deliveryPending = !entitlementActive,
-                        )
+                            message = "The store confirmed your subscription. Check Pro access to finish syncing your account.",
+                            deliveryPending = true,
+                        ),
+                        askProStartEvent = askStartEvent,
                     )
                     AnalyticsManager.logPurchaseCompleted(
                         pkg.id, pkg.majorUnitAmount, pkg.currencyCode
                     )
+                    scope.launch { checkProActivation() }
                 }
 
                 override fun onError(error: PurchasesError, userCancelled: Boolean) {
+                    if (_purchaseState.value !== operation) return
+                    if (!isBound(account)) {
+                        _purchaseState.value = PurchaseState()
+                        return
+                    }
                     reportPurchaseFailure(pkg.id, error, userCancelled)
                 }
             }
         )
+    }
+
+    internal suspend fun checkProActivation(): Boolean = withContext(Dispatchers.Main.immediate) {
+        val account = pendingProAccount ?: return@withContext false
+        if (!isBound(account) || !restoreInProgress.tryLock()) return@withContext false
+        try {
+            val state = BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = account)
+            if (!isBound(account) || state?.isPremium != true) return@withContext false
+            confirmProActivation(account)
+            true
+        } finally {
+            restoreInProgress.unlock()
+        }
+    }
+
+    internal suspend fun recoverProActivation() = withContext(Dispatchers.Main.immediate) {
+        val account = billingAccount() ?: return@withContext
+        if (!isBound(account) || _purchaseState.value.result == PurchaseResult.InProgress) return@withContext
+        if (isProActivationPending) {
+            checkProActivation()
+            return@withContext
+        }
+        val info = customerInfo { Purchases.sharedInstance.getCustomerInfo(it) } ?: return@withContext
+        if (!isBound(account) || isProActivationPending || _purchaseState.value.result == PurchaseResult.InProgress) return@withContext
+        if (storeShowsPro(info)) {
+            pendingProAccount = account
+            checkProActivation()
+        }
+    }
+
+    private fun storeShowsPro(info: CustomerInfo): Boolean {
+        val productIds = setOf(SubscriptionManager.PRO_WEEKLY_PRODUCT_ID, SubscriptionManager.PRO_MONTHLY_PRODUCT_ID,
+            SubscriptionManager.PRO_ANNUAL_PRODUCT_ID)
+        return activeProEntitlement(info.entitlements, SubscriptionManager.PREMIUM_ENTITLEMENT_IDS) != null ||
+            info.activeSubscriptions.any { it.substringBefore(':') in productIds }
+    }
+
+    private fun confirmProActivation(account: BillingAccount) {
+        if (pendingProAccount != account) return
+        pendingProAccount = null
+        val purchase = _purchaseState.value
+        if (purchase.owner == account.owner && purchase.ownerEpoch == account.epoch &&
+            purchase.surface == AnalyticsManager.PaywallSurface.Subscription) {
+            _purchaseState.value = purchase.copy(
+                result = PurchaseResult.Success("Orbitara Pro is active on your account."),
+                askProStartEvent = null,
+            )
+            purchase.askProStartEvent?.let { OpsTelemetry.askProStarted(account.owner, it) }
+        }
     }
 
     private val questionCheckout = QuestionCheckout(java.io.File(appContext.noBackupFilesDir, QuestionCheckout.FOLDER))
@@ -1276,6 +1355,7 @@ class BillingManager(context: Context) {
             val holdsPartnerChange = applyCustomerInfo(info, updateInactivePro = false)
             val synced = BackendApiClient.refreshAccountState(reconcilePurchases = true, expectedAccount = account)
             if (!isBound(account)) return@withContext PurchaseResult.Cancelled
+            if (synced?.isPremium == true) confirmProActivation(account)
             if (holdsPartnerChange && synced != null) {
                 com.orbitara.astrology.data.partner.YourPerson.refresh(appContext)
             }
@@ -1283,7 +1363,9 @@ class BillingManager(context: Context) {
                 info.nonSubscriptionTransactions.isEmpty()) {
                 return@withContext PurchaseResult.Error("No Orbitara purchases were found for this Google Play account.")
             }
-            if (synced == null) {
+            val proStillPending = synced?.isPremium != true && storeShowsPro(info)
+            if (proStillPending) pendingProAccount = account
+            if (synced == null || proStillPending) {
                 PurchaseResult.Success("The store found your purchases. Your account is still syncing.", deliveryPending = true)
             } else {
                 PurchaseResult.Success("Your purchases have been restored.")

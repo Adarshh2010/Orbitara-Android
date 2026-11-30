@@ -54,16 +54,63 @@ import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.ui.components.sky.EngravedSky
 import com.orbitara.astrology.ui.components.sky.SkyPlacement
 import com.orbitara.astrology.ui.components.sky.SkyPlate
+import com.orbitara.astrology.ui.home.today.TodayBody
 import com.orbitara.astrology.ui.home.today.TodayColors
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.utils.HapticFeedbackType
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import com.orbitara.astrology.utils.rememberHapticFeedback
 import com.orbitara.astrology.ui.explore.SanctuaryTones
+import kotlinx.coroutines.launch
 
 private val ProBody = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 21.sp)
 private val ProSmall = ProBody.copy(fontSize = 12.sp, lineHeight = 17.sp)
 private val ProLabel = ProBody.copy(fontWeight = FontWeight.SemiBold)
+
+@Composable
+internal fun ProActivationScreen(
+    billing: com.orbitara.astrology.data.BillingManager,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = rememberTodayColors()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("The store confirmed your subscription. Check Pro access to finish syncing your account.") }
+    Column(
+        modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)
+            .windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Done", color = colors.inkSecondary) }
+        Column(
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("Your Pro access is syncing", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 39.sp),
+                color = colors.ink, modifier = Modifier.semantics { heading() })
+            Text(message, style = ProBody, color = colors.inkSecondary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Button(
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        try {
+                            if (!billing.checkProActivation()) message = "Pro is still syncing. You can check again in a moment."
+                        } finally {
+                            checking = false
+                        }
+                    }
+                },
+                enabled = !checking,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primaryFill, contentColor = colors.primaryInk),
+            ) {
+                Text(if (checking) "Checking Pro access…" else "Check Pro access", style = ProLabel)
+            }
+        }
+    }
+}
 
 /**
  * Everything Pro opens, as it is sold. Each line is enforced by a gate in the app — see
@@ -85,7 +132,7 @@ internal val proInventory: List<ProBenefit>
     get() = listOf(
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
         ProBenefit("No wait between questions", ""),
-        ProBenefit("No word limit on your questions", ""),
+        ProBenefit("Longer questions with more context", ""),
         ProBenefit("Deep Readings", ""),
         ProBenefit("Intimacy questions", ""),
         ProBenefit("Your whole birth chart, every planet and house", ""),
@@ -111,13 +158,13 @@ internal val proHighlights: List<ProBenefit>
         ProBenefit("Deep Readings", ""),
         ProBenefit("Your whole birth chart, every planet and house", ""),
         ProBenefit("Your sky ahead: the next two years in your chart", ""),
-        ProBenefit("Tarot, palm reading and numerology in full", ""),
+        ProBenefit("Tarot, palm reading and numerology", ""),
     )
 
 /** Everything in [proInventory] the five above do not already say. */
 internal val proMore: List<ProBenefit>
     get() = listOf(
-        ProBenefit("No word limit on your questions", ""),
+        ProBenefit("Longer questions with more context", ""),
         ProBenefit("Intimacy questions", ""),
         ProBenefit("Your full week and every New and Full Moon ritual", ""),
         ProBenefit("All ${SanctuaryTones.size} sound frequencies", ""),
@@ -172,6 +219,43 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
     }
 }
 
+@Composable
+private fun DeepReadingExample(colors: TodayColors) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().background(OrbitaraTheme.colors.canvas, shape)
+            .border(1.dp, colors.ink.copy(alpha = 0.15f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.orbitara.astrology.ui.home.today.TodayEyebrow("Example question")
+            Text("Should I wait for a promotion or start applying?", style = ProLabel, color = colors.ink)
+        }
+        ExampleExcerpt(
+            "Standard reading",
+            "Start applying while you ask your manager for a clearer path. Mars sits in the part of your chart about work, so moving first suits you.",
+            colors,
+        )
+        HorizontalDivider(color = colors.ink.copy(alpha = 0.15f))
+        ExampleExcerpt(
+            "Deep Reading",
+            "Mars sits in the part of your chart about your career, so you do best when you move first. Saturn sits in the part about your daily work, which rewards steady effort over a quick jump. If your manager can name what a promotion needs and give you a date, give it that window. If the answer stays vague, look for a role with more ownership.",
+            colors,
+        )
+    }
+}
+
+@Composable
+private fun ExampleExcerpt(title: String, text: String, colors: TodayColors) {
+    Column(
+        Modifier.semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(title, style = ProSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.gold)
+        Text(text, style = ProBody, color = colors.ink)
+    }
+}
+
 /**
  * Orbitara Pro, in the app's own editorial voice: a serif promise over the person's own
  * constellation, the plans straight after it so the price is never a scroll away, then the
@@ -181,7 +265,7 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
 @Composable
 internal fun ProPaywallContent(
     headline: String,
-    @Suppress("UNUSED_PARAMETER") subtitle: String,
+    subtitle: String?,
     benefits: List<ProBenefit>,
     options: List<ProPlanOption>,
     selected: ProPlan,
@@ -200,6 +284,7 @@ internal fun ProPaywallContent(
     modifier: Modifier = Modifier,
     firstName: String? = null,
     signName: String? = null,
+    showDeepReadingExample: Boolean = false,
 ) {
     val colors = rememberTodayColors()
     val selectedOption = options.first { it.plan == selected }
@@ -258,15 +343,26 @@ internal fun ProPaywallContent(
                             style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 44.sp, lineHeight = 47.sp, letterSpacing = (-0.7).sp),
                             color = colors.ink, modifier = Modifier.semantics { heading() },
                         )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                subtitle,
+                                style = TodayBody,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                        }
+                    }
+                    if (showDeepReadingExample) {
+                        Spacer(Modifier.height(22.dp))
+                        DeepReadingExample(colors)
                     }
                     Spacer(Modifier.height(30.dp))
                     Text("What Pro opens", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 24.sp, lineHeight = 29.sp), color = colors.ink)
                     Spacer(Modifier.height(8.dp))
                     ProBenefitList(colors) { title -> ProIncludedRow(ProBenefit(title, ""), colors) }
-                    // Two readers' own words, then the early readers' rating, quietly, under them.
                     com.orbitara.astrology.ui.components.ReaderVoices(
-                        topic = com.orbitara.astrology.data.ReviewTopic.GENERAL,
-                        limit = 2,
+                        topic = com.orbitara.astrology.data.ReviewTopic.PRO,
+                        limit = 1,
                         showRating = true,
                         modifier = Modifier.padding(top = 26.dp),
                     )

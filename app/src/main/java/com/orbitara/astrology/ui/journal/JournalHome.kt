@@ -68,13 +68,24 @@ internal fun JournalHomeContent(
     onRetry: () -> Unit,
     orphanedDraftIds: List<String> = emptyList(),
     onRecoverDraft: (String) -> Unit = {},
+    openSavedReadings: Boolean = false,
+    onSavedReadingsOpened: () -> Unit = {},
 ) {
     val c = rememberTodayColors()
     val p = OrbitaraTheme.colors
     var allEntries by rememberSaveable { mutableStateOf(false) }
     var filter by remember { mutableStateOf(JournalPageFilter()) }
+    val showingSavedReadings = allEntries && filter.kind == JournalEntryKind.READINGS
     val matches = remember(entries, filter) { filter.entriesIn(entries) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(openSavedReadings) {
+        if (openSavedReadings) {
+            allEntries = true
+            filter = JournalPageFilter(kind = JournalEntryKind.READINGS)
+            listState.requestScrollToItem(0)
+            onSavedReadingsOpened()
+        }
+    }
     com.orbitara.astrology.ui.main.OnTabReselected(com.orbitara.astrology.ui.main.MainDestination.Journal) { listState.animateScrollToItem(0) }
     Box(Modifier.fillMaxSize().background(p.canvas)) {
         EngravedSky(plate = rememberSkyPlate("journal_top"), placement = SkyPlacement.HeaderEnd, intensity = .16f)
@@ -93,13 +104,13 @@ internal fun JournalHomeContent(
                     TodayPrimaryPill("Try again", onClick = onRetry)
                 }
                 else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = com.orbitara.astrology.ui.main.mainDockClearance())) {
-                    items(orphanedDraftIds, key = { "orphan_$it" }) { id ->
+                    items(if (showingSavedReadings) emptyList() else orphanedDraftIds, key = { "orphan_$it" }) { id ->
                         TextButton(onClick = { onRecoverDraft(id) }, enabled = !openingComposer,
                             modifier = Modifier.padding(horizontal = 18.dp)) {
                             Text("Recover an unfinished edit")
                         }
                     }
-                    item("daily_prompt") {
+                    if (!showingSavedReadings) item("daily_prompt") {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 20.dp, bottom = 30.dp)) {
                             Text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = TodayCaption, color = c.inkSecondary)
                             Spacer(Modifier.height(18.dp))
@@ -133,7 +144,7 @@ internal fun JournalHomeContent(
                             }
                         }
                     }
-                    if (entries.isEmpty()) {
+                    if (entries.isEmpty() && !showingSavedReadings) {
                         item("first_page") {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
                                 Text("A thought, a day, something to remember.", style = JournalReading, color = c.inkSecondary)
@@ -159,7 +170,10 @@ internal fun JournalHomeContent(
                                 JournalFilterBar(filter, onChange = { filter = it })
                             }
                             if (matches.isEmpty()) item("no_journal_results") {
-                                Text("No entries match your search.", style = TodayBody, color = c.inkSecondary,
+                                val message = if (showingSavedReadings && filter.query.isBlank()) {
+                                    "When you save an answer in Ask, it appears here."
+                                } else "No entries match your search."
+                                Text(message, style = TodayBody, color = c.inkSecondary,
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp))
                             }
                             items(matches, key = { "entry_${it.id}" }, contentType = { "entry" }) { entry ->

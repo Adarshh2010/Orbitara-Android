@@ -1,14 +1,12 @@
 package com.orbitara.astrology.data
 
 /**
- * The Ask language a reader starts with, before they pick one in Profile (owner, Nov 2026):
- * Hinglish in India, the country's own language where one language is spoken (French in
- * France, Spanish in Spain and Latin America, German, Portuguese), the phone's language in a
- * country with several, English everywhere else. iOS: ReadingPreferences.defaultLanguage.
+ * Initial Ask language before the reader picks one in Profile. India starts in English.
+ * Other markets use the supported regional or phone language, with English as the fallback.
  */
 object AskLanguageDefault {
     private val byCountry: Map<String, String> = buildMap {
-        put("IN", "Hinglish")
+        put("IN", "English")
         listOf("FR", "MC", "LU", "SN", "CI", "CM", "ML", "BF", "NE", "TG", "BJ", "GA", "CG", "CD", "MG", "HT")
             .forEach { put(it, "French") }
         listOf("ES", "MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "GQ")

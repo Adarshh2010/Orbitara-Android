@@ -189,15 +189,18 @@ fun SystemNoticeCard(
 internal fun SavedAskRecoveryCard(
     status: AskRecoveryStatus,
     retryInSeconds: Int = 0,
+    funded: Boolean = false,
     onContinue: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val (title, detail, action) = when (status) {
-        AskRecoveryStatus.PENDING -> Triple(
-            "Resume your question", "Your original request is saved on this phone. Choose when to continue.", "Continue",
-        )
+        AskRecoveryStatus.PENDING -> if (funded) {
+            Triple("Question ready", "Your saved question is ready to continue.", "Continue saved question")
+        } else {
+            Triple("Resume your question", "Your original request is saved on this phone. Choose when to continue.", "Continue")
+        }
         AskRecoveryStatus.RETURNED -> Triple(
-            "Question returned", "Your question is available again. Continue to request a new reply.", "Continue",
+            "Question returned", "Orbitara returned the credit for this attempt. Your question is saved if you want to try again.", "Try again",
         )
         AskRecoveryStatus.UNAVAILABLE -> Triple(
             "Couldn’t open Ask recovery", "Try opening the saved request again.", "Try again",
@@ -213,7 +216,7 @@ internal fun SavedAskRecoveryCard(
     ) {
         Text(title, style = AskSerif.copy(fontSize = 21.sp, lineHeight = 26.sp), color = a.ink)
         Text(detail, style = AskSans.copy(fontSize = 15.sp, lineHeight = 22.sp), color = a.inkSecondary)
-        if (retryInSeconds > 0 && status == AskRecoveryStatus.PENDING) {
+        if (retryInSeconds > 0 && (status == AskRecoveryStatus.PENDING || status == AskRecoveryStatus.RETURNED)) {
             Text("Try again in ${retryInSeconds}s", style = AskSans.copy(fontSize = 15.sp), color = a.inkSecondary)
         } else {
             NoticeAction(label = action, filled = true, onClick = onContinue, modifier = Modifier.fillMaxWidth())

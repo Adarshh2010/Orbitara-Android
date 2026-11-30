@@ -1,6 +1,7 @@
 package com.orbitara.astrology.data.reports
 
 import android.content.Context
+import com.orbitara.astrology.utils.report.Block
 import com.orbitara.astrology.utils.report.ReportDocument
 import com.orbitara.astrology.utils.report.ReportValidator
 import kotlinx.serialization.Serializable
@@ -15,6 +16,14 @@ internal object ReportArchive {
     private val idPattern = Regex("[a-f0-9]{32}")
     private val lock = Any()
     private val json = Json { ignoreUnknownKeys = true }
+    private val reportQuestion = Regex("\\b(?:reports?|forecasts?)\\b", RegexOption.IGNORE_CASE)
+    private val yearQuestion = Regex("\\b(?:2027|year ahead|annual|forecasts?)\\b", RegexOption.IGNORE_CASE)
+    private val compatibilityQuestion = Regex("\\b(?:compatibility|synastry)\\b", RegexOption.IGNORE_CASE)
+    private val reportAreas = listOf(
+        "work" to Regex("\\b(?:career|job|work|promotion|interview|role|business)\\b", RegexOption.IGNORE_CASE),
+        "money" to Regex("\\b(?:money|income|salary|finances?|savings|wealth)\\b", RegexOption.IGNORE_CASE),
+        "love" to Regex("\\b(?:love|relationships?|marriage|partner|dating)\\b", RegexOption.IGNORE_CASE),
+    )
 
     @Serializable
     internal data class Entry(
@@ -32,6 +41,48 @@ internal object ReportArchive {
             .mapNotNull { read(it, session.owner) }
             .sortedByDescending { it.savedAt }
         if (session.isCurrent()) entries else emptyList()
+    }
+
+    /** The closest prior interpretation, loaded locally for relevant Ask requests only. */
+    fun askContext(context: Context, session: ReportWriting.Session, question: String): String = synchronized(lock) {
+        if (!session.isCurrent()) return@synchronized ""
+        val reports = sequence {
+            yieldAll(folder(context, session).listFiles().orEmpty()
+                .asSequence()
+                .filter { it.extension == "json" && idPattern.matches(it.nameWithoutExtension) }
+                .sortedByDescending { it.lastModified() }
+                .mapNotNull { read(it, session.owner)?.document })
+        }
+        askExcerpt(question, reports).takeIf { session.isCurrent() }.orEmpty()
+    }
+
+    internal fun askExcerpt(question: String, reports: Sequence<ReportDocument>): String {
+        val area = reportAreas.firstOrNull { (_, pattern) -> pattern.containsMatchIn(question) }?.first
+        val asksAboutReport = reportQuestion.containsMatchIn(question)
+        if (!asksAboutReport && area == null) return ""
+
+        val kind = when {
+            asksAboutReport && compatibilityQuestion.containsMatchIn(question) -> ReportDocument.Kind.COMPATIBILITY
+            asksAboutReport && yearQuestion.containsMatchIn(question) -> ReportDocument.Kind.YEAR_AHEAD
+            else -> ReportDocument.Kind.NATAL
+        }
+        val sectionId = when (kind) {
+            ReportDocument.Kind.NATAL -> area?.let { "area_$it" }
+            ReportDocument.Kind.YEAR_AHEAD -> area?.let { "area-$it" }
+            ReportDocument.Kind.COMPATIBILITY -> "opening"
+        }
+        val report = reports.firstOrNull { it.kind == kind } ?: return ""
+        val sections = listOfNotNull(sectionId, "opening", "glance").distinct()
+        val (section, excerpt) = sections.firstNotNullOfOrNull { id ->
+            val section = report.sections.firstOrNull { it.id == id } ?: return@firstNotNullOfOrNull null
+            val paragraph = section.blocks.filterIsInstance<Block.Paragraph>()
+                .firstOrNull { it.text.isNotBlank() } ?: return@firstNotNullOfOrNull null
+            section to paragraph.text.trim().take(500).trimEnd()
+        } ?: return ""
+        val subject = if (kind == ReportDocument.Kind.COMPATIBILITY) {
+            report.cover.subjectLine.trim().take(100).let { if (it.isEmpty()) "" else " ($it)" }
+        } else ""
+        return "Saved report context (prior interpretation): ${report.cover.title.take(80)}$subject / ${section.title.take(80)}\n$excerpt"
     }
 
     /** Call after the server returns writing and the document is complete. */

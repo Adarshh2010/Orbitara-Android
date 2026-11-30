@@ -76,8 +76,8 @@ internal fun JournalSpotlightReader(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = p.card) {
                         if (!current.isSavedReading) {
                             DropdownMenuItem(text = { Text("Edit this page", color = c.ink) }, onClick = { menu = false; onEdit(current) })
+                            DropdownMenuItem(text = { Text("Talk it through", color = c.ink) }, onClick = { menu = false; onAsk(current) })
                         }
-                        DropdownMenuItem(text = { Text("Talk it through", color = c.ink) }, onClick = { menu = false; onAsk(current) })
                         DropdownMenuItem(text = { Text("Delete entry", color = c.ink) }, onClick = { menu = false; onDelete(current) })
                     }
                 }
@@ -91,6 +91,11 @@ internal fun JournalSpotlightReader(
             ) { page ->
                 val entry = entries[page]
                 JournalReaderPage(entry, justSaved && entry.id == initialId, Modifier.fillMaxSize())
+            }
+            if (current.isSavedReading) {
+                TextButton(onClick = { onAsk(current) }, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
+                    Text("Ask a follow-up", style = TodayCaption, color = c.gold)
+                }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(enabled = pager.currentPage > 0, onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } }) {

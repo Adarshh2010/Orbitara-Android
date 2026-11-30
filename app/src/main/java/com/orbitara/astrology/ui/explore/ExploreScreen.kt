@@ -553,7 +553,8 @@ fun ExploreScreen(
                 when (shown) {
                     "skyAhead" -> SkyAheadScreen(userProfile, onBack = close, onAsk = { skyPage = null; openAskDraft(it) })
                     "moonRitual" -> MoonRitualScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
-                    else -> YourWeekScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
+                    else -> YourWeekScreen(userProfile, onBack = close, onPractice = practice, onWrite = write,
+                        onAsk = { skyPage = null; openAskDraft(it) })
                 }
             }
         }

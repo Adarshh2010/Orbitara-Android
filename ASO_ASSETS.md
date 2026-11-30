@@ -1,8 +1,6 @@
 # Orbitara — Store Listing (English, US/UK first)
 
-Rewritten 2026-11-11 for launch in English-speaking markets (US, UK, Canada, Australia).
-India is no longer the lead market, so Kundali, Vastu and Lahiri vocabulary moved out of the
-indexed fields; Vedic stays in the body as depth.
+Draft for the next release in English-speaking markets (US, UK, Canada, Australia).
 
 One description serves both stores. Every claim below matches the app as built:
 prices and limits come from `backend/functions/src/pricing.js`, the Pro list from
@@ -15,19 +13,17 @@ Both stores truncate silently.
 
 ## 1. Positioning in one line
 
-Most astrology apps give you your Sun sign's paragraph. Orbitara reads your whole chart and
-answers your own questions about it. The listing sells three things, in this order: ask
-anything (with the first 5 questions free), love and compatibility, and Your 2027.
+Ask a question about your life, see what shaped the reading, and follow up from your chart
+or a date in your forecast. The first five questions let readers try that experience
+before they compare plans.
 
-Timing matters: searches for "2027 horoscope" peak from December to January. Launching
-before mid-December puts Your 2027 in front of the biggest wave of the year.
+Lead with a real question and a readable answer. Show the chart detail behind that answer
+and the follow-up action. Then show the week and explain which parts Pro includes.
 
 ## 2. Words we never use
 
-No "AI" or "oracle" anywhere a reader can see, and none of the brand-banned words (the
-checker holds the list). The legal duty to say a reading is not written by a person stays, in
-plain words, at the end of the description. No emoji, no arrows, no "best" or "#1", no
-accuracy claims.
+Keep the description in plain language. Say how the app produces readings and keep the
+focus on what the reader can do. Follow the vocabulary rules in the listing checker.
 
 ## 3. Title
 
@@ -46,13 +42,13 @@ Earlier draft: "Orbitara: Birth Chart Reading", where "birth chart reading" is a
 Google Play, 80 characters max. The only prose most people read.
 
 ```
-Ask your birth chart about love, work and timing. Read for you, not your sign.
+Ask about love, work or timing. See what in your chart shapes the answer.
 ```
 
 **Alternate, for the December 2027 push:**
 
 ```
-Your birth chart, read for you: love, compatibility and your 2027 forecast.
+Read your chart, ask your own questions and explore your 2027 forecast.
 ```
 
 ## 5. Full description
@@ -60,33 +56,30 @@ Your birth chart, read for you: love, compatibility and your 2027 forecast.
 Both stores, 4000 characters max.
 
 ```
-Your Sun sign is one line of a much longer story. Orbitara reads the whole thing.
+Should I ask for more responsibility or start looking elsewhere? What keeps coming up in the people I date? Bring a question that’s already on your mind. Orbitara reads it alongside your birth chart and shows the placements behind the answer. Your first 5 questions are free.
 
-Enter the day, time and place you were born. Orbitara works out where every planet stood at that minute, then reads your chart the way a good astrologer would: plainly, personally, and with the placement behind every line, so you can see where it came from.
-
-ASK ANYTHING
-Will this relationship last? Is this the year to move? Why do I keep choosing the same kind of person? Ask in your own words and get an answer written from your chart and today's sky, not a paragraph meant for one twelfth of the planet. Your first 5 questions are free.
+ASK YOUR CHART
+Ask in your own words. Follow up when there’s more to the story, or save the reading to your private Journal to revisit it later.
 
 TODAY, FOR YOU
-A daily reading built from today's transits against your own chart: your Moon, your rising sign, your houses.
+Read your free daily horoscope and explore your Sun, Moon and rising sign. Your week shows how the Moon moves through your chart. Tap a visible date to open a question about that period in Ask.
 
 YOUR NATAL CHART
-Sun, Moon and rising, all twelve houses and every aspect, drawn as a real chart wheel. Tap any planet to read what it means for you.
+Add your birth date, time and place to explore the Sun, Moon, rising sign, planets, houses and aspects in your chart wheel. Orbitara draws on Western and Vedic astrology and uses software to write readings from the calculated chart.
 
 LOVE AND COMPATIBILITY
-Add a partner, a crush or an ex and compare your charts with real synastry: where you pull together, where you clash, and what each of you needs. The full compatibility report goes deeper, chapter by chapter.
+Compare charts to explore how you connect, where friction may come up and what you each might need. The full compatibility report reads both charts in more depth.
 
 YOUR 2027
-Your year ahead, month by month, mapped from your chart and the real 2027 planet positions. Every retrograde and eclipse, and the dates that matter for you.
+Explore your year month by month, with transits, retrogrades and eclipses read alongside your chart.
 
 MORE TO EXPLORE
-Three-card tarot. Palm reading from a photo of your hand. Numerology. Vedic astrology with your nakshatra and dasha periods. A private journal and mood log. Streak rewards for coming back.
-
-BUILT ON REAL ASTRONOMY
-Planet positions are calculated from NASA JPL orbital data for your exact birth minute and place.
+Try tarot, palm reading from a photo, numerology and a private journal and mood log.
 
 ORBITARA PRO
-Up to 10 questions every day, Deep Readings, today's full reading, your full birth chart, three-card tarot, full palm reading and numerology. Weekly, monthly or yearly plans. Cancel any time from your phone's subscription settings. The compatibility report and Your 2027 are one-time purchases.
+Get up to 10 questions a day. Choose Deep Reading to see how the relevant chart details fit together and what could change the interpretation. See all seven days of your forecast, ask about dates that matter to you, and read the full planet and house interpretations in your birth chart.
+
+Weekly, monthly and yearly plans are available in the app. Manage or cancel your subscription in your store account. Downloadable birth chart, compatibility and 2027 reports are sold separately.
 
 YOUR DATA
 No ads, ever. Orbitara does not sell personal information. Delete your account and your data from one screen.
@@ -96,14 +89,14 @@ Questions: support@myorbitara.app
 
 ## 6. Screenshot captions
 
-Sentence case, under 40 characters, and never a claim the screen does not show. Order
-follows the hooks: brand page, free questions, real data, love, the chart, the paid reports.
+Use the following order when updating the screenshot set. Match each caption to the actual
+screen shown, including the display of the chart detail and the seven-day forecast.
 
-1. **Your astrology super app**
-2. **Ask anything. First 5 questions free**
-3. **Built on NASA JPL planet data**
-4. **Ask about love, your ex, your timing**
-5. **Your birth chart, every planet read**
+1. **Ask a question that matters to you**
+2. **Your first 5 questions are free**
+3. **See the chart behind your answer**
+4. **Ask about a day in your forecast**
+5. **Read your planets and houses**
 6. **Two charts, honestly compared**
 7. **Your 2027, month by month**
 
@@ -141,7 +134,7 @@ keywords add birth chart reading and the chart words.
 170 characters max. It changes without a new build, so it carries the season.
 
 ```
-Your 2027 is here: twelve months mapped from your own birth chart, with every retrograde and eclipse and the dates that matter for you.
+Ask what’s on your mind with 5 free questions. With Pro, get up to 10 questions a day, Deep Readings and your full seven-day forecast.
 ```
 
 ## 11. Before you publish
@@ -151,8 +144,6 @@ Your 2027 is here: twelve months mapped from your own birth chart, with every re
   rejects apps that look like the rest. The review notes should point at what is different:
   questions answered from the reader's own chart, the real chart wheel, Your 2027, and the
   Apple features the app ships (Sign in with Apple, widgets).
-- NASA's name may describe where the data comes from but must never suggest NASA endorses
-  the app. Keep it to the description and one screenshot, never the title or icon.
 - Prices never go in the listing: each store shows the local price.
 
 ## 12. App Review notes (App Store Connect, version page)
@@ -160,5 +151,5 @@ Your 2027 is here: twelve months mapped from your own birth chart, with every re
 Saved here because Apple stores them only together with the reviewer contact details.
 
 ```
-Orbitara is built on its own chart engine (planet positions from NASA JPL orbital elements), not a template. To review: the Ask tab answers the reader's own questions from their birth chart; the Chart page draws a real natal chart wheel; Compatibility compares two charts; Your 2027 is a month-by-month forecast mapped from the reader's chart. iOS features: Sign in with Apple and home screen widgets. Subscriptions: Orbitara Pro weekly, monthly and yearly (the yearly plan has a 3-day free trial). One-time purchases: question packs and reports. Readings are written by software from the computed chart; the app says so and never presents a human astrologer. Account deletion is in Profile.
+To review Ask, create a birth profile and send a question in the Ask tab. The answer can show the relevant chart placements and can be saved to the Journal. Open Your week from Today or Explore and select a visible Moon period to see the editable Ask draft. Orbitara Pro adds Deep Readings, up to 10 questions a day, the full seven-day forecast and full chart interpretations. Weekly, monthly and yearly plans are available. An eligible yearly trial appears when the store supplies it. Question packs and downloadable reports are separate purchases. Orbitara uses software to generate chart readings. Account deletion is available in Profile.
 ```

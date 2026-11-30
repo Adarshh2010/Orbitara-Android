@@ -9,6 +9,18 @@ import androidx.security.crypto.MasterKey
 import java.time.LocalDate
 import java.time.YearMonth
 
+enum class ProWelcomeAction(val label: String) {
+    START_ASKING("Start asking"),
+    CONTINUE("Continue"),
+    BACK_TO_ASK("Back to Ask"),
+    BACK_TO_DRAFT("Back to my draft"),
+    BACK_TO_FORECAST("Back to my forecast"),
+    BACK_TO_RITUAL("Back to my ritual"),
+    BACK_TO_SOUND("Back to Sound"),
+    BACK_TO_CHART("Back to my chart"),
+    BACK_TO_READING("Back to my reading"),
+}
+
 /**
  * Why the paywall appeared. PremiumScreen reads this to personalise its headline and
  * sub-headline so the user sees a message relevant to what they just tried to do —
@@ -292,17 +304,18 @@ object SubscriptionManager {
 
     var showProCelebrationScreen = mutableStateOf(false)
     var celebrationPlanTitle = mutableStateOf("Orbitara Pro")
+    val celebrationAction = mutableStateOf(ProWelcomeAction.START_ASKING)
 
     /**
      * Shows the post-purchase celebration.
      *
      * Takes no credit figure. It used to take one and the celebration screen announced
      * "+6048 CREDITS ADDED TO WALLET" — a claim that is now simply false, since a
-     * subscription grants nothing to a wallet. What the purchase actually bought is the
-     * removal of the meter, so that is what the screen says.
+     * subscription grants nothing to a wallet. The confirmation shows what is now available.
      */
-    fun showCelebration(planTitle: String = "Orbitara Pro") {
+    fun showCelebration(planTitle: String = "Orbitara Pro", action: ProWelcomeAction = ProWelcomeAction.START_ASKING) {
         celebrationPlanTitle.value = planTitle
+        celebrationAction.value = action
         showProCelebrationScreen.value = true
     }
 
@@ -683,6 +696,8 @@ object SubscriptionManager {
         // RevenueCat; nobody loses a purchase, because no purchase was ever stored here.
         runCatching {
             if (loadedScope != scope) {
+                proQuestionsLeftToday.value = null
+                proBalanceDate.value = null
                 val legacyQuestions = if (prefs.contains(KEY_QUESTIONS_REMAINING)) {
                     prefs.getInt(KEY_QUESTIONS_REMAINING, FREE_STARTING_QUESTIONS)
                 } else FREE_STARTING_QUESTIONS
@@ -823,6 +838,7 @@ object SubscriptionManager {
     internal fun applyAuthoritativeState(state: AccountState) {
         questionsRemaining.intValue = state.questions.coerceAtLeast(0)
         proQuestionsLeftToday.value = if (state.isPremium) state.dailyQuestionsRemaining else null
+        proBalanceDate.value = if (state.isPremium) LocalDate.now() else null
 
         // Routed through setPremium rather than assigning the field.
         //
@@ -946,6 +962,10 @@ object SubscriptionManager {
 
     /** Pro: questions left in today's allowance, as the server last reported. Null until it has. */
     val proQuestionsLeftToday = mutableStateOf<Int?>(null)
+    private val proBalanceDate = mutableStateOf<LocalDate?>(null)
+
+    internal fun confirmedProQuestions(day: LocalDate = LocalDate.now()): Int? =
+        proQuestionsLeftToday.value.takeIf { proBalanceDate.value == day }
 
     /**
      * The one number of questions the app shows. Pro gets [PREMIUM_FAIR_USE_DAILY_QUESTIONS] a
@@ -955,7 +975,7 @@ object SubscriptionManager {
     fun questionsAvailable(): Int {
         val wallet = questionsRemaining.intValue.coerceAtLeast(0)
         if (!isPremiumUser.value) return wallet
-        val today = proQuestionsLeftToday.value
+        val today = confirmedProQuestions()
             ?: (PREMIUM_FAIR_USE_DAILY_QUESTIONS - premiumQuestionsToday()).coerceAtLeast(0)
         return today + wallet
     }
@@ -1268,6 +1288,8 @@ object SubscriptionManager {
      */
     fun resetLocalState() {
         questionsRemaining.intValue = FREE_STARTING_QUESTIONS
+        proQuestionsLeftToday.value = null
+        proBalanceDate.value = null
         isPremiumUser.value = false
         natalChartUnlocked.value = false
         forecast2027Unlocked.value = false

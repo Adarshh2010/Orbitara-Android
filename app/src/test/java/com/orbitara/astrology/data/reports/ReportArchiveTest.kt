@@ -41,6 +41,26 @@ class ReportArchiveTest {
         assertEquals(listOf(updated), ReportArchive.list(context, reader).map { it.document })
     }
 
+    @Test fun `Ask selects a relevant chapter and limits the report excerpt`() {
+        val natal = report(ReportDocument.Kind.NATAL, "Asha")
+        val work = natal.sections.first { it.id == "area_work" }
+            .copy(title = "Career", blocks = listOf(Block.Paragraph("Work detail ".repeat(80))))
+        val revised = natal.copy(sections = natal.sections.map { if (it.id == work.id) work else it })
+        val compat = report(ReportDocument.Kind.COMPATIBILITY, "Asha and Sam")
+        val year = report(ReportDocument.Kind.YEAR_AHEAD, "Asha").let {
+            it.copy(cover = it.cover.copy(title = "2027 Forecast"))
+        }
+        val reports = sequenceOf(compat, year, revised)
+
+        val excerpt = ReportArchive.askExcerpt("Will I get a promotion?", reports)
+        assertTrue(excerpt.startsWith("Saved report context (prior interpretation): Your report / Career\nWork detail"))
+        assertTrue(excerpt.substringAfter('\n').length <= 500)
+        assertFalse(excerpt.contains("Sam"))
+        assertTrue(ReportArchive.askExcerpt("What does my compatibility report say?", reports).contains("Asha and Sam"))
+        assertTrue(ReportArchive.askExcerpt("What does my 2027 forecast say about love?", reports).contains("2027 Forecast"))
+        assertEquals("", ReportArchive.askExcerpt("What is my moon sign?", reports))
+    }
+
     @Test fun `previews and data for an ended session cannot be archived`() {
         val document = report(ReportDocument.Kind.YEAR_AHEAD, "Asha")
         val preview = document.copy(sections = document.sections.take(2))

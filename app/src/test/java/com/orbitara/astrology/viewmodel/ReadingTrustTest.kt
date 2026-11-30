@@ -44,6 +44,17 @@ class ReadingTrustTest {
     }
 
     @Test
+    fun `confirmed depth is available without leaking into the answer`() {
+        val deep = parseAskResponse("A closer look.\n[[ORBITARA_META]]{\"readingDepth\":\"deep\"}")
+        val standard = parseAskResponse("Your reading.\n[[ORBITARA_META]]{\"readingDepth\":\"standard\"}")
+        val legacy = parseAskResponse("An older reading.")
+        assertEquals("A closer look.", deep.body)
+        assertEquals("deep", deep.readingDepth)
+        assertEquals("standard", standard.readingDepth)
+        assertNull(legacy.readingDepth)
+    }
+
+    @Test
     fun `unmistakable crisis language is handled locally`() {
         val result = immediateSafetyResponse("I don't want to live anymore")
 

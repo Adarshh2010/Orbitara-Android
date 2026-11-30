@@ -59,6 +59,8 @@ object LocalNatalChart {
         "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter",
     )
 
+    internal fun signRuler(rashi: Int): String = RASHI_LORD[rashi - 1]
+
     /**
      * Cast the chart for a birth moment, or null if the moment cannot be resolved.
      *
@@ -100,7 +102,7 @@ object LocalNatalChart {
                 longitude = longitudeDeg,
                 isRetrograde = retrograde,
                 rasiName = RASHI[sign],
-                rasiLord = RASHI_LORD[sign],
+                rasiLord = signRuler(sign + 1),
                 // Blank on purpose. See the class KDoc: an absent nakshatra degrades a
                 // reading, an invented one corrupts it.
                 nakshatraName = "",
@@ -123,7 +125,7 @@ object LocalNatalChart {
             longitude = ascendant,
             isRetrograde = false,
             rasiName = RASHI[ascSign],
-            rasiLord = RASHI_LORD[ascSign],
+            rasiLord = signRuler(ascSign + 1),
             degree = String.format(java.util.Locale.US, "%.2f°", ascendant - ascSign * 30.0),
             house = 1,
         )

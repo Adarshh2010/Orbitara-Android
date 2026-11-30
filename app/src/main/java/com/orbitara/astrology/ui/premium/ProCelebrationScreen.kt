@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.DeepLinkTab
+import com.orbitara.astrology.data.ProWelcomeAction
 import com.orbitara.astrology.data.SubscriptionManager
 
 /**
@@ -34,8 +35,7 @@ object PurchaseSuccess {
 
 /**
  * The Pro confirmation, kept under its old name for the overlay host and the admin preview.
- * It is the shared [PremiumUnlockSuccess] for [UnlockedProduct.Pro]; its one action goes
- * straight to Ask, the thing Pro unmeters.
+ * The primary action returns to the feature that opened checkout or introduces Ask.
  */
 @Composable
 fun ProCelebrationScreen(
@@ -43,10 +43,11 @@ fun ProCelebrationScreen(
     modifier: Modifier = Modifier,
 ) {
     val planTitle = SubscriptionManager.celebrationPlanTitle.value
+    val action = SubscriptionManager.celebrationAction.value
     PremiumUnlockSuccess(
-        product = UnlockedProduct.Pro(planTitle),
+        product = UnlockedProduct.Pro(planTitle, action.label),
         onPrimaryAction = {
-            DeepLinkRouter.pendingTab.value = DeepLinkTab.Ask
+            if (action == ProWelcomeAction.START_ASKING) DeepLinkRouter.pendingTab.value = DeepLinkTab.Ask
             onDismiss()
         },
         onDismiss = onDismiss,

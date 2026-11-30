@@ -392,8 +392,12 @@ object UserManager {
         return askSession.recent()
     }
 
-    fun saveFullChatHistory(context: Context, histories: Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>>) {
-        askSession.save(histories)
+    fun saveFullChatHistory(
+        context: Context,
+        histories: Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>>,
+        completedCategory: String? = null,
+    ) {
+        askSession.save(histories, completedCategory)
     }
 
     fun getFullChatHistory(context: Context): Map<String, List<com.orbitara.astrology.viewmodel.ChatMessage>> {
@@ -750,8 +754,7 @@ object UserManager {
     private const val KEY_ASK_LANGUAGE = "app_language"
 
     /**
-     * The Ask language: the one picked in Profile, else the reader's region's default
-     * (Hinglish in India, French in France, Spanish in Spain...; see AskLanguageDefault).
+     * The language picked in Profile or the initial setting from [AskLanguageDefault].
      */
     fun getSelectedLanguage(context: Context): String {
         return getPrefs(context).getString(KEY_ASK_LANGUAGE, null)

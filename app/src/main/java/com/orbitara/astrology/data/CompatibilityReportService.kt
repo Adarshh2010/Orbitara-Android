@@ -235,7 +235,7 @@ object CompatibilityReportService {
      *
      * ## Why this does not go through the question path
      *
-     * It used to call [CosmicOracleManager.generateResponseRaw], which posts to `/ask`.
+     * It used to call `/ask` directly.
      * That endpoint answers `403 Premium entitlement required` for an unmetered call from a
      * non-subscriber — which is the report's most common buyer, a free user who has just
      * paid $9.99. The failure was then swallowed by the `catch` below and the report

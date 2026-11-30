@@ -38,10 +38,13 @@ export function render(ctx) {
       kpiCard({ label: 'Answers completed', metric: t.completed }),
       kpiCard({ label: 'Failed readings', metric: t.failed, invert: true }),
       kpiCard({ label: 'OpenRouter charges', metric: t.reportedCostUsd, kind: 'usdMicro', sub: 'provider-reported amounts' }),
+      kpiCard({ label: 'Cost per billed answer', metric: d.costPerBilledAnswerUsd, kind: 'usdMicro', sub: `${t.fullyBilledAnswers || 0} completed answers with full charges` }),
       kpiCard({ label: 'Estimated charges', metric: t.estimatedCostUsd, kind: 'usdMicro', sub: 'separate from confirmed charges' }),
       kpiCard({ label: 'Unknown costs', metric: t.unknownCosts, sub: 'excluded from cost totals' }),
       kpiCard({ label: 'Input tokens', metric: t.inputTokens }),
       kpiCard({ label: 'Output tokens', metric: t.outputTokens }),
+      kpiCard({ label: 'Cache tokens read', metric: t.callsWithCacheReadsReported ? t.cacheReadTokens : null, sub: t.callsWithCacheReadsReported ? `${t.cacheHitCalls} hits across ${t.callsWithCacheReadsReported} calls with metadata` : 'No provider metadata' }),
+      kpiCard({ label: 'Cache tokens written', metric: t.callsWithCacheWritesReported ? t.cacheWriteTokens : null, sub: t.callsWithCacheWritesReported ? `${t.cacheWriteCalls} writes across ${t.callsWithCacheWritesReported} calls with metadata` : 'No provider metadata' }),
       kpiCard({ label: 'Missing token usage', metric: t.unknownTokenUsage, sub: 'requests excluded from token totals' })),
       h('p', { class: 'small muted' }, d.note));
   });
@@ -86,9 +89,12 @@ export function openLog(ctx, id) {
         ['Total AI cost', cost(r.costUsd)], ['Cost source', source(r.costSource)], ['Time taken', fmt.ms(r.latencyMs)],
         ['Questions charged', fmt.num(r.chargedQuestions)], ['Questions refunded', r.refundedQuestions == null ? 'Refund not confirmed; check the reader’s ledger.' : fmt.num(r.refundedQuestions)],
         ['Input tokens', fmt.num(r.inputTokens)], ['Output tokens', fmt.num(r.outputTokens)]]),
+      r.pendingModelCalls ? h('p', { class: 'small muted' }, `Provider usage is pending or unavailable for ${r.pendingModelCalls} model call(s).`) : null,
       h('h3', null, 'Model calls'), table([
         { key: 'model', label: 'Model' }, { key: 'generationId', label: 'OpenRouter ID' },
         { key: 'inputTokens', label: 'Input', num: true }, { key: 'outputTokens', label: 'Output', num: true },
+        { key: 'cacheReadTokens', label: 'Cache read', num: true, render: (c) => fmt.num(c.cacheReadTokens) },
+        { key: 'cacheWriteTokens', label: 'Cache write', num: true, render: (c) => fmt.num(c.cacheWriteTokens) },
         { key: 'costUsd', label: 'Cost', num: true, render: (c) => cost(c.costUsd), sub: (c) => source(c.costSource) },
       ], r.calls || [], { empty: { title: 'No measured model calls', text: 'The request may have failed before OpenRouter reported usage. No zero-cost assumption is made.' } }),
       btn('Check OpenRouter records', { icon: 'refresh-cw', onClick: () => load(provider, () => ctx.api.get(`/ai/logs/${enc(id)}/openrouter`), (d) => {
@@ -97,6 +103,7 @@ export function openLog(ctx, id) {
           ? h('p', { class: 'small muted' }, `${item.id}: ${item.hint}`)
           : card({ title: item.id, body: kv([['Model', item.model], ['Provider', item.provider_name], ['Provider charge (USD)', cost(item.total_cost)],
             ['Input tokens', fmt.num(item.native_tokens_prompt ?? item.tokens_prompt)], ['Output tokens', fmt.num(item.native_tokens_completion ?? item.tokens_completion)],
+            ['Cached tokens', fmt.num(item.native_tokens_cached)], ['Cache discount', cost(item.cache_discount)],
             ['Provider latency', fmt.ms(item.latency)], ['Finish reason', item.finish_reason]]) })));
       }) }), provider,
       h('p', { class: 'small muted' }, 'Provider records are fetched by the backend with its existing OpenRouter key. A missing or delayed record is shown as unavailable. Raw prompts and hidden reasoning are not retrieved.'));

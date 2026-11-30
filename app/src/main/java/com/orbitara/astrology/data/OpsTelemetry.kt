@@ -36,6 +36,7 @@ data class TelemetryEvent(
     val atMs: Long,
     val props: Map<String, String>,
     val attempts: Int = 0,
+    val owner: String? = null,
 )
 
 /**
@@ -59,8 +60,8 @@ class TelemetryQueue(
 
     /** Adds an event and returns the new queue size. */
     @Synchronized
-    fun add(name: String, atMs: Long, props: Map<String, String> = emptyMap()): Int {
-        items.add(TelemetryEvent(nextSeq++, name, atMs, props))
+    fun add(name: String, atMs: Long, props: Map<String, String> = emptyMap(), owner: String? = null): Int {
+        items.add(TelemetryEvent(nextSeq++, name, atMs, props, owner = owner))
         trim()
         return items.size
     }
@@ -74,7 +75,8 @@ class TelemetryQueue(
     }
 
     @Synchronized
-    fun nextBatch(max: Int): List<TelemetryEvent> = items.take(max.coerceAtLeast(0))
+    fun nextBatch(max: Int, owner: String? = null): List<TelemetryEvent> =
+        items.asSequence().filter { it.owner == null || it.owner == owner }.take(max.coerceAtLeast(0)).toList()
 
     @Synchronized
     fun acknowledge(sent: Collection<TelemetryEvent>) {
@@ -200,6 +202,7 @@ object TelemetryFormat {
                 put("n", e.name)
                 put("t", e.atMs)
                 put("a", e.attempts)
+                e.owner?.let { put("o", it) }
                 put("p", buildJsonObject { e.props.forEach { (k, v) -> put(k, v) } })
             })
         }
@@ -215,11 +218,12 @@ object TelemetryFormat {
             val name = (obj["n"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
             val at = (obj["t"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
             val attempts = (obj["a"] as? JsonPrimitive)?.intOrNull ?: 0
+            val owner = (obj["o"] as? JsonPrimitive)?.contentOrNull
             val props = (obj["p"] as? JsonObject)
                 ?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }
                 ?.toMap()
                 .orEmpty()
-            TelemetryEvent(0, name, at, sanitizeProps(props), attempts)
+            TelemetryEvent(0, name, at, sanitizeProps(props), attempts, owner)
         }
     }
 }
@@ -313,10 +317,12 @@ object OpsTelemetry {
     }
 
     /** Queues one event. Cheap and safe from any thread; never throws. */
-    fun track(name: String, props: Map<String, Any?> = emptyMap()) {
+    fun track(name: String, props: Map<String, Any?> = emptyMap()) = enqueue(name, props, owner = null)
+
+    private fun enqueue(name: String, props: Map<String, Any?>, owner: String?) {
         val context = appContext ?: return
         runCatching {
-            val size = queue.add(name, System.currentTimeMillis(), TelemetryFormat.sanitizeProps(props))
+            val size = queue.add(name, System.currentTimeMillis(), TelemetryFormat.sanitizeProps(props), owner)
             persistAsync(context)
             if (size >= FLUSH_THRESHOLD) flushAsync()
         }
@@ -329,6 +335,11 @@ object OpsTelemetry {
     fun birthProfile() = track("birth_profile")
 
     fun ask() = track("ask")
+
+    fun askAnswerCompleted(owner: String, followUp: Boolean) =
+        enqueue(if (followUp) "ask_followup_answered" else "ask_answered", emptyMap(), owner)
+
+    fun askProStarted(owner: String, event: String) = enqueue(event, emptyMap(), owner)
 
     /** The first answer or first daily reading this install has seen. Sent once. */
     fun firstInsight() {
@@ -409,15 +420,12 @@ object OpsTelemetry {
             run {
                 if (System.currentTimeMillis() - lastSendAtMs < MIN_SEND_GAP_MS) return
                 if (AccountStatus.isBlocked) return
-                val signedIn = runCatching {
-                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null
-                }.getOrDefault(false)
-                if (!signedIn) return
-                val batch = queue.nextBatch(MAX_BATCH)
+                val owner = FirebaseAuthTokenProvider.currentUid() ?: return
+                val batch = queue.nextBatch(MAX_BATCH, owner)
                 if (batch.isEmpty()) return
                 val body = TelemetryFormat.encodeBatch(batch, deviceContext(context))
                 lastSendAtMs = System.currentTimeMillis()
-                val status = BackendApiClient.postOpsEvents(body)
+                val status = BackendApiClient.postOpsEvents(body, owner)
                 if (status in 200..299) {
                     queue.acknowledge(batch)
                     persist(context)

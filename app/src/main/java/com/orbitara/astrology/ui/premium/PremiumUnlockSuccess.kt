@@ -67,7 +67,7 @@ sealed interface UnlockedProduct {
         override val primaryAction = "See my chart"
     }
 
-    data class Pro(val planTitle: String = "Orbitara Pro") : UnlockedProduct {
+    data class Pro(val planTitle: String = "Orbitara Pro", override val primaryAction: String = "Start asking") : UnlockedProduct {
         override val palette = PaywallPalette.Pro
         override val eyebrow = "Welcome to ${planTitle.trim().ifBlank { "Orbitara Pro" }}"
         override val headline = "The whole sky\nis open"
@@ -75,10 +75,9 @@ sealed interface UnlockedProduct {
             "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} personal questions a day, read against your chart",
             "Your whole birth chart: every planet and all twelve houses",
             "Deep Readings, palm reading, three-card tarot and numerology",
-            "Every daily reading, planet story and sound tone in full",
+            "Your full seven-day forecast",
             "On every device you sign in to",
         )
-        override val primaryAction = "Start asking"
     }
 
     data object Year2027 : UnlockedProduct {
@@ -102,7 +101,7 @@ sealed interface UnlockedProduct {
         override val eyebrow = "Change added"
         override val headline = "You can change\nyour person now"
         override val lines = listOf("One extra change, ready to use", "Their chart and daily readings update when you save")
-        override val primaryAction = "Change my person"
+        override val primaryAction = "Change your person"
     }
 
     data class Credits(val granted: Int, val balance: Int, val deliveryPending: Boolean = false) : UnlockedProduct {

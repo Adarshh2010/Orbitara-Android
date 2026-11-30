@@ -3,6 +3,9 @@ package com.orbitara.astrology.ui.onboarding
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -19,11 +22,9 @@ import com.orbitara.astrology.data.OnboardingProgress.PAGE_BIRTH_PLACE
 import com.orbitara.astrology.data.OnboardingProgress.PAGE_FOCUS
 import com.orbitara.astrology.data.OnboardingProgress.PAGE_SKY_ASSEMBLY
 import com.orbitara.astrology.data.OnboardingProgress.PAGE_SIGNUP
-import com.orbitara.astrology.data.OnboardingProgress.PAGE_DESTINY_PAYWALL
 import com.orbitara.astrology.data.OnboardingProgress.PAGE_LIFE_RATING
 import com.orbitara.astrology.data.OnboardingProgress.PAGE_NOTIFICATIONS
-import com.orbitara.astrology.data.PaywallContext
-import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.data.OnboardingProgress.PAGE_FINISH
 import com.orbitara.astrology.data.UserManager
 import com.orbitara.astrology.data.UserProfile
 import androidx.compose.foundation.background
@@ -67,9 +68,9 @@ private fun onboardingStepName(page: Int): String = when (page) {
     4 -> "Onboarding_04_CosmicFocus"
     5 -> "Onboarding_05_ChartBuilding"
     6 -> "Onboarding_06_Signup"
-    7 -> "Onboarding_07_DestinyBlueprintPaywall"
     8 -> "Onboarding_08_LifeRating"
     9 -> "Onboarding_09_Notifications"
+    10 -> "Onboarding_10_OpenAsk"
     else -> "Onboarding_Unknown_$page"
 }
 
@@ -91,7 +92,7 @@ fun OnboardingScreen(
     fun ownsDraft() = openingEpoch == AccountScopedData.epoch.intValue && draftOwner == signedInOwner()
 
     var currentPage by rememberSaveable {
-        mutableIntStateOf(OnboardingProgress.resume(draft, draftOwner != null, SubscriptionManager.isPremiumUser.value))
+        mutableIntStateOf(OnboardingProgress.resume(draft, draftOwner != null))
     }
     var aboutStage by rememberSaveable {
         mutableIntStateOf(OnboardingProgress.aboutStage(draft))
@@ -168,7 +169,7 @@ fun OnboardingScreen(
         lastNavTime = now
         AnalyticsManager.logOnboardingStepCompleted(stepIndex = page, stepName = onboardingStepName(page))
         val following = if (page == PAGE_SKY_ASSEMBLY && draftOwner != null) {
-            OnboardingProgress.afterAccount(SubscriptionManager.isPremiumUser.value)
+            PAGE_FINISH
         } else page + 1
         moveTo(following)
         worldImpulse += 1
@@ -179,7 +180,7 @@ fun OnboardingScreen(
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastNavTime < 250L) return
         lastNavTime = now
-        moveTo(if (currentPage == PAGE_DESTINY_PAYWALL && draftOwner != null) PAGE_SKY_ASSEMBLY else currentPage - 1)
+        moveTo(currentPage - 1)
     }
 
     fun finishOnboarding(page: Int) {
@@ -249,7 +250,7 @@ fun OnboardingScreen(
             birthTime, birthPlace, gender, professionalStatus, coreFocus, selfRating, aboutStage,
         ) { checkpoint() }
 
-        if (saveError) {
+        if (saveError && currentPage != PAGE_FINISH) {
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { saveError = false },
                 title = { androidx.compose.material3.Text("Couldn’t save your profile") },
@@ -266,10 +267,9 @@ fun OnboardingScreen(
         // this, back on any step pops the whole Onboarding entry off the nav backstack
         // and the user loses every answer they have given so far.
         //
-        // After the offer there is nothing to go back to: the rating step swallows back rather
-        // than reopening the paywall the user just closed.
+        // Account setup and saving the chart cannot be undone through the onboarding pages.
         androidx.activity.compose.BackHandler(enabled = currentPage > 0) {
-            if (currentPage != PAGE_LIFE_RATING) goToPrevious()
+            if (currentPage != PAGE_LIFE_RATING && currentPage != PAGE_FINISH) goToPrevious()
         }
 
         CompositionLocalProvider(
@@ -349,7 +349,7 @@ fun OnboardingScreen(
                         if (!UserManager.isProfileSetupPending(context, account)) return
                         draftOwner = account
                         AnalyticsManager.logOnboardingStepCompleted(stepIndex = page, stepName = onboardingStepName(page))
-                        moveTo(OnboardingProgress.afterAccount(SubscriptionManager.isPremiumUser.value))
+                        moveTo(PAGE_FINISH)
                     }
                     if (AuthManager.isLoggedIn()) {
                         LaunchedEffect(page) { advanceAfterSignup() }
@@ -357,29 +357,6 @@ fun OnboardingScreen(
                         com.orbitara.astrology.ui.auth.SignupScreen(
                             onSignupSuccess = ::advanceAfterSignup,
                             onLoginClick = { if (canAct(page)) onLoginClick(it) },
-                        )
-                    }
-                }
-                PAGE_DESTINY_PAYWALL -> {
-                    if (!AuthManager.isLoggedIn()) {
-                        // A draft resumed from an older build can land here signed out.
-                        LaunchedEffect(page) { if (canAct(page)) moveTo(PAGE_SIGNUP) }
-                    } else if (SubscriptionManager.isPremiumUser.value) {
-                        LaunchedEffect(page) { if (canAct(page)) moveTo(PAGE_LIFE_RATING) }
-                    } else {
-                        // The 3-day free trial first, for accounts the store still offers it to;
-                        // "See all plans" (and everyone else) gets the full Pro paywall.
-                        com.orbitara.astrology.ui.premium.OnboardingOfferScreen(
-                            // A purchase can close the paywall before the tap debounce expires.
-                            onDismiss = {
-                                if (!canAct(page)) return@OnboardingOfferScreen
-                                AnalyticsManager.logOnboardingStepCompleted(
-                                    stepIndex = PAGE_DESTINY_PAYWALL,
-                                    stepName = onboardingStepName(PAGE_DESTINY_PAYWALL),
-                                )
-                                moveTo(PAGE_LIFE_RATING)
-                            },
-                            paywallContext = PaywallContext.DestinyBlueprint(focus = coreFocus),
                         )
                     }
                 }
@@ -395,6 +372,22 @@ fun OnboardingScreen(
                     initialScore = selfRating.takeIf { it in 0..10 } ?: 7,
                 )
                 PAGE_NOTIFICATIONS -> NotificationsAskScreen(onDone = { finishOnboarding(page) })
+                PAGE_FINISH -> {
+                    LaunchedEffect(page) { finishOnboarding(page) }
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                    ) {
+                        if (saveError) {
+                            Text("Your chart is ready. Try saving it again to open Ask.")
+                            TextButton(onClick = { finishOnboarding(page) }) { Text("Try again") }
+                        } else {
+                            CircularProgressIndicator()
+                            Text("Opening Ask…")
+                        }
+                    }
+                }
                 else -> Unit
             }
         }

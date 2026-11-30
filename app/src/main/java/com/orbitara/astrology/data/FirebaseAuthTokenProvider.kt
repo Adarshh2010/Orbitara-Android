@@ -21,9 +21,9 @@ object FirebaseAuthTokenProvider {
      */
     suspend fun token(): String? = ensureUser()?.let { tokenFor(it) }
 
-    internal suspend fun tokenForAccount(uid: String): String? {
+    internal suspend fun tokenForAccount(uid: String, allowAnonymous: Boolean = false): String? {
         val user = FirebaseAuth.getInstance().currentUser
-            ?.takeIf { it.uid == uid && !it.isAnonymous } ?: return null
+            ?.takeIf { it.uid == uid && (allowAnonymous || !it.isAnonymous) } ?: return null
         return tokenFor(user)
     }
 

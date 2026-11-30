@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orbitara · Astrology that works</title>
-<meta name="description" content="Astrology that works. Western and Vedic, read from the real sky, drawn on Hevelius's 1690 engravings.">
+<meta name="description" content="Orbitara reads Vedic and Western charts, calculated planetary aspects, and timing to explain the astrology behind your question.">
 <meta name="theme-color" content="#09090D" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#F8F5EE" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="Orbitara · Astrology that works">
-<meta property="og:description" content="Western and Vedic, read from the real sky, drawn on Hevelius's 1690 engravings.">
+<meta property="og:description" content="Read your birth chart through Vedic and Western astrology, with calculated aspects and the chart details behind your answers.">
 <meta property="og:url" content="https://myorbitara.app/">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://myorbitara.app/">
@@ -27,7 +27,6 @@
     document.documentElement.setAttribute('data-theme', t);
   })();
 </script>
-<meta name="apple-itunes-app" content="app-id=6835958379">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -50,7 +49,7 @@
   <nav class="nav-links" aria-label="Sections">
     <a href="#today">Today</a>
     <a href="#features">Inside</a>
-    <a href="#precision">Accuracy</a>
+    <a href="#precision">How Ask reads</a>
     <a href="#faq">Questions</a>
   </nav>
   <div class="nav-end">
@@ -59,7 +58,7 @@
       <img class="celestial-night" src="assets/img/toggle_night.webp" alt="" width="360" height="181">
       <span class="celestial-thumb"></span>
     </button>
-    <a class="pill pill--solid nav-cta" href="https://apps.apple.com/app/id6835958379">Get the app</a>
+    <button class="pill pill--solid nav-cta" type="button" command="show-modal" commandfor="launch-sheet">Get the app</button>
   </div>
 </header>
 
@@ -74,12 +73,12 @@
     <div class="hero-copy">
       <p class="eyebrow" data-live="date">&nbsp;</p>
       <h1 id="hero-title" class="display">Astrology<br><span class="nowrap">that works.</span></h1>
-      <p class="lede">Western and Vedic, read from the real sky, drawn on Hevelius's 1690 engravings.</p>
+      <p class="lede">12 houses. 9 classical Vedic placements. 5 major aspect types. See which details from your birth chart shape your answers in Orbitara Ask.</p>
       <div class="hero-actions">
-        <a class="pill pill--solid" href="https://apps.apple.com/app/id6835958379">Download on the App Store</a>
+        <button class="pill pill--solid" type="button" command="show-modal" commandfor="launch-sheet">App Store &amp; Play · Demo</button>
         <a class="pill pill--quiet" href="#your-sky">See your birth sky</a>
       </div>
-      <p class="fine hero-android">On Android? <a href="#beta">Join the beta</a>.</p>
+      <p class="fine hero-android">In App Store review and Google Play testing · <a href="https://www.youtube.com/watch?v=Xn9N79wtVdI" target="_blank" rel="noopener">Watch the demo</a> or <a href="#beta">join early access</a>.</p>
     </div>
 
     <div class="hero-planet" aria-hidden="true">
@@ -249,14 +248,15 @@
   <div class="wrap">
     <div class="section-head" data-reveal>
       <p class="numeral">V</p>
-      <p class="eyebrow">Accuracy</p>
-      <h2 id="precision-title" class="h2">Calculated, not guessed.</h2>
+      <p class="eyebrow">How Ask reads your chart</p>
+      <h2 id="precision-title" class="h2">Two traditions. One personal reading.</h2>
+      <p class="lede lede--narrow">With a timed birth chart, the 12 house-and-ruler pairs and 9 classical Vedic placements alone give Ask 21 chart details. Your question decides which ones matter.</p>
     </div>
     <ol class="proofs">
-      <li data-reveal><span class="proof-n">I</span><h3>NASA JPL planetary data</h3><p>Planet positions from NASA/JPL's published orbital elements. Each chart names its method.</p></li>
-      <li data-reveal><span class="proof-n">II</span><h3>Western and Vedic</h3><p>Western reads the tropical zodiac. Vedic reads the sidereal zodiac with Lahiri ayanamsa. Each view names its system.</p></li>
-      <li data-reveal><span class="proof-n">III</span><h3>Hevelius's 1690 sky</h3><p>Real star positions from the Yale Bright Star Catalogue, over Johannes Hevelius's 1690 engravings. The Moon is NASA's photograph.</p></li>
-      <li data-reveal><span class="proof-n">IV</span><h3>Readings that show their working</h3><p>Every answer names the placement it comes from.</p></li>
+      <li data-reveal><span class="proof-n">I</span><h3>Vedic chart</h3><p>Orbitara reads the sidereal chart using Lahiri ayanamsa, with planet degrees, nakshatras and their rulers, and the sign and traditional ruler of all 12 houses. Dasha periods add context when you ask about timing.</p></li>
+      <li data-reveal><span class="proof-n">II</span><h3>Western chart</h3><p>See your tropical planet placements, degrees, and houses. A planet describes the part of your experience in focus. Its sign describes how it tends to show up, and its house shows the area of life it touches.</p></li>
+      <li data-reveal><span class="proof-n">III</span><h3>Five planetary aspect types</h3><p>Orbitara checks for conjunctions (0°), sextiles (60°), squares (90°), trines (120°), and oppositions (180°). It measures the orb, or how far each aspect is from exact, so Ask can interpret where two relevant chart themes support each other or pull in different directions.</p></li>
+      <li data-reveal><span class="proof-n">IV</span><h3>See what shaped your answer</h3><p>A career question might draw on your 10th-house ruler and a dated transit. On Android, open <strong>The astrology behind this</strong> when it appears under an Ask answer to see the chart details it used.</p></li>
     </ol>
   </div>
 </section>
@@ -301,9 +301,9 @@
   <div class="beta-card" data-reveal>
     <p class="numeral">VII</p>
     <p class="eyebrow">Get Orbitara</p>
-    <h2 id="beta-title" class="h2">On iPhone now. Android next.</h2>
-    <p class="lede lede--narrow">Orbitara is on the App Store. On Android, leave your email for early access.</p>
-    <p class="beta-store"><a class="pill pill--solid" href="https://apps.apple.com/app/id6835958379">Download on the App Store</a></p>
+    <h2 id="beta-title" class="h2">Yet to launch. Testing now.</h2>
+    <p class="lede lede--narrow">iPhone is in App Store review and Android is in Google Play testing. Watch the app running, or leave your email for first access.</p>
+    <p class="beta-store"><button class="pill pill--solid" type="button" command="show-modal" commandfor="launch-sheet">Watch demo · Store status</button></p>
     <form class="beta-form" id="beta-form" novalidate>
       <div class="beta-platform" role="radiogroup" aria-label="Your phone">
         <label class="chip"><input type="radio" name="platform" value="android" checked><span>Android</span></label>
@@ -378,11 +378,11 @@
     </details>
     <details>
       <summary>Do I need my exact birth time?</summary>
-      <div><p>It helps, but it isn't required. Without it, Orbitara still reads your Sun, Moon and planets, and tells you plainly which parts of a reading need a time.</p></div>
+      <div><p>A reliable birth time gives Orbitara the rising sign, houses and timing details. With your birth date alone, Ask can use approximate planetary signs.</p></div>
     </details>
     <details>
       <summary>Which phones does it run on?</summary>
-      <div><p>iPhone now: <a href="https://apps.apple.com/app/id6835958379">get Orbitara on the App Store</a>. Android is in beta; leave your email above and we'll write to you when your place opens.</p></div>
+      <div><p>Both iPhone and Android. The iPhone build is in App Store review and Android is in Google Play testing. You can <button class="inline-link" type="button" command="show-modal" commandfor="launch-sheet">watch the app demo</button> or leave your email above and we'll write when access opens.</p></div>
     </details>
     <details>
       <summary>How do I join the beta?</summary>
@@ -422,6 +422,34 @@
   </div>
 </footer>
 
+<dialog id="launch-sheet" class="sheet" closedby="any" aria-labelledby="launch-sheet-title">
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <p class="eyebrow">Pre-launch</p>
+      <button class="sheet-close" type="button" commandfor="launch-sheet" command="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+      </button>
+    </div>
+    <h1 id="launch-sheet-title" class="sheet-title">In testing before launch.</h1>
+    <p class="sheet-lede">Orbitara isn't open on the stores yet — iPhone is in App Store review and Android is in Google Play testing. Watch the walkthrough below, or leave your email and we'll write the day it opens.</p>
+    <dl class="birthsky-ledger sheet-ledger">
+      <div><dt>iPhone</dt><dd>In App Store review</dd></div>
+      <div><dt>Android</dt><dd>In Google Play testing</dd></div>
+      <div><dt>Demo</dt><dd>Full screen walkthrough</dd></div>
+    </dl>
+    <div class="sheet-actions">
+      <a class="pill pill--solid" href="https://www.youtube.com/watch?v=Xn9N79wtVdI" target="_blank" rel="noopener" autofocus>Watch the demo</a>
+      <button class="pill pill--quiet" type="button" data-sheet-beta>Join early access</button>
+    </div>
+    <p class="fine sheet-note">Testing on Android or iPhone? Write to <a href="mailto:support@myorbitara.app">support@myorbitara.app</a>.</p>
+  </div>
+</dialog>
+
+<script type="module">
+  if (!('commandForElement' in HTMLButtonElement.prototype)) {
+    import('https://esm.run/invokers-polyfill');
+  }
+</script>
 <script src="assets/sky/charts.js" defer></script>
 <script src="assets/astro.js" defer></script>
 <script src="assets/site.js" defer></script>

@@ -1,11 +1,30 @@
 package com.orbitara.astrology.ui.premium
 
 import com.orbitara.astrology.data.PaywallContext
+import com.orbitara.astrology.data.ProWelcomeAction
+import com.orbitara.astrology.data.PurchaseResult
 import com.orbitara.astrology.data.SubscriptionManager
+import com.orbitara.astrology.viewmodel.AskViewModel
+import com.orbitara.astrology.viewmodel.SubmitValidation
 import org.junit.Assert.*
 import org.junit.Test
 
 class ProPaywallTest {
+    @Test fun `activation returns to the feature that opened checkout`() {
+        assertEquals(ProWelcomeAction.BACK_TO_FORECAST, proWelcomeAction(PaywallContext.FeatureGate("Your week"), false))
+        assertEquals(ProWelcomeAction.BACK_TO_DRAFT, proWelcomeAction(PaywallContext.FeatureGate("Longer questions"), false))
+        assertEquals(ProWelcomeAction.BACK_TO_ASK, proWelcomeAction(PaywallContext.Generic, true))
+        assertEquals(ProWelcomeAction.CONTINUE, proWelcomeAction(PaywallContext.Generic, false, fromWallet = true))
+        assertEquals(ProWelcomeAction.START_ASKING, proWelcomeAction(PaywallContext.Generic, false))
+    }
+    @Test fun `a store receipt still syncing does not show the Pro welcome`() {
+        val pending = PurchaseResult.Success("Receipt confirmed", deliveryPending = true)
+        val activated = PurchaseResult.Success("Pro is active")
+        assertFalse(showSubscriptionConfirmation(pending, entitled = true))
+        assertFalse(showSubscriptionConfirmation(activated, entitled = false))
+        assertTrue(showSubscriptionConfirmation(activated, entitled = true))
+    }
+
     @Test fun `checkout requires a price and rejects duplicate or already entitled purchases`() {
         assertTrue(canPurchasePro(hasProduct = true, busy = false, entitled = false))
         assertFalse(canPurchasePro(hasProduct = false, busy = false, entitled = false))
@@ -54,5 +73,20 @@ class ProPaywallTest {
         assertTrue(proBenefits(PaywallContext.Tarot("Three cards")).first().title.contains("three-card"))
         assertTrue(proBenefits(PaywallContext.DestinyBlueprint()).first().detail.contains("in-app"))
         assertEquals(proPaywallCopy(PaywallContext.Generic), proPaywallCopy(PaywallContext.StreakRisk(7)))
+    }
+
+    @Test fun `long drafts count all whitespace and unlock with Pro`() {
+        val draft = List(301) { "word" }.joinToString("\u00A0")
+        val ask = AskViewModel()
+        assertEquals(301, AskViewModel.questionWordCount(draft))
+        assertEquals(SubmitValidation.WordLimitExceeded(301, 300), ask.validateSubmit(draft, isPremium = false))
+        assertEquals(SubmitValidation.Ok, ask.validateSubmit(draft, isPremium = true))
+    }
+
+    @Test fun `longer questions describe the actual benefit on the paywall`() {
+        val context = PaywallContext.FeatureGate("Longer questions")
+        assertTrue(proPaywallCopy(context).second.contains("drafts"))
+        assertTrue(proMore.any { it.title == "Longer questions with more context" })
+        assertFalse(proInventory.any { it.title.contains("No word limit", ignoreCase = true) })
     }
 }
