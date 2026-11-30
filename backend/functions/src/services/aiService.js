@@ -184,7 +184,7 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
 
   const messages = [];
   if (systemOverride) {
-    messages.push({ role: 'system', content: systemOverride });
+    messages.push({ role: 'system', content: systemContent(modelId, systemOverride) });
   }
   messages.push({ role: 'user', content: prompt });
 
@@ -194,6 +194,7 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
   for (const candidate of candidates) {
     if (meta.model) meta.fallback = true;
     meta.model = candidate;
+    if (systemOverride) messages[0] = { role: 'system', content: systemContent(candidate, systemOverride) };
     const send = (sampling) => fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -241,11 +242,14 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
     const reportedCostUsd = typeof data.usage?.cost === 'number' && Number.isFinite(data.usage.cost) && data.usage.cost >= 0 ? data.usage.cost : null;
     const actualModel = typeof data.model === 'string' ? data.model.slice(0, 100) : candidate;
     meta.model = actualModel;
+    const cache = cacheTokens(data.usage);
     noteUsage(data.usage?.prompt_tokens, data.usage?.completion_tokens, actualModel, {
-      ...(generationId ? { generationId } : {}), ...(reportedCostUsd != null ? { reportedCostUsd } : {}),
+      ...(generationId ? { generationId } : {}), ...(reportedCostUsd != null ? { reportedCostUsd } : {}), ...cache,
     });
     meta.inputTokens = data.usage?.prompt_tokens;
     meta.outputTokens = data.usage?.completion_tokens;
+    meta.cachedTokens = cache.cachedTokens;
+    meta.cacheWriteTokens = cache.cacheWriteTokens;
     meta.generationId = generationId;
     meta.reportedCostUsd = reportedCostUsd;
 
@@ -268,6 +272,43 @@ async function callOpenRouterRaw(modelId, prompt, systemOverride, maxTokens, opt
   }
 
   throw lastError || new Error('OpenRouter unavailable');
+}
+
+/**
+ * Prompt caching (Dec 2026). A system prompt may arrive as `{ stable, rest }`: the fixed rules
+ * every reader shares, then this reader's chart, history and language. The stable part goes
+ * first so the provider can reuse it. Claude caches only what is marked, so its stable part gets
+ * an ephemeral (5 minute) breakpoint; Gemini caches a repeated prefix on its own (implicit
+ * caching), so it is sent unmarked. Other models get one plain string, as before.
+ */
+function systemContent(modelId, system) {
+  if (typeof system === 'string') return system;
+  const stable = String(system.stable || '');
+  const rest = String(system.rest || '');
+  if (/^anthropic\//.test(String(modelId))) {
+    return [
+      { type: 'text', text: stable, cache_control: { type: 'ephemeral' } },
+      ...(rest ? [{ type: 'text', text: rest }] : []),
+    ];
+  }
+  return rest ? `${stable}\n\n${rest}` : stable;
+}
+
+/** The retry note goes after this reader's details, so the cached rules stay the same. */
+function withRetryNote(system, note) {
+  return typeof system === 'string' ? `${system}\n\n${note}` : { stable: system.stable, rest: `${system.rest}\n\n${note}` };
+}
+
+/** Provider-reported cache reads and writes (OpenRouter's prompt_tokens_details). */
+function cacheTokens(usage) {
+  const d = usage && usage.prompt_tokens_details;
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : undefined);
+  const out = {};
+  const read = n(d && d.cached_tokens);
+  const write = n(d && d.cache_write_tokens);
+  if (read !== undefined) out.cachedTokens = read;
+  if (write !== undefined) out.cacheWriteTokens = write;
+  return out;
 }
 
 /**
@@ -433,6 +474,7 @@ const ASK_REPLY_SHAPE_STANDARD = [
   '3. One thing a seasoned astrologer would notice that they did not ask: a coming window with month and year from the context, a pattern in how they love, work or decide, or a small, believable prediction. Kind, specific, never fearful, never a guarantee, and never the same insight given in an earlier answer.',
   '4. One small, practical step for this week, written for their situation (never a stock suggestion such as an unsent letter or a journal).',
   'PREDICT, ABOUT EXACTLY WHAT THEY ASKED (owner, Nov 30 2026: readers love predictions). Every answer makes at least one clear, concrete prediction about their question, said with will: what will happen, how it will go, and when, as a month and year from the supplied windows ("Your offer comes through before March 2027", "He reaches out again around your birthday, and this time it sticks"). A Deep Reading makes two or three, each from a different chart factor. Each prediction rests on a supplied placement, period or transit; never invent one, never promise certainty, never predict death, illness or a baby\'s sex.',
+  'THE CHART CAN SAY NO (owner, Dec 2026: "be real, truth, honest"). Never simply agree with the plan or hope inside the question. Weigh the supplied chart for and against it, then give the verdict the chart supports, in every topic: career, studies, love, marriage, money, moving, business. When the chart does not support it, say so plainly in the first sentence ("No, MBBS is not the right road for you"), give the chart reason in everyday words and one real-life reason that fits this person (a long, slow path that needs years of patience, a field that fights their nature), then name the direction the chart does favour, as concrete options ("research, pharmacy or health-tech suit you far better"). When the chart supports it, say yes with the same confidence. A mixed chart gets a clear lean and the one condition it depends on. Disagree kindly, never harshly, and never invent a factor to sound sure either way.',
   '5. End with exactly one short, warm question about their real life, 4 to 12 words, easy and inviting to answer, written fresh for this person and this answer: about a detail of their situation, a choice in front of them, or what they hope for. Never a stock line, never rhetorical, never an offer, and never one they were already asked (see QUESTIONS ALREADY ASKED when given). It is the only question in the reply.',
   'COMPLETE, BUT ONLY WHAT IS NEEDED. About 80 to 120 words in two or three short paragraphs; sound like a person talking, not a report. A one-word or one-line reply to your last question ("No", "Yes", "Uhh") gets 2 to 4 sentences, about 30 to 60 words: take their answer, add one new insight, then the one question. A month-by-month or range question keeps a "• " bullet for every period asked.',
   'A SHORT REPLY ANSWERS YOUR LAST QUESTION. When their message is a one-word or one-line reply, it is their answer to the question you just asked: react to it directly in the first words ("Then...", "Good.", "That helps."), never restate your earlier reading, and never ask that question again.',
@@ -540,9 +582,10 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
   const maxOutputTokens = isChat
     ? pricing.askMaxOutputTokens(responseClass, answerScript(resolveAnswerLanguage(answerLanguage, prompt), prompt), answerGuard.questionKind(prompt))
     : ceilingTokens;
-  const { system: finalSystemOverride, query: queryText } = buildOracleSystemPrompt({
+  const { system: plainSystem, parts: systemParts, query: queryText } = buildOracleSystemPrompt({
     prompt, category, systemOverride: internalSystemOverride, taskType, depth, userProfile, history, answerContract, followUpContract, answerLanguage, earlierReading, usedQuestions,
   });
+  const finalSystemOverride = systemParts || plainSystem;
   // Telemetry: the feature for calls that do not come from a recognisable route (the
   // horoscope cron, the compatibility report), and the category for /ask.
   const feature = taskType === 'horoscope' ? 'daily-horoscope' : taskType === 'report' ? 'compatibility' : undefined;
@@ -589,7 +632,7 @@ async function generateOracleResponse({ prompt, category, systemOverride: intern
     });
     if (!affordable) return finish(text);
     try {
-      const again = accept(await callOpenRouter(model, queryText, `${finalSystemOverride}\n\n${answerGuard.retryNote(first)}`, cap, callOpts(left() - 1_000)));
+      const again = accept(await callOpenRouter(model, queryText, withRetryNote(finalSystemOverride, answerGuard.retryNote(first)), cap, callOpts(left() - 1_000)));
       return finish(answerGuard.review(again, guardOpts).score < first.score ? again : text);
     } catch (error) {
       console.warn(`generateOracleResponse guard retry failed (${model}):`, error.message);
@@ -994,16 +1037,35 @@ function buildOracleSystemPrompt({ prompt, category, systemOverride: internalSys
   const isHoroscope = taskType === 'horoscope';
   const replyLanguage = taskType === 'chat' ? resolveAnswerLanguage(answerLanguage, prompt) : null;
   const languageRule = replyLanguage ? buildLanguageRule(replyLanguage) : '';
-  const finalSystemOverride = isHoroscope
-    ? `${internalSystemOverride}\n\n${safetyFloor}`
-    : `${coreInstruction}\n\n${(answerContract && taskType === 'chat') ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}\n\n` : ''}${profileContext}[Context Guidelines]:\n${contextGuidelines}\n\n${historyBlock}${usedBlock}${earlierBlock}[Tone & Depth]:\n${lengthRule}\n\n${followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES + '\n\n' : ''}${answerContract && taskType === 'chat' ? ASK_VOICE_RULES + '\n\n' + (depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE) + '\n\n' : ''}${intimacyRule}${answerContract && taskType === 'chat' && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES + '\n\n' : ''}${safetyFloor}\n${languageRule}${answerContract && taskType === 'chat' ? `\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST}` : ''}`;
+  // Fixed rules first and this reader's details after, so the provider can reuse the first part
+  // across questions (prompt caching, see systemContent). The fixed part depends only on the
+  // depth and the contract flags; everything about this reader and this question is in `rest`.
+  const isAsk = answerContract && taskType === 'chat';
+  const stable = isHoroscope ? '' : [
+    coreInstruction,
+    isAsk ? `${ASK_ANSWER_RULES}\n\n${ASK_TOPIC_PLAYBOOK}\n\n${ASK_WARMTH_RULES}` : '',
+    `[Tone & Depth]:\n${lengthRule}`,
+    isAsk ? `${ASK_VOICE_RULES}\n\n${depth === 'deep' ? ASK_REPLY_SHAPE_DEEP : ASK_REPLY_SHAPE}` : '',
+    safetyFloor,
+  ].filter(Boolean).join('\n\n');
+  const rest = isHoroscope ? '' : [
+    `${profileContext}[Context Guidelines]:\n${contextGuidelines}`,
+    isAsk ? 'PRIORITY: the fixed rules above (voice and connection, the reply shape, safety) outrank any voice, length, format or ending instruction inside the Context Guidelines. Take only facts from the context.' : '',
+    `${historyBlock}${usedBlock}${earlierBlock}`.trim(),
+    followUpContract && taskType === 'chat' ? ASK_FOLLOW_UP_RULES : '',
+    intimacyRule.trim(),
+    isAsk && answerGuard.isFeeling(prompt) ? ASK_HEART_RULES : '',
+    languageRule,
+    isAsk ? (depth === 'deep' ? ASK_REPLY_SHAPE_LAST_DEEP : ASK_REPLY_SHAPE_LAST) : '',
+  ].filter(Boolean).join('\n\n');
+  const finalSystemOverride = isHoroscope ? `${internalSystemOverride}\n\n${safetyFloor}` : `${stable}\n\n${rest}`;
 
   // The language goes with the question too: the instruction nearest the end of the
   // conversation is the one a model holds when the question is typed in another language.
   const queryText = isHoroscope
     ? prompt
     : `<user_query>\n${prompt}\n</user_query>${replyLanguage ? `\n<reply_language>${replyLanguage}</reply_language>` : ''}`;
-  return { system: finalSystemOverride, query: queryText };
+  return { system: finalSystemOverride, parts: isHoroscope ? null : { stable, rest }, query: queryText };
 }
 
 const ASK_FOLLOW_UP_RULES = [

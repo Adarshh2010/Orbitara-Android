@@ -2,6 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const aiService = require('./aiService');
+// A Claude call sends the system prompt as cacheable parts; read it as the one text it is.
+const flatSystem = (c) => (Array.isArray(c) ? c.map((part) => part.text).join('\n\n') : c);
 const pricing = require('../pricing');
 
 test('OpenRouter generation ID, returned model and reported charge reach the real usage collector', async (t) => {
@@ -251,7 +253,7 @@ test('an answer that says what the chart cannot tell gets one more try on the sa
   ];
   t.mock.method(global, 'fetch', async (url, init) => {
     const body = JSON.parse(init.body);
-    calls.push({ model: body.model, system: body.messages[0].content });
+    calls.push({ model: body.model, system: flatSystem(body.messages[0].content) });
     const content = answers[calls.length - 1];
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
@@ -316,4 +318,32 @@ test('a slow model is joined by the cross-provider model and the first good answ
   assert.equal(fast, 'It leans yes, from the model.');
   await new Promise((r) => setTimeout(r, 120));
   assert.deepEqual(calls, [pricing.ASK_TIMING_MODEL], 'a quick answer never wakes the backup');
+});
+
+test('the fixed Ask rules go first and only Claude gets a cache breakpoint', async (t) => {
+  t.mock.method(require('../telemetry/aiRecorder'), 'recordAiCall', () => {});
+  const oldKey = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'synthetic-test-key';
+  t.after(() => { if (oldKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = oldKey; });
+  const a = aiService.buildOracleSystemPrompt({ prompt: 'Will I marry Ravi?', systemOverride: 'CHART_A', answerLanguage: 'English' });
+  const b = aiService.buildOracleSystemPrompt({ prompt: 'Is MBBS right for me?', systemOverride: 'CHART_B', answerLanguage: 'Hinglish', history: [{ q: 'hi', a: 'Hello. How are you?' }] });
+  assert.equal(a.parts.stable, b.parts.stable, 'two readers share the same fixed rules');
+  assert.doesNotMatch(a.parts.stable, /CHART_A|Ravi/);
+  assert.match(a.parts.rest, /CHART_A/);
+  assert.equal(a.system, `${a.parts.stable}\n\n${a.parts.rest}`);
+  const sent = [];
+  t.mock.method(global, 'fetch', async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Yes, it leans yes: Venus favours it in June 2027. Who is Ravi to you?' } }],
+      usage: { prompt_tokens: 3000, completion_tokens: 80, prompt_tokens_details: { cached_tokens: 2500, cache_write_tokens: 0 } } }) };
+  });
+  await aiService.callOpenRouter('anthropic/claude-sonnet-5.5', 'q', a.parts, 200, { singleAttempt: true });
+  await aiService.callOpenRouter('google/gemini-3.6-flash', 'q', a.parts, 200, { singleAttempt: true });
+  const claude = sent[0].messages[0].content;
+  assert.ok(Array.isArray(claude));
+  assert.deepEqual(claude[0].cache_control, { type: 'ephemeral' });
+  assert.equal(claude[0].text, a.parts.stable);
+  assert.equal(claude[1].cache_control, undefined);
+  assert.equal(sent[1].messages[0].content, a.system, 'Gemini gets one plain string and caches the prefix itself');
 });

@@ -47,6 +47,16 @@ function view(d, range) {
         { key: 'failures', label: 'Failures', num: true, render: (m) => fmt.num(m.failures) },
         { key: 'costUsd', label: 'Cost', num: true, render: (m) => fmt.usd(m.costUsd) },
       ], d.byFeature || [], { empty: { icon: 'layers', title: 'No feature data' } }) })),
+    card({ title: 'Ask cost and prompt caching', meta: `Provider-reported tokens and charges per call. Baseline before caching: ${fmt.usd(d.askCostBaselineUsd ?? 0.04)} a question`, flush: true, body: table([
+      { key: 'model', label: 'Model', render: (m) => h('code', null, m.model), sub: (m) => (m.period === 'after' ? 'with caching' : 'before caching') },
+      { key: 'calls', label: 'Calls', num: true, render: (m) => fmt.num(m.calls) },
+      { key: 'hitRate', label: 'Cache hits', num: true, render: (m) => (m.hitRate == null ? '—' : fmt.pct(m.hitRate * 100)) },
+      { key: 'avgInputTokens', label: 'Input', num: true, render: (m) => fmt.num(m.avgInputTokens) },
+      { key: 'avgCachedTokens', label: 'Read from cache', num: true, render: (m) => (m.avgCachedTokens == null ? '—' : fmt.num(m.avgCachedTokens)) },
+      { key: 'avgCacheWriteTokens', label: 'Written to cache', num: true, render: (m) => (m.avgCacheWriteTokens == null ? '—' : fmt.num(m.avgCacheWriteTokens)) },
+      { key: 'avgOutputTokens', label: 'Output', num: true, render: (m) => fmt.num(m.avgOutputTokens) },
+      { key: 'avgCostUsd', label: 'Cost / call', num: true, render: (m) => (m.avgCostUsd == null ? '—' : `$${m.avgCostUsd.toFixed(4)}`) },
+    ], d.askCaching || [], { empty: { icon: 'cpu', title: 'No Ask calls in this range' } }) }),
     h('div', { class: 'grid cols-2' },
       card({ title: 'Prompt versions', meta: 'When each prompt version was first used', flush: true, body: pv.length
         ? h('ul', { class: 'list' }, pv.map((p) => h('li', null, h('span', { class: 'sev info', style: { background: 'var(--accent)' } }), h('div', null, h('div', { class: 'li-title' }, h('code', null, `${p.feature}@${p.version}`)), h('div', { class: 'li-sub' }, `first seen ${fmt.dateTime(p.firstSeenAt)}`)))))

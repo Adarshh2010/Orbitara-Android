@@ -269,7 +269,7 @@ function mockModels(t, replies, usage = { prompt_tokens: 10, completion_tokens: 
   const calls = [];
   t.mock.method(global, 'fetch', async (url, init) => {
     const body = JSON.parse(init.body);
-    calls.push({ model: body.model, system: body.messages[0].content, maxTokens: body.max_tokens });
+    calls.push({ model: body.model, system: [].concat(body.messages[0].content).map((part) => (typeof part === "string" ? part : part.text)).join("\n\n"), maxTokens: body.max_tokens });
     const content = replies[Math.min(calls.length - 1, replies.length - 1)];
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage }) };
   });

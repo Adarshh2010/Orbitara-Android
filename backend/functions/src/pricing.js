@@ -104,21 +104,13 @@ const MODEL_COSTS = {
 };
 
 /**
- * Ask models, chosen by a blind test on 13 Oct 2026 (docs/qa/ask-model-test-2026-10-13.md):
- * the real Ask prompt, five real questions, answers scored blind by judges from other labs.
- *   - STANDARD_MODEL, every normal answer (free and Pro): GPT-6 Luna. Best score of the seven
- *     cheap models (8.2/10), no invented chart facts, natural Hinglish, about $0.0003 a question.
- *   - DEEP_MODEL, Deep Reading (Pro, one tap per question) and the daily horoscope: GPT-6.1 Sol.
- *     Scored level with Claude Sonnet 5.5 (6.7 vs 7.0, inside the noise of five questions),
- *     kept the format better, and cost a third as much ($0.011 vs $0.038 a question).
+ * STANDARD_MODEL and DEEP_MODEL no longer write Ask answers (Nov 2026): every question is routed
+ * by aiService.routeAskModel to the three ASK_* models below. They stay as the budget tier
+ * defaults that /ask passes (treated as "no override") and as a cheap rung in the model ladder.
  *   - CROSS_PROVIDER_MODEL: the fallback on a different provider (clean on every format check).
  *   - STRUCTURED_MODEL: palm photo reading and report chapters, which must return strict JSON,
  *     stay on the model they were built and tested against.
  */
-// Deep Reading is the same model as every answer, asked for a longer reading with advice
-// (Oct 2026): GPT-6.1 Sol cost about 30 times as much per answer, took 14 to 25 seconds, and
-// readers could not tell the difference in a reading. The daily horoscope keeps Sol: twelve
-// shared readings a day, about a quarter of a dollar in all.
 const DEEP_MODEL = 'openai/gpt-6-luna';
 const STANDARD_MODEL = 'openai/gpt-6-luna';
 // The daily horoscope is back on the model that wrote it before the GPT-6 switch (13 Oct):

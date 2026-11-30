@@ -55,6 +55,9 @@ object LocalNatalChart {
         "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
     )
 
+    /** Traditional ruler of a sign (1 = Aries ... 12 = Pisces). */
+    fun signRuler(rashi: Int): String = RASHI_LORD[(rashi - 1).coerceIn(0, 11)]
+
     /** Sign rulers, so `rasiLord` is populated for the prompt and the chart sheet. */
     private val RASHI_LORD = listOf(
         "Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury",

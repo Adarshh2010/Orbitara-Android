@@ -293,8 +293,11 @@ test('personal connection overrides installed client voice rules without changin
     });
     const connection = system.indexOf('VOICE AND CONNECTION (');
     assert.ok(system.includes(context), `${name}: supplied chart and context stay intact`);
-    assert.ok(connection > system.indexOf('PRIOR_INTERPRETATION_MARKER'));
-    assert.ok(connection > system.indexOf('FOLLOW-UP CONTRACT:'));
+    // The fixed rules come first (prompt caching); a priority line after the client context
+    // keeps them above any voice rule an older app installed there.
+    const priority = system.indexOf('PRIORITY: the fixed rules above');
+    assert.ok(connection < system.indexOf(context) && priority > system.indexOf(context));
+    assert.ok(priority < system.indexOf('PRIOR_INTERPRETATION_MARKER'));
     assert.ok(connection < system.indexOf('IMMUTABLE SAFETY &'));
     assert.ok(connection < system.lastIndexOf('LANGUAGE ('));
     assert.match(system.slice(connection), /previous assistant inference does not become a user fact/);

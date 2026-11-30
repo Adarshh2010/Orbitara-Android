@@ -12,6 +12,41 @@ const promptVersions = require('../../telemetry/promptVersions');
 const { num, round } = require('../../telemetry/util');
 const { allDocuments, requiredRead } = require('../dataReads');
 
+/**
+ * Ask prompt caching, from the provider's own numbers on each call (Dec 2026). Calls stored
+ * before cache metering have no cachedTokens field and form the "before" rows; calls after it
+ * report cache reads and writes. Cost is OpenRouter's charge, which already includes any cache
+ * discount or write premium. Pure (exported for tests).
+ */
+function askCaching(calls) {
+  const groups = new Map();
+  for (const c of calls) {
+    if (!c || c.feature !== 'ask' || c.ok !== true) continue;
+    const metered = c.cachedTokens != null;
+    const key = `${c.model}|${metered ? 'after' : 'before'}`;
+    const g = groups.get(key) || { model: c.model, period: metered ? 'after' : 'before', calls: 0, hits: 0, inputTokens: 0, cachedTokens: 0, cacheWriteTokens: 0, outputTokens: 0, costUsd: 0, priced: 0 };
+    g.calls += 1;
+    g.inputTokens += num(c.inputTokens);
+    g.outputTokens += num(c.outputTokens);
+    g.cachedTokens += num(c.cachedTokens);
+    g.cacheWriteTokens += num(c.cacheWriteTokens);
+    if (num(c.cachedTokens) > 0) g.hits += 1;
+    if (typeof c.costUsd === 'number') { g.costUsd += c.costUsd; g.priced += 1; }
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({
+    model: g.model,
+    period: g.period,
+    calls: g.calls,
+    hitRate: g.period === 'after' ? round(g.hits / g.calls, 4) : null,
+    avgInputTokens: Math.round(g.inputTokens / g.calls),
+    avgCachedTokens: g.period === 'after' ? Math.round(g.cachedTokens / g.calls) : null,
+    avgCacheWriteTokens: g.period === 'after' ? Math.round(g.cacheWriteTokens / g.calls) : null,
+    avgOutputTokens: Math.round(g.outputTokens / g.calls),
+    avgCostUsd: g.priced ? round(g.costUsd / g.priced, 6) : null,
+  })).sort((a, b) => String(a.model).localeCompare(String(b.model)) || (a.period < b.period ? 1 : -1));
+}
+
 function register(router, kit) {
   const { requirePermission, safe } = kit;
 
@@ -27,10 +62,16 @@ function register(router, kit) {
       .where('ok', '==', false).where('atMs', '>=', range.fromMs).where('atMs', '<', range.toMs)
       .orderBy('atMs', 'desc').limit(25).get());
 
-    const [days, versionsSnap, failuresSnap] = await Promise.all([
+    // The newest 1000 calls in range, for the Ask caching table (calls are kept 30 days).
+    const callsPromise = requiredRead('Recent AI calls', () => db.collection('ai_calls')
+      .where('atMs', '>=', range.fromMs).where('atMs', '<', range.toMs)
+      .orderBy('atMs', 'desc').limit(1000).get());
+
+    const [days, versionsSnap, failuresSnap, callsSnap] = await Promise.all([
       daysPromise,
       versionsPromise,
       failuresPromise,
+      callsPromise,
     ]);
 
     const t = { requests: 0, failures: 0, latencySumMs: 0, costUsd: 0, tokensIn: 0, tokensOut: 0, fallbacks: 0 };
@@ -92,6 +133,8 @@ function register(router, kit) {
         .map((f) => ({ ...f, costUsd: round(f.costUsd, 4) }))
         .sort((a, b) => b.requests - a.requests),
       series,
+      askCaching: askCaching(callsSnap.docs.map((d) => d.data())),
+      askCostBaselineUsd: 0.04,
       promptVersions: versionsSnap.docs.map((d) => {
         const v = d.data();
         return { feature: v.feature, version: v.version, firstSeenAt: new Date(num(v.firstSeenAtMs)).toISOString() };
@@ -105,4 +148,4 @@ function register(router, kit) {
   }));
 }
 
-module.exports = { register };
+module.exports = { register, askCaching };

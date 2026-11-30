@@ -116,6 +116,9 @@ function buildRecord(input, ctx = {}, now = Date.now()) {
     inputTokens: tokensMeasured ? inputTokens : 0,
     outputTokens: tokensMeasured ? outputTokens : 0,
     tokensMeasured,
+    // Prompt caching, as the provider reported it (null when it reported nothing).
+    cachedTokens: Number.isFinite(Number(input.cachedTokens)) ? Number(input.cachedTokens) : null,
+    cacheWriteTokens: Number.isFinite(Number(input.cacheWriteTokens)) ? Number(input.cacheWriteTokens) : null,
     costUsd,
     costSource: reported ? 'openrouter' : tokensMeasured ? 'estimate' : 'unknown',
     generationId: typeof input.generationId === 'string' ? input.generationId.slice(0, 128) : null,
