@@ -43,14 +43,14 @@ class WeeklyMoonPlanTest {
             first = WeeklyMoonPlan.Day(LocalDate.of(2027, 3, 13), 11, 12),
             last = WeeklyMoonPlan.Day(LocalDate.of(2027, 3, 14), 11, 12),
         )
-        assertEquals("My weekly forecast shows the sidereal Moon in Pisces in the 12th house of my chart at local noon on each date from 2027-03-13 to 2027-03-14 (America/New_York). The forecast describes this house as “rest, endings and your inner life”. What could that bring into focus for me?",
+        assertEquals("The Moon is in Pisces (Vedic) in my 12th house from Sat 13 Mar to Sun 14 Mar. The forecast says that part of my chart is about “rest, endings and your inner life”. What could that bring up for me?",
             plan.periodQuestion(period))
 
         val india = WeeklyMoonPlan(LocalDate.of(2027, 1, 1), ZoneId.of("Asia/Kolkata"))
         val single = WeeklyMoonPlan.Period(WeeklyMoonPlan.Day(india.start, 1, null))
-        assertEquals("My weekly forecast shows the sidereal Moon in Taurus at local noon on 2027-01-01 (Asia/Kolkata). What could that bring into focus for me?",
+        assertEquals("The Moon is in Taurus (Vedic) on Fri 1 Jan. What could that bring up for me?",
             india.periodQuestion(single))
-        assertEquals("My weekly forecast highlights “Venus changes signs”. What deserves my attention in my chart from 2027-01-01 to 2027-01-07 (Asia/Kolkata)?",
+        assertEquals("This week's forecast highlights “Venus changes signs”. What should I pay attention to from Fri 1 Jan to Thu 7 Jan?",
             india.weekQuestion("Venus changes signs"))
     }
 }

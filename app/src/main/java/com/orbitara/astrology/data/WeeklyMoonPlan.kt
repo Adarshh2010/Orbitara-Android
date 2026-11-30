@@ -20,18 +20,23 @@ internal data class WeeklyMoonPlan(val start: LocalDate, val zone: ZoneId) {
         }
     }
 
+    // Read like a person typed it: it shows in the chat as the reader's own question. Dates are the
+    // reader's local days; the Moon was sampled at local noon, so no exact change time is claimed.
+    private val dayFormat = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH)
+
     fun periodQuestion(period: Period): String {
         val first = period.first
         val last = period.last
-        val dates = if (first.date == last.date) "on ${first.date}" else "on each date from ${first.date} to ${last.date}"
-        val house = first.house?.let { " in the ${SkyAhead.ordinal(it)} house of my chart" }.orEmpty()
-        val focus = first.house?.let { " The forecast describes this house as “${SkyAhead.HOUSE_THEMES[it - 1]}”." }.orEmpty()
-        return "My weekly forecast shows the sidereal Moon in ${SkyAhead.SIGNS[first.sign]}$house at local noon $dates (${zone.id}).$focus What could that bring into focus for me?"
+        val dates = if (first.date == last.date) "on ${dayFormat.format(first.date)}"
+            else "from ${dayFormat.format(first.date)} to ${dayFormat.format(last.date)}"
+        val house = first.house?.let { " in my ${SkyAhead.ordinal(it)} house" }.orEmpty()
+        val focus = first.house?.let { " The forecast says that part of my chart is about “${SkyAhead.HOUSE_THEMES[it - 1]}”." }.orEmpty()
+        return "The Moon is in ${SkyAhead.SIGNS[first.sign]} (Vedic)$house $dates.$focus What could that bring up for me?"
     }
 
     fun weekQuestion(lead: String?): String {
-        val highlight = lead?.let { "My weekly forecast highlights “$it”. " }.orEmpty()
-        return "${highlight}What deserves my attention in my chart from $start to ${start.plusDays(6)} (${zone.id})?"
+        val highlight = lead?.let { "This week's forecast highlights “$it”. " }.orEmpty()
+        return "${highlight}What should I pay attention to from ${dayFormat.format(start)} to ${dayFormat.format(start.plusDays(6))}?"
     }
 
     fun periods(days: List<Day>): List<Period> = buildList {
