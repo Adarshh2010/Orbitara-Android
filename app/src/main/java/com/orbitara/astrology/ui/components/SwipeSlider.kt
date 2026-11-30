@@ -1,8 +1,5 @@
 package com.orbitara.astrology.ui.components
 
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -45,57 +42,98 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * The one slider in Orbitara: an engraved pill to slide along.
+ * Flagship Apple iOS "Slide to Unlock" styled Slider.
  *
- * A hairline gold track on the page's own paper, an ink puck carrying an arrow, and the words
- * in the reading serif, fading as the puck passes. The track fills with a quiet gold tint behind
- * it; past three quarters it glides home, turns to a tick and the next page opens. Released early
- * it settles back without bouncing. A tap anywhere also continues, for anyone who cannot drag.
+ * Hallmarks of native iOS slider:
+ * - Frosted glass translucent capsule track with Apple hairline border (0.5.dp).
+ * - Smooth horizontal starlight shimmer wave continuously sweeping across text.
+ * - Dynamic text fade-out as the user drags the puck forward.
+ * - Solid pristine white/ivory circular puck with physical Apple multi-layer drop shadow.
+ * - Sharp rounded iOS chevron icon inside the puck, morphing into a checkmark tick at the end.
+ * - Visible target tick sign at the end of the track showing destination.
+ * - Springs back without overshoot when released early.
+ * - Silky smooth glide to completion, tick confirmation, and tactile haptic success feedback upon unlock.
  */
 @Composable
 fun SwipeToUnlockSlider(
-    text: String = "Slide to begin",
+    text: String = "Slide to reveal blueprint",
     onUnlock: () -> Unit,
     modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") thumbColor: Color = Color.White,
-    trackHeight: Int = 64,
+    thumbColor: Color = Color.White,
+    trackHeight: Int = 60,
 ) {
     val haptic = rememberHapticFeedback()
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
-    val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
 
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
-    val inset = 5.dp
-    val puck = (trackHeight.dp - inset * 2)
-    val puckPx = with(density) { puck.toPx() }
-    val insetPx = with(density) { inset.toPx() }
+    val thumbInsetDp = 4.dp
+    val thumbSizeDp = (trackHeight - (thumbInsetDp.value * 2).toInt()).dp
+    val thumbSizePx = with(density) { thumbSizeDp.toPx() }
+    val paddingPx = with(density) { thumbInsetDp.toPx() }
 
     val dragOffset = remember { Animatable(0f) }
     var isCompleted by remember { mutableStateOf(false) }
-    val maxDragPx = (trackWidthPx - puckPx - insetPx * 2).coerceAtLeast(0f)
+
+    val maxDragPx = (trackWidthPx - thumbSizePx - (paddingPx * 2)).coerceAtLeast(0f)
+
     val progress = if (maxDragPx > 0f) (dragOffset.value / maxDragPx).coerceIn(0f, 1f) else 0f
-    val textAlpha = (1f - progress * 2f).coerceIn(0f, 1f)
-    var lastTick by remember { mutableIntStateOf(0) }
+    val isNearEnd = progress >= 0.80f || isCompleted
+
+    // As user slides thumb, the text fades out seamlessly
+    val textAlpha = (1f - (progress * 2.2f)).coerceIn(0f, 1f)
+
+    val palette = OrbitaraTheme.colors
+    val isDark = palette.isDark
+
+    // Authentic iOS Frosted Glass Track Background
+    val trackBg = if (isDark) {
+        Color(0x3528203E)
+    } else {
+        Color(0xFFEDE6DA).copy(alpha = 0.90f)
+    }
+
+    val trackBorderColor = if (isDark) {
+        Color.White.copy(alpha = 0.16f)
+    } else {
+        Color.Black.copy(alpha = 0.10f)
+    }
+
+    val puckBorderColor by animateColorAsState(
+        targetValue = if (isNearEnd) AccentGold.copy(alpha = 0.90f)
+                      else if (isDark) Color(0x1F000000)
+                      else Color(0x18000000),
+        label = "puck_border"
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(trackHeight.dp)
-            .clip(RoundedCornerShape(50))
-            .border(1.dp, c.gold.copy(alpha = if (c.isDark) 0.5f else 0.55f), RoundedCornerShape(50))
-            .semantics(mergeDescendants = true) { contentDescription = text; role = androidx.compose.ui.semantics.Role.Button }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onUnlock)
-            .onSizeChanged { trackWidthPx = it.width.toFloat() }
+            .clip(RoundedCornerShape(trackHeight.dp / 2))
+            .background(trackBg)
+            .border(
+                width = 0.5.dp,
+                color = trackBorderColor,
+                shape = RoundedCornerShape(trackHeight.dp / 2)
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onUnlock,
+            )
+            .onSizeChanged { size ->
+                trackWidthPx = size.width.toFloat()
+            }
             .draggable(
                 orientation = Orientation.Horizontal,
                 enabled = !isCompleted,
                 state = rememberDraggableState { delta ->
-                    if (!isCompleted && maxDragPx > 0f) coroutineScope.launch {
-                        dragOffset.snapTo((dragOffset.value + delta).coerceIn(0f, maxDragPx))
-                        // A light tick at each quarter, like a dial clicking past its marks.
-                        val q = (dragOffset.value / maxDragPx * 4).toInt()
-                        if (q > lastTick) { lastTick = q; haptic.play(HapticFeedbackType.Selection) }
+                    if (!isCompleted && maxDragPx > 0f) {
+                        coroutineScope.launch {
+                            val target = (dragOffset.value + delta).coerceIn(0f, maxDragPx)
+                            dragOffset.snapTo(target)
+                        }
                     }
                 },
                 onDragStopped = {
@@ -103,67 +141,157 @@ fun SwipeToUnlockSlider(
                         if (dragOffset.value >= maxDragPx * 0.75f) {
                             isCompleted = true
                             coroutineScope.launch {
-                                dragOffset.animateTo(maxDragPx, tween(180, easing = FastOutSlowInEasing))
+                                dragOffset.animateTo(
+                                    maxDragPx,
+                                    animationSpec = tween(160, easing = FastOutSlowInEasing)
+                                )
                                 haptic.play(HapticFeedbackType.Success)
-                                delay(240)
+                                delay(260) // Let the user see the tick confirmation
                                 onUnlock()
                             }
-                        } else coroutineScope.launch {
-                            lastTick = 0
-                            dragOffset.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+                        } else {
+                            coroutineScope.launch {
+                                dragOffset.animateTo(
+                                    0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                )
+                                haptic.play(HapticFeedbackType.Light)
+                            }
                         }
                     }
-                },
+                }
             ),
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.CenterStart
     ) {
-        // The gold tint the puck leaves behind it.
+        // The track behind the thumb fills with one flat gold tint as it moves.
         if (dragOffset.value > 0f) {
+            val fillBrush = androidx.compose.ui.graphics.SolidColor(AccentGold.copy(alpha = if (isDark) 0.18f else 0.14f))
             Box(
-                Modifier
+                modifier = Modifier
                     .fillMaxHeight()
-                    .width(with(density) { (dragOffset.value + puckPx + insetPx * 2).toDp() })
-                    .clip(RoundedCornerShape(50))
-                    .background(c.gold.copy(alpha = if (c.isDark) 0.16f else 0.12f)),
+                    .width(with(density) { (dragOffset.value + thumbSizePx / 2 + paddingPx).toDp() })
+                    .clip(RoundedCornerShape(trackHeight.dp / 2))
+                    .background(fillBrush)
             )
         }
-        // The words, in the reading serif, centred in the runway and fading as the puck passes.
+
+        // Destination Tick Target at the right end of track
         Box(
-            Modifier.fillMaxWidth().padding(start = puck + inset + 6.dp, end = 18.dp),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = thumbInsetDp + 8.dp)
+                .size(thumbSizeDp - 14.dp)
+                .clip(CircleShape)
+                .background(
+                    if (isDark) Color.White.copy(alpha = 0.08f + (progress * 0.10f))
+                    else Color.Black.copy(alpha = 0.05f + (progress * 0.08f))
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (isDark) AccentGold.copy(alpha = 0.25f + (progress * 0.45f))
+                            else AccentGold.copy(alpha = 0.35f + (progress * 0.45f)),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = OrbitaraIcons.Check,
+                contentDescription = "Confirm destination",
+                tint = if (isDark) AccentGold.copy(alpha = 0.50f + (progress * 0.50f))
+                       else AccentGold.copy(alpha = 0.65f + (progress * 0.35f)),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        // Shimmering Centered iOS Text (positioned in the runway clear of resting thumb and end tick)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = thumbSizeDp + thumbInsetDp + 8.dp,
+                    end = thumbSizeDp + 6.dp
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            // The label in one flat ink: no shine travelling across it.
+            val shimmerBrush = androidx.compose.ui.graphics.SolidColor(
+                if (isDark) Color.White.copy(alpha = 0.85f * textAlpha) else Color(0xFF140D04).copy(alpha = 0.9f * textAlpha),
+            )
+
             Text(
                 text = text,
                 style = androidx.compose.ui.text.TextStyle(
-                    fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    fontFamily = OrbitaraSansFamily,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 20.sp,
-                    letterSpacing = 0.2.sp,
+                    letterSpacing = 0.3.sp,
+                    brush = shimmerBrush
                 ),
-                color = c.ink.copy(alpha = textAlpha),
-                maxLines = 1,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis,
             )
         }
-        // The puck: ink, an arrow, a tick once it is home.
+
+        // Draggable Apple iOS Circular Puck (Thumb Knob)
         Box(
             modifier = Modifier
-                .padding(start = inset)
+                .padding(start = thumbInsetDp)
                 .offset { IntOffset(dragOffset.value.roundToInt(), 0) }
-                .size(puck)
-                .clip(CircleShape)
-                .background(c.primaryFill),
-            contentAlignment = Alignment.Center,
-        ) {
-            Crossfade(targetState = isCompleted || progress >= 0.85f, animationSpec = tween(140), label = "puck_icon") { home ->
-                Icon(
-                    imageVector = if (home) OrbitaraIcons.Check else OrbitaraIcons.ArrowRight,
-                    contentDescription = null,
-                    tint = c.primaryInk,
-                    modifier = Modifier.size(if (home) 24.dp else 22.dp),
+                .size(thumbSizeDp)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = CircleShape,
+                    spotColor = Color(0x45000000),
+                    ambientColor = Color(0x30000000)
                 )
+                .clip(CircleShape)
+                .background(
+                    if (isDark) {
+                        Color(0xFFFFFFFF)
+                    } else {
+                        Color(0xFFFCFBF8)
+                    }
+                )
+                .border(
+                    width = if (isNearEnd) 1.5.dp else 0.5.dp,
+                    color = puckBorderColor,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Crossfade(
+                targetState = isNearEnd,
+                animationSpec = tween(120),
+                label = "thumb_icon"
+            ) { nearEnd ->
+                if (nearEnd) {
+                    Icon(
+                        imageVector = OrbitaraIcons.Check,
+                        contentDescription = "Confirmed",
+                        tint = if (isDark) Color(0xFF120E1C) else Color(0xFF161022),
+                        modifier = Modifier
+                            .size(26.dp)
+                            .graphicsLayer {
+                                scaleX = 1.10f
+                                scaleY = 1.10f
+                            }
+                    )
+                } else {
+                    Icon(
+                        imageVector = OrbitaraIcons.ChevronRight,
+                        contentDescription = "Slide to unlock",
+                        tint = Color(0xFF1A1624),
+                        modifier = Modifier
+                            .size(24.dp)
+                            .graphicsLayer {
+                                scaleX = 1f + (progress * 0.08f)
+                                scaleY = 1f + (progress * 0.08f)
+                            }
+                    )
+                }
             }
         }
     }

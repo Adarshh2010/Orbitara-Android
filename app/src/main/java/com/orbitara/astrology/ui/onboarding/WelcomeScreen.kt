@@ -185,7 +185,7 @@ fun WelcomeScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .then(if (scrollWelcome) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 22.dp),
+                .padding(horizontal = 28.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // ── Masthead: wordmark left, day and night right ──
@@ -238,8 +238,7 @@ fun WelcomeScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                // As wide as the screen allows: the live sky is the page.
-                val side = minOf(maxWidth, maxHeight, 560.dp)
+                val side = minOf(maxWidth, maxHeight, 340.dp)
                 if (skyNow != null) {
                     NatalChartWheel(
                         chart = skyNow,
@@ -257,7 +256,7 @@ fun WelcomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 460.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -297,15 +296,15 @@ fun WelcomeScreen(
                     label = "story",
                 ) { i ->
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             text = STORY[i],
                             style = TextStyle(
                                 fontFamily = OrbitaraSerifFamily,
-                                fontSize = 34.sp,
-                                lineHeight = 40.sp,
+                                fontSize = 30.sp,
+                                lineHeight = 36.sp,
                                 letterSpacing = (-0.3).sp,
                             ),
                             color = c.ink,
@@ -321,7 +320,7 @@ fun WelcomeScreen(
             SwipeToUnlockSlider(
                 text = "Slide to begin",
                 onUnlock = onNext,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             )
             Spacer(modifier = Modifier.height(4.dp))
             TextButton(onClick = onLoginClick) {
