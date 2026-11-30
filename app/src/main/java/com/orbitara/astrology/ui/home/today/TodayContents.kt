@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -108,11 +109,17 @@ internal fun TodayContents(
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(14.dp))
-        // Bleeds to the screen edges so a plate slides out of view rather than being clipped
-        // at the margin; the first one still lines up with the text above.
+        // The row runs to the screen's edges, past the page margin, so a plate slides out of
+        // sight at the edge of the phone rather than being cut off at the margin; the first
+        // plate still lines up with the text above.
         LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 0.dp),
-            contentPadding = PaddingValues(end = 24.dp),
+            modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val bleed = 24.dp.roundToPx()
+                val wide = constraints.copy(minWidth = constraints.minWidth + bleed * 2, maxWidth = constraints.maxWidth + bleed * 2)
+                val placeable = measurable.measure(wide)
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+            },
+            contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(places, key = { it.title }) { p ->
