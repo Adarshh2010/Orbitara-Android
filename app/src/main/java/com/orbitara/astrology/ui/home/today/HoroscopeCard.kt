@@ -48,6 +48,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -158,7 +160,30 @@ fun HoroscopeCard(
         // Short readings are complete on arrival; older long readings expand by paragraph.
         val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
         val shortReading = remember(reading.text) { com.orbitara.astrology.data.DailyReadingPresentation.isShort(reading.text) }
-        paragraphs.forEachIndexed { i, para ->
+        // The Rising reading is part of Pro (owner, Nov 30 2026): a free reader sees its first half and
+        // the rest blurred, with one way in. Sun and Moon stay free and whole.
+        val isPro by com.orbitara.astrology.data.SubscriptionManager.isPremiumUser
+        val risingLocked = basis == com.orbitara.astrology.data.DailyReadingBasis.RISING && !isPro && !reading.isGeneralGuidance
+        if (risingLocked) {
+            val (open, rest) = remember(reading.text) { halfReading(paragraphs.joinToString("\n\n")) }
+            Text(text = open, style = TodayReading, color = c.ink)
+            if (rest.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                LockedRest(rest)
+                Text(
+                    text = "Read the rest with Pro",
+                    style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                    color = c.gold,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .pressable(role = Role.Button, onClick = {
+                            com.orbitara.astrology.data.SubscriptionManager.showPaywall(
+                                com.orbitara.astrology.data.PaywallContext.FeatureGate("Rising reading"),
+                            )
+                        })
+                        .padding(vertical = 14.dp),
+                )
+            }
+        } else paragraphs.forEachIndexed { i, para ->
             if (i == 0 || expanded || shortReading || reading.isGeneralGuidance) {
                 if (i > 0) Spacer(Modifier.height(14.dp))
                 val text = if (i == 0 && !reading.isGeneralGuidance &&
@@ -701,5 +726,49 @@ private fun BasisInfoButton(
     }
     if (showGuide) {
         com.orbitara.astrology.ui.components.ReadableDialog(startId = "guide_sun_moon_rising", onDismiss = { showGuide = false })
+    }
+}
+
+/** The first half of a reading, cut at the sentence nearest the middle, and the rest. */
+internal fun halfReading(text: String): Pair<String, String> {
+    val clean = text.trim()
+    val sentences = Regex("""(?<=[.!?])\s+""").split(clean).filter { it.isNotBlank() }
+    if (sentences.size < 2) return clean to ""
+    var count = 0
+    val target = clean.length / 2
+    var cut = 1
+    for ((i, s) in sentences.withIndex()) {
+        count += s.length + 1
+        if (count >= target) { cut = (i + 1).coerceIn(1, sentences.size - 1); break }
+    }
+    return sentences.take(cut).joinToString(" ") to sentences.drop(cut).joinToString(" ")
+}
+
+/**
+ * The hidden half: blurred on Android 12 and newer, plain placeholder lines before that (blur
+ * does not exist there, and the words must not be readable). Never read out by a screen reader.
+ */
+@Composable
+private fun LockedRest(rest: String) {
+    val c = rememberTodayColors()
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        Text(
+            text = rest,
+            style = TodayReading,
+            color = c.inkSecondary,
+            maxLines = 4,
+            modifier = Modifier
+                .blur(7.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
+                .clearAndSetSemantics { contentDescription = "The rest of your Rising reading is part of Pro" },
+        )
+    } else {
+        Column(
+            Modifier.clearAndSetSemantics { contentDescription = "The rest of your Rising reading is part of Pro" },
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            listOf(1f, 0.92f, 0.96f, 0.6f).forEach { w ->
+                Box(Modifier.fillMaxWidth(w).height(10.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(5.dp)).background(c.ink.copy(alpha = 0.08f)))
+            }
+        }
     }
 }
