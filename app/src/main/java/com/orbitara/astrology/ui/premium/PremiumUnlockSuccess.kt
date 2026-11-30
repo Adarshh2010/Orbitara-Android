@@ -101,7 +101,7 @@ sealed interface UnlockedProduct {
         override val eyebrow = "Change added"
         override val headline = "You can change\nyour person now"
         override val lines = listOf("One extra change, ready to use", "Their chart and daily readings update when you save")
-        override val primaryAction = "Change your person"
+        override val primaryAction = "Change my person"
     }
 
     data class Credits(val granted: Int, val balance: Int, val deliveryPending: Boolean = false) : UnlockedProduct {

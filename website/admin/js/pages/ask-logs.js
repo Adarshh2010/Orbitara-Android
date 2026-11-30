@@ -84,7 +84,7 @@ export function openLog(ctx, id) {
     return h('div', { class: 'stack lg' },
       statusChip(r.status),
       h('section', null, h('h3', null, 'Question'), h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, r.question)),
-      h('section', null, h('h3', null, 'Answer returned to the app'), h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, r.answer || r.error || 'No answer was recorded.')),
+      h('section', null, h('h3', null, 'Answer returned to the app'), h('p', { style: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } }, visibleAnswer(r.answer) || r.error || 'No answer was recorded.')),
       kv([['Reader', userCell(r.uid, r.userEmail, r.userName)], ['Time', fmt.dateTime(r.at)], ['Language', r.language], ['Plan', fmt.label(r.plan)],
         ['Total AI cost', cost(r.costUsd)], ['Cost source', source(r.costSource)], ['Time taken', fmt.ms(r.latencyMs)],
         ['Questions charged', fmt.num(r.chargedQuestions)], ['Questions refunded', r.refundedQuestions == null ? 'Refund not confirmed; check the reader’s ledger.' : fmt.num(r.refundedQuestions)],
@@ -108,4 +108,19 @@ export function openLog(ctx, id) {
       }) }), provider,
       h('p', { class: 'small muted' }, 'Provider records are fetched by the backend with its existing OpenRouter key. A missing or delayed record is shown as unavailable. Raw prompts and hidden reasoning are not retrieved.'));
   });
+}
+
+/**
+ * The answer as the reader saw it: everything before the hidden data marker, without stray data
+ * fragments an older reply let through (`, "…?"]`). Mirrors aiService.separateLeakedMeta.
+ */
+function visibleAnswer(answer) {
+  if (!answer) return '';
+  let body = String(answer).replace(/\[{1,2}\s*ORBITARA[\s_-]*META\s*\]{1,2}/gi, '[[ORBITARA_META]]').split('[[ORBITARA_META]]')[0];
+  const json = body.search(/\n?[ \t]*(?:```(?:json)?\s*)?\{\s*"?(?:followUps|basis|follow_ups)"?\s*:/i);
+  if (json >= 0) body = body.slice(0, json);
+  const lines = body.trimEnd().split('\n');
+  const fragment = (l) => { const t = l.trim(); return t && (/^[\[\]{},"'\s:]+$/.test(t) || /"?(followUps|basis|evidence)"?\s*:/i.test(t) || (/^[,\[\s]*"[^"]{2,240}"[\s,\]}]*$/.test(t) && /[\],]|^,/.test(t))); };
+  while (lines.length && fragment(lines[lines.length - 1])) lines.pop();
+  return lines.join('\n').trim();
 }

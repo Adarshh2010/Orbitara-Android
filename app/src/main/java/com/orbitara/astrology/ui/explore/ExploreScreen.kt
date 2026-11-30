@@ -359,7 +359,7 @@ fun ExploreScreen(
                         intimacyTool,
                         // The one person they keep asking about: added once, read with them every day.
                         ExploreFeature(
-                            "Your person", "The two of you, day by day", FeaturePlates.yourPerson.first, FeaturePlates.yourPerson.second,
+                            "My person", "The two of you, day by day", FeaturePlates.yourPerson.first, FeaturePlates.yourPerson.second,
                             onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("explore") },
                         ),
                     ),

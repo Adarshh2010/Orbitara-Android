@@ -24,7 +24,8 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /Money: the 2nd house \(savings, family wealth\), the 11th \(income, gains, raises\)/);
   assert.match(system, /TIMING COMES FROM THIS TOPIC, NOT FROM THE LATEST BOUNDARY\..*Never default to the end of the running mahadasha or antardasha/);
   assert.match(system, /EVERY ANSWER WRITTEN FRESH\./);
-  assert.match(system, /ONE SMALL REMEDY.*lives in India or the answer language is Hindi or Hinglish.*Never gemstones, paid pujas/);
+  assert.match(system, /REMEDIES ONLY WHEN THEY HELP.*Give no remedy by default.*Never gemstones, paid pujas/);
+  assert.match(system, /PREDICT, ABOUT EXACTLY WHAT THEY ASKED/);
   // The four things readers ask most each have a playbook.
   assert.match(system, /WHAT THEY ASK MOST, AND HOW TO ANSWER IT BRILLIANTLY/);
   for (const topic of ['LOVE AND RELATIONSHIPS.', 'MARRIAGE.', 'CAREER.', 'SEX AND INTIMACY.']) assert.ok(system.includes(topic), topic);
@@ -270,30 +271,16 @@ test('the previous app context (lean, 140 to 350 words, Deep advice) is brought 
   assert.deepEqual(aiService.upgradeLegacyContext(''), { context: '', language: null });
 });
 
-test('the current app prompt (OrbitaraPrompt.kt, CosmicOracleManager.kt) passes through the legacy upgrade unchanged', () => {
+test('the server owns the Ask rules: the current Android app sends chart data, not answer instructions', () => {
   const root = path.join(__dirname, '..', '..', '..', '..', 'app', 'src', 'main', 'java', 'com', 'orbitara', 'astrology', 'data');
-  const kt = fs.readFileSync(path.join(root, 'OrbitaraPrompt.kt'), 'utf8');
+  // OrbitaraPrompt.kt (the app-side prompt) was removed in Nov 2026; the server's rules are the only ones.
+  assert.equal(fs.existsSync(path.join(root, 'OrbitaraPrompt.kt')), false);
   const com = fs.readFileSync(path.join(root, 'CosmicOracleManager.kt'), 'utf8');
-  const q3 = '"'.repeat(3);
-  const block = (src, head) => {
-    const at = src.indexOf(head);
-    const start = src.indexOf(q3, at) + 3;
-    return src.slice(start, src.indexOf(q3, start));
-  };
-  const craft = block(kt, 'const val READING_CRAFT =');
-  const shapes = ['BRIEF_CHAT', 'DEEP_CHAT', 'PROSE'].map((k) => block(com, `AnswerShape.${k} ->`));
-  const current = [craft, ...shapes].join('\n').split('\n').map((l) => l.trim()).join('\n');
-  assert.equal(aiService.upgradeLegacyContext(current).context, current);
-  // And the app asks for the same voice the server enforces.
-  assert.match(craft, /1\. THE ANSWER, EARLY\./);
-  assert.match(craft, /About 60 to 120 words/);
-  assert.match(craft, /ends with one short, warm question/);
-  assert.match(craft, /Timing comes from this topic\./);
-  assert.match(craft, /several factors pull in different directions/);
-  assert.match(craft, /A follow-up starts with what changed/);
-  assert.match(craft, /Keep other people's decisions and private feelings open/);
-  assert.doesNotMatch(craft, /The prediction as real events stated with will/);
-  assert.doesNotMatch(craft + shapes.join(''), /Every question gets a lean|It leans yes|40 to 70|320 to 480|practical advice/);
+  assert.doesNotMatch(com, /READING_CRAFT|THE ANSWER, EARLY|AnswerShape\.BRIEF_CHAT ->/);
+  // The server still adds its full answer rules around whatever context the app sends.
+  const { system } = aiService.buildOracleSystemPrompt({ prompt: 'Will I get the job?', systemOverride: 'Verified User Profile:\nName: Asha' });
+  assert.match(system, /THE REPLY SHAPE/);
+  assert.match(system, /PREDICT, ABOUT EXACTLY WHAT THEY ASKED/);
 });
 
 test('personal connection overrides installed client voice rules without changing chart data or history', () => {

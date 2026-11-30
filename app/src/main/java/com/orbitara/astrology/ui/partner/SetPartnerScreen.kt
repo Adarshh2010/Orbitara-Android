@@ -72,7 +72,7 @@ fun SetPartnerScreen(
         ) {
             // Native iOS Navigation Bar
             IosNavigationBar(
-                title = if (existingPartner != null) "Your Person" else "Add Your Person",
+                title = if (existingPartner != null) "My Person" else "Add My Person",
                 onBack = onNavigateBack,
                 backText = "Back"
             )
