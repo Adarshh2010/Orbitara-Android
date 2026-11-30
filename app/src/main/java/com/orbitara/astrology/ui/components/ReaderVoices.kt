@@ -147,7 +147,7 @@ private fun ReviewLine(review: VerifiedReview) {
             )
             Spacer(Modifier.height(6.dp))
         }
-        Text(text = "“${review.quote}”", style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 27.sp), color = c.ink)
+        Text(text = "“${review.quote}”", style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 27.sp), color = c.ink)
         Spacer(Modifier.height(10.dp))
         Text(text = "— " + byline(review), style = TodayCaption.copy(fontSize = 13.sp), color = c.inkMuted)
     }

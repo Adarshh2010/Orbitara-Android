@@ -104,34 +104,7 @@ fun NorthIndianKundaliChart(
     val haptic = rememberHapticFeedback()
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Surface(
-            color = CardBackgroundElevated,
-            shape = RoundedCornerShape(20.dp),
-            border = androidx.compose.foundation.BorderStroke(0.5.dp, SeparatorColor),
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(bottom = 10.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = OrbitaraIcons.Info,
-                    contentDescription = null,
-                    tint = LabelTertiary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Tap any house to read it",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LabelSecondary,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-
+        // No hint pill over the chart: the houses read as tappable on their own (no instruction text).
         KundaliSquare(
             chartData = chartData,
             selectedHouse = selectedHouse,

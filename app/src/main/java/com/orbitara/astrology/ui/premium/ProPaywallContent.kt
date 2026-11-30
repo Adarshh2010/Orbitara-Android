@@ -88,7 +88,7 @@ internal fun ProActivationScreen(
             Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Your Pro access is syncing", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 39.sp),
+            Text("Your Pro access is syncing", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp),
                 color = colors.ink, modifier = Modifier.semantics { heading() })
             Text(message, style = ProBody, color = colors.inkSecondary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Button(
@@ -193,7 +193,7 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
             Spacer(Modifier.width(32.dp))
             Text(
                 if (open) "Show less" else "And many more",
-                style = ProLabel.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                style = ProLabel.copy(fontSize = 16.sp, lineHeight = 22.sp),
                 color = colors.gold,
             )
             Spacer(Modifier.width(6.dp))
@@ -490,7 +490,7 @@ private fun ProPurchaseFooter(
                         }
                     }
                 },
-                style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 11.5.sp, lineHeight = 15.sp, fontFeatureSettings = "lnum"),
+                style = ProSmall.copy(fontFamily = com.orbitara.astrology.theme.OrbitaraNoteFamily, fontSize = 12.sp, lineHeight = 15.sp, fontFeatureSettings = "lnum"),
                 color = colors.inkMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

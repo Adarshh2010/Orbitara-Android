@@ -333,7 +333,7 @@ private fun PalmProClose(onUnlock: () -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TodayHairline()
-        Text("Your whole hand, read", style = ReadingTypography.Heading.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink)
+        Text("Your whole hand, read", style = ReadingTypography.Heading.copy(fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
         Text(
             "Pro reads your life line and every mount from this same photo, and gives you ten questions a day to ask about what your palm shows.",
             style = TodayBody.copy(fontSize = 16.sp, lineHeight = 24.sp),

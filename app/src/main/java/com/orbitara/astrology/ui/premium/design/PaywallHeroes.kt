@@ -288,7 +288,7 @@ private fun DrawScope.drawPlacements(
             text = getPlanetSymbol(glyph.body.name),
             style = TextStyle(
                 fontFamily = OrbitaraSansFamily,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = glyph.color.copy(alpha = glyph.color.alpha * alpha),
             ),

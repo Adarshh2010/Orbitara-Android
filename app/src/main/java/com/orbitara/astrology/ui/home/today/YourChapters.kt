@@ -78,9 +78,9 @@ internal fun YourChapters(
             Spacer(Modifier.height(20.dp))
             TodayEyebrow("${d(ch.since)} – ${d(ch.until)}", color = c.inkMuted)
             Spacer(Modifier.height(6.dp))
-            Text(ch.title, style = OrbitaraTitle.copy(fontSize = 26.sp, lineHeight = 32.sp), color = c.ink)
+            Text(ch.title, style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
             Spacer(Modifier.height(6.dp))
-            Text(ch.body, style = TodayBody.copy(fontSize = 17.sp, lineHeight = 26.sp), color = c.inkSecondary)
+            Text(ch.body, style = TodayBody.copy(fontSize = 16.sp, lineHeight = 26.sp), color = c.inkSecondary)
             Text(
                 "Ask about this",
                 style = TodayCaption.copy(fontSize = 15.sp),

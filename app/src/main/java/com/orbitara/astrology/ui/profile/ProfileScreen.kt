@@ -2572,7 +2572,7 @@ private fun ProfileMembershipCard(isPro: Boolean, enabled: Boolean, modifier: Mo
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (isPro) "Orbitara Pro" else "Free",
-                style = ReadingTypography.Heading.copy(fontSize = 26.sp, lineHeight = 32.sp),
+                style = ReadingTypography.Heading.copy(fontSize = 24.sp, lineHeight = 32.sp),
                 color = c.ink,
                 modifier = Modifier.weight(1f),
             )

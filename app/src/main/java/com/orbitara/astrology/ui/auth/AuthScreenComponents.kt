@@ -263,7 +263,7 @@ fun PremiumAuthTextField(
                 singleLine = true,
                 visualTransformation = visualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                textStyle = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 17.sp, color = c.ink),
+                textStyle = com.orbitara.astrology.ui.home.today.TodayBody.copy(fontSize = 16.sp, color = c.ink),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(c.gold),
                 interactionSource = interaction,
                 modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
@@ -378,7 +378,7 @@ private fun AuthNoticeBanner(noticeMessage: String?) {
         Text(
             text = noticeMessage.orEmpty(),
             color = c.inkSecondary,
-            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 13.sp, lineHeight = 20.sp),
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         )
     }
@@ -419,7 +419,7 @@ private fun AuthErrorBanner(errorMessage: String?) {
             Text(
                 text = errorMessage.orEmpty(),
                 color = c.ink,
-                style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 13.sp, lineHeight = 20.sp),
             )
         }
     }

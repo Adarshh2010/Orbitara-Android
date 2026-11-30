@@ -138,7 +138,7 @@ internal fun TodayContents(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         p.title,
-                        style = OrbitaraTitle.copy(fontSize = 17.sp, lineHeight = 21.sp),
+                        style = OrbitaraTitle.copy(fontSize = 16.sp, lineHeight = 21.sp),
                         color = c.ink,
                         textAlign = TextAlign.Center,
                         maxLines = 2,

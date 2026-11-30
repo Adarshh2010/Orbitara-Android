@@ -243,7 +243,7 @@ internal fun TrialPromoContent(
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(terms.dueToday, style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = 40.sp, lineHeight = 44.sp, fontFeatureSettings = "lnum"), color = colors.ink)
                         Spacer(Modifier.width(8.dp))
-                        Text("today", style = PromoBody.copy(fontSize = 17.sp), color = colors.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
+                        Text("today", style = PromoBody.copy(fontSize = 16.sp), color = colors.inkSecondary, modifier = Modifier.padding(bottom = 5.dp))
                     }
                     Spacer(Modifier.height(30.dp))
                     // What the trial opens, first: the same inventory the Pro paywall sells, one
@@ -280,7 +280,7 @@ internal fun TrialPromoContent(
                         }, style = PromoBody.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
                     }
                     if (!entitled) TextButton(onClick = onSeePlans, enabled = !busy) {
-                        Text("See all plans", style = PromoBody.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = colors.gold)
+                        Text("See all plans", style = PromoBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = colors.gold)
                     }
                     Text(
                         buildAnnotatedString {
@@ -309,6 +309,6 @@ private fun TrialBenefitRow(title: String, colors: TodayColors) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null, tint = colors.gold, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
-        Text(title, style = PromoBody.copy(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = colors.ink)
+        Text(title, style = PromoBody.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = colors.ink)
     }
 }

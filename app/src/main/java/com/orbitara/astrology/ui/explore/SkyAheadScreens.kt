@@ -102,7 +102,7 @@ private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
 
 private fun javaDate(item: SkyAhead.Item): LocalDate = LocalDate.parse(item.on.toString())
 
-private val HeroStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 34.sp, lineHeight = 40.sp)
+private val HeroStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 30.sp, lineHeight = 40.sp)
 private val TitleStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 21.sp, lineHeight = 30.sp)
 private val RitualStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 30.sp, fontStyle = FontStyle.Italic)
 
@@ -139,7 +139,7 @@ private fun BirthTimeNote() {
     val c = rememberTodayColors()
     Text(
         "Add your birth time and place in Profile, and each date will name the part of your life it touches.",
-        style = TodayBody.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        style = TodayBody.copy(fontSize = 13.sp, lineHeight = 20.sp),
         color = c.inkSecondary,
         modifier = Modifier
             .fillMaxWidth()
@@ -297,9 +297,7 @@ private fun WeeklyMoonRows(periods: List<WeeklyMoonPlan.Period>, canAsk: Boolean
     val c = rememberTodayColors()
     Spacer(Modifier.height(12.dp))
     TodayEyebrow("The Moon day by day")
-    Text(if (canAsk) "Sidereal placements at local noon. Tap a date to ask about it." else "Sidereal placements at local noon.",
-        style = TodayBody, color = c.inkSecondary,
-        modifier = Modifier.padding(top = 5.dp))
+
     val dates = weekDayFormat
     periods.forEach { period ->
         val day = period.first
@@ -374,7 +372,7 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
 fun YourSkySection(onOpen: (String) -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Text("Your sky", style = TitleStyle.copy(fontSize = 22.sp, lineHeight = 28.sp), color = c.ink)
+        Text("Your sky", style = TitleStyle.copy(fontSize = 21.sp, lineHeight = 28.sp), color = c.ink)
         Spacer(Modifier.height(14.dp))
         listOf(
             Triple("week", "Your week", "What the next seven days bring, one practice and one question"),

@@ -59,7 +59,7 @@ internal fun ChartReadingActions(
         }
         Spacer(Modifier.height(8.dp))
         TodayPrimaryPill(
-            text = if (working) "Preparing your chart" else if (ownsChart) "Open your full chart" else "Unlock your full chart",
+            text = if (working) "Preparing your chart" else if (ownsChart) "Open your full chart" else "See your full chart",
             onClick = onFullChart, enabled = !working,
             modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
         )

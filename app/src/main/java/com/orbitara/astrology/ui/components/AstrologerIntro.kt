@@ -157,7 +157,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
             )
             chartDetails.forEach { (title, detail) ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = typography.Heading.copy(fontSize = 20.sp), color = colors.accentGold)
+                    Text(title, style = typography.Heading.copy(fontSize = 21.sp), color = colors.accentGold)
                     Text(detail, style = typography.Body)
                 }
             }
@@ -166,7 +166,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                 style = typography.Body,
             )
             Text(
-                "With a birth date alone, Ask uses approximate signs. Readings are written from your calculated chart by a third-party service.",
+                "Add your birth time and your rising sign and houses settle to the minute. Readings are written from your calculated chart by a third-party service.",
                 style = typography.Caption,
                 color = colors.textSecondary,
             )
