@@ -158,7 +158,8 @@ main, .foot, .nav { position: relative; z-index: 1; }
   border: 1px solid var(--line-strong); border-radius: 14px;
   color: var(--text); text-align: left; white-space: nowrap; cursor: default;
 }
-.badge-icon { width: 22px; height: 24px; flex: none; }
+.badge-icon { width: 30px; height: 30px; flex: none; }
+.badge-icon--play { width: 26px; height: 28px; }
 .badge-text { display: flex; flex-direction: column; font-size: 18px; font-weight: 500; line-height: 1.1; letter-spacing: -.005em; }
 .badge-text small { font-size: 12px; font-weight: 400; letter-spacing: .01em; color: var(--text-2); margin-bottom: 2px; }
 .pill--ivory { background: #F5EFE6; color: #09090D; }
