@@ -152,6 +152,7 @@ main, .foot, .nav { position: relative; z-index: 1; }
 .pill--solid:hover { background: color-mix(in srgb, var(--text) 88%, var(--gold)); }
 .pill--quiet { border: 1px solid var(--line-strong); color: var(--text); background: transparent; }
 .pill--quiet:hover { border-color: var(--gold); }
+.pill--paused, .pill--paused:hover { color: var(--text-2); border-color: var(--line); cursor: default; }
 .pill--ivory { background: #F5EFE6; color: #09090D; }
 .pill--ivory:hover { background: #fff; }
 
@@ -672,4 +673,4 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 /* App Store link (iPhone is live; the beta is Android only) */
 .hero-android { margin-top: 14px; }
 .hero-android a, .beta-store + .beta-form a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.beta-store { margin: 8px 0 24px; }
+.beta-store { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0 24px; }

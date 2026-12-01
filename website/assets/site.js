@@ -430,7 +430,7 @@
     ]],
     ['Love', [
       ['Compatibility', 'cassiopeia', 'Two charts, read together.'],
-      ['Your person', 'dove', 'Every love question reads both charts.'],
+      ['My person', 'dove', 'Every love question reads both charts.'],
       ['Orbitara Astrologer', 'cygnus', 'Ask anything. Every answer names its placement.'],
     ]],
     ['Readings', [
