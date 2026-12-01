@@ -329,11 +329,12 @@ section { position: relative; }
 .backer-item--firebase .backer { height: clamp(26px, 2.7vw, 32px); }
 .backer-item--vercel .backer { height: clamp(18px, 1.9vw, 22px); }
 .backer-item--gcloud .backer { height: clamp(20px, 2.1vw, 25px); }
+.backer-item--prokerala .backer { height: clamp(18px, 1.9vw, 22px); }
 .backer-sub { font-family: var(--sans); font-size: clamp(15px, 1.5vw, 18px); font-weight: 400; letter-spacing: -.01em; line-height: 1; color: inherit; white-space: nowrap; }
 @keyframes backers { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
   .backers-track { animation: none; width: 100%; justify-content: center; }
-  .backers-set + .backers-set, .backers-set > :nth-child(n+8) { display: none; }
+  .backers-set + .backers-set, .backers-set > :nth-child(n+9) { display: none; }
   .backers-set { padding-right: 0; flex-wrap: wrap; justify-content: center; row-gap: 28px; }
 }
 
