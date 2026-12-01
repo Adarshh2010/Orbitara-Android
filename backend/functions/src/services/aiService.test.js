@@ -235,9 +235,9 @@ test('every fallback, Gemini included, goes through OpenRouter with one key', as
     if (body.model !== pricing.FAILOVER_MODEL) return { ok: false, status: 503, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Your reading.' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
-  const text = await aiService.generateOracleResponse({ prompt: 'Will I get the job?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  const text = await aiService.generateOracleResponse({ prompt: 'Will I get the job?', isPremium: true, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(text, 'Your reading.');
-  // 'Will I get the job?' is a timing and work question, so it goes to the timing model first.
+  // A Pro reader's real question goes to Gemini 3.6 first (free and bought: Sonnet).
   assert.deepEqual(requests, [pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL, pricing.FAILOVER_MODEL]);
 });
 
@@ -306,7 +306,7 @@ test('a slow model is joined by the cross-provider model and the first good answ
     const content = model === pricing.ASK_TIMING_MODEL ? 'It leans yes, from the model.' : 'It leans yes, from the backup.';
     return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) };
   });
-  const slow = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  const slow = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: true, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(slow, 'It leans yes, from the backup.');
   assert.deepEqual(calls, [pricing.ASK_TIMING_MODEL, pricing.CROSS_PROVIDER_MODEL]);
   releasePrimary();
@@ -314,7 +314,7 @@ test('a slow model is joined by the cross-provider model and the first good answ
 
   calls.length = 0;
   holdPrimary = false;
-  const fast = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: false, taskType: 'chat', systemOverride: 'ctx' });
+  const fast = await aiService.generateOracleResponse({ prompt: 'Will I get the job at the bank this year?', isPremium: true, taskType: 'chat', systemOverride: 'ctx' });
   assert.equal(fast, 'It leans yes, from the model.');
   await new Promise((r) => setTimeout(r, 120));
   assert.deepEqual(calls, [pricing.ASK_TIMING_MODEL], 'a quick answer never wakes the backup');
@@ -346,4 +346,13 @@ test('the fixed Ask rules go first and only Claude gets a cache breakpoint', asy
   assert.equal(claude[0].text, a.parts.stable);
   assert.equal(claude[1].cache_control, undefined);
   assert.equal(sent[1].messages[0].content, a.system, 'Gemini gets one plain string and caches the prefix itself');
+});
+
+test('real questions: Sonnet for free and bought readers, Gemini 3.6 for Pro, Lite only for greetings', () => {
+  for (const q of ['Will I get the job?', 'Is Karl thinking about me?', 'Should I do MBBS?']) {
+    assert.equal(aiService.routeAskModel(q, 'standard', false), pricing.ASK_HEART_MODEL, q);
+    assert.equal(aiService.routeAskModel(q, 'standard', true), pricing.ASK_TIMING_MODEL, q);
+  }
+  assert.equal(aiService.routeAskModel('hi', 'standard', false), pricing.ASK_QUICK_MODEL);
+  assert.equal(aiService.routeAskModel('ok', 'deep', false), pricing.ASK_HEART_MODEL);
 });

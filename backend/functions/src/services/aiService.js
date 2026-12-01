@@ -335,29 +335,23 @@ function resolveModel(taskType, isPremium) {
   return pricing.STANDARD_MODEL;
 }
 
-const HEART_WORDS = /\b(love|loved|lover|ex|boyfriend|girlfriend|bf|gf|husband|wife|partner|crush|marri(?:age|ed|y)|wedding|breakup|break up|broke up|divorce|cheat\w*|trust|miss(?:ing)? (?:him|her|them)|lonely|alone|sad|cry|crying|hurt|heart|feel|feeling|depress\w*|anxious|anxiety|scared|afraid|insecure|jealous|attractive|beautiful|sex|sexual|intimacy|intimate|kiss|chemistry|soulmate|mother|mom|mum|father|dad|parents|family|friend(?:s|ship)?|pyar|pyaar|prem|dil|shaadi|shadi|akela|akeli|dukh|rona|dard|ishq|mohabbat|biwi|pati|patni)\b/i;
 const QUICK_RE = /^\s*(hi|hello|hey|namaste|thanks|thank you|thx|ok|okay|yes|no|haan|nahi|hmm+|good (?:morning|night))\b/i;
 
 /**
- * Which model answers this Ask question (Nov 2026). Deep Reading and anything about love,
- * family, friendship, sex or a feeling goes to the heart model; timing, work, money, studies,
- * moves and "should I" to the timing model; greetings, one-liners, numerology and tarot to the
- * quick model. Anything else goes to the timing model, which answers confidently.
+ * Which model answers this Ask question (Dec 2026, owner: "the best model overall that keeps us
+ * profitable"). Greetings and one-word messages go to the quick model. Every real question from a
+ * free or bought-pack reader goes to Claude Sonnet, the best voice in the Nov 2026 tests: a bought
+ * question is worth at least $0.36 and Sonnet costs about $0.012 to $0.022 with the cached rules.
+ * A Pro question is worth about $0.019 (pricing.askValuePerQuestionUsd(true)), which Sonnet would
+ * eat, so Pro reads with Gemini 3.6 Flash (about $0.006 to $0.011). Lite kept house numbers and
+ * dasha names in career answers in the Nov 2026 samples, so it never takes a real question.
  */
 function routeAskModel(prompt = '', depth = 'standard', isPremium = false) {
   const q = String(prompt).slice(-600);
   const words = q.trim().split(/\s+/).filter(Boolean).length;
-  const quick = QUICK_RE.test(q) || words <= 3 || /\b(numerology|life path|tarot|card)\b/i.test(q);
-  // A Pro question is worth about $0.019 (pricing.askValuePerQuestionUsd(true)) and one Sonnet
-  // call with the full chart costs about $0.03 to $0.04, so Pro reads with the two Gemini models:
-  // Gemini 3.6 (about $0.011 measured) for every real question, Flash Lite only for quick ones.
-  // Lite kept house numbers and dasha names in career answers in the Nov 2026 samples.
-  // A bought question is worth about $0.36, so it gets the best voice for each kind.
-  if (isPremium) return quick && depth !== 'deep' ? pricing.ASK_QUICK_MODEL : pricing.ASK_TIMING_MODEL;
-  if (depth === 'deep') return pricing.ASK_HEART_MODEL;
+  const quick = depth !== 'deep' && (QUICK_RE.test(q) || words <= 3 || /\b(numerology|life path|tarot|card)\b/i.test(q));
   if (quick) return pricing.ASK_QUICK_MODEL;
-  if (HEART_WORDS.test(q)) return pricing.ASK_HEART_MODEL;
-  return pricing.ASK_TIMING_MODEL;
+  return isPremium ? pricing.ASK_TIMING_MODEL : pricing.ASK_HEART_MODEL;
 }
 
 /** The reader's own words from an Ask prompt (the client sends context first, the question last). */
@@ -409,7 +403,7 @@ const ASK_ANSWER_RULES = [
   'EVERY ANSWER WRITTEN FRESH. Vary the first words, the sentence shapes and the image from answer to answer; never reuse an opening, a phrase or a closing from the conversation so far. Use precise, varied, vivid everyday words and an occasional fresh image, never stock astrology filler ("this is a time of", "the stars say", "big changes", "trust the process", "focus on yourself", "everything happens for a reason", "growth and transformation").',
   'REMEDIES ONLY WHEN THEY HELP (owner, Nov 30 2026). Give no remedy by default. Add one only when the reader asks what to do, asks for a remedy or upaya, or the question is a real difficulty where one small step genuinely helps (a quarrel, an exam, a worry for family). Then one line, after the prediction and never instead of it: a small, free habit tied to the planet that decides the answer (a weekday habit, a short mantra, a simple donation, water to the Sun at sunrise). Never gemstones, paid pujas, anything that costs money or anything that promises a result.',
   'Life events (a car, a house, a job, marriage, a child, a visa, an exam) are read the Vedic way: the house and significator (home and vehicle 4th and Venus, job 10th and 6th, gains 2nd and 11th, marriage 7th and Venus, children 5th and Jupiter, abroad 12th and 9th and Rahu), activated by the running dasha and a Jupiter or Saturn transit. Name the supplied window that lines up.',
-  'Other people (does he love me, is he thinking of me, will my ex come back, will my parents agree): read them through the reader\'s own chart: the 7th house, its lord and planets in it for a partner, Venus and the 5th for romance, the Moon for feelings, the 4th for mother, the 9th for father and elders, and the running dasha and transits over those houses. Use the factor to interpret the reader’s side of the bond, and pay attention to any behavior they actually described. Use the other person\'s own chart only when it is supplied.',
+  'Other people (does he love me, is he thinking of me, will my ex come back, will my parents agree): read them through the reader\'s own chart: the 7th house, its lord and planets in it for a partner, Venus and the 5th for romance, the Moon for feelings, the 4th for mother, the 9th for father and elders, and the running dasha and transits over those houses. Use the factor to interpret the reader’s side of the bond, and pay attention to any behavior they actually described. Use the other person\'s own chart only when it is supplied. The saved person in the context ("Your person") is background: bring them in only when the question names them or is clearly about them, and never put a name on someone the reader did not name.',
   'Choose evidence that actually answers this question: calculated numbers for numerology, the drawn cards for tarot, supplied placements for astrology. Never borrow a house, dasha or date from another system.',
   'Never invent chart data. Name only placements, houses, aspects, periods and dates present in the context, and never an aspect, conjunction or house relationship the context does not state. A missing detail is simply left out, without apologising.',
   'When the reader corrects a detail, accept it and revise. A follow-up starts with the new detail or decision, then develops what changes. Carry forward relevant chart facts in a fresh interpretation. A different first sentence does not make a repeated explanation a new reading. An earlier answer is not new chart evidence.',
@@ -468,7 +462,7 @@ const ASK_REPLY_SHAPE_LAST = 'LAST CHECK (THE REPLY SHAPE): the honest answer fi
 
 const ASK_REPLY_SHAPE_STANDARD = [
   'THE REPLY SHAPE (how a trusted family astrologer answers in a chat; final, it outranks every earlier length, ending and closing-line rule. Safety, language and the output format still apply):',
-  '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for, in your own words for this person, specific and vivid enough that they would want to share it. No preamble and no stock opening line.',
+  '1. The honest answer first, in one or two sentences: the verdict, the window or the choice they asked for, in your own words for this person, specific and vivid enough that they would want to share it. Answer exactly what they asked and nothing beside it: no other person, topic, name or question they did not bring up. No preamble and no stock opening line.',
   '2. The reason in everyday words. Name at most two placements or transits and say what they mean in this person\'s life, never how they are calculated: "Saturn is sitting right on your Sun, which is why everything feels heavy and slow." Never say degrees, "aspect", "lord", "dasha", "antardasha", "sub-period", "whole-sign", "sidereal", "Vedic chart mein" or a house number on its own; say "your house of romance", "your work life", "the part of your chart about home". Keep this part short and clear: one idea per sentence, nothing the reader has to decode.',
   '3. THE PREDICTION, ABOUT EXACTLY WHAT THEY ASKED (owner, Nov 30 2026: readers love predictions), in one or two sentences. Every answer makes at least one clear, concrete prediction about their question, said with will: what will happen, how it will go, and when, as a month and year from the supplied windows ("Your offer comes through before March 2027", "He reaches out again around your birthday, and this time it sticks"). A Deep Reading makes two or three, each from a different chart factor. Each prediction rests on a supplied placement, period or transit; never invent one, never promise certainty, never predict death, illness or a baby\'s sex.',
   '4. A practical line only when they asked what to do or it genuinely helps; otherwise leave it out.',

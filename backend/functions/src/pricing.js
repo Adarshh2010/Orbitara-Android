@@ -120,10 +120,9 @@ const STANDARD_MODEL = 'openai/gpt-6-luna';
 const HOROSCOPE_MODEL = 'anthropic/claude-sonnet-5.5';
 const CROSS_PROVIDER_MODEL = 'google/gemini-3.5-flash-lite';
 
-// Ask, by kind of question (Nov 2026, from the owner's side-by-side test of five models as the
-// astrologer): Claude Sonnet reads hearts best, Gemini 3.6 Flash is the most confident about
-// timing and work, Gemini 3.5 Flash Lite answers quick questions well at a tenth of the price.
-// aiService.routeAskModel picks one per question.
+// Ask models (Dec 2026): Claude Sonnet answers every real question from free and bought-pack
+// readers, Gemini 3.6 Flash every real Pro question, Gemini 3.5 Flash Lite greetings and one-word
+// messages. aiService.routeAskModel picks one per question.
 const ASK_HEART_MODEL = 'anthropic/claude-sonnet-5.5';
 const ASK_TIMING_MODEL = 'google/gemini-3.6-flash';
 const ASK_QUICK_MODEL = 'google/gemini-3.5-flash-lite';
