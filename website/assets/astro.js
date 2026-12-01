@@ -173,5 +173,20 @@
 
   function sunSignOn(date) { return place(sunLon(julianDay(date || new Date()))).sign; }
 
-  root.OrbAstro = { bodies, moonPhase, nextPhase, sunSignOn, place, lonOf, julianDay, SIGNS, RULERS, ELEMENT };
+  /**
+   * The sign rising on the eastern horizon (the Ascendant) at a place and moment.
+   * Sidereal time from the IAU 1982 GMST expression (Meeus ch. 12); mean obliquity of J2000.
+   * Every sign rises once a day, so this changes roughly every two hours.
+   */
+  function risingSign(date, latDeg, lonDeg) {
+    const jd = julianDay(date || new Date());
+    const T = (jd - 2451545) / 36525;
+    const gmst = norm(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T);
+    const ramc = norm(gmst + lonDeg);
+    const eps = 23.4393;
+    const asc = Math.atan2(cos(ramc), -(sin(ramc) * cos(eps) + Math.tan(latDeg * D2R) * sin(eps))) / D2R;
+    return place(asc).sign;
+  }
+
+  root.OrbAstro = { bodies, moonPhase, nextPhase, sunSignOn, risingSign, place, lonOf, julianDay, SIGNS, RULERS, ELEMENT };
 })(typeof window !== 'undefined' ? window : globalThis);

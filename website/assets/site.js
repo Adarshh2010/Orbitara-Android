@@ -283,20 +283,33 @@
   setInterval(renderBodies, 60 * 1000);
 
   // ------------------------------------------------------------------
-  // Hero sky: this month's Sun sign, the element's wash, parallax.
+  // Hero sky: the sign rising in the east for the visitor right now, its element's wash.
+  // Longitude comes from the visitor's time-zone offset (15° an hour) and latitude is a
+  // fixed 25°N, so nobody is asked for a location; every sign rises once a day, so the
+  // engraving and colour turn over about every two hours.
   // ------------------------------------------------------------------
   const sunKey = sunSign.toLowerCase();
   const heroEl = $('.hero');
+  const heroLon = -new Date().getTimezoneOffset() / 4;
+  const risingNow = () => (A.risingSign ? A.risingSign(new Date(), 25, heroLon) : sunSign);
+  let heroSign = risingNow();
   function applyWash() {
-    const el = SIGN_INFO[sunSign][1];
+    const el = SIGN_INFO[heroSign][1];
     heroEl.style.setProperty('--wash', WASH[el][Theme.get() === 'dark' ? 1 : 0]);
   }
   applyWash();
   document.addEventListener('orb:theme', applyWash);
   const heroSky = new Sky($('.sky--hero'), {
-    plate: sunKey, placement: 'header-end', maxPlate: 880, topExtra: 50,
+    plate: heroSign.toLowerCase(), placement: 'header-end', maxPlate: 880, topExtra: 50,
     parallax: () => Math.max(0, window.scrollY),
   });
+  setInterval(() => {
+    const next = risingNow();
+    if (next === heroSign) return;
+    heroSign = next;
+    heroSky.setPlate(heroSign.toLowerCase()); heroSky.retrace();
+    applyWash();
+  }, 60000);
 
   // ------------------------------------------------------------------
   // Today: the app's Home, built from the real Moon.
