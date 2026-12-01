@@ -152,14 +152,15 @@ main, .foot, .nav { position: relative; z-index: 1; }
 .pill--solid:hover { background: color-mix(in srgb, var(--text) 88%, var(--gold)); }
 .pill--quiet { border: 1px solid var(--line-strong); color: var(--text); background: transparent; }
 .pill--quiet:hover { border-color: var(--gold); }
-.pill--store { gap: 14px; border: 1px solid var(--line-strong); color: var(--text); background: transparent; cursor: default; }
-.pill--store:active { transform: none; }
-.store-rule { width: 1px; height: 16px; background: var(--line-strong); }
-.store-state { display: inline-flex; align-items: center; gap: 8px; font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 18px; letter-spacing: .01em; color: var(--gold); }
-.store-dot { position: relative; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
-.store-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--gold); opacity: 0; animation: store-ping 2.8s var(--ease) infinite; }
-@keyframes store-ping { 0% { transform: scale(.4); opacity: .7; } 70%, 100% { transform: scale(1.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .store-dot::after { animation: none; } }
+.badge {
+  display: inline-flex; align-items: center; gap: 12px;
+  min-height: 54px; padding: 0 22px 0 18px;
+  border: 1px solid var(--line-strong); border-radius: 14px;
+  color: var(--text); text-align: left; white-space: nowrap; cursor: default;
+}
+.badge-icon { width: 22px; height: 24px; flex: none; }
+.badge-text { display: flex; flex-direction: column; font-size: 18px; font-weight: 500; line-height: 1.1; letter-spacing: -.005em; }
+.badge-text small { font-size: 12px; font-weight: 400; letter-spacing: .01em; color: var(--text-2); margin-bottom: 2px; }
 .pill--ivory { background: #F5EFE6; color: #09090D; }
 .pill--ivory:hover { background: #fff; }
 
@@ -335,6 +336,19 @@ section { position: relative; }
   .backers-track { animation: none; width: 100%; justify-content: center; }
   .backers-set + .backers-set, .backers-set > :nth-child(n+6) { display: none; }
   .backers-set { padding-right: 0; flex-wrap: wrap; justify-content: center; row-gap: 24px; }
+}
+
+/* ---------- Built with (footer) ---------- */
+.built { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: 48px 0 40px; }
+.built-label { margin: 0; font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--text-2); }
+.built-logos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 20px 40px; color: var(--text); }
+.built-logo { display: block; height: 20px; width: auto; opacity: .55; transition: opacity .5s var(--ease); }
+.built-logos span:hover .built-logo { opacity: .9; }
+.built-logos span:nth-child(2) .built-logo { height: 27px; }
+@media (max-width: 420px) {
+  .built-logos { gap: 16px 24px; }
+  .built-logo { height: 16px; }
+  .built-logos span:nth-child(2) .built-logo { height: 22px; }
 }
 
 /* ---------- Live ephemeris ---------- */
@@ -685,7 +699,7 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   .proofs { grid-template-columns: 1fr; }
   .proofs li, .proofs li:nth-child(even) { padding: 28px 0; border-left: 0; }
   .facts dd { font-size: 22px; }
-  .hero-actions .pill { flex: 1 1 auto; }
+  .hero-actions .pill, .hero-actions .badge { flex: 1 1 auto; justify-content: center; }
   .beta-field { flex-direction: column; gap: 10px; padding: 0; border: 0; background: transparent; }
   .beta-field input { flex: none; width: 100%; height: 52px; padding: 0 22px; border: 1px solid var(--line-strong); background: var(--card); transition: border-color .4s var(--ease); }
   .beta-field input:focus { border-color: var(--gold); }
@@ -711,4 +725,4 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 /* App Store link (iPhone is live; the beta is Android only) */
 .beta-store + .beta-form a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .beta-store { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 24px 0 28px; }
-.beta-store .pill--store { min-width: 228px; }
+.beta-store .badge { min-width: 200px; }
