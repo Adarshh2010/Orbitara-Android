@@ -151,6 +151,24 @@ class DesignRenders {
         }
     }
 
+    /** Your week: the seven-day strip and a day in full, for a free and a Pro reader (Dec 2026). */
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun weekDays() {
+        val plan = com.orbitara.astrology.data.WeeklyMoonPlan(LocalDate.of(2026, 12, 1), java.time.ZoneId.of("Europe/London"))
+        val days = plan.days(5)
+        for ((pro, dark) in listOf(false to false, true to true, false to true)) {
+            captureRoboImage(out("week_days_${if (pro) "pro" else "free"}_${if (dark) "dark" else "light"}")) {
+                Themed(dark = dark) {
+                    Column(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(24.dp)) {
+                        androidx.compose.material3.Text("Your week", style = com.orbitara.astrology.ui.home.today.TodayBody, color = LocalOrbitaraColors.current.textMuted)
+                        com.orbitara.astrology.ui.explore.WeekDays(days, emptyList(), profile, plan.zone, isPro = pro, canAsk = true, onAsk = {})
+                        com.orbitara.astrology.ui.explore.YearAheadInvite()
+                    }
+                }
+            }
+        }
+    }
+
     /** The Pro greeting seal and the Go further plates (Dec 2026). */
     @Test @Config(qualifiers = "w412dp-h640dp-xhdpi")
     fun goFurtherAndProSeal() {

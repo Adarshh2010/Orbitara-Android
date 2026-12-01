@@ -39,6 +39,12 @@ internal data class WeeklyMoonPlan(val start: LocalDate, val zone: ZoneId) {
         return "${highlight}What should I pay attention to from ${dayFormat.format(start)} to ${dayFormat.format(start.plusDays(6))}?"
     }
 
+    /** A day's own question for Ask, written like a person typed it. */
+    fun dayQuestion(day: Day): String {
+        val house = day.house?.let { " in my ${SkyAhead.ordinal(it)} house" }.orEmpty()
+        return "The Moon is in ${SkyAhead.SIGNS[day.sign]} (Vedic)$house on ${dayFormat.format(day.date)}. What will that day be like for me, and what is it good for?"
+    }
+
     fun periods(days: List<Day>): List<Period> = buildList {
         for (day in days) {
             val current = lastOrNull()
@@ -57,3 +63,19 @@ private fun siderealMoonSign(noon: ZonedDateTime): Int? {
     val sidereal = longitude - PlanetaryTransitEngine.ayanamsaAt(jd)
     return (((sidereal % 360 + 360) % 360) / 30).toInt()
 }
+
+/** What a day is good for while the Moon passes through each house (1 = first). */
+internal val MOON_HOUSE_GOOD_FOR = listOf(
+    "a fresh start, a new look, putting yourself first",
+    "budgeting, a planned purchase, a treat you have earned",
+    "the message you have put off, short trips, learning something",
+    "time at home, family, a slow evening",
+    "a date, play, making something just for joy",
+    "clearing your list, exercise, a health appointment",
+    "a talk with your partner, agreements, meeting someone new",
+    "honest conversations, shared money, letting something go",
+    "planning a trip, a course, a big-picture talk",
+    "a pitch, a meeting with your boss, work people will see",
+    "friends, a group plan, saying a wish out loud",
+    "rest, sleep, finishing things quietly",
+)

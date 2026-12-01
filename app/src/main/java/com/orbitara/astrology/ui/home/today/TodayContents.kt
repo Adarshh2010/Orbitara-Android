@@ -79,6 +79,13 @@ internal fun TodayContents(
             R.drawable.engraving_orion, R.drawable.engraving_orion_ink) { open("orbitara://week") })
         add(Destination("Birth chart", "Sun, Moon and rising, read in full",
             R.drawable.engraving_cassiopeia, R.drawable.engraving_cassiopeia_ink) { open("orbitara://natal") })
+        // The year ahead is a report bought once; its plate opens the preview and the purchase.
+        if (RemoteAppConfig.isEnabled("forecast2027") || com.orbitara.astrology.data.SubscriptionManager.hasForecast2027Access) {
+            add(Destination("Your 2027", "Your year ahead, month by month, from your own chart",
+                R.drawable.engraving_phoenix, R.drawable.engraving_phoenix_ink) {
+                com.orbitara.astrology.data.SubscriptionManager.showForecast2027Paywall.value = true
+            })
+        }
         if (RemoteAppConfig.isEnabled("tarot")) {
             add(Destination("Tarot", "One card or three",
                 R.drawable.engraving_draco, R.drawable.engraving_draco_ink) { open("orbitara://tarot") })

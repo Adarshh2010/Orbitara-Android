@@ -36,6 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -261,11 +265,16 @@ fun YourWeekScreen(
             TodayHairline()
             Text(line, style = TodayReading, color = c.ink, modifier = Modifier.padding(vertical = 16.dp))
         }
-        val periods = plan.periods(loaded.days)
-        if (periods.isNotEmpty()) {
-            WeeklyMoonRows(if (isPro) periods else periods.take(1), canAsk = canAsk) { period ->
-                if (epoch == AccountScopedData.epoch.intValue) onAsk(plan.periodQuestion(period))
-            }
+        if (loaded.days.isNotEmpty()) {
+            WeekDays(
+                days = loaded.days,
+                events = w.items,
+                profile = profile,
+                zone = plan.zone,
+                isPro = isPro,
+                canAsk = canAsk,
+                onAsk = { day -> if (epoch == AccountScopedData.epoch.intValue) onAsk(plan.dayQuestion(day)) },
+            )
         }
         if (canAsk) androidx.compose.material3.TextButton(onClick = {
             if (epoch == AccountScopedData.epoch.intValue) onAsk(plan.weekQuestion(w.headline.takeIf { w.items.isNotEmpty() }))
@@ -284,41 +293,132 @@ fun YourWeekScreen(
         } else {
             Spacer(Modifier.height(22.dp))
             ProContinuation("The rest of your week",
-                "See all seven days, ask about the dates that matter to you, and get a journal prompt for your week.", "Your week")
+                "See every day in detail, ask about the dates that matter to you, and get a journal prompt for your week.", "Your week")
         }
+        YearAheadInvite()
     }
 }
 
-private val weekDayFormat: DateTimeFormatter
-    get() = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
-
+/** The close of Your week: the year ahead, as the report it is (bought once). */
 @Composable
-private fun WeeklyMoonRows(periods: List<WeeklyMoonPlan.Period>, canAsk: Boolean, onAsk: (WeeklyMoonPlan.Period) -> Unit) {
+internal fun YearAheadInvite() {
     val c = rememberTodayColors()
-    Spacer(Modifier.height(12.dp))
-    TodayEyebrow("The Moon day by day")
-
-    val dates = weekDayFormat
-    periods.forEach { period ->
-        val day = period.first
-        val date = dates.format(day.date)
-        val label = if (day == period.last) date else "$date to ${dates.format(period.last.date)}"
+    val enabled = com.orbitara.astrology.data.RemoteAppConfig.isEnabled("forecast2027") || SubscriptionManager.hasForecast2027Access
+    if (!enabled) return
+    val owned = SubscriptionManager.hasForecast2027Access
+    Column(Modifier.padding(top = 40.dp)) {
         TodayHairline()
-        val action = if (canAsk) Modifier.clickable(role = Role.Button, onClickLabel = "Open a draft in Ask") { onAsk(period) }
-        else Modifier
-        Row(Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp).padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(label, style = TodayBody, color = c.gold)
-                Text("Moon in ${SkyAhead.SIGNS[day.sign]}", style = TitleStyle, color = c.ink)
-                day.house?.let { house ->
-                    Text("${SkyAhead.ordinal(house)} house · ${SkyAhead.HOUSE_THEMES[house - 1]}", style = TodayBody, color = c.inkSecondary)
-                }
-            }
-            if (canAsk) Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+        TodayEyebrow("The year ahead", modifier = Modifier.padding(top = 22.dp))
+        Text("Your 2027, month by month", style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+        Text(
+            "Every month of next year read from your own chart: love, work, money and the dates that matter, as a book you keep.",
+            style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            if (owned) "Open your 2027" else "See your 2027",
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
+            color = c.gold,
+            modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { SubscriptionManager.showForecast2027Paywall.value = true }
+                .padding(vertical = 14.dp),
+        )
+    }
+}
+
+/**
+ * The week as a strip of seven days the thumb slides along, and the chosen day in full: the
+ * Moon's sign and the part of the reader's life it lights, its phase, any change in the sky that
+ * day and what the day is good for. Free readers see today in full; the other days are Pro.
+ */
+@Composable
+internal fun WeekDays(
+    days: List<WeeklyMoonPlan.Day>,
+    events: List<SkyAhead.Item>,
+    profile: UserProfile,
+    zone: ZoneId,
+    isPro: Boolean,
+    canAsk: Boolean,
+    onAsk: (WeeklyMoonPlan.Day) -> Unit,
+) {
+    val c = rememberTodayColors()
+    var selected by remember(days) { mutableIntStateOf(0) }
+    val phases = remember(days, zone) {
+        days.map { day ->
+            com.orbitara.astrology.data.LocalMoon.at(
+                profile.latitude ?: 0.0, profile.longitude ?: 0.0, zone,
+                day.date.atTime(12, 0).atZone(zone).toInstant(),
+            )
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(12.dp))
+    TodayEyebrow("Day by day")
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        days.forEachIndexed { i, day ->
+            val chosen = i == selected
+            val open = isPro || i == 0
+            Column(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (chosen) c.ink.copy(alpha = if (c.isDark) 0.10f else 0.06f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.dp, if (chosen) c.gold else c.hairline, RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Tab, onClickLabel = "Show this day") { selected = i }
+                    .semantics { contentDescription = day.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())) + if (open) "" else ", part of Pro" }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())), style = TodayBody.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = if (chosen) c.gold else c.inkMuted)
+                Text(day.date.dayOfMonth.toString(), style = TitleStyle.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                    color = if (open) c.ink else c.inkMuted, modifier = Modifier.padding(top = 2.dp))
+                Text(SkyAhead.SIGNS[day.sign].take(3), style = TodayBody.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = c.inkSecondary, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+    val day = days[selected.coerceIn(days.indices)]
+    val open = isPro || selected == 0
+    val sky = phases[selected.coerceIn(phases.indices)]
+    val happening = events.filter { it.on.toString() == day.date.toString() }
+    Spacer(Modifier.height(18.dp))
+    TodayEyebrow(if (selected == 0) "Today" else day.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())))
+    Text("Moon in ${SkyAhead.SIGNS[day.sign]}", style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+    val detail: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+            day.house?.let { house ->
+                Text("Your ${SkyAhead.ordinal(house)} house: ${SkyAhead.HOUSE_THEMES[house - 1]}.", style = TodayReading, color = c.ink)
+            }
+            Text("${sky.phaseName}, ${sky.illuminatedPercent}% lit.", style = TodayBody, color = c.inkSecondary)
+            happening.forEach { item ->
+                Text("Also that day: ${item.title}. ${item.body}", style = TodayBody, color = c.inkSecondary)
+            }
+            day.house?.let { house ->
+                Text("Good for ${com.orbitara.astrology.data.MOON_HOUSE_GOOD_FOR[house - 1]}.", style = TodayBody, color = c.ink)
+            }
+        }
+    }
+    if (open) {
+        detail()
+        if (canAsk) Text(
+            "Ask about this day",
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onAsk(day) }.padding(vertical = 14.dp),
+        )
+    } else {
+        Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "The detail for this day is part of Pro" }) {
+            Box(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+                Modifier.blur(7.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier.graphicsLayer { alpha = 0.08f }) { detail() }
+        }
+        Text(
+            "See every day with Pro",
+            style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+                SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Your week"))
+            }.padding(vertical = 14.dp),
+        )
+    }
 }
 
 /** The next New or Full Moon and its ritual (Pro past the first step). */
