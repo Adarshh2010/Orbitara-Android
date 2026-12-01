@@ -104,6 +104,25 @@ object SkyAhead {
         "What do I need to rest from?",
     )
 
+    /** What a day with the Moon in a sign is like, and what it suits: the weekly email's words. */
+    data class MoonDay(val mood: String, val goodFor: String, val goEasyOn: String)
+
+    /** One per sidereal sign, 0 = Aries. */
+    val MOON_DAYS = listOf(
+        MoonDay("quick and direct", "starting things, a hard workout, saying the sentence you have been holding back", "rushing, or arguing to win"),
+        MoonDay("slow and steady", "cooking, money admin, anything you can touch and finish", "digging in your heels, comfort spending"),
+        MoonDay("curious and talkative", "calls, writing, errands, learning one small thing", "scattering yourself across ten tabs"),
+        MoonDay("tender and homeward", "family, home, cooking for someone, an early night", "taking things personally"),
+        MoonDay("warm and expressive", "making things, dates, being seen, play", "needing applause"),
+        MoonDay("precise and useful", "lists, health habits, fixing what is broken", "picking at yourself or others"),
+        MoonDay("social and fair-minded", "making up, meetings, anything that needs both sides", "people-pleasing, putting off a decision"),
+        MoonDay("deep and private", "honest talks, research, letting something go", "suspicion and old grudges"),
+        MoonDay("restless and hopeful", "travel plans, study, the bigger picture", "promising more than the week holds"),
+        MoonDay("serious and steady", "work that matters, planning, a clear boundary", "working straight through your rest"),
+        MoonDay("clear and independent", "friends, groups, new ideas, sorting your tech", "stepping away from your own feelings"),
+        MoonDay("soft and dreamy", "rest, music, art, small kindnesses", "escaping, or vague promises"),
+    )
+
     private val VERBS = mapOf(
         "Sun" to "puts the light on",
         "Mercury" to "turns your thinking towards",

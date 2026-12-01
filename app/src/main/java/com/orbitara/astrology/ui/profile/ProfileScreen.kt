@@ -566,9 +566,10 @@ fun ProfileScreen(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable(onClickLabel = "Edit name") { showEditNameDialog = true },
                             )
+                            // A Pro reader's gold seal (iOS: ProBadge).
                             if (isPremiumMember) {
                                 Spacer(Modifier.width(8.dp))
-                                com.orbitara.astrology.ui.components.ProBadge(size = 22.dp)
+                                com.orbitara.astrology.ui.components.ProSeal(size = 20.dp)
                             }
                         }
                         // The plan itself is the row under the big three; here only what is worth

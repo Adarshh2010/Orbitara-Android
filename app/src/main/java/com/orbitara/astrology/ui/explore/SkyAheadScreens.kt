@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -392,8 +393,10 @@ internal fun WeekDays(
             happening.forEach { item ->
                 Text("Also that day: ${item.title}. ${item.body}", style = TodayBody, color = c.inkSecondary)
             }
-            day.house?.let { house ->
-                Text("Good for ${com.orbitara.astrology.data.MOON_HOUSE_GOOD_FOR[house - 1]}.", style = TodayBody, color = c.ink)
+            // The weekly email's words for a Moon in this sign (shared SkyAhead.MOON_DAYS).
+            SkyAhead.MOON_DAYS.getOrNull(day.sign)?.let { moon ->
+                Text("A ${moon.mood} day. Good for ${moon.goodFor}.", style = TodayBody, color = c.ink)
+                Text("Go easy on ${moon.goEasyOn}.", style = TodayBody, color = c.inkSecondary)
             }
         }
     }
@@ -421,6 +424,11 @@ internal fun WeekDays(
     }
 }
 
+/**
+ * The week, day by day, as the Moon moves: each stretch its dates, its sign and house, what the
+ * days are like, what they suit and what to go easy on. Free readers see the first stretch in
+ * full and the rest of the week's dates and signs, the detail of each behind Pro.
+ */
 /** The next New or Full Moon and its ritual (Pro past the first step). */
 @Composable
 fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String) -> Unit, onWrite: (String) -> Unit) {

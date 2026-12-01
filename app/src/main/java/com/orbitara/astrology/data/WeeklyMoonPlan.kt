@@ -63,19 +63,3 @@ private fun siderealMoonSign(noon: ZonedDateTime): Int? {
     val sidereal = longitude - PlanetaryTransitEngine.ayanamsaAt(jd)
     return (((sidereal % 360 + 360) % 360) / 30).toInt()
 }
-
-/** What a day is good for while the Moon passes through each house (1 = first). */
-internal val MOON_HOUSE_GOOD_FOR = listOf(
-    "a fresh start, a new look, putting yourself first",
-    "budgeting, a planned purchase, a treat you have earned",
-    "the message you have put off, short trips, learning something",
-    "time at home, family, a slow evening",
-    "a date, play, making something just for joy",
-    "clearing your list, exercise, a health appointment",
-    "a talk with your partner, agreements, meeting someone new",
-    "honest conversations, shared money, letting something go",
-    "planning a trip, a course, a big-picture talk",
-    "a pitch, a meeting with your boss, work people will see",
-    "friends, a group plan, saying a wish out loud",
-    "rest, sleep, finishing things quietly",
-)

@@ -111,6 +111,8 @@
     return plateCache.get(key);
   }
 
+  // Phones (and narrow windows): nothing slides with the scroll; the hero sky only fades.
+  const PHONE_STILL = window.matchMedia('(max-width: 900px)');
   class Sky {
     constructor(canvas, opts) {
       this.c = canvas;
@@ -180,7 +182,7 @@
 
       // Parallax and fade, as on Home: a third of the page speed, gone by ~620px.
       let alpha = 1, ty = 0;
-      if (this.o.parallax) { const s = this.o.parallax(); ty = -s * 0.33; alpha = clamp01(1 - s / 620); }
+      if (this.o.parallax) { const s = this.o.parallax(); ty = PHONE_STILL.matches ? 0 : -s * 0.33; alpha = clamp01(1 - s / 620); }
       if (alpha <= 0) return;
       ctx.globalAlpha = 1;
 
@@ -281,20 +283,33 @@
   setInterval(renderBodies, 60 * 1000);
 
   // ------------------------------------------------------------------
-  // Hero sky: this month's Sun sign, the element's wash, parallax.
+  // Hero sky: the sign rising in the east for the visitor right now, its element's wash.
+  // Longitude comes from the visitor's time-zone offset (15° an hour) and latitude is a
+  // fixed 25°N, so nobody is asked for a location; every sign rises once a day, so the
+  // engraving and colour turn over about every two hours.
   // ------------------------------------------------------------------
   const sunKey = sunSign.toLowerCase();
   const heroEl = $('.hero');
+  const heroLon = -new Date().getTimezoneOffset() / 4;
+  const risingNow = () => (A.risingSign ? A.risingSign(new Date(), 25, heroLon) : sunSign);
+  let heroSign = risingNow();
   function applyWash() {
-    const el = SIGN_INFO[sunSign][1];
+    const el = SIGN_INFO[heroSign][1];
     heroEl.style.setProperty('--wash', WASH[el][Theme.get() === 'dark' ? 1 : 0]);
   }
   applyWash();
   document.addEventListener('orb:theme', applyWash);
   const heroSky = new Sky($('.sky--hero'), {
-    plate: sunKey, placement: 'header-end', maxPlate: 880, topExtra: 50,
+    plate: heroSign.toLowerCase(), placement: 'header-end', maxPlate: 880, topExtra: 50,
     parallax: () => Math.max(0, window.scrollY),
   });
+  setInterval(() => {
+    const next = risingNow();
+    if (next === heroSign) return;
+    heroSign = next;
+    heroSky.setPlate(heroSign.toLowerCase()); heroSky.retrace();
+    applyWash();
+  }, 60000);
 
   // ------------------------------------------------------------------
   // Today: the app's Home, built from the real Moon.
@@ -379,8 +394,11 @@
     const avail = stage.clientWidth;
     const s = Math.min(1, avail / 380);
     phone.style.transform = s < 1 ? `scale(${s})` : '';
+    // A scaled box keeps its full layout width; pull it in so the page never gets wider than the screen.
+    phone.style.marginInline = s < 1 ? `${(avail - 360) / 2}px` : '';
     stage.style.height = s < 1 ? `${760 * s + 4}px` : '';
   }
+  fitPhone();
   new ResizeObserver(fitPhone).observe(stage);
 
   // ------------------------------------------------------------------
@@ -425,13 +443,13 @@
   const GROUPS = [
     ['Your chart', [
       ['Daily reading', sunKey, 'Today\'s sky against your chart.'],
-      ['Birth chart', 'orion', 'Vedic and Western placements, houses and planetary aspects.'],
+      ['Birth chart', 'orion', 'Western and Vedic, every planet and house in plain words.'],
       ['Your 2027', 'argo', 'Your year ahead, month by month.'],
     ]],
     ['Love', [
       ['Compatibility', 'cassiopeia', 'Two charts, read together.'],
       ['My person', 'dove', 'Every love question reads both charts.'],
-      ['Orbitara Astrologer', 'cygnus', 'Ask a question and see the chart details behind your reading.'],
+      ['Orbitara Astrologer', 'cygnus', 'Ask anything. Every answer names its placement.'],
     ]],
     ['Readings', [
       ['Tarot', 'draco', 'One card for today, or a full spread.'],
@@ -640,31 +658,6 @@
   $$('a[href="#beta"]').forEach((a) => a.addEventListener('click', () => {
     if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 700);
   }));
-
-  // ------------------------------------------------------------------
-  // Pre-launch sheet: light-dismiss fallback and clean jump to early access.
-  // ------------------------------------------------------------------
-  const launchSheet = $('#launch-sheet');
-  if (launchSheet) {
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      const outside = (e) => {
-        const r = launchSheet.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      };
-      let pressedOutside = false;
-      launchSheet.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
-      launchSheet.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) launchSheet.close(); });
-    }
-    launchSheet.addEventListener('close', () => { launchSheet.returnValue = ''; });
-    const betaTrigger = $('[data-sheet-beta]', launchSheet);
-    if (betaTrigger) {
-      betaTrigger.addEventListener('click', () => {
-        launchSheet.close();
-        document.getElementById('beta')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
-        if (!betaForm.hidden) setTimeout(() => betaEmail.focus({ preventScroll: true }), reduceMotion ? 0 : 650);
-      });
-    }
-  }
   wireForm({
     form: betaForm,
     url: WAITLIST_URL,
@@ -722,12 +715,14 @@
   // ------------------------------------------------------------------
   const nav = $('.nav');
   const heroMark = $('.mark--hero');
+  // Phones: nothing moves with the scroll, so the page never drifts.
+  PHONE_STILL.addEventListener('change', () => { if (PHONE_STILL.matches && heroMark) heroMark.style.transform = ''; });
   let ticking = false;
   function onScroll() {
     ticking = false;
     const y = window.scrollY;
     nav.classList.toggle('is-scrolled', y > 24);
-    if (!reduceMotion) {
+    if (!reduceMotion && !PHONE_STILL.matches) {
       // Saturn turns as you read: about a full revolution of the ring over the page.
       root.style.setProperty('--ring', `${-26 + y * 0.06}deg`);
       if (heroMark) heroMark.style.transform = `translate3d(0, ${y * 0.18}px, 0) scale(${1 - Math.min(y, 800) * 0.00018})`;

@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -79,12 +80,10 @@ internal fun TodayContents(
             R.drawable.engraving_orion, R.drawable.engraving_orion_ink) { open("orbitara://week") })
         add(Destination("Birth chart", "Sun, Moon and rising, read in full",
             R.drawable.engraving_cassiopeia, R.drawable.engraving_cassiopeia_ink) { open("orbitara://natal") })
-        // The year ahead is a report bought once; its plate opens the preview and the purchase.
+        // The year, month by month: its free opening, then the full report to buy.
         if (RemoteAppConfig.isEnabled("forecast2027") || com.orbitara.astrology.data.SubscriptionManager.hasForecast2027Access) {
-            add(Destination("Your 2027", "Your year ahead, month by month, from your own chart",
-                R.drawable.engraving_phoenix, R.drawable.engraving_phoenix_ink) {
-                com.orbitara.astrology.data.SubscriptionManager.showForecast2027Paywall.value = true
-            })
+            add(Destination("Your 2027", "Your year, month by month",
+                R.drawable.engraving_phoenix, R.drawable.engraving_phoenix_ink) { open("orbitara://year-2027") })
         }
         if (RemoteAppConfig.isEnabled("tarot")) {
             add(Destination("Tarot", "One card or three",
@@ -119,16 +118,22 @@ internal fun TodayContents(
             color = c.ink,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(16.dp))
-        // One printed plate per place, framed by a hairline like a plate in an atlas. The row
-        // snaps plate by plate, and the next plate always shows at the edge, so it reads as a
-        // row to slide along without any instruction.
+        Spacer(Modifier.height(14.dp))
+        // The row runs to the screen's edges, past the page margin, so a plate slides out of
+        // sight at the edge of the phone rather than being cut off at the margin; the first
+        // plate still lines up with the text above.
+        // Snaps plate by plate, and the next plate always shows at the edge.
         LazyRow(
             state = rowState,
             flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(end = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val bleed = 24.dp.roundToPx()
+                val wide = constraints.copy(minWidth = constraints.minWidth + bleed * 2, maxWidth = constraints.maxWidth + bleed * 2)
+                val placeable = measurable.measure(wide)
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+            },
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(places, key = { it.title }) { p ->
                 Column(

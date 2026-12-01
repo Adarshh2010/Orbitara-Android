@@ -132,7 +132,7 @@ internal fun NatalReportReader(
                     }) { Text("Open print studio") }
                     session == null -> Text("Log in from Profile to open and keep the full report.")
                     else -> Button(onClick = { if (session.isCurrent()) showCheckout = true }) {
-                        Text("Unlock your birth chart")
+                        Text("See your full chart")
                     }
                 }
             }

@@ -77,22 +77,11 @@ import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
 
-/** One beat of the brand story: a line, and the plain fact under it. */
-private data class StoryBeat(val line: String, val fact: String)
-
+/** The brand story in three lines, one at a time, with nothing under them. */
 private val STORY = listOf(
-    StoryBeat(
-        "This is the sky right now.",
-        "Every planet here is where it is tonight, worked out on your phone. Every star is a real one, from the Yale Bright Star Catalogue.",
-    ),
-    StoryBeat(
-        "Yours happened once.",
-        "The sky at the minute you were born never repeats. Orbitara draws it from your birth details.",
-    ),
-    StoryBeat(
-        "Then we read it for you.",
-        "Your chart, your day and your questions, answered in plain words.",
-    ),
+    "This is the sky right now.",
+    "Yours happened once.",
+    "Then we read it for you.",
 )
 
 /**
@@ -307,11 +296,11 @@ fun WelcomeScreen(
                     label = "story",
                 ) { i ->
                     Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = STORY[i].line,
+                            text = STORY[i],
                             style = TextStyle(
                                 fontFamily = OrbitaraSerifFamily,
                                 fontSize = 30.sp,
@@ -320,14 +309,6 @@ fun WelcomeScreen(
                             ),
                             color = c.ink,
                             textAlign = TextAlign.Center,
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = STORY[i].fact,
-                            style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 15.sp, lineHeight = 22.sp),
-                            color = c.inkSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
                 }
@@ -341,13 +322,7 @@ fun WelcomeScreen(
                 onUnlock = onNext,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "About a minute · your birth date, time and place",
-                style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSansFamily, fontSize = 12.sp, letterSpacing = 0.2.sp),
-                color = c.inkMuted,
-                textAlign = TextAlign.Center,
-            )
+            Spacer(modifier = Modifier.height(4.dp))
             TextButton(onClick = onLoginClick) {
                 Text(
                     text = "I already have an account",
