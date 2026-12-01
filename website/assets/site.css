@@ -91,6 +91,8 @@ button { font: inherit; color: inherit; }
   opacity: var(--grain-alpha);
 }
 main, .foot, .nav { position: relative; z-index: 1; }
+/* Nothing inside the page may make it wider than the screen (clip keeps sticky sections working). */
+main, .foot { overflow-x: clip; }
 
 /* ---------- Type ---------- */
 .eyebrow {
@@ -379,7 +381,7 @@ section { position: relative; }
 .phone-stage { display: flex; justify-content: center; }
 .phone {
   --pw: 360px;
-  position: relative;
+  position: relative; flex: none;
   width: var(--pw); aspect-ratio: 360 / 760;
   border-radius: 54px;
   padding: 11px;
@@ -445,6 +447,7 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   padding: 0 var(--gutter) 10px;
   scroll-padding-inline: var(--gutter);
   overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
 .signs-track::-webkit-scrollbar { display: none; }
 .sign {
@@ -655,11 +658,11 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 }
 @media (max-width: 900px) {
   .hero { padding-top: 104px; align-items: flex-start; }
-  .hero-inner { grid-template-columns: 1fr; gap: 0; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .hero-planet { order: -1; justify-content: flex-start; margin: 4px 0 28px; }
   .mark--hero { width: 132px; }
   .mark--hero .ring-back, .mark--hero .ring-front, .mark--hero .body { stroke-width: 2.4; }
-  .today-grid, .moon-grid { grid-template-columns: 1fr; }
+  .today-grid, .moon-grid { grid-template-columns: minmax(0, 1fr); }
   .phone-stage { margin-top: 8px; }
   .moon-visual { order: -1; }
   .group-head { grid-template-columns: 1fr; gap: 10px; }
@@ -669,8 +672,10 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 }
 @media (max-width: 720px) {
   body { font-size: 16px; }
-  .nav { height: 60px; gap: 12px; }
-  .nav.is-scrolled { height: 56px; }
+  [data-reveal], .tiles .tile { transform: none; transition-duration: .7s; }
+  .foot-links { gap: 0 24px; margin-top: 36px; }
+  .foot-links a { padding: 11px 0; }
+  .nav, .nav.is-scrolled { height: 60px; gap: 12px; }
   .wordmark { width: 96px; height: 13px; }
   .mark--nav { width: 26px; height: 26px; }
   .nav-cta { min-height: 36px; padding: 0 14px; font-size: 13px; }
@@ -697,9 +702,11 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   .invest-form .pill { width: 100%; min-height: 52px; }
 }
 @media (max-width: 380px) {
-  .nav { gap: 10px; }
-  .nav-end { gap: 10px; }
-  .wordmark { width: 84px; height: 12px; }
+  .nav { gap: 8px; }
+  .nav-end { gap: 8px; }
+  .brand { gap: 9px; }
+  .wordmark { width: 80px; height: 11px; }
+  .nav .celestial { width: 52px; height: 28px; --pad: 2.3px; --th: 23.4px; --travel: 24px; }
   .nav-cta { padding: 0 12px; font-size: 12.5px; }
 }
 

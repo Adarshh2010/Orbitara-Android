@@ -111,6 +111,8 @@
     return plateCache.get(key);
   }
 
+  // Phones (and narrow windows): nothing slides with the scroll; the hero sky only fades.
+  const PHONE_STILL = window.matchMedia('(max-width: 900px)');
   class Sky {
     constructor(canvas, opts) {
       this.c = canvas;
@@ -180,7 +182,7 @@
 
       // Parallax and fade, as on Home: a third of the page speed, gone by ~620px.
       let alpha = 1, ty = 0;
-      if (this.o.parallax) { const s = this.o.parallax(); ty = -s * 0.33; alpha = clamp01(1 - s / 620); }
+      if (this.o.parallax) { const s = this.o.parallax(); ty = PHONE_STILL.matches ? 0 : -s * 0.33; alpha = clamp01(1 - s / 620); }
       if (alpha <= 0) return;
       ctx.globalAlpha = 1;
 
@@ -379,8 +381,11 @@
     const avail = stage.clientWidth;
     const s = Math.min(1, avail / 380);
     phone.style.transform = s < 1 ? `scale(${s})` : '';
+    // A scaled box keeps its full layout width; pull it in so the page never gets wider than the screen.
+    phone.style.marginInline = s < 1 ? `${(avail - 360) / 2}px` : '';
     stage.style.height = s < 1 ? `${760 * s + 4}px` : '';
   }
+  fitPhone();
   new ResizeObserver(fitPhone).observe(stage);
 
   // ------------------------------------------------------------------
@@ -697,12 +702,14 @@
   // ------------------------------------------------------------------
   const nav = $('.nav');
   const heroMark = $('.mark--hero');
+  // Phones: nothing moves with the scroll, so the page never drifts.
+  PHONE_STILL.addEventListener('change', () => { if (PHONE_STILL.matches && heroMark) heroMark.style.transform = ''; });
   let ticking = false;
   function onScroll() {
     ticking = false;
     const y = window.scrollY;
     nav.classList.toggle('is-scrolled', y > 24);
-    if (!reduceMotion) {
+    if (!reduceMotion && !PHONE_STILL.matches) {
       // Saturn turns as you read: about a full revolution of the ring over the page.
       root.style.setProperty('--ring', `${-26 + y * 0.06}deg`);
       if (heroMark) heroMark.style.transform = `translate3d(0, ${y * 0.18}px, 0) scale(${1 - Math.min(y, 800) * 0.00018})`;
