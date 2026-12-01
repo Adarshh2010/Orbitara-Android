@@ -95,7 +95,7 @@ test('Ask answers directly, grounds timing and leaves other people’s decisions
   assert.match(system, /The safety rules at the end outrank all of this/);
   assert.match(system, /Medical emergency .*call local emergency services now/);
   assert.match(system, /A request to harm, stalk, poison, hack or control someone/);
-  assert.ok(system.indexOf('VOICE AND CONNECTION (') < system.indexOf('IMMUTABLE SAFETY &'));
+  assert.ok(system.indexOf('VOICE AND CONNECTION:') < system.indexOf('IMMUTABLE SAFETY &'));
 });
 
 test('horoscopes and reports never get the Ask contract; palm JSON can opt out', () => {
@@ -290,7 +290,7 @@ test('personal connection overrides installed client voice rules without changin
       history: [{ q: 'I reread short replies.', a: 'PRIOR_INTERPRETATION_MARKER' }],
       followUpContract: true, answerLanguage: 'English',
     });
-    const connection = system.indexOf('VOICE AND CONNECTION (');
+    const connection = system.indexOf('VOICE AND CONNECTION:');
     assert.ok(system.includes(context), `${name}: supplied chart and context stay intact`);
     // The fixed rules come first (prompt caching); a priority line after the client context
     // keeps them above any voice rule an older app installed there.
@@ -309,9 +309,9 @@ test('connection works with every offered language, both depths and unspecialise
       const { system, query } = aiService.buildOracleSystemPrompt({
         prompt: 'I notice changes in tone.', answerLanguage: language, depth, followUpContract: true,
       });
-      assert.equal(system.split('VOICE AND CONNECTION (').length - 1, 1);
+      assert.equal(system.split('VOICE AND CONNECTION:').length - 1, 1);
       assert.match(system, /EVERY answer language and script/);
-      assert.match(system, /DIRECT IN EVERY LANGUAGE AND CATEGORY/);
+      assert.match(system, /Answer exactly what they asked and nothing beside it/);
       assert.match(system, /Localise planet and sign names naturally for this language/);
       assert.match(system, /followUps: \[\] \(always empty/);
       assert.ok(query.endsWith(`<reply_language>${language}</reply_language>`));
@@ -325,7 +325,7 @@ test('connection works with every offered language, both depths and unspecialise
 test('connection is not injected into horoscope, report or structured palm output', () => {
   for (const args of [{ taskType: 'horoscope' }, { taskType: 'report' }, { answerContract: false }]) {
     const { system } = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', ...args });
-    assert.doesNotMatch(system, /VOICE AND CONNECTION \(/);
+    assert.doesNotMatch(system, /VOICE AND CONNECTION:/);
   }
 });
 
@@ -335,7 +335,7 @@ test('thin context and corrections cannot be filled with flattering personal cla
     history: [{ q: 'Tell me about me.', a: 'You always reread messages.' }],
     systemOverride: 'No birth time, houses or personal history supplied.',
   });
-  const rules = system.slice(system.indexOf('VOICE AND CONNECTION ('));
+  const rules = system.slice(system.indexOf('VOICE AND CONNECTION:'));
   assert.match(rules, /Never invent traits, habits, history, motives or another person's private feelings/);
   assert.match(rules, /accept the reader's account immediately/);
   assert.match(rules, /never insert a flattering universal/);
