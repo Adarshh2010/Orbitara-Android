@@ -458,7 +458,7 @@ class AskViewModel : ViewModel() {
         /** Max words allowed per message for free users. */
         const val FREE_WORD_LIMIT = 300
         const val MAX_QUESTION_LENGTH = 6_000
-        private val questionWordSeparator = Regex("(?U)\\s+")
+        private val questionWordSeparator = Regex("[\\s\\p{Z}]+")
 
         internal fun questionWordCount(text: String): Int =
             text.splitToSequence(questionWordSeparator).count { it.isNotEmpty() }
