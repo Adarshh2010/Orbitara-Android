@@ -503,11 +503,9 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
 .proof-n { font-family: var(--cinzel); font-size: 13px; letter-spacing: .2em; color: var(--gold); }
 .proofs h3 { margin: 14px 0 0; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.1; }
 .proofs p { margin: 12px 0 0; font-size: 16px; line-height: 1.6; color: var(--text-2); max-width: 30em; }
-.sources { margin-top: clamp(56px, 7vw, 88px); }
-.sources-list { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 44px); }
-.sources-list li { display: flex; flex-direction: column; gap: 6px; padding: 22px 0; border-top: 1px solid var(--line); }
-.sources-list b { font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 2vw, 26px); line-height: 1.15; color: var(--text); }
-.sources-list span { font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.sources { margin-top: clamp(72px, 9vw, 120px); text-align: center; }
+.sources-list { list-style: none; margin: 28px auto 0; padding: 0; max-width: 980px; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px clamp(32px, 4vw, 56px); }
+.sources-list li { font-family: var(--serif); font-style: italic; font-size: clamp(22px, 2.2vw, 28px); line-height: 1.3; color: var(--text-2); }
 
 /* ---------- Moon ---------- */
 .moon-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 96px); align-items: center; }
@@ -695,8 +693,14 @@ html[data-theme="light"] .phone { background: #1A1A1E; }
   .ephem-sign, .ephem-pos { font-size: 15px; }
   .proofs { grid-template-columns: 1fr; }
   .proofs li, .proofs li:nth-child(even) { padding: 28px 0; border-left: 0; }
-  .sources-list { grid-template-columns: minmax(0, 1fr); }
-  .sources-list li { padding: 18px 0; }
+  .sources-list { flex-direction: column; gap: 12px; }
+  /* The twelve signs: a 3 × 4 grid on phones, no sideways swiping. */
+  .signs-head { margin-bottom: 28px; }
+  .signs-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 14px; overflow: visible; scroll-snap-type: none; padding: 0 var(--gutter); }
+  .sign { width: auto; text-align: center; }
+  .sign-name { margin-top: 8px; font-size: 20px; }
+  .sign-dates { font-size: 12px; }
+  .sign-meta { display: none; }
   .facts dd { font-size: 22px; }
   .hero-actions .pill, .hero-actions .badge { flex: 1 1 auto; justify-content: center; }
   .beta-field { flex-direction: column; gap: 10px; padding: 0; border: 0; background: transparent; }
