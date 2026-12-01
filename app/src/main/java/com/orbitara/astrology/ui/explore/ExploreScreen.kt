@@ -359,7 +359,7 @@ fun ExploreScreen(
                         intimacyTool,
                         // The one person they keep asking about: added once, read with them every day.
                         ExploreFeature(
-                            "Your person", "The two of you, day by day", FeaturePlates.yourPerson.first, FeaturePlates.yourPerson.second,
+                            "My person", "The two of you, day by day", FeaturePlates.yourPerson.first, FeaturePlates.yourPerson.second,
                             onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("explore") },
                         ),
                     ),
@@ -553,7 +553,8 @@ fun ExploreScreen(
                 when (shown) {
                     "skyAhead" -> SkyAheadScreen(userProfile, onBack = close, onAsk = { skyPage = null; openAskDraft(it) })
                     "moonRitual" -> MoonRitualScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
-                    else -> YourWeekScreen(userProfile, onBack = close, onPractice = practice, onWrite = write)
+                    else -> YourWeekScreen(userProfile, onBack = close, onPractice = practice, onWrite = write,
+                        onAsk = { skyPage = null; openAskDraft(it) })
                 }
             }
         }

@@ -50,8 +50,7 @@ data class ReadingSection(val label: String?, val body: String, val title: Strin
 /**
  * Split a reading into its labelled sections.
  *
- * The prompt in `CosmicOracleManager.generateTarotReading` asks for exactly `Past:`, `Present:`,
- * `Future:` and `Together:` labels on a three-card spread, so this parses those and nothing else.
+ * Three-card readings can contain `Past:`, `Present:`, `Future:` and `Together:` labels.
  * Anything it cannot place — a single-card reading, or a model that ignored the format — comes
  * back as one unlabelled section and renders as plain prose.
  *

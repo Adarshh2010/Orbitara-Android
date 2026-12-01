@@ -4,12 +4,22 @@ import com.orbitara.astrology.data.AskAuthConfigurationException
 import com.orbitara.astrology.data.AskNetworkException
 import com.orbitara.astrology.data.AskReleasedException
 import com.orbitara.astrology.data.AskUpstreamException
+import com.orbitara.astrology.data.PremiumRequiredException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AskErrorMappingTest {
+
+    @Test
+    fun `an expired Deep Reading preserves the question without spending it`() {
+        val notice = mapAskFailureToNotice(PremiumRequiredException(deepReading = true), walletBalance = 4)
+
+        assertEquals(SystemNoticeKind.PREMIUM_REQUIRED, notice.kind)
+        assertEquals("Deep Reading requires Pro. Your question is saved, and you haven’t used a question.", notice.text)
+        assertEquals(4, notice.balance)
+    }
 
     @Test
     fun `401 maps to auth configuration notice not generic failure`() {
@@ -55,8 +65,10 @@ class AskErrorMappingTest {
 
     @Test
     fun `only a released question notice says another reply can be requested`() {
-        val notice = mapAskFailureToNotice(AskReleasedException(), walletBalance = 100)
+        val error = AskReleasedException(retryAfterSeconds = 5)
+        val notice = mapAskFailureToNotice(error, walletBalance = 100)
         assertEquals(SystemNoticeKind.REQUEST_FAILED, notice.kind)
-        assertTrue(notice.text.contains("available again"))
+        assertTrue(notice.text.contains("returned the credit"))
+        assertEquals(5, error.retryAfterSeconds)
     }
 }

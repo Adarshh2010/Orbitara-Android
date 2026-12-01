@@ -108,7 +108,8 @@ fun AskScreen(
     onNavigateToOrba: () -> Unit,
     modifier: Modifier = Modifier,
     isVisible: Boolean = true,
-    viewModel: AskViewModel = viewModel()
+    viewModel: AskViewModel = viewModel(),
+    onOpenSavedReadings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
@@ -116,12 +117,7 @@ fun AskScreen(
     val accountEpoch = AccountScopedData.epoch.intValue
     val entrance = rememberEntranceProgress()
 
-    /**
-     * Whether the "how your readings are made" sheet is open.
-     *
-     * Opened from the astrologer intro card in the empty state, and reachable from Profile
-     * too, so the disclosure does not disappear the moment the reader sends a first message.
-     */
+    // Chart details remain available during a conversation.
     var showAstrologerDisclosure by rememberSaveable { mutableStateOf(false) }
     var showSuggestedSheet by rememberSaveable { mutableStateOf(false) }
     
@@ -193,9 +189,29 @@ fun AskScreen(
     val motionPolicy = LocalMotionPolicy.current
     
     val chatMessages by viewModel.messages.collectAsState()
+    val canContinueConversation = chatMessages.any { it.sender == "cosmos" && it.type == MessageType.TEXT }
     val askState by viewModel.askState.collectAsState()
+    val balanceDay = java.time.LocalDate.parse(com.orbitara.astrology.utils.rememberTodayKey())
+    val confirmedProQuestions = SubscriptionManager.confirmedProQuestions(balanceDay)
+    val refreshProBalance = isVisible && isPremium && askState == AskState.IDLE && confirmedProQuestions == null
+    LaunchedEffect(accountEpoch, balanceDay, refreshProBalance) {
+        if (!refreshProBalance) return@LaunchedEffect
+        val owner = AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid ?: return@LaunchedEffect
+        com.orbitara.astrology.data.BackendApiClient.refreshAccountState(
+            reconcilePurchases = false, expectedAccount = com.orbitara.astrology.data.BillingAccount(owner, accountEpoch),
+        )
+    }
     val recoveryStatus by viewModel.recoveryStatus.collectAsState()
     val needsRecovery = recoveryStatus in setOf(AskRecoveryStatus.PENDING, AskRecoveryStatus.RETURNED, AskRecoveryStatus.UNAVAILABLE)
+    val fundedNotice = chatMessages.lastOrNull()?.takeIf { notice ->
+        recoveryStatus == AskRecoveryStatus.PENDING && viewModel.isSavedQuestionNotice(notice.id) &&
+            when (notice.noticeKind) {
+                SystemNoticeKind.OUT_OF_CREDITS, SystemNoticeKind.PRO_DAILY_CAP ->
+                    questionsRemaining > 0 || (isPremium && (confirmedProQuestions ?: 0) > 0)
+                SystemNoticeKind.PREMIUM_REQUIRED -> isPremium
+                else -> false
+            }
+    }
     var confirmDiscardRecovery by remember(AccountScopedData.epoch.intValue) { mutableStateOf(false) }
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val cooldownRemaining by viewModel.cooldownRemaining.collectAsState()
@@ -231,10 +247,10 @@ fun AskScreen(
     }
 
 
-    // Word count — computed from input so it stays current without extra state
-    val wordCount = remember(inputQuery) {
-        inputQuery.trim().split("\\s+".toRegex()).filter { it.isNotEmpty() }.size
+    val wordCount = remember(inputQuery, isPremium) {
+        if (isPremium) 0 else AskViewModel.questionWordCount(inputQuery)
     }
+    val isOverLength = inputQuery.trim().length > AskViewModel.MAX_QUESTION_LENGTH
     val showWordCount = !isPremium && wordCount > 200
     val isOverWordLimit = !isPremium && wordCount > AskViewModel.FREE_WORD_LIMIT
 
@@ -298,8 +314,9 @@ fun AskScreen(
             snackbarMessage = if (needsRecovery) "Continue or remove your saved question first." else "Checking for a saved question."
             return
         }
-        if (questionText.length > 6_000) {
-            snackbarMessage = "Keep your question under 6,000 characters."
+        val question = questionText.trim()
+        if (question.length > AskViewModel.MAX_QUESTION_LENGTH) {
+            snackbarMessage = "Keep your question to 6,000 characters or fewer."
             return
         }
         if (deeperAnswerId != null &&
@@ -360,6 +377,8 @@ fun AskScreen(
 
         // All categories are free to browse; tokens are checked on send
         if (!isPremium && questionsRemaining < 1) {
+            // A tapped suggestion lives outside the composer until this point.
+            if (inputQuery.isBlank()) inputQuery = questionText.trim()
             AnalyticsManager.logInsufficientTokens(
                 required = 1,
                 available = questionsRemaining,
@@ -370,7 +389,7 @@ fun AskScreen(
         }
 
         haptic.play(HapticFeedbackType.Medium)
-        if (viewModel.submitQuestion(questionText, userProfile, context, deeperAnswerId)) {
+        if (viewModel.submitQuestion(question, userProfile, context, deeperAnswerId)) {
             AnalyticsManager.logQuestionAsked(liveCategory, questionText.length)
             UserManager.appendChatHistory(context, questionText)
             if (deeperAnswerId == null) inputQuery = ""
@@ -799,16 +818,34 @@ fun AskScreen(
                     }
                     // The astrologer's name, at section size: the page's one large line is the
                     // hero under it, so the two never compete.
-                    Text(
-                        text = "Orbitara",
-                        style = AskSerif.copy(
-                            fontSize = if (inConversation) 21.sp else 24.sp,
-                            lineHeight = if (inConversation) 25.sp else 28.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = (-0.3).sp,
-                        ),
-                        color = a.ink,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Orbitara",
+                            style = AskSerif.copy(
+                                fontSize = if (inConversation) 21.sp else 24.sp,
+                                lineHeight = if (inConversation) 25.sp else 28.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = (-0.3).sp,
+                            ),
+                            color = a.ink,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        androidx.compose.material3.IconButton(
+                            onClick = {
+                                haptic.play(HapticFeedbackType.Selection)
+                                showAstrologerDisclosure = true
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                OrbitaraIcons.Info,
+                                contentDescription = "How Ask reads your chart",
+                                tint = a.gold,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -829,7 +866,21 @@ fun AskScreen(
                         }
                         DeepReadingPill(isPremium = isPremium)
                     }
-                    QuestionMeter()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenSavedReadings != null) {
+                            androidx.compose.material3.IconButton(
+                                onClick = onOpenSavedReadings,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(OrbitaraIcons.Book, "Saved readings", tint = a.inkSecondary, modifier = Modifier.size(19.dp))
+                            }
+                        }
+                        QuestionMeter(
+                            label = if (isPremium) confirmedProQuestions?.let { "$it left today" } ?: "Questions"
+                            else if (questionsRemaining == 1) "1 question" else "$questionsRemaining questions",
+                            enabled = askState == AskState.IDLE,
+                        ) { SubscriptionManager.showWalletDialog.value = true }
+                    }
                 }
             }
             Spacer(Modifier.height(if (inConversation) 6.dp else 12.dp))
@@ -901,6 +952,7 @@ fun AskScreen(
                 ) { index, msg ->
                     when {
                         msg.sender == "user" -> AskUserLine(text = msg.text)
+                        msg.id == fundedNotice?.id -> Unit
                         msg.type == MessageType.SYSTEM_NOTICE -> SystemNoticeCard(
                             kind = msg.noticeKind ?: SystemNoticeKind.REQUEST_FAILED,
                             text = msg.text,
@@ -926,6 +978,7 @@ fun AskScreen(
                                     text = cleanText,
                                     typing = msg.showTypewriter,
                                     isFirstBeat = isFirstBeat,
+                                    confirmedDeep = msg.confirmedDeepReading,
                                     onTypingDone = { viewModel.onTypewriterComplete(msg.id) },
                                 )
                                 if (isLastBeat && !msg.showTypewriter && cleanText.length > 30) {
@@ -996,6 +1049,7 @@ fun AskScreen(
                     item(key = "saved-ask-recovery") {
                         SavedAskRecoveryCard(
                             status = recoveryStatus,
+                            funded = fundedNotice != null,
                             retryInSeconds = cooldownRemaining,
                             onContinue = {
                                 if (recoveryStatus == AskRecoveryStatus.UNAVAILABLE) viewModel.readRecovery(context, retryWrite = true)
@@ -1020,6 +1074,7 @@ fun AskScreen(
                             questions = emptyList(),
                             onPick = { submitQuestion(it) },
                             lead = "Read this deeper".takeIf { canReadDeeper },
+                            leadDetail = "Uses 1 question".takeIf { isPremium },
                             onLead = {
                                 AnalyticsManager.logFeatureUsed("ask_read_deeper")
                                 if (isPremium) {
@@ -1160,7 +1215,7 @@ fun AskScreen(
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val isInCooldown = cooldownRemaining > 0
             val busy = askState != AskState.IDLE
-            val canSend = inputQuery.isNotBlank() && !busy && !isInCooldown && !isOverWordLimit &&
+            val canSend = inputQuery.isNotBlank() && !busy && !isInCooldown && !isOverWordLimit && !isOverLength &&
                 recoveryStatus == AskRecoveryStatus.CLEAR
             AskComposer(
                 value = inputQuery,
@@ -1171,9 +1226,19 @@ fun AskScreen(
                 answerSeconds = if (readingProgress?.deep == true) 20 else 10,
                 cooldownSeconds = if (isInCooldown) cooldownRemaining else 0,
                 cooldownProgress = if (isInCooldown) (cooldownRemaining.toFloat() / AskViewModel.COOLDOWN_SECONDS.toFloat()).coerceIn(0f, 1f) else 0f,
-                // The balance lives in the header meter; the composer only warns about length.
-                caption = if (showWordCount) "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words" else null,
-                captionIsWarning = isOverWordLimit,
+                caption = when {
+                    isOverLength -> "Keep your question to 6,000 characters or fewer."
+                    showWordCount -> "$wordCount / ${AskViewModel.FREE_WORD_LIMIT} words on the free plan"
+                    else -> null
+                },
+                onLongerQuestions = if (isOverWordLimit && !isOverLength && !busy &&
+                    recoveryStatus == AskRecoveryStatus.CLEAR && AuthManager.getCurrentUser()?.isAnonymous == false) {
+                    {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Longer questions"))
+                    }
+                } else null,
                 onSend = { submitQuestion(inputQuery) },
                 onIdeas = {
                     keyboardController?.hide()
@@ -1240,6 +1305,7 @@ fun AskScreen(
         }
         if (showOutOfQuestionsSheet) {
             DailyQuestionDepletedSheet(
+                canContinueConversation = canContinueConversation,
                 onDismiss = { showOutOfQuestionsSheet = false },
                 onInvite = { showInviteStudio = true },
                 onUpgradePro = {
@@ -1360,39 +1426,15 @@ private fun DeepReadingPill(isPremium: Boolean) {
  * any bought or earned questions are added together (see SubscriptionManager.questionsAvailable).
  */
 @Composable
-private fun QuestionMeter() {
+private fun QuestionMeter(label: String, enabled: Boolean, onClick: () -> Unit) {
     val a = rememberAskPalette()
-    // Reads the wallet, the plan and today's allowance, all snapshot state, so it follows them.
-    val available = SubscriptionManager.questionsAvailable()
-    val number = "$available"
-    val label = if (available == 1) "question" else "questions"
-    val warn = available == 0
-    val bump = remember { Animatable(1f) }
-    LaunchedEffect(number) {
-        bump.snapTo(1.2f)
-        bump.animateTo(1f, spring(dampingRatio = 1f, stiffness = 380f))
-    }
-    Row(
-        modifier = Modifier.padding(top = 8.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "$label. View question balance and packs" },
+        contentPadding = PaddingValues(horizontal = 8.dp),
     ) {
-        if (number.isNotEmpty()) {
-            Text(
-                text = number,
-                style = AskSerif.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                color = if (warn) Color(0xFFC85050) else a.gold,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = bump.value
-                    scaleY = bump.value
-                },
-            )
-            Spacer(Modifier.width(5.dp))
-        }
-        Text(
-            text = label,
-            style = AskSans.copy(fontSize = 12.sp),
-            color = a.inkMuted,
-        )
+        Text(label, style = AskSans.copy(fontSize = 12.sp), color = if (enabled) a.gold else a.inkMuted)
     }
 }
 
@@ -1650,7 +1692,7 @@ private fun AskComposer(
     cooldownSeconds: Int,
     cooldownProgress: Float,
     caption: String?,
-    captionIsWarning: Boolean,
+    onLongerQuestions: (() -> Unit)?,
     onSend: () -> Unit,
     onIdeas: () -> Unit,
     onMic: () -> Unit,
@@ -1813,9 +1855,14 @@ private fun AskComposer(
             Text(
                 text = caption,
                 style = AskSans.copy(fontSize = 12.sp),
-                color = if (captionIsWarning) Color(0xFFC85050) else a.inkMuted,
-                modifier = Modifier.align(Alignment.End).padding(top = 6.dp, end = 14.dp),
+                color = a.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp, start = 8.dp, end = 8.dp),
             )
+        }
+        if (onLongerQuestions != null) {
+            TextButton(onClick = onLongerQuestions, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = a.gold)) {
+                Text("See Pro for longer questions")
+            }
         }
     }
 }
@@ -1916,6 +1963,7 @@ private val CountdownNumerals = TextStyle(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DailyQuestionDepletedSheet(
+    canContinueConversation: Boolean,
     onDismiss: () -> Unit,
     onUpgradePro: () -> Unit,
     onInvite: () -> Unit,
@@ -1946,6 +1994,7 @@ private fun DailyQuestionDepletedSheet(
             onDismiss = onDismiss,
             onUpgradePro = onUpgradePro,
             onInvite = onInvite,
+            canContinueConversation = canContinueConversation,
         )
     }
 }
@@ -1959,6 +2008,7 @@ internal fun DailyQuestionDepletedContent(
     onDismiss: () -> Unit,
     onUpgradePro: () -> Unit,
     onInvite: () -> Unit = {},
+    canContinueConversation: Boolean = false,
 ) {
     val haptic = rememberHapticFeedback()
     val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
@@ -1991,7 +2041,8 @@ internal fun DailyQuestionDepletedContent(
         Spacer(Modifier.height(26.dp))
 
         com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
-            text = "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
+            text = if (canContinueConversation) "Keep this conversation going"
+                else "Get ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day",
             onClick = {
                 haptic.play(HapticFeedbackType.Medium)
                 onDismiss()

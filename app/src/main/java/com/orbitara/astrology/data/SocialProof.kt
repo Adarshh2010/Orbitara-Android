@@ -84,7 +84,7 @@ data class VerifiedReview(
 )
 
 /** What a review speaks to. A page shows its own topic first, then general ones. */
-enum class ReviewTopic { GENERAL, QUESTIONS, LOVE, YEAR, NATAL }
+enum class ReviewTopic { GENERAL, PRO, QUESTIONS, LOVE, YEAR, NATAL }
 
 /**
  * Real social proof, or none.
@@ -184,7 +184,7 @@ object SocialProof {
             source = ReviewSource.DIRECT_WITH_CONSENT,
             ratingStars = 0,
             publishedOn = "2026-11-25",
-            topics = setOf(ReviewTopic.GENERAL),
+            topics = setOf(ReviewTopic.GENERAL, ReviewTopic.PRO),
         ),
         VerifiedReview(
             quote = "Honestly, I didn't expect to use it this much. I like being able to explore different parts of my chart and ask questions whenever something is on my mind. The experience feels thoughtful.",
@@ -193,7 +193,7 @@ object SocialProof {
             source = ReviewSource.DIRECT_WITH_CONSENT,
             ratingStars = 0,
             publishedOn = "2026-11-25",
-            topics = setOf(ReviewTopic.GENERAL),
+            topics = setOf(ReviewTopic.GENERAL, ReviewTopic.PRO),
         ),
         VerifiedReview(
             quote = "Bought the compatibility report for my partner and me. What I liked most was that it went beyond just telling us whether we're compatible. The sections about communication and emotional differences gave us a lot to talk about. absolutely recommended",
@@ -258,8 +258,9 @@ object SocialProof {
     /** The page's own topic first, then general ones, newest first within each, capped. */
     fun featured(topic: ReviewTopic, limit: Int): List<VerifiedReview> {
         val newest = verifiedReviews.sortedByDescending { it.publishedOn }
-        return (newest.filter { topic in it.topics } + newest.filter { ReviewTopic.GENERAL in it.topics })
-            .distinct().take(limit)
+        val onTopic = newest.filter { topic in it.topics }
+        if (topic == ReviewTopic.PRO) return onTopic.take(limit)
+        return (onTopic + newest.filter { ReviewTopic.GENERAL in it.topics }).distinct().take(limit)
     }
 
     /**

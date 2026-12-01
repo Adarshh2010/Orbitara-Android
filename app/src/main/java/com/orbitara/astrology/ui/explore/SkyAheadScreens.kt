@@ -2,6 +2,7 @@ package com.orbitara.astrology.ui.explore
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -36,17 +38,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.AccountScopedData
+import com.orbitara.astrology.data.AuthManager
 import com.orbitara.astrology.data.LocalNatalChart
 import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.SkyAhead
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.UserProfile
+import com.orbitara.astrology.data.WeeklyMoonPlan
 import com.orbitara.astrology.theme.OrbitaraSerifFamily
 import com.orbitara.astrology.theme.OrbitaraTheme
 import com.orbitara.astrology.ui.components.OrbitaraIcons
@@ -58,14 +63,17 @@ import com.orbitara.astrology.ui.home.today.TodayReading
 import com.orbitara.astrology.ui.home.today.rememberTodayColors
 import com.orbitara.astrology.data.GeoLocationProvider
 import com.orbitara.astrology.data.parseBirthTimeTo24Hour
+import com.orbitara.astrology.utils.rememberTodayKey
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
 
 /**
  * "Your sky ahead", "Your week" and the Moon ritual (iOS: SkyAheadViews.swift), from the shared
@@ -210,27 +218,60 @@ fun SkyAheadScreen(profile: UserProfile, onBack: () -> Unit, onAsk: (String) -> 
     }
 }
 
-/** "Your week" (Pro past the headline, first line and practice). */
+private data class YourWeekReading(val week: SkyAhead.Week, val rising: Int?, val days: List<WeeklyMoonPlan.Day>) {
+    val journalPrompt: String
+        get() = if (week.items.isNotEmpty()) week.prompt
+        else days.lastOrNull()?.house?.let { SkyAhead.HOUSE_PROMPTS[it - 1] }
+            ?: "What would I like to make time for over the next seven days?"
+}
+
+/** Pro includes the full Moon calendar and this week's journal prompt. */
 @Composable
-fun YourWeekScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String) -> Unit, onWrite: (String) -> Unit) {
+fun YourWeekScreen(
+    profile: UserProfile,
+    onBack: () -> Unit,
+    onPractice: (String) -> Unit,
+    onWrite: (String) -> Unit,
+    onAsk: (String) -> Unit,
+) {
     val c = rememberTodayColors()
     val isPro by SubscriptionManager.isPremiumUser
-    var week by remember { mutableStateOf<SkyAhead.Week?>(null) }
-    var rising by remember { mutableIntStateOf(-2) }
-    LaunchedEffect(profile) {
+    val today = rememberTodayKey()
+    val epoch = AccountScopedData.epoch.intValue
+    val canAsk = AuthManager.getCurrentUser()?.isAnonymous == false
+    val plan = WeeklyMoonPlan(LocalDate.parse(today), ZoneId.systemDefault())
+    var reading by remember(profile, plan, epoch) { mutableStateOf<YourWeekReading?>(null) }
+    LaunchedEffect(profile, plan, epoch) {
         val sign = risingSignOf(profile)
-        week = withContext(Dispatchers.Default) { SkyAhead.week(sign, System.currentTimeMillis()) }
-        rising = sign ?: -1
+        reading = withContext(Dispatchers.Default) {
+            val start = plan.start.atStartOfDay(plan.zone).toInstant().toEpochMilli()
+            val week = SkyAhead.week(sign, start, TimeZone.of(plan.zone.id))
+            YourWeekReading(week, sign, plan.days(sign))
+        }
     }
     SkyPage(onBack) {
         TodayEyebrow("Your week")
-        val w = week ?: return@SkyPage
-        Text(w.headline, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
-        if (rising == -1) BirthTimeNote()
+        val loaded = reading ?: return@SkyPage
+        val w = loaded.week
+        val headline = if (w.items.isEmpty() && loaded.days.isNotEmpty()) "The Moon through your week" else w.headline
+        Text(headline, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
+        if (loaded.rising == null) BirthTimeNote()
         Spacer(Modifier.height(20.dp))
-        (if (isPro) w.lines else w.lines.take(1)).forEach { line ->
+        val lead = w.items.indexOfFirst { it.title == w.headline }.coerceAtLeast(0)
+        (if (isPro) w.lines else w.lines.drop(lead).take(1)).forEach { line ->
             TodayHairline()
             Text(line, style = TodayReading, color = c.ink, modifier = Modifier.padding(vertical = 16.dp))
+        }
+        val periods = plan.periods(loaded.days)
+        if (periods.isNotEmpty()) {
+            WeeklyMoonRows(periods, isPro = isPro, canAsk = canAsk) { period ->
+                if (epoch == AccountScopedData.epoch.intValue) onAsk(plan.periodQuestion(period))
+            }
+        }
+        if (canAsk) androidx.compose.material3.TextButton(onClick = {
+            if (epoch == AccountScopedData.epoch.intValue) onAsk(plan.weekQuestion(w.headline.takeIf { w.items.isNotEmpty() }))
+        }) {
+            Text("Ask about this week", style = TodayBody, color = c.gold)
         }
         TodayHairline()
         TodayEyebrow("This week’s practice", modifier = Modifier.padding(top = 22.dp))
@@ -238,16 +279,75 @@ fun YourWeekScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String
         TodayPrimaryPill("Begin", onClick = { onPractice(w.practicePage) }, modifier = Modifier.padding(top = 14.dp))
         if (isPro) {
             TodayEyebrow("A question to write about", modifier = Modifier.padding(top = 30.dp))
-            Text(w.prompt, style = RitualStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
+            Text(loaded.journalPrompt, style = RitualStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
             Text("Write about it", style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-                color = c.ink, modifier = Modifier.padding(top = 12.dp).clickable { onWrite(w.prompt) })
+                color = c.ink, modifier = Modifier.padding(top = 12.dp).clickable { onWrite(loaded.journalPrompt) })
         } else {
             Spacer(Modifier.height(22.dp))
             ProContinuation("The rest of your week",
-                "Every change in your chart this week, and a question to write about in your journal.", "Your week")
+                "See all seven days, ask about the dates that matter to you, and get a journal prompt for your week.", "Your week")
         }
-        Text("A new week every Sunday.", style = TodayBody.copy(fontSize = 13.sp), color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
     }
+}
+
+private val weekDayFormat: DateTimeFormatter
+    get() = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
+
+/**
+ * The week, day by day, as the Moon moves: each stretch its dates, its sign and house, what the
+ * days are like, what they suit and what to go easy on. Free readers see the first stretch in
+ * full and the rest of the week's dates and signs, the detail of each behind Pro.
+ */
+@Composable
+private fun WeeklyMoonRows(periods: List<WeeklyMoonPlan.Period>, isPro: Boolean, canAsk: Boolean, onAsk: (WeeklyMoonPlan.Period) -> Unit) {
+    val c = rememberTodayColors()
+    Spacer(Modifier.height(12.dp))
+    TodayEyebrow("The Moon day by day")
+    val dates = weekDayFormat
+    val runIn = TodayBody.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+    periods.forEachIndexed { index, period ->
+        val day = period.first
+        val date = dates.format(day.date)
+        val label = if (day == period.last) date else "$date to ${dates.format(period.last.date)}"
+        val open = isPro || index == 0
+        val moon = SkyAhead.MOON_DAYS.getOrNull(day.sign)
+        TodayHairline()
+        val action = when {
+            !open -> Modifier.clickable(role = Role.Button, onClickLabel = "Open with Pro") {
+                SubscriptionManager.showPaywall(PaywallContext.FeatureGate("Your week"))
+            }
+            canAsk -> Modifier.clickable(role = Role.Button, onClickLabel = "Open a draft in Ask") { onAsk(period) }
+            else -> Modifier
+        }
+        Row(Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp).padding(vertical = 14.dp),
+            verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, style = TodayBody, color = c.gold)
+                Text("Moon in ${SkyAhead.SIGNS[day.sign]}", style = TitleStyle, color = c.ink)
+                if (open) {
+                    day.house?.let { house ->
+                        Text("Your ${SkyAhead.ordinal(house)} house: ${SkyAhead.HOUSE_THEMES[house - 1]}.", style = TodayBody, color = c.inkSecondary)
+                    }
+                    if (moon != null) {
+                        Text("${if (day == period.last) "A" else "Days that are"} ${moon.mood}.", style = TodayReading, color = c.ink, modifier = Modifier.padding(top = 4.dp))
+                        Text(androidx.compose.ui.text.buildAnnotatedString {
+                            withStyle(runIn.toSpanStyle().copy(color = c.gold)) { append("Good for  ") }
+                            append(moon.goodFor)
+                        }, style = TodayBody, color = c.ink, modifier = Modifier.padding(top = 2.dp))
+                        Text(androidx.compose.ui.text.buildAnnotatedString {
+                            withStyle(runIn.toSpanStyle().copy(color = c.gold)) { append("Go easy on  ") }
+                            append(moon.goEasyOn)
+                        }, style = TodayBody, color = c.ink)
+                    }
+                } else {
+                    Text("See what these days hold with Pro", style = TodayBody.copy(fontWeight = FontWeight.SemiBold), color = c.gold, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
+            if (open && canAsk) Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp).padding(top = 4.dp))
+            if (!open) Text("PRO", style = TodayBody.copy(fontSize = 12.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
+        }
+    }
+    Spacer(Modifier.height(8.dp))
 }
 
 /** The next New or Full Moon and its ritual (Pro past the first step). */

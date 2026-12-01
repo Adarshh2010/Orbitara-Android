@@ -6,7 +6,9 @@ import org.junit.Test
 /** The Ask language a reader starts with, by region (owner, Nov 2026). */
 class AskLanguageDefaultTest {
     @Test fun eachRegionStartsInItsOwnLanguage() {
-        assertEquals("Hinglish", AskLanguageDefault.forRegion("IN", "en"))
+        assertEquals("English", AskLanguageDefault.forRegion("IN", "en"))
+        assertEquals("English", AskLanguageDefault.forRegion("in", "hi"))
+        assertEquals("English", AskLanguageDefault.forRegion("IN", "fr"))
         assertEquals("French", AskLanguageDefault.forRegion("FR", "en"))
         assertEquals("Spanish", AskLanguageDefault.forRegion("ES", "en"))
         assertEquals("Spanish", AskLanguageDefault.forRegion("mx", null))

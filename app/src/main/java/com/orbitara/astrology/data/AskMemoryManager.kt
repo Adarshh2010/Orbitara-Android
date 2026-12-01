@@ -19,7 +19,7 @@ import java.util.UUID
  * guessing a person's life from which apps are on their phone, Orbitara keeps only the short,
  * concrete facts the reader themselves put into a reading ("partner Rahul, long distance",
  * "job interview on 4 Dec"). The facts are chosen by the reading itself (see the RESPONSE
- * METADATA `remember` field in [CosmicOracleManager.buildDeepProfileContext]) and fed back into
+ * `remember` field in Ask response metadata) and fed back into
  * the next prompt so an answer, an opener and a notification can pick up where the reader left
  * off.
  *
@@ -192,10 +192,7 @@ object AskMemoryManager {
         if (facts.isEmpty()) return ""
         val lines = facts.joinToString("\n") { f -> "- ${f.text}" + (f.date?.let { " (date: $it)" } ?: "") }
         return """
-            # WHAT THE READER HAS TOLD YOU BEFORE (their own words, from earlier readings)
-            Use these to sound like you remember them. Weave in only what the current question needs,
-            never list them back, never treat a remembered line as a chart fact, and never assume it
-            still holds if it reads as out of date. Ask how something turned out when it fits.
+            Remembered facts from the reader:
             $lines
         """.trimIndent()
     }

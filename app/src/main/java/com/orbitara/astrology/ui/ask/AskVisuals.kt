@@ -523,8 +523,7 @@ internal fun ThinkingRitual(
 
 /**
  * The lines shown while a reading is written: the first opens the reader's data, the rest are
- * the parts of the chart the reading prompt actually asks for this kind of question (see
- * OrbitaraPrompt READING_CRAFT), with the chart's own basics, shuffled until the answer comes.
+ * chart factors relevant to the question, shuffled until the answer comes.
  * Venus and the 7th for love, Saturn and the 10th for work, the 2nd and 11th for money, the Moon
  * for feelings. Nothing here claims a placement it has not got.
  */
@@ -628,16 +627,21 @@ internal fun AstrologerMark(typing: Boolean = false, size: androidx.compose.ui.u
 
 /** The name line over each reply: the mark, then "Your astrologer". */
 @Composable
-internal fun AstrologerHeader(typing: Boolean = false) {
+internal fun AstrologerHeader(typing: Boolean = false, confirmedDeep: Boolean = false) {
     val a = rememberAskPalette()
     Row(verticalAlignment = Alignment.CenterVertically) {
         AstrologerMark(typing = typing)
         Spacer(Modifier.width(10.dp))
-        Text(
-            text = AstrologerPersona.SPEAKER_LABEL,
-            style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
-            color = a.inkSecondary,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = AstrologerPersona.SPEAKER_LABEL,
+                style = AskSans.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
+                color = a.inkSecondary,
+            )
+            if (confirmedDeep) {
+                Text(text = "Deep Reading", style = AskSans.copy(fontSize = 13.sp), color = a.gold)
+            }
+        }
     }
 }
 
@@ -700,6 +704,7 @@ internal fun AskAnswerBeat(
     isFirstBeat: Boolean,
     onTypingDone: () -> Unit,
     modifier: Modifier = Modifier,
+    confirmedDeep: Boolean = false,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
@@ -722,7 +727,7 @@ internal fun AskAnswerBeat(
             },
     ) {
         if (isFirstBeat) {
-            AstrologerHeader(typing = typing)
+            AstrologerHeader(typing = typing, confirmedDeep = confirmedDeep)
             Spacer(Modifier.height(14.dp))
         }
         Crossfade(
@@ -850,6 +855,7 @@ internal fun AskFollowUpDeck(
      */
     lead: String? = null,
     onLead: () -> Unit = {},
+    leadDetail: String? = null,
 ) {
     val a = rememberAskPalette()
     val motion = LocalMotionPreferences.current
@@ -871,12 +877,16 @@ internal fun AskFollowUpDeck(
                         .padding(start = 0.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = lead,
-                        style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-                        color = a.gold,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = lead,
+                            style = AskSerif.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+                            color = a.gold,
+                        )
+                        if (leadDetail != null) {
+                            Text(text = leadDetail, style = AskSans.copy(fontSize = 13.sp), color = a.inkSecondary)
+                        }
+                    }
                 }
                 if (shown.isNotEmpty()) {
                     Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))

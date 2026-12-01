@@ -353,7 +353,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit, onAsk: (() -
                     ) {
                         Icon(
                             imageVector = OrbitaraIcons.Edit,
-                            contentDescription = "Change your person",
+                            contentDescription = "Change my person",
                             tint = c.inkSecondary,
                             modifier = Modifier.size(20.dp),
                         )
@@ -370,7 +370,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit, onAsk: (() -
                 Spacer(Modifier.height(28.dp))
                 val shown = person
                 if (shown == null && signedIn && lookup != YourPerson.Lookup.READY) {
-                    TodayEyebrow("Your person")
+                    TodayEyebrow("My person")
                     Spacer(Modifier.height(16.dp))
                     if (lookup == YourPerson.Lookup.CHECKING || checkingAgain) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -521,7 +521,7 @@ private fun EditBody(
 ) {
     val fieldStyle = TodayBody.copy(fontSize = 21.sp, lineHeight = 29.sp, fontFamily = OrbitaraSerifFamily)
 
-    TodayEyebrow("Your person")
+    TodayEyebrow("My person")
     Spacer(Modifier.height(14.dp))
     Text(
         text = if (isChange) "Who is it now?" else "Who's on your mind?",
@@ -637,7 +637,7 @@ private fun SavedBody(
     error: String?,
     onMoment: (time: String, place: String) -> Unit = { _, _ -> },
 ) {
-    TodayEyebrow("Your person")
+    TodayEyebrow("My person")
     Spacer(Modifier.height(14.dp))
     Text(
         text = person.name,
@@ -757,7 +757,7 @@ private fun ChangeConfirmDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Change your person?",
+                text = "Change my person?",
                 style = SerifHeadline.copy(fontSize = 24.sp, lineHeight = 30.sp),
                 color = c.ink,
                 textAlign = TextAlign.Center,

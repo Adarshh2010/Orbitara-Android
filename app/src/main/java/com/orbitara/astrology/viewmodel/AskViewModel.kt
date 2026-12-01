@@ -28,10 +28,10 @@ import com.orbitara.astrology.data.AskSignInRequiredException
 import com.orbitara.astrology.data.AskUpstreamException
 import com.orbitara.astrology.data.CosmicOracleManager
 import com.orbitara.astrology.data.PreGeneratedContent
-import com.orbitara.astrology.data.AnswerShape
 import com.orbitara.astrology.data.UserProfile
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.PremiumRequiredException
+import com.orbitara.astrology.data.boundedAskHistoryAnswer
 import androidx.compose.runtime.Immutable
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -152,7 +152,8 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         )
         is PremiumRequiredException -> AskFailureNotice(
             kind = SystemNoticeKind.PREMIUM_REQUIRED,
-            text = "This reading is part of Orbitara Pro.",
+            text = if (error.deepReading) "Deep Reading requires Pro. Your question is saved, and you haven’t used a question."
+                else "This reading is part of Orbitara Pro.",
             balance = walletBalance,
         )
         is AskSignInRequiredException -> AskFailureNotice(
@@ -171,7 +172,7 @@ internal fun mapAskFailureToNotice(error: Throwable, walletBalance: Int): AskFai
         )
         is AskReleasedException -> AskFailureNotice(
             kind = SystemNoticeKind.REQUEST_FAILED,
-            text = "Your question is available again. Try again to request a new reply.",
+            text = "Orbitara returned the credit for this attempt. Your question is saved if you want to try again.",
             balance = walletBalance,
         )
         is AskUpstreamException -> {
@@ -229,6 +230,7 @@ data class ChatMessage(
     /** Checkable chart and sky inputs, attached only to the final reading bubble. */
     val readingBasis: ReadingBasis? = null,
     val deepReading: Boolean = false,
+    val confirmedDeepReading: Boolean = false,
 )
 
 internal enum class AskRecoveryStatus { CHECKING, CLEAR, PENDING, RETURNED, UNAVAILABLE }
@@ -359,9 +361,21 @@ class AskViewModel : ViewModel() {
                 text = beat,
                 followUps = if (isLast) trimFollowUps(checkNotNull(parsed).followUps) else emptyList(),
                 readingBasis = if (isLast) parsed?.basis else null,
-                deepReading = record.deep,
+                deepReading = parsed?.readingDepth?.let { it == "deep" } ?: record.deep,
+                confirmedDeepReading = parsed?.readingDepth == "deep",
             ))
         }
+        if (beats.isNotEmpty()) {
+            com.orbitara.astrology.data.askSession.save(messageHistories, record.category)
+            if (history.none { it.id == answerMessageId(record.id, beats.lastIndex) }) {
+                recordAskCompletion(record)
+            }
+        }
+    }
+
+    private fun recordAskCompletion(record: SavedAsk) {
+        val followUp = record.history.lastOrNull()?.first?.trim()?.let { it != record.question.take(300).trim() } == true
+        com.orbitara.astrology.data.OpsTelemetry.askAnswerCompleted(record.owner, followUp)
     }
 
     private fun answerMessageId(requestId: String, index: Int) = "$requestId:$index"
@@ -443,6 +457,11 @@ class AskViewModel : ViewModel() {
     companion object {
         /** Max words allowed per message for free users. */
         const val FREE_WORD_LIMIT = 300
+        const val MAX_QUESTION_LENGTH = 6_000
+        private val questionWordSeparator = Regex("(?U)\\s+")
+
+        internal fun questionWordCount(text: String): Int =
+            text.splitToSequence(questionWordSeparator).count { it.isNotEmpty() }
         /** Seconds between questions for free users. */
         const val COOLDOWN_SECONDS = 15
         private const val COOLDOWN_MS = COOLDOWN_SECONDS * 1_000L
@@ -517,7 +536,7 @@ class AskViewModel : ViewModel() {
 
         /**
          * Follow-up questions shown under an answer. Four: one deeper, one timing, one "what
-         * do I do", one adjacent angle (see OrbitaraPrompt.FOLLOW_UPS).
+         * do I do", one adjacent angle.
          */
         const val MAX_FOLLOW_UPS = 4
 
@@ -550,7 +569,7 @@ class AskViewModel : ViewModel() {
         }
 
         // Word limit
-        val wordCount = trimmed.split("\\s+".toRegex()).filter { it.isNotEmpty() }.size
+        val wordCount = questionWordCount(trimmed)
         if (wordCount > FREE_WORD_LIMIT) {
             return SubmitValidation.WordLimitExceeded(wordCount, FREE_WORD_LIMIT)
         }
@@ -763,7 +782,12 @@ class AskViewModel : ViewModel() {
     }
 
     /** Append one message to a category and publish it if that category is on screen. */
-    private fun appendMessage(category: String, message: ChatMessage, context: android.content.Context? = null) {
+    private fun appendMessage(
+        category: String,
+        message: ChatMessage,
+        context: android.content.Context? = null,
+        completedReading: Boolean = false,
+    ) {
         val existing = messageHistories[category] ?: emptyList()
         val updated = (existing + message).let {
             if (it.size > MAX_VISIBLE_MESSAGES) it.takeLast(MAX_VISIBLE_MESSAGES) else it
@@ -773,7 +797,9 @@ class AskViewModel : ViewModel() {
             _messages.value = updated
         }
         context?.let { ctx ->
-            com.orbitara.astrology.data.UserManager.saveFullChatHistory(ctx, messageHistories)
+            com.orbitara.astrology.data.UserManager.saveFullChatHistory(
+                ctx, messageHistories, completedCategory = category.takeIf { completedReading },
+            )
         }
     }
 
@@ -798,6 +824,12 @@ class AskViewModel : ViewModel() {
         if (!canRetry(noticeId) || _askState.value != AskState.IDLE) return
         clearRetryNotice()
         sendAsk(pending.copy(noticeId = null), context)
+    }
+
+    internal fun isSavedQuestionNotice(noticeId: String): Boolean {
+        val uid = owner() ?: return false
+        return _recoveryStatus.value == AskRecoveryStatus.PENDING && pendingAsk?.noticeId == noticeId &&
+            savedAsk?.owner == uid && loadedEpoch == AccountScopedData.epoch.intValue
     }
 
     internal fun resumeRecovery(profile: UserProfile, context: android.content.Context) {
@@ -834,7 +866,7 @@ class AskViewModel : ViewModel() {
         deeperAnswerId: String? = null,
     ): Boolean {
         val uid = owner() ?: return false
-        if (questionText.isBlank() || questionText.length > 6_000 || _askState.value != AskState.IDLE ||
+        if (questionText.isBlank() || questionText.length > MAX_QUESTION_LENGTH || _askState.value != AskState.IDLE ||
             _cooldownRemaining.value > 0 || _recoveryStatus.value != AskRecoveryStatus.CLEAR) return false
         if (deeperAnswerId != null &&
             (!SubscriptionManager.isPremiumUser.value || deepQuestionFor(deeperAnswerId) != questionText.trim())) return false
@@ -884,17 +916,16 @@ class AskViewModel : ViewModel() {
             var progress = preparing
             var writingRequest = false
             try {
-                val shape = if (attempt.deep) AnswerShape.DEEP_CHAT else AnswerShape.BRIEF_CHAT
                 val prepared = attempt.prepared ?: CosmicOracleManager.prepareAskContext(
-                    attempt.profile, context, categorySnapshot, shape, structured = true,
+                    attempt.profile, context, categorySnapshot,
                 )
                 if (!current(attempt.accountUid, accountEpoch)) return@launch
                 val previous = attempt.saved
                 val record = previous?.retry() ?: SavedAsk(
                     owner = attempt.accountUid, id = attempt.id, question = attempt.question,
                     category = categorySnapshot, deep = attempt.deep,
-                    history = attempt.history.map { (q, a) -> q.take(300) to a.take(500) },
-                    context = prepared.systemPrompt.trim().take(24_000), language = prepared.language,
+                    history = attempt.history.map { (q, a) -> q.take(300) to boundedAskHistoryAnswer(a) },
+                    context = prepared.chartContext.take(24_000), language = prepared.language,
                 )
                 writingRequest = true
                 val store = withContext(Dispatchers.IO) {
@@ -915,10 +946,9 @@ class AskViewModel : ViewModel() {
                 progress = AskReadingProgress(record.deep, android.os.SystemClock.elapsedRealtime())
                 _readingProgress.value = progress
                 val answer = CosmicOracleManager.generateAskResponse(
-                    record.question, attempt.profile, record.category, record.deep, "", context, shape,
+                    record.question, attempt.profile, record.category, record.deep, "", context,
                     metered = true,
                     requestId = record.id,
-                    structuredResponse = true,
                     history = record.history,
                     preparedContext = CosmicOracleManager.AskContextSnapshot(record.context, record.language),
                     expectedAccountEpoch = accountEpoch,
@@ -1001,12 +1031,14 @@ class AskViewModel : ViewModel() {
                             id = answerMessageId(record.id, index),
                             sender = AstrologerPersona.SENDER_ID,
                             text = beat,
-                            deepReading = record.deep,
+                            deepReading = parsed.readingDepth?.let { it == "deep" } ?: record.deep,
+                            confirmedDeepReading = parsed.readingDepth == "deep",
                             showTypewriter = !reduceMotion,
                             followUps = if (isLast) parsedFollowUps else emptyList(),
                             readingBasis = if (isLast) parsed.basis else null,
                         ),
-                        context
+                        context,
+                        completedReading = isLast,
                     )
                     if (!isLast && !reduceMotion) {
                         val next = beats[index + 1]
@@ -1017,6 +1049,7 @@ class AskViewModel : ViewModel() {
                     }
                 }
 
+                recordAskCompletion(record)
                 // The typewriter reports completion from the composable, so a user who
                 // scrolls the last bubble out of view during a long answer disposes it
                 // before it ever calls back — and the composer stays locked for the rest
@@ -1044,7 +1077,11 @@ class AskViewModel : ViewModel() {
                         }
                         if (!current(saved.owner, accountEpoch)) return@launch
                         publishRecovery(returned)
-                        active = active.copy(saved = returned)
+                        pendingAsk = active.copy(saved = returned)
+                        com.orbitara.astrology.utils.ReviewPrompter.noteSetback()
+                        e.retryAfterSeconds?.let(::waitToRetry)
+                        _askState.value = AskState.IDLE
+                        return@launch
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {

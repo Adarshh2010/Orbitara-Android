@@ -70,7 +70,7 @@ fun YourPersonCard(
                 if (person != null) onAsk(person) else onAdd()
             }
             .semantics(mergeDescendants = true) {
-                contentDescription = if (person != null) "You and ${person.name}. Ask about the two of you" else "Add your person"
+                contentDescription = if (person != null) "You and ${person.name}. Ask about the two of you" else "Add my person"
             }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

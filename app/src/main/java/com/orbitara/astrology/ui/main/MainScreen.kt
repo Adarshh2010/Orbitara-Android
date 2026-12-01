@@ -14,19 +14,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.launch
 import com.orbitara.astrology.data.AnalyticsManager
 import com.orbitara.astrology.data.DeepLinkRouter
 import com.orbitara.astrology.data.DeepLinkTab
+import com.orbitara.astrology.data.JournalManager
 import com.orbitara.astrology.data.UserProfile
-import com.orbitara.astrology.data.CosmicOracleManager
+import com.orbitara.astrology.data.askSession
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.ui.home.HomeScreen
 import com.orbitara.astrology.ui.ask.AskScreen
 import com.orbitara.astrology.ui.explore.ExploreScreen
 import com.orbitara.astrology.ui.profile.ProfileScreen
 import com.orbitara.astrology.ui.journal.JournalScreen
+import com.orbitara.astrology.viewmodel.AskViewModel
 
 import com.orbitara.astrology.ui.components.PremiumOverlayDialogs
 
@@ -48,6 +51,8 @@ fun MainScreen(
     // — which reads as "the app restarted". Restoring the tab is what lets the screen they
     // left, and its own saved state, come back exactly as it was.
     val isKeyboardOpen = WindowInsets.isImeVisible
+    val askViewModel: AskViewModel = viewModel()
+    val resumeCategory by askSession.resumeCategory.collectAsState()
     // Load "your person" before any tab reads it (Ask checks it for love questions).
     val yourPersonContext = androidx.compose.ui.platform.LocalContext.current
     remember(yourPersonContext) {
@@ -73,6 +78,7 @@ fun MainScreen(
         )
     }
     val selectedDestination = MainDestination.fromSavedName(selectedDestinationName)
+    var savedReadingsRequest by remember { mutableStateOf<JournalManager.Session?>(null) }
 
     var destinationHistory by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
@@ -107,6 +113,7 @@ fun MainScreen(
     }
 
     LaunchedEffect(selectedDestination) {
+        if (selectedDestination != MainDestination.Journal) savedReadingsRequest = null
         AnalyticsManager.logScreenView(selectedDestination.analyticsName, "MainScreen")
     }
 
@@ -115,10 +122,6 @@ fun MainScreen(
     val appConfig by com.orbitara.astrology.data.RemoteAppConfig.state.collectAsState()
     val journalEnabled = appConfig.isEnabled("journal")
     val effectiveProfile = liveProfile ?: userProfile
-
-    LaunchedEffect(effectiveProfile) {
-        CosmicOracleManager.initialize(effectiveProfile)
-    }
 
     // Tab taps keep each destination’s state and return path. Adjacent tabs move together.
     val reduceTabMotion = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
@@ -302,16 +305,35 @@ fun MainScreen(
                             onNavigateToVoid = onNavigateToVoid,
                             onNavigateToTarot = onNavigateToTarot,
                             onNavigateToProfile = { goToDestination(MainDestination.Profile) },
+                            onContinueAsk = resumeCategory?.let { category ->
+                                {
+                                    if (askSession.resumeCategory.value == category) {
+                                        askViewModel.loadHistories(yourPersonContext, category)
+                                        askViewModel.setCategory(category)
+                                        goToDestination(MainDestination.Ask)
+                                    }
+                                }
+                            },
                         )
                         MainDestination.Ask -> AskScreen(
                             userProfile = effectiveProfile,
                             onNavigateToOrba = onNavigateToVoid,
                             isVisible = selectedDestination == MainDestination.Ask && pagerState.currentPage == MainDestination.Ask.ordinal,
+                            viewModel = askViewModel,
+                            onOpenSavedReadings = if (journalEnabled) {
+                                {
+                                    savedReadingsRequest = JournalManager.session()
+                                    goToDestination(MainDestination.Journal)
+                                }
+                            } else null,
                         )
                         MainDestination.Journal -> if (journalEnabled) {
                             JournalScreen(
                                 onNavigateBack = { goToDestination(MainDestination.Home) },
-                                onNavigateToAsk = { goToDestination(MainDestination.Ask) }
+                                onNavigateToAsk = { goToDestination(MainDestination.Ask) },
+                                openSavedReadings = selectedDestination == MainDestination.Journal &&
+                                    savedReadingsRequest?.let(JournalManager::isCurrent) == true,
+                                onSavedReadingsOpened = { savedReadingsRequest = null },
                             )
                         } else {
                             com.orbitara.astrology.ui.gate.FeaturePausedState(
@@ -373,7 +395,7 @@ fun MainScreen(
         )
 
         // Dialog overlays
-        PremiumOverlayDialogs()
+        PremiumOverlayDialogs(askSelected = selectedDestination == MainDestination.Ask)
 
         // Global Floating Toast Notification Host
         com.orbitara.astrology.ui.components.OrbitaraToastHost(

@@ -73,7 +73,7 @@ internal fun TodayContents(
     fun open(link: String) { DeepLinkRouter.handle(context, Uri.parse(link)) }
 
     val places = buildList {
-        add(Destination("Your week", "Monday to Sunday, one day at a time",
+        add(Destination("Your week", "See the next seven days in your chart",
             R.drawable.engraving_orion, R.drawable.engraving_orion_ink) { open("orbitara://week") })
         add(Destination("Birth chart", "Sun, Moon and rising, read in full",
             R.drawable.engraving_cassiopeia, R.drawable.engraving_cassiopeia_ink) { open("orbitara://natal") })

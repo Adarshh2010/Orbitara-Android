@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -125,7 +126,7 @@ private val Fine = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, 
  * how refund rates go up.
  */
 @Composable
-fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
+fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}, isForeground: Boolean = true) {
     val billing = SubscriptionManager.billingManager
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -220,12 +221,13 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
         )
         onDismiss()
     }
-    BackHandler(enabled = !processing && unlocked == null, onBack = dismissWithTracking)
+    BackHandler(enabled = isForeground && !processing && unlocked == null, onBack = dismissWithTracking)
 
     val selectedPack = packs.firstOrNull { it.productId == selectedPackId }
     val selectedPkg = selectedPack?.let { creditPackages[it.productId] }
     val wallet = SubscriptionManager.questionsRemaining.intValue
     val canChoosePack = owner != null && balanceCheck == QuestionBalanceCheck.READY && !checking
+    val monthlyPrice = billing?.premiumProductDetails?.collectAsState(initial = null)?.value?.price?.formatted
 
     Box(modifier = Modifier.fillMaxSize().background(page)) {
         // Flat page: no glow behind the headline.
@@ -264,12 +266,18 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                     Text("Log in from Profile before buying questions.", style = Sub, color = c.inkSecondary)
                 } else {
                     if (balanceCheck == QuestionBalanceCheck.READY) {
-                        val pro = SubscriptionManager.proQuestionsLeftToday.value
-                        Text("Available now  ${SubscriptionManager.questionsAvailable()}", style = RowTitle, color = c.ink)
-                        if (SubscriptionManager.isPremiumUser.value) {
+                        val isPro = SubscriptionManager.isPremiumUser.value
+                        val pro = SubscriptionManager.confirmedProQuestions()
+                        val available = if (isPro && pro == null) "Not confirmed" else SubscriptionManager.questionsAvailable().toString()
+                        Text("Available now  $available", style = RowTitle, color = c.ink)
+                        if (isPro) {
                             Text("Pro today  ${pro?.let { "$it left" } ?: "Not confirmed"}", style = Sub, color = c.inkSecondary)
                         }
                         Text("Bought and earned  $wallet", style = Sub, color = c.inkSecondary)
+                        if (isPro) {
+                            Text("Your daily Pro questions are used first. Unused Pro questions don’t roll over.", style = Sub, color = c.inkSecondary)
+                        }
+                        Text("Bought and earned questions don’t expire.", style = Sub, color = c.inkSecondary)
                     } else {
                         val detail = when (balanceCheck) {
                             QuestionBalanceCheck.PENDING -> "A purchase still needs confirmation. Check your balance before buying another pack."
@@ -298,7 +306,24 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                 }
 
                 if (canChoosePack) {
+                    if (!SubscriptionManager.isPremiumUser.value) {
+                        Spacer(Modifier.height(18.dp))
+                        ProOption(
+                            monthlyPrice = monthlyPrice,
+                            enabled = !processing,
+                            onClick = {
+                                AnalyticsManager.logPaywallCtaTapped(
+                                    surface = AnalyticsManager.PaywallSurface.CreditPack,
+                                    plan = "cross_sell_pro",
+                                    packageAvailable = monthlyPrice != null,
+                                )
+                                onSeePro()
+                            },
+                        )
+                    }
                     Spacer(Modifier.height(18.dp))
+                    Text("One-time question packs", style = RowTitle, color = c.ink,
+                        modifier = Modifier.semantics { heading() }.padding(bottom = 10.dp))
                     com.orbitara.astrology.ui.home.today.TodayHairline()
                     packs.forEach { pack ->
                         val pkg = creditPackages[pack.productId]
@@ -336,20 +361,6 @@ fun BuyCreditsScreen(onDismiss: () -> Unit, onSeePro: () -> Unit = {}) {
                         )
                     }
 
-                    if (!SubscriptionManager.isPremiumUser.value) {
-                        Spacer(Modifier.height(18.dp))
-                        ProCrossSell(
-                            enabled = !processing,
-                            onClick = {
-                                AnalyticsManager.logPaywallCtaTapped(
-                                    surface = AnalyticsManager.PaywallSurface.CreditPack,
-                                    plan = "cross_sell_pro",
-                                    packageAvailable = true,
-                                )
-                                onSeePro()
-                            },
-                        )
-                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -500,24 +511,35 @@ private fun PackRow(
     }
 }
 
-/** Pro, offered as one quiet line: packs cost more per question for anyone asking most days. */
 @Composable
-private fun ProCrossSell(enabled: Boolean, onClick: () -> Unit) {
+private fun ProOption(monthlyPrice: String?, enabled: Boolean, onClick: () -> Unit) {
     val c = rememberTodayColors()
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, c.hairline, RoundedCornerShape(14.dp))
+            .padding(16.dp),
     ) {
+        Text("Orbitara Pro", style = RowTitle, color = c.ink, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = "Asking most days? Pro gives you ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} a day.",
-            style = RowDetail.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            color = c.gold,
-            modifier = Modifier.weight(1f),
+            text = "Up to ${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions a day, Deep Readings and your full weekly forecast.",
+            style = Sub,
+            color = c.inkSecondary,
         )
-        Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+        if (monthlyPrice != null) {
+            Spacer(Modifier.height(6.dp))
+            Text("$monthlyPrice per month", style = RowDetail, color = c.inkSecondary)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .pressable(enabled = enabled, haptic = HapticFeedbackType.Light, onClick = onClick)
+                .semantics { role = Role.Button },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("View Pro plans", style = Sub.copy(fontWeight = FontWeight.SemiBold), color = c.gold,
+                modifier = Modifier.weight(1f))
+            Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(16.dp))
+        }
     }
 }

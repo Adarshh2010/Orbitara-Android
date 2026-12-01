@@ -100,12 +100,28 @@ class PremiumReadinessTest {
                 onSelect = {}, onPurchase = {}, onRetry = {}, onTerms = { termsOpened++ }, onClose = {}, closeEnabled = true,
             )
         } }
-        // The paywall stays clear: no report caveat, no restore (Pro follows the account).
-        compose.onNodeWithText("reports are separate", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Downloadable reports are sold separately.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Restore", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Stay on free").assertIsDisplayed()
         compose.onNodeWithText("Terms\u00A0&\u00A0Privacy", substring = true).performScrollTo().assertIsDisplayed().performFirstLinkClick()
         assertEquals(1, termsOpened)
+    }
+
+    @Test fun askLimitOffersToContinueTheConversationAndKeepsTheFreeResetVisible() {
+        val actions = mutableListOf<String>()
+        compose.setContent { Theme {
+            com.orbitara.astrology.ui.ask.DailyQuestionDepletedContent(
+                countdown = "06:12:44",
+                proPrice = null,
+                packPrice = null,
+                onDismiss = { actions.add("dismiss") },
+                onUpgradePro = { actions.add("upgrade") },
+                canContinueConversation = true,
+            )
+        } }
+        compose.onNodeWithText("06:12:44").assertIsDisplayed()
+        compose.onNodeWithText("Keep this conversation going").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("dismiss", "upgrade"), actions) }
     }
 
     @Test fun restoredPaywallRendersInBothPalettes() {

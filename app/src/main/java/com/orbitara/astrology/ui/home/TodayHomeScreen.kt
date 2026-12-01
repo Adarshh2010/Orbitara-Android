@@ -107,6 +107,7 @@ fun HomeScreen(
     onNavigateToTarot: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onContinueAsk: (() -> Unit)? = null,
 ) {
     val sign = userProfile.zodiacSign
     if (sign == null) {
@@ -439,6 +440,11 @@ fun HomeScreen(
                             )
                         }
                     }
+                    if (onContinueAsk != null) {
+                        TextButton(onClick = onContinueAsk) {
+                            Text("Continue in Ask", color = colors.gold)
+                        }
+                    }
                     if (personFirst) personCard()
                     // A tense sky: one quiet line and a way to put it down, only on days that are.
                     val tension = remember(dateKey) { com.orbitara.astrology.data.SkyTension.today() }
@@ -522,8 +528,6 @@ fun HomeScreen(
         }
         TodayCompactBar(progress = compactProgress, modifier = Modifier.align(Alignment.TopCenter))
 
-        // One offer sheet on a random second to fourth open, only for what this reader does not
-        // already have (notifications, Pro, packs, the chart PDF, compatibility, an invite).
         // Today's card as a story: the sign's constellation, the headline, Lean into and Let go of.
         val dayReading = reading
         val storyPicks = dayPicks

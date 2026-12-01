@@ -26,7 +26,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,12 +96,7 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
                     due = runCatching {
                         OfferRotation.onVisit(
                             context,
-                            OfferRotation.Holdings(
-                                notificationsOn = NotificationPermissionManager.hasNotificationPermission(context),
-                                isPro = SubscriptionManager.isPremiumUser.value,
-                                hasBirthChart = SubscriptionManager.hasNatalChartAccess,
-                                hasCompatibilityReport = SubscriptionManager.compatibilityReportsTotal > 0,
-                            ),
+                            notificationsOn = NotificationPermissionManager.hasNotificationPermission(context),
                         )
                     }.getOrNull()
                 }
@@ -155,14 +149,11 @@ fun OfferHost(signName: String?, onNotificationsGranted: () -> Unit) {
                         runCatching { context.startActivity(NotificationPermissionManager.createNotificationSettingsIntent(context)) }
                     }
                 }
-                Offer.PRO -> SubscriptionManager.showPaywall(com.orbitara.astrology.data.PaywallContext.Generic)
-                Offer.PACKS -> SubscriptionManager.showWalletDialog.value = true
-                Offer.BIRTH_CHART -> SubscriptionManager.showNatalChartUnlock.value = true
-                Offer.COMPATIBILITY -> SubscriptionManager.showCompatibilityPaywall.value = true
                 Offer.INVITE -> {
                     OfferRotation.markInvited(context)
                     showInviteStudio = true
                 }
+                else -> Unit
             }
         },
     )
@@ -177,7 +168,7 @@ private data class OfferLook(
 )
 
 private fun lookFor(offer: Offer, signName: String?): OfferLook = when (offer) {
-    Offer.NOTIFICATIONS -> OfferLook("Notifications are off", "Tomorrow's reading won't reach you", "Turn on notifications", SkyPlate.CANCER)
+    Offer.NOTIFICATIONS -> OfferLook("Notifications", "Your reading, every morning", "Turn on notifications", SkyPlate.CANCER)
     Offer.PRO -> OfferLook("Orbitara Pro", "Ask ${com.orbitara.astrology.data.SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", "See Pro", SkyPlate.ORION)
     Offer.PACKS -> OfferLook("Question packs", "Ask more today, no waiting", "See question packs", SkyPlate.CASSIOPEIA)
     Offer.BIRTH_CHART -> OfferLook(
@@ -211,24 +202,8 @@ private fun OfferSheet(
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
-        OfferContent(offer = offer, signName = signName, price = rememberOfferPrice(offer), onDismiss = onDismiss, onAccept = onAccept)
-    }
-}
-
-/** The store's price line for [offer], or null until the store answers (or when it has none). */
-@Composable
-private fun rememberOfferPrice(offer: Offer): String? {
-    val billing = SubscriptionManager.billingManager ?: return null
-    return when (offer) {
-        Offer.PRO -> billing.yearlyProductDetails.collectAsState().value?.price?.formatted?.let { "From $it a year" }
-        Offer.PACKS -> {
-            val packs by billing.creditPackages.collectAsState()
-            packs[com.orbitara.astrology.data.CreditCatalog.packs.first().productId]?.price?.formatted?.let { "From $it" }
-        }
-        Offer.BIRTH_CHART -> billing.natalChartPackage.collectAsState().value?.price?.formatted?.let { "$it, yours to keep" }
-        Offer.COMPATIBILITY -> billing.compatibilityReportPackage.collectAsState().value?.price?.formatted?.let { "$it a report" }
-        Offer.NOTIFICATIONS -> "Your 7 am reading, the Moon's turns and the days your chart lights up arrive only with notifications on."
-        Offer.INVITE -> null
+        val info = "Change it any time in Profile".takeIf { offer == Offer.NOTIFICATIONS }
+        OfferContent(offer = offer, signName = signName, price = info, onDismiss = onDismiss, onAccept = onAccept)
     }
 }
 

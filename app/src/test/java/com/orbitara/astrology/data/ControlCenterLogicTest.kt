@@ -150,6 +150,21 @@ class ControlCenterLogicTest {
     }
 
     @Test
+    fun `restored Ask events only travel with their own account`() {
+        val original = TelemetryQueue()
+        original.add("ask_answered", 1, owner = "first-account")
+        original.add("ask_pro_trial_started", 2, owner = "second-account")
+        original.add("session_start", 3)
+        val q = TelemetryQueue()
+        q.restore(TelemetryFormat.decodeBuffer(TelemetryFormat.encodeBuffer(original.snapshot())))
+        val second = q.nextBatch(50, owner = "second-account")
+        assertEquals(listOf("ask_pro_trial_started", "session_start"), second.map { it.name })
+        assertFalse(TelemetryFormat.encodeBatch(second, emptyMap()).contains("second-account"))
+        q.acknowledge(second)
+        assertEquals("ask_answered", q.nextBatch(50, owner = "first-account").single().name)
+    }
+
+    @Test
     fun `only allow-listed props are kept`() {
         val props = TelemetryFormat.sanitizeProps(
             mapOf("placement" to "pro", "name" to "Asha", "birthDate" to "1990-01-01", "variantId" to null),

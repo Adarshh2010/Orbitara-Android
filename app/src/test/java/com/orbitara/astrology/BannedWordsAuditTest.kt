@@ -21,7 +21,7 @@ class BannedWordsAuditTest {
     private val bannedExact = Regex("""\bAI\b|\bOracle\b|\b[Uu]nlock your\b|\bchatbot\b""")
 
     private val allowed = setOf(
-        "OrbitaraPrompt.kt", "AstrologerPersona.kt", "ClaudeApiClient.kt", // model ban lists
+        "AstrologerPersona.kt", "ClaudeApiClient.kt", // model ban lists
         "AdminPanelScreen.kt", "ImageCreditsSheet.kt",
         "CinematicLaunchScreen.kt", "CosmicInsightBanner.kt",
         "PassionScreen.kt", "PastLivesScreen.kt",

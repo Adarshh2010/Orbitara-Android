@@ -45,11 +45,7 @@ package com.orbitara.astrology.data
  *  - Equally forbidden: "As an AI language model", "I'm just a program", "I don't have
  *    feelings", "I cannot predict the future because I am software".
  *
- * What remains is a named persona that speaks in the first person with warmth and
- * authority about the chart in front of it — which is exactly how a good astrologer
- * speaks, and all of it true. [OrbitaraPrompt.IDENTITY] handles the rare turn where the
- * reader asks outright, and it answers plainly rather than dodging, because a dodge is
- * what turns a reasonable question into a screenshot.
+ * The Ask backend instructs Orbitara to identify itself plainly when a reader asks.
  *
  * ## Where the honest disclosure lives
  *
@@ -161,13 +157,6 @@ object AstrologerPersona {
         your own account so you do not lose them when you change phone.
     """.trimIndent()
 
-    // ── Prompt ────────────────────────────────────────────────────────────────────
-    //
-    // The prompt fragments that used to live here (IDENTITY_AND_SAFETY, VOICE, PLAIN_LANGUAGE,
-    // DIRECT_IDENTITY_RULE) were deleted in the Sep 2026 rewrite. The whole system prompt now
-    // lives in [OrbitaraPrompt]. This object keeps only identity constants, the disclosure
-    // copy, and the post-generation voice check.
-
     /**
      * Sender id persisted in chat history and matched by the UI.
      *
@@ -191,8 +180,6 @@ object AstrologerPersona {
      * concatenate an uninitialised field — a check that silently passes everything, which is
      * worse than no check.
      *
-     * Kept in step with the banned list in [OrbitaraPrompt.BANNED_WORDS]: that constant is the request,
-     * this one is the check, and a request with no check is a preference.
      */
     val PURPLE_PROSE = listOf(
         "tapestry",
@@ -236,7 +223,7 @@ object AstrologerPersona {
         //
         // Machine jargon. The acronym and its long forms are barred from generated text
         // outright: the honest disclosure is delivered by the app's own copy and by
-        // OrbitaraPrompt.IDENTITY's plain one-sentence answer, so there is no remaining reason
+        // the backend's plain identity answer, so there is no remaining reason
         // for a reading to contain the vocabulary of a chatbot. This list is the enforcement
         // mechanism, because a prompt rule is a request and a scan is a check.
         "as an ai",

@@ -65,9 +65,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.*
-import com.orbitara.astrology.notifications.DailyLoop
-import com.orbitara.astrology.notifications.NotificationPermissionManager
-import com.orbitara.astrology.notifications.NotificationPreferenceManager
 import com.orbitara.astrology.theme.*
 import com.orbitara.astrology.ui.components.*
 import com.orbitara.astrology.ui.partner.SetPartnerScreen
@@ -196,7 +193,6 @@ fun ProfileScreen(
 
     /** Shown after a successful correction, since the change is not instantly visible here. */
     var birthDetailsSavedNotice by remember { mutableStateOf(false) }
-    var showNotificationsDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showSetPartnerScreen by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
@@ -210,16 +206,6 @@ fun ProfileScreen(
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteAccountError by remember { mutableStateOf<String?>(null) }
 
-    var notificationsAllowed by remember {
-        mutableStateOf(NotificationPermissionManager.hasNotificationPermission(context))
-    }
-    var notificationCap by remember { mutableIntStateOf(DailyLoop.dailyCap(context)) }
-    var notificationsQuietAllDay by remember { mutableStateOf(NotificationPreferenceManager.isQuietAllDay(context)) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-        notificationsAllowed = NotificationPermissionManager.hasNotificationPermission(context)
-        notificationCap = DailyLoop.dailyCap(context)
-        notificationsQuietAllDay = NotificationPreferenceManager.isQuietAllDay(context)
-    }
     var selectedLanguage by remember { mutableStateOf(UserManager.getSelectedLanguage(context)) }
 
     var isRefreshing by remember { mutableStateOf(false) }
@@ -797,7 +783,7 @@ fun ProfileScreen(
                             onClick = { SubscriptionManager.showForecast2027Paywall.value = true },
                         )
                         ProfileRow(
-                            title = "Your person",
+                            title = "My person",
                             icon = OrbitaraIcons.User,
                             value = yourPerson?.name?.takeIf { it.isNotBlank() } ?: "Add",
                             onClick = { com.orbitara.astrology.data.partner.YourPerson.openEditor("profile") },
@@ -882,17 +868,6 @@ fun ProfileScreen(
                     }
 
                     ProfileGroup(title = "Preferences") {
-                        ProfileRow(
-                            title = "Daily notifications",
-                            icon = OrbitaraIcons.Bell,
-                            value = when {
-                                notificationCap == 0 -> "Off"
-                                !notificationsAllowed -> "Off in Settings"
-                                notificationsQuietAllDay -> "Quiet all day"
-                                else -> "Up to $notificationCap daily"
-                            },
-                            onClick = { showNotificationsDialog = true },
-                        )
                         ProfileRow(
                             title = "Dark mode",
                             icon = OrbitaraIcons.Moon,
@@ -1193,17 +1168,6 @@ fun ProfileScreen(
             }
         }
     }
-
-    if (showNotificationsDialog) {
-        NotificationSettingsSheet(
-            onDismissRequest = {
-                notificationCap = DailyLoop.dailyCap(context)
-                notificationsQuietAllDay = NotificationPreferenceManager.isQuietAllDay(context)
-                showNotificationsDialog = false
-            }
-        )
-    }
-
 
     membershipMessage?.takeIf { profileAccount?.isCurrent() == true }?.let { message ->
         AlertDialog(
