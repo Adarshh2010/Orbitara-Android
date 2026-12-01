@@ -300,6 +300,27 @@ section { position: relative; }
   .birthsky-field .pill { padding-left: 16px; padding-right: 16px; }
 }
 
+/* ---------- Backers ---------- */
+.backers {
+  padding: clamp(28px, 4vw, 44px) 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.backers-track { display: flex; width: max-content; animation: backers 46s linear infinite; }
+.backers:hover .backers-track { animation-play-state: paused; }
+.backers-set { display: flex; align-items: center; gap: clamp(64px, 9vw, 128px); padding-right: clamp(64px, 9vw, 128px); }
+.backer { height: clamp(22px, 2.4vw, 28px); width: auto; flex: none; color: var(--text-2); opacity: .62; transition: opacity .5s var(--ease), color .5s var(--ease); }
+.backer:hover { opacity: 1; color: var(--text); }
+.backer:nth-child(3n) { height: clamp(27px, 2.9vw, 34px); }
+@keyframes backers { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .backers-track { animation: none; width: 100%; justify-content: center; }
+  .backers-set + .backers-set, .backers-set .backer:nth-child(n+4) { display: none; }
+  .backers-set { padding-right: 0; flex-wrap: wrap; justify-content: center; row-gap: 24px; }
+}
+
 /* ---------- Live ephemeris ---------- */
 .ephem { border-top: 1px solid var(--line); }
 .ephem-head, .ephem-rows li {
