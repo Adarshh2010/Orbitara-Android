@@ -109,7 +109,7 @@ private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
 
 private fun javaDate(item: SkyAhead.Item): LocalDate = LocalDate.parse(item.on.toString())
 
-private val HeroStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 30.sp, lineHeight = 40.sp)
+private val HeroStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 30.sp, lineHeight = 40.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading)
 private val TitleStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Normal, fontSize = 21.sp, lineHeight = 30.sp)
 private val RitualStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 30.sp, fontStyle = FontStyle.Italic)
 
@@ -292,6 +292,7 @@ fun YourWeekScreen(
         }) {
             Text("Ask about this week", style = TodayBody, color = c.gold)
         }
+        Spacer(Modifier.height(24.dp))
         TodayHairline()
         TodayEyebrow("This week’s practice", modifier = Modifier.padding(top = 22.dp))
         Text(w.practice, style = TodayBody, color = c.ink, modifier = Modifier.padding(top = 8.dp))
@@ -427,7 +428,7 @@ internal fun WeekDays(
             }
             Text("${sky.phaseName}, ${sky.illuminatedPercent}% lit.", style = TodayBody, color = c.inkSecondary)
             happening.forEach { item ->
-                Text("Also that day: ${item.title}. ${item.body}", style = TodayBody, color = c.inkSecondary)
+                Text("Also that day: ${item.title}.", style = TodayBody, color = c.inkSecondary)
             }
             // The weekly email's words for a Moon in this sign (shared SkyAhead.MOON_DAYS).
             SkyAhead.MOON_DAYS.getOrNull(day.sign)?.let { moon ->

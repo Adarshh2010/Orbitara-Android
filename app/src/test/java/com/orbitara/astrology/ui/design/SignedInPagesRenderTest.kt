@@ -68,7 +68,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(if (name in setOf("numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        repeat(if (name in setOf("palm_start", "week_full", "numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -363,4 +363,16 @@ class SignedInPagesRenderTest {
     @Test @Config(qualifiers = "w412dp-h330dp-xhdpi") fun earthset() = shot("earthset", false) {
         Column(Modifier.padding(24.dp)) { com.orbitara.astrology.ui.components.SkyPhoto("earthset") }
     }
+    private fun week(dark: Boolean) = shot("week_full", dark) {
+        com.orbitara.astrology.ui.explore.YourWeekScreen(profile.copy(latitude = 51.5, longitude = -0.12), {}, {}, {}, {})
+    }
+    @Test @Config(qualifiers = "w412dp-h1700dp-xhdpi") fun weekDay() = week(false)
+    @Test @Config(qualifiers = "w412dp-h1700dp-xhdpi") fun weekNight() = week(true)
+    private fun palm(dark: Boolean) = shot("palm_start", dark) {
+        com.orbitara.astrology.ui.explore.ExploreToolPage(title = "Palm reading", onClose = {}) {
+            com.orbitara.astrology.ui.components.PalmistryScanner(userProfile = profile)
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h1100dp-xhdpi") fun palmDay() = palm(false)
+    @Test @Config(qualifiers = "w412dp-h1100dp-xhdpi") fun palmNight() = palm(true)
 }

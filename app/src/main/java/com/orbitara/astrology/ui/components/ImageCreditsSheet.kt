@@ -35,6 +35,11 @@ private val CREDITS = listOf(
         license = "NASA image use"
     ),
     CreditEntry(
+        title = "Palm engraving",
+        description = "F. H. van Houe, 1600s, from a book of palmistry, via DPLA and Wikimedia Commons. Ink lifted from the page.",
+        license = "Public Domain"
+    ),
+    CreditEntry(
         title = "Tarot cards",
         description = "Pamela Colman Smith, 1909, via Wikimedia Commons, toned to ink and paper. Six cards lightly retouched.",
         license = "Public Domain"

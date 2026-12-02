@@ -1037,6 +1037,7 @@ private fun IdleContent(
 ) {
     val c = rememberTodayColors()
     Column(modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), contentAlignment = Alignment.Center) { LivingPalm(width = 220.dp) }
         Text(
             text = "Take a photo of your open palm. Orbitara reads your life, heart and head " +
                 "lines and the mounts, and writes up what palmistry traditionally sees in them.",
