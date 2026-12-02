@@ -122,21 +122,12 @@ internal fun PlanetSheet(
                 val house = houseFor(body, sign, userSign, risingSign)
                 val impact = house?.let { com.orbitara.astrology.data.PlanetHouses.meaning(story.id, it) }
                 if (house != null && impact != null) {
-                    Spacer(Modifier.height(22.dp))
-                    TodayHairline()
                     Spacer(Modifier.height(18.dp))
-                    Text(
-                        "In your ${ordinal(house)} house",
-                        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
-                        color = c.ink,
-                    )
-                    Text(
-                        houseMeaning(house).replaceFirstChar(Char::uppercase),
-                        style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp),
-                        color = c.gold,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(impact, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
+                    TodayHairline()
+                    Spacer(Modifier.height(14.dp))
+                    Mark("In your ${ordinal(house)} house")
+                    Spacer(Modifier.height(6.dp))
+                    Text(impact, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary)
                 }
                 Spacer(Modifier.height(18.dp))
                 TodayHairline()

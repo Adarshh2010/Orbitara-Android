@@ -280,8 +280,6 @@ internal fun houseFrom(userSign: String, sign: String): Int? {
     return ((s - u + 12) % 12) + 1
 }
 
-internal fun houseMeaning(house: Int): String = HOUSE_MEANING[house - 1]
-
 /** "the Moon is in your 4th house today: home, family and rest." */
 internal fun forYouLine(bodyName: String, sign: String, userSign: String?): String? {
     val house = userSign?.let { houseFrom(it, sign) } ?: return null
