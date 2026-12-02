@@ -262,6 +262,7 @@ fun CompatibilityMatcher(
             ) { target ->
                 when (target) {
                     CompatibilityStage.INPUT -> MatcherInput(
+                        yourSign = userSign,
                         partnerName = partnerName,
                         onPartnerNameChange = {
                             partnerName = it
@@ -357,6 +358,7 @@ fun CompatibilityMatcher(
 
 @Composable
 private fun MatcherInput(
+    yourSign: String,
     partnerName: String,
     onPartnerNameChange: (String) -> Unit,
     month: Int,
@@ -374,6 +376,12 @@ private fun MatcherInput(
     onCheck: () -> Unit,
 ) {
     Column {
+        // Their sign is known from the day and month alone, so it appears before the year does.
+        com.orbitara.astrology.ui.compatibility.MatchPair(
+            yourSign = yourSign,
+            theirSign = if (month in 1..12 && day in 1..31) getZodiacByMonth(month, day).name else null,
+            modifier = Modifier.padding(bottom = 26.dp),
+        )
         TodayEyebrow("Their details")
         Spacer(modifier = Modifier.height(12.dp))
 

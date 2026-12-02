@@ -324,7 +324,7 @@ internal fun ExploreToolPage(
         ) {
             Box(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink, modifier = Modifier.weight(1f))

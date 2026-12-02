@@ -20,7 +20,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
@@ -69,6 +69,8 @@ internal object PlanetMaps {
 /** The last few maps stay ready, so paging back and forth never blinks. */
 private val loadedGlobes = android.util.LruCache<String, Globe>(4)
 
+private val SandRing = android.graphics.LightingColorFilter(0xFFD9CBB0.toInt(), 0)
+
 private class Globe(val surface: Paint, val mapWidth: Float, val ring: Paint?, val ringWidth: Float)
 
 @Composable
@@ -89,10 +91,13 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier) {
             0f, 1f, infiniteRepeatable(tween(70_000, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
         )
     }
+    // The ring's brightest band is nearly white and would vanish on paper: sand there, ice at night.
+    val paper = !com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     val mesh = remember { SphereMesh() }
     val rings = remember { RingMesh() }
-    Canvas(modifier.size(size).graphicsLayer { alpha = arrived }.clearAndSetSemantics { }) {
+    Canvas(modifier.requiredSize(size).graphicsLayer { alpha = arrived }.clearAndSetSemantics { }) {
         val g = globe ?: return@Canvas
+        g.ring?.colorFilter = if (paper) SandRing else null
         val r = this.size.minDimension / 2f / if (g.ring != null) 2.3f else 1.02f
         val cx = center.x
         val cy = center.y

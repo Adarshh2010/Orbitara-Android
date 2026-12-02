@@ -523,7 +523,7 @@ private fun StreakMonth(activeDays: Set<Int>) {
         ) {
             Text(monthName, style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
             Text(
-                "${effectiveActiveDays.size} of $daysInMonth days",
+                if (effectiveActiveDays.size == 1) "1 day so far" else "${effectiveActiveDays.size} days so far",
                 style = TodayCaption,
                 color = c.inkSecondary,
                 modifier = Modifier.padding(bottom = 3.dp),
@@ -561,7 +561,7 @@ private fun StreakMonth(activeDays: Set<Int>) {
                             Text(
                                 text = "$day",
                                 style = OrbitaraTitle.copy(fontSize = 18.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
-                                color = if (isActive) c.ink else c.inkMuted.copy(alpha = 0.45f),
+                                color = if (isActive) c.ink else c.inkMuted.copy(alpha = 0.8f),
                             )
                         }
                         Spacer(modifier = Modifier.height(3.dp))

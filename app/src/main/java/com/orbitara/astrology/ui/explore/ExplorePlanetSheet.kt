@@ -88,7 +88,7 @@ internal fun PlanetSheet(
                             com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle }, size = 220.dp)
                         }
                         com.orbitara.astrology.ui.components.PlanetMaps.has(story.id) ->
-                            com.orbitara.astrology.ui.components.PlanetGlobe(story.id, size = if (story.id == "saturn") 320.dp else 220.dp)
+                            com.orbitara.astrology.ui.components.PlanetGlobe(story.id, size = if (story.id == "saturn") 380.dp else 220.dp)
                         else -> Image(
                             painter = painterResource(story.backgroundImageRes),
                             contentDescription = null,

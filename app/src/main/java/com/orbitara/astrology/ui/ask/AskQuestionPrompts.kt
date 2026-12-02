@@ -383,12 +383,6 @@ private fun QuestionLine(index: Int, text: String, dim: Boolean, compact: Boolea
                 color = if (dim) a.inkSecondary else a.ink,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                OrbitaraIcons.ArrowUpRight,
-                contentDescription = null,
-                tint = a.gold.copy(alpha = 0.8f),
-                modifier = Modifier.padding(start = 8.dp, top = if (compact) 4.dp else 6.dp).size(15.dp),
-            )
         }
         Box(Modifier.fillMaxWidth().height(0.8.dp).background(a.hairline))
     }
