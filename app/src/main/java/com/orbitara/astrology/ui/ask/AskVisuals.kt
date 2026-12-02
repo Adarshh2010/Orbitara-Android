@@ -496,27 +496,29 @@ internal fun ThinkingRitual(
         }
     }
 
-    // Like a person typing back: the astrologer's name, the dots where the words will be, and
-    // under them one quiet line naming the real work being done.
+    // The astrologer's name, then one line: the Moon turning, and beside it the real work being
+    // done. One thing moves at a time, and the row's height never changes.
     Column(modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-        AstrologerHeader(typing = true)
-        Spacer(Modifier.height(12.dp))
-        TypingDots()
-        Spacer(Modifier.height(10.dp))
-        AnimatedContent(
-            targetState = label,
-            transitionSpec = {
-                (slideInVertically(tween(motion.duration(360))) { it / 2 } + fadeIn(tween(motion.duration(360)))) togetherWith
-                    (slideOutVertically(tween(motion.duration(260))) { -it / 2 } + fadeOut(tween(motion.duration(200))))
-            },
-            label = "ritual_step",
-        ) { label ->
-            Text(
-                text = "$label…",
-                style = AskSans.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = a.inkMuted,
-                modifier = Modifier.padding(start = 2.dp),
-            )
+        AstrologerHeader()
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TypingMoon()
+            Spacer(Modifier.width(14.dp))
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = {
+                    fadeIn(tween(motion.duration(420), motion.duration(120))) togetherWith fadeOut(tween(motion.duration(220)))
+                },
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier.weight(1f),
+                label = "ritual_step",
+            ) { label ->
+                Text(
+                    text = "$label…",
+                    style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                    color = a.inkSecondary,
+                )
+            }
         }
     }
 }
@@ -645,36 +647,24 @@ internal fun AstrologerHeader(typing: Boolean = false, confirmedDeep: Boolean = 
     }
 }
 
-/** Three gold dots rising in turn while the reply is written; still for reduced motion. */
+/**
+ * The reply is being written: a small real Moon filling and emptying, one cycle every eight
+ * seconds. Orbitara's own sign of waiting, in place of three chat dots. Tonight's Moon, still,
+ * for reduced motion.
+ */
 @Composable
-internal fun TypingDots(modifier: Modifier = Modifier) {
-    val a = rememberAskPalette()
+internal fun TypingMoon(modifier: Modifier = Modifier) {
     val motion = LocalMotionPreferences.current
-    val phaseState = androidx.compose.animation.core.rememberInfiniteTransition(label = "typing")
-        .animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "typing_phase")
-    val t = phaseState.takeUnless { motion.reduceMotion }
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (a.isDark) Color.White.copy(alpha = 0.07f) else a.ink.copy(alpha = 0.05f))
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-            .semantics { contentDescription = "Your astrologer is writing" },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(3) { i ->
-            val lift = t?.let { phase ->
-                val local = ((phase.value - i * 0.18f) % 1f + 1f) % 1f
-                if (local < 0.34f) kotlin.math.sin(local / 0.34f * Math.PI.toFloat()) else 0f
-            } ?: 0f
-            Box(
-                Modifier
-                    .graphicsLayer { translationY = -3.dp.toPx() * lift }
-                    .size(7.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(a.gold.copy(alpha = 0.45f + 0.55f * lift)),
-            )
-        }
+    val tonight = remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
+    val turn = if (motion.reduceMotion) null else {
+        rememberInfiniteTransition(label = "typing_moon").animateFloat(
+            tonight, tonight + 360f,
+            infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart),
+            label = "typing_moon_angle",
+        )
+    }
+    Box(modifier.semantics { contentDescription = "Your astrologer is writing" }) {
+        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { turn?.value ?: tonight }, size = 36.dp)
     }
 }
 

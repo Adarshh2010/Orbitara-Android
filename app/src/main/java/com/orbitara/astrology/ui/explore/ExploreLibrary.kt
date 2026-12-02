@@ -137,6 +137,7 @@ internal fun LibraryPage(
                     Text("${Readables.ids().size} reads. Your chart, real-life questions, and a place to begin.", style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 23.sp), color = c.inkSecondary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
+                        shape = androidx.compose.foundation.shape.CircleShape,
                         label = { Text("Search the library") }, placeholder = { Text("Try Venus, boundaries, or career") },
                         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = c.gold, unfocusedBorderColor = c.hairline, focusedTextColor = c.ink, unfocusedTextColor = c.ink, focusedLabelColor = c.gold, unfocusedLabelColor = c.inkMuted, cursorColor = c.gold),
                         modifier = Modifier.fillMaxWidth().testTag("library_search").padding(horizontal = 24.dp, vertical = 12.dp),

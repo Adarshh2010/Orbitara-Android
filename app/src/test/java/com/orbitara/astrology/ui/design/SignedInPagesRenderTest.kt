@@ -93,4 +93,13 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun storyDay() = story(false)
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun storyNight() = story(true)
+    private fun retrograde(dark: Boolean) = shot("sky_body_pages", dark) {
+        Column {
+            com.orbitara.astrology.ui.components.SkyBody("mercury")
+            com.orbitara.astrology.ui.components.SkyBody("sun")
+            com.orbitara.astrology.ui.components.SkyBody("neptune")
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun bodiesDay() = retrograde(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun bodiesNight() = retrograde(true)
 }

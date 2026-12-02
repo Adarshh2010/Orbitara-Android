@@ -60,7 +60,7 @@ internal object MoonFrames {
 internal fun MoonFilm(elongation: () -> Float, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val sample = if (px <= 330) 2 else 1
+    val sample = when { px <= 160 -> 4; px <= 330 -> 2; else -> 1 }
     fun frameAt(angle: Float): Int = Math.floorMod(floor(angle / MoonFrames.DEGREES).toInt(), MoonFrames.COUNT)
     val frames = remember(sample) {
         mutableStateMapOf<Int, ImageBitmap>().apply {
