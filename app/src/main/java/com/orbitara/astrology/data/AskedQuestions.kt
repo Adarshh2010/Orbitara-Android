@@ -37,8 +37,16 @@ object AskedQuestions {
     }
 
     /** A fingerprint of the question, the same however it is spaced, cased or punctuated. */
-    internal fun keyOf(question: String): String =
-        java.util.UUID.nameUUIDFromBytes(FeaturedQuestions.sameQuestionKey(question).toByteArray()).toString()
+    internal fun keyOf(question: String): String {
+        // FNV-1a over the letters and digits only. Cheap, because every list on Home and Ask is
+        // checked against it on the main thread.
+        var hash = -0x340d631b7bdddcdbL
+        for (ch in question) {
+            if (!ch.isLetterOrDigit()) continue
+            hash = (hash xor ch.lowercaseChar().code.toLong()) * 0x100000001b3L
+        }
+        return java.lang.Long.toHexString(hash)
+    }
 
     internal fun replaceForTest(questions: List<String>) { keys = questions.map { keyOf(it) }.toSet() }
 

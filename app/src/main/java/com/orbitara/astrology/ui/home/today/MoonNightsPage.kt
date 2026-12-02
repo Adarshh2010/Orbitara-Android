@@ -1,5 +1,8 @@
 package com.orbitara.astrology.ui.home.today
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -108,15 +111,22 @@ internal fun MoonNightsPage(
             }
         }
         CompositionLocalProvider(LocalOrbitaraColors provides CelestialObsidianPalette) {
-            MoonNightsContent(plan, tonight, onDismiss, onAskImpact)
+            // Five weeks of skies, worked out off the main thread so the page opens at once.
+            val skies by produceState<List<LocalMoonSky>?>(null, plan, tonight) {
+                value = withContext(Dispatchers.Default) {
+                    (-BACK..AHEAD).map { if (it == 0) tonight else plan.sky(-it.toLong()) }
+                }
+            }
+            val ready = skies
+            if (ready != null) MoonNightsContent(ready, onDismiss, onAskImpact)
+            else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
         }
     }
 }
 
 @Composable
 internal fun MoonNightsContent(
-    plan: TodayMoonPlan,
-    tonight: LocalMoonSky,
+    skies: List<LocalMoonSky>,
     onDismiss: () -> Unit,
     onAskImpact: (String) -> Unit,
 ) {
@@ -124,7 +134,6 @@ internal fun MoonNightsContent(
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
-    val skies = remember(plan, tonight) { (-BACK..AHEAD).map { if (it == 0) tonight else plan.sky(-it.toLong()) } }
     // Angles that only ever grow, so the light can be read between two nights.
     val angles = remember(skies) {
         FloatArray(skies.size).also { out ->
