@@ -185,4 +185,29 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun ritualDay() = ritual(false)
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun ritualNight() = ritual(true)
+    private fun cards(dark: Boolean) = shot("tarot_cards", dark) {
+        val deck = com.orbitara.astrology.data.FULL_TAROT_DECK
+        androidx.compose.foundation.layout.Row(Modifier.padding(16.dp)) {
+            listOf("The Moon", "2 of Cups", "9 of Wands").forEach { name ->
+                com.orbitara.astrology.ui.tarot.PremiumTarotCard(deck.first { it.name == name }, 180f, "PAST", {}, Modifier.weight(1f).padding(6.dp))
+            }
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h320dp-xxhdpi") fun cardsDay() = cards(false)
+    @Test @Config(qualifiers = "w412dp-h320dp-xxhdpi") fun cardsNight() = cards(true)
+    /** The match, frame by frame. */
+    @Test @Config(qualifiers = "w412dp-h400dp-xhdpi") fun match() {
+        compose.mainClock.autoAdvance = false
+        ThemePreferences.isDarkState.value = false
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalOrbitaraColors provides SolarParchmentPalette,
+                LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
+            ) { Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) { com.orbitara.astrology.ui.compatibility.MatchRitual("Pisces", "Leo", {}) } }
+        }
+        listOf(900L, 1300L, 1400L, 1000L, 900L).forEachIndexed { n, ms ->
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "match_$n.png").path)
+        }
+    }
 }

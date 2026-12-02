@@ -30,6 +30,11 @@ private val CREDITS = listOf(
         license = "Public Domain"
     ),
     CreditEntry(
+        title = "Tarot cards",
+        description = "Pamela Colman Smith, 1909, via Wikimedia Commons, toned to ink and paper.",
+        license = "Public Domain"
+    ),
+    CreditEntry(
         title = "Planet surface maps",
         description = "Solar System Scope (solarsystemscope.com/textures), based on NASA imagery, resized. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0).",
         license = "CC BY 4.0"

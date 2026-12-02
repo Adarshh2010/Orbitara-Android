@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.tarot
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -455,11 +456,7 @@ fun PremiumTarotCard(
             ) {
             if (isFlipped) {
                 // ── CARD FRONT ──
-                CardFrontFace(
-                    card = card,
-                    rotation = rotation,
-                    isCompact = positionLabel != null
-                )
+                CardFrontFace(card)
             } else {
                 // ── CARD BACK ──
                 CardBackFace()
@@ -469,98 +466,42 @@ fun PremiumTarotCard(
     }
 }
 
+/**
+ * The painting itself: Pamela Colman Smith's 1909 deck (public domain), in the app's own ink and
+ * paper. Nothing is printed over it; the card's name and meaning are set below, in full size.
+ */
 @Composable
-private fun CardFrontFace(
-    card: TarotCard,
-    rotation: Float = 180f,
-    isCompact: Boolean = false
-) {
-    val palette = OrbitaraTheme.colors
-
+private fun CardFrontFace(card: TarotCard) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val art by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, card.id) {
+        value = withContext(Dispatchers.IO) {
+            val name = if (card.type == TarotType.MAJOR) "major_%02d".format(java.util.Locale.ROOT, card.number)
+                else "%s_%02d".format(java.util.Locale.ROOT, card.suit?.name?.lowercase(), card.number)
+            runCatching {
+                context.assets.open("tarot/$name.webp").use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { rotationY = 180f }
-            .background(palette.cardElevated)
-            .padding(if (isCompact) 6.dp else 12.dp)
+            .background(CardPaper),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Roman numeral
-            Text(
-                text = if (card.type == TarotType.MAJOR) toRoman(card.number) else card.number.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.accentGold,
-                letterSpacing = if (isCompact) 1.sp else 2.sp,
-                fontSize = if (isCompact) 8.5.sp else 12.sp,
-                fontWeight = FontWeight.Light,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
-
-            // Golden divider
-            Box(
-                modifier = Modifier
-                    .width(if (isCompact) 16.dp else 24.dp)
-                    .height(0.5.dp)
-                    .background(palette.accentGold.copy(alpha = 0.5f))
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Card sigil — Esoteric gold-leaf archetype artwork
-            TarotCardArtwork(
-                card = card,
-                size = if (isCompact) 36.dp else 64.dp,
-                modifier = Modifier.padding(vertical = if (isCompact) 2.dp else 4.dp)
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Card name
-            Text(
-                text = card.name.uppercase(),
-                style = if (isCompact) {
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = OrbitaraSerifFamily,
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.4.sp
-                    )
-                } else {
-                    MaterialTheme.typography.serifHeadline.copy(
-                        fontSize = 18.sp,
-                        lineHeight = 22.sp,
-                        letterSpacing = 0.8.sp
-                    )
-                },
-                color = palette.textPrimary,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(if (isCompact) 2.dp else 4.dp))
-
-            // Short meaning
-            Text(
-                text = card.shortMeaning,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary,
-                textAlign = TextAlign.Center,
-                lineHeight = if (isCompact) 9.5.sp else 14.sp,
-                maxLines = if (isCompact) 1 else 2,
-                fontSize = if (isCompact) 7.5.sp else 10.sp,
-                overflow = TextOverflow.Ellipsis
+        art?.let {
+            androidx.compose.foundation.Image(
+                bitmap = it,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                // An even paper edge, whatever the old scan left.
+                modifier = Modifier.fillMaxSize().padding(4.dp),
             )
         }
     }
 }
+
+/** The paper the deck is printed on: the same card by day and by night. */
+private val CardPaper = Color(0xFFF5EFE3)
 
 @Composable
 private fun CardBackFace() {

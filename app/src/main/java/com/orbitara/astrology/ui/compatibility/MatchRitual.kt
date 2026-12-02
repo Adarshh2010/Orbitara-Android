@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.compatibility
 
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -119,7 +120,9 @@ internal fun MatchRitual(
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.size(width = 260.dp, height = 176.dp)) {
+        val yourPlate = ritualPlate(yourSign)
+        val theirPlate = ritualPlate(theirSign)
+        Canvas(Modifier.size(width = 300.dp, height = 204.dp)) {
             val r = size.height * 0.34f
             val mid = Offset(size.width / 2f, size.height / 2f)
             // Apart they just touch at the centre; together they overlap by a third.
@@ -139,6 +142,22 @@ internal fun MatchRitual(
                 }
                 drawPath(shared, c.gold.copy(alpha = 0.22f * lens.value))
             }
+            // Each person's constellation comes up inside their circle as it is drawn, and travels
+            // with it when the two draw together.
+            fun plate(painter: androidx.compose.ui.graphics.painter.Painter?, at: Offset, amount: Float) {
+                if (painter == null || amount <= 0f) return
+                val fit = r * 1.45f
+                val ratio = painter.intrinsicSize.let { if (it.height > 0f) it.width / it.height else 1f }
+                val w = if (ratio >= 1f) fit else fit * ratio
+                val h = if (ratio >= 1f) fit / ratio else fit
+                translate(at.x - w / 2f, at.y - h / 2f) {
+                    with(painter) {
+                        draw(Size(w, h), alpha = 0.8f * amount, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(c.ink))
+                    }
+                }
+            }
+            plate(yourPlate, yours, yourTrace.value)
+            plate(theirPlate, theirs, theirTrace.value)
             drawArc(c.ink, -90f, 360f * yourTrace.value, false, yours - Offset(r, r), box, style = stroke)
             drawArc(c.ink, -90f, -360f * theirTrace.value, false, theirs - Offset(r, r), box, style = stroke)
 
@@ -176,4 +195,10 @@ internal fun MatchRitual(
             modifier = Modifier.graphicsLayer { alpha = lens.value },
         )
     }
+}
+
+@Composable
+private fun ritualPlate(sign: String): androidx.compose.ui.graphics.painter.Painter? {
+    val plate = com.orbitara.astrology.ui.components.sky.SkyPlate.forSign(sign) ?: return null
+    return androidx.compose.ui.res.painterResource(if (rememberTodayColors().isDark) plate.night else plate.day)
 }
