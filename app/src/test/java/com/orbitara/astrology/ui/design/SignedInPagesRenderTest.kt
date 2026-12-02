@@ -296,4 +296,11 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun dialogDay() = dialog(false)
     @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun dialogNight() = dialog(true)
+    private fun locked(dark: Boolean) = shot("locked_planet", dark) {
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        com.orbitara.astrology.ui.natal.LockedPlacementSheet(
+            com.orbitara.astrology.ui.natal.LockedSubject.Planet(chart.planets.first { it.name.equals("Jupiter", true) }), {}, {}, {})
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedDay() = locked(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedNight() = locked(true)
 }

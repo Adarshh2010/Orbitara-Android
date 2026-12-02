@@ -593,18 +593,25 @@ internal fun LockedPlacementSheet(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(76.dp)
-                .clip(CircleShape)
-                .border(1.dp, c.gold.copy(alpha = 0.6f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = glyph,
-                style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 34.sp, lineHeight = 38.sp),
-                color = c.ink,
-            )
+        // The planet itself, so the reader sees what the reading is about. A birth chart's Moon is
+        // shown whole, because tonight's phase is not theirs.
+        val body = (subject as? LockedSubject.Planet)?.planet?.name?.lowercase()
+        if (com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+            com.orbitara.astrology.ui.components.SkyBody(body!!, moonAngle = 180f)
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .border(0.8.dp, c.gold.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = glyph,
+                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 40.sp, lineHeight = 46.sp),
+                    color = c.ink,
+                )
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
@@ -638,16 +645,15 @@ internal fun LockedPlacementSheet(
             TodayEyebrow(text = "The full reading")
             Spacer(modifier = Modifier.height(10.dp))
             whatYouGet.forEach { item ->
-                Row(modifier = Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(c.gold),
+                Row(modifier = Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                    Icon(
+                        com.orbitara.astrology.ui.components.OrbitaraIcons.Check,
+                        contentDescription = null,
+                        tint = c.gold,
+                        modifier = Modifier.padding(top = 3.dp).size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(text = item, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 21.sp), color = c.ink)
+                    Text(text = item, style = TodayBody.copy(fontSize = 16.sp, lineHeight = 23.sp), color = c.ink)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
