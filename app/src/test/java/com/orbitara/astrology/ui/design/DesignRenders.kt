@@ -151,6 +151,24 @@ class DesignRenders {
         }
     }
 
+    /** Every turning globe on paper and on the night canvas (Dec 2026). */
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun planetGlobes() {
+        for (dark in listOf(true, false, true)) {
+            captureRoboImage(out("planet_globes_${if (dark) "dark" else "light"}")) {
+                Themed(dark = dark) {
+                    Column(Modifier.fillMaxSize().background(LocalOrbitaraColors.current.canvas).padding(16.dp)) {
+                        listOf("jupiter", "saturn", "uranus", "mars").chunked(2).forEach { pair ->
+                            androidx.compose.foundation.layout.Row {
+                                pair.forEach { com.orbitara.astrology.ui.components.PlanetGlobe(it, 180.dp) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Your week: the seven-day strip and a day in full, for a free and a Pro reader (Dec 2026). */
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi")
     fun weekDays() {

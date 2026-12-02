@@ -30,6 +30,11 @@ private val CREDITS = listOf(
         license = "Public Domain"
     ),
     CreditEntry(
+        title = "Planet surface maps",
+        description = "Solar System Scope (solarsystemscope.com/textures), based on NASA imagery, resized. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0).",
+        license = "CC BY 4.0"
+    ),
+    CreditEntry(
         title = "Night-sky video",
         description = "ESO/B. Tafreshi, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0).",
         license = "CC BY 4.0"

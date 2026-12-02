@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.explore
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -80,31 +81,37 @@ internal fun PlanetSheet(
             val body = planets.firstOrNull { it.name.equals(story.id, ignoreCase = true) }
             val sign = body?.let { WesternSky.sign(it) } ?: ""
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(story.backgroundImageRes),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(84.dp)
-                            .clip(CircleShape)
-                            .border(0.8.dp, c.hairline, CircleShape),
-                    )
-                    Spacer(Modifier.width(18.dp))
-                    Column(Modifier.weight(1f)) {
-                        if (horizonLabel != null && story.id in upNow) {
-                            Mark("Up near $horizonLabel", strong = true)
+                Box(Modifier.fillMaxWidth().height(248.dp), contentAlignment = Alignment.Center) {
+                    when {
+                        story.id == "moon" -> {
+                            val angle = androidx.compose.runtime.remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
+                            com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle }, size = 220.dp)
                         }
-                        Text(story.name, style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.ink)
-                        if (body != null && sign.isNotBlank()) {
-                            // Degree only when the body has a real longitude; 0° would be invented.
-                            val degree = if (body.withinSignDegreeLabel != null) " · ${WesternSky.degree(body)}°" else ""
-                            Text(
-                                text = "in $sign$degree" + if (body.isRetrograde && story.id != "rahu" && story.id != "ketu") " · retrograde" else "",
-                                style = TodayBody.copy(fontSize = 15.sp),
-                                color = c.inkSecondary,
-                            )
-                        }
+                        com.orbitara.astrology.ui.components.PlanetMaps.has(story.id) ->
+                            com.orbitara.astrology.ui.components.PlanetGlobe(story.id, size = if (story.id == "saturn") 320.dp else 220.dp)
+                        else -> Image(
+                            painter = painterResource(story.backgroundImageRes),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(200.dp).clip(CircleShape),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (horizonLabel != null && story.id in upNow) {
+                        Mark("Up near $horizonLabel", strong = true)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(story.name, style = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 46.sp), color = c.ink)
+                    if (body != null && sign.isNotBlank()) {
+                        // Degree only when the body has a real longitude; 0° would be invented.
+                        val degree = if (body.withinSignDegreeLabel != null) "  ·  ${WesternSky.degree(body)}°" else ""
+                        Text(
+                            text = "In $sign$degree" + if (body.isRetrograde && story.id != "rahu" && story.id != "ketu") "  ·  retrograde" else "",
+                            style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp, fontFeatureSettings = "lnum"),
+                            color = c.inkSecondary,
+                        )
                     }
                 }
                 Spacer(Modifier.height(22.dp))
