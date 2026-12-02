@@ -30,6 +30,11 @@ private val CREDITS = listOf(
         license = "Public Domain"
     ),
     CreditEntry(
+        title = "Space photographs",
+        description = "Cosmic Cliffs: NASA, ESA, CSA, STScI. Whirlpool Galaxy and Horsehead Nebula: NASA, ESA and the Hubble Heritage Team (STScI/AURA). Earthset: NASA. Cropped and toned. NASA does not endorse Orbitara.",
+        license = "NASA image use"
+    ),
+    CreditEntry(
         title = "Tarot cards",
         description = "Pamela Colman Smith, 1909, via Wikimedia Commons, toned to ink and paper. Six cards lightly retouched.",
         license = "Public Domain"

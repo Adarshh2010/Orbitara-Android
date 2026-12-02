@@ -68,7 +68,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(if (name in setOf("chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        repeat(if (name in setOf("numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -355,4 +355,12 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h140dp-xxhdpi") fun glanceDay() = glance(false)
     @Test @Config(qualifiers = "w412dp-h140dp-xxhdpi") fun glanceNight() = glance(true)
+    private fun intimacy(dark: Boolean) = shot("intimacy_page", dark) {
+        com.orbitara.astrology.ui.explore.ExploreToolPage(title = "Intimacy", onClose = {}) { com.orbitara.astrology.ui.explore.IntimacyQuestions {} }
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun intimacyDay() = intimacy(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun intimacyNight() = intimacy(true)
+    @Test @Config(qualifiers = "w412dp-h330dp-xhdpi") fun earthset() = shot("earthset", false) {
+        Column(Modifier.padding(24.dp)) { com.orbitara.astrology.ui.components.SkyPhoto("earthset") }
+    }
 }

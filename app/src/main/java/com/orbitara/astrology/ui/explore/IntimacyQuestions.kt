@@ -46,6 +46,7 @@ internal fun IntimacyQuestions(onAsk: (String) -> Unit) {
     val order = remember(com.orbitara.astrology.data.AskedQuestions.keys) { AskQuestionBank.intimacyShuffled() }
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
+        com.orbitara.astrology.ui.components.SkyPhoto("horsehead", Modifier.padding(bottom = 22.dp))
         Text(
             "The things you wonder about and never ask.",
             style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 29.sp),

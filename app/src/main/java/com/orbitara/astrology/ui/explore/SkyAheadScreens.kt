@@ -115,7 +115,7 @@ private val RitualStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontWeight
 
 /** The frame every page here shares: canvas, close button, scrolling column. */
 @Composable
-private fun SkyPage(onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun SkyPage(onBack: () -> Unit, photo: String? = null, content: @Composable () -> Unit) {
     val c = rememberTodayColors()
     Box(
         Modifier
@@ -134,6 +134,7 @@ private fun SkyPage(onBack: () -> Unit, content: @Composable () -> Unit) {
             IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp).padding(top = 4.dp)) {
                 Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.inkSecondary, modifier = Modifier.size(22.dp))
             }
+            if (photo != null) com.orbitara.astrology.ui.components.SkyPhoto(photo, Modifier.padding(bottom = 18.dp))
             Spacer(Modifier.height(8.dp))
             content()
             Spacer(Modifier.height(56.dp))
@@ -211,7 +212,7 @@ fun SkyAheadScreen(profile: UserProfile, onBack: () -> Unit, onAsk: (String) -> 
         items = withContext(Dispatchers.Default) { SkyAhead.ahead(sign, System.currentTimeMillis()) }
         rising = sign ?: -1
     }
-    SkyPage(onBack) {
+    SkyPage(onBack, photo = "cliffs") {
         TodayEyebrow("Your sky ahead")
         Text("What’s coming\nfor you", style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
         if (rising == -1) BirthTimeNote()
@@ -262,7 +263,7 @@ fun YourWeekScreen(
             YourWeekReading(week, sign, plan.days(sign))
         }
     }
-    SkyPage(onBack) {
+    SkyPage(onBack, photo = "earthset") {
         TodayEyebrow("Your week")
         val loaded = reading ?: return@SkyPage
         val w = loaded.week

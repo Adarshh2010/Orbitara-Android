@@ -108,12 +108,6 @@ fun SoulMetricsScreen(
             // node for screen readers.
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
-        EngravedSky(
-            plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("soul_metrics"),
-            placement = SkyPlacement.HeaderEnd,
-            intensity = 0.55f,
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -138,6 +132,7 @@ fun SoulMetricsScreen(
                 }
             }
 
+            com.orbitara.astrology.ui.components.SkyPhoto("whirlpool", Modifier.padding(bottom = 18.dp))
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Numerology",
