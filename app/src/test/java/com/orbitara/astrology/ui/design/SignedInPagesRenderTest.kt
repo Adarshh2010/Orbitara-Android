@@ -68,7 +68,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(if (name in setOf("chapters", "sky_ahead", "moon_ritual")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        repeat(if (name in setOf("chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }

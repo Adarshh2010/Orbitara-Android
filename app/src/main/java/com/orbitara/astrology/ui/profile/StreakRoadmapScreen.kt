@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.profile
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -379,49 +380,47 @@ private fun StreakHero(
     previousDay: Int,
 ) {
     val c = rememberTodayColors()
-    val canvasColor = OrbitaraTheme.colors.canvas
+    val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
     val span = (nextDay - previousDay).coerceAtLeast(1)
-    val done = (currentStreak - previousDay).coerceIn(0, span)
-    val progress by animateFloatAsState(
-        targetValue = done.toFloat() / span.toFloat(),
-        animationSpec = tween(CosmicMotion.Deliberate, easing = FastOutSlowInEasing),
-        label = "heroProgress",
-    )
-
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    val share = (currentStreak - previousDay).coerceIn(0, span).toFloat() / span
+    // The Moon is the progress: it was new at the last milestone and will be full at the next.
+    val grown = remember { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!reduce) grown.animateTo(1f, tween(3200, 200, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0.1f, 0.15f, 1f)))
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        com.orbitara.astrology.ui.home.today.MoonFilm(
+            // A little light from the first day, so a new streak is never a black disc.
+            elongation = { (28f + 152f * share) * grown.value },
+            size = 196.dp,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         // The flame keeps its fire: it burns in place and needs nothing drawn around it.
         com.orbitara.astrology.ui.components.CosmicStreakFlame(
-            size = 44.dp,
+            size = 36.dp,
             isActive = currentStreak > 0,
             emberCount = 6,
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        val shown = (currentStreak * grown.value + 0.5f).toInt()
         Text(
-            text = when (currentStreak) {
-                0 -> "Your streak starts today"
-                1 -> "1 day in a row"
-                else -> "$currentStreak days in a row"
+            text = when {
+                currentStreak == 0 -> "Your streak starts today"
+                currentStreak == 1 -> "1 day in a row"
+                else -> "$shown days in a row"
             },
             // Lining figures: the serif's old-style "1" reads as a capital I at this size.
-            style = OrbitaraHeroHeadline.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.6).sp, fontFeatureSettings = "lnum"),
+            style = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 46.sp, letterSpacing = (-0.4).sp, fontFeatureSettings = "lnum, tnum"),
             color = c.ink,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.semantics { contentDescription = if (currentStreak == 1) "1 day in a row" else "$currentStreak days in a row" },
         )
-        Spacer(modifier = Modifier.height(26.dp))
-        Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
-            val y = size.height / 2f
-            val stroke = 1.2.dp.toPx()
-            drawLine(c.inkMuted.copy(alpha = 0.28f), Offset(0f, y), Offset(size.width, y), stroke, StrokeCap.Round)
-            drawLine(c.gold, Offset(0f, y), Offset(size.width * progress, y), stroke * 1.6f, StrokeCap.Round)
-            // Today: an open ring on the line, cut out of the page behind it.
-            val here = Offset((size.width * progress).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx()), y)
-            drawCircle(canvasColor, radius = 5.dp.toPx(), center = here)
-            drawCircle(c.gold, radius = 4.5.dp.toPx(), center = here, style = Stroke(width = 1.4.dp.toPx()))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (previousDay == 0) "Start" else "Day $previousDay", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-            Text("Day $nextDay", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "Your Moon is full on day $nextDay",
+            style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp, fontFeatureSettings = "lnum"),
+            color = c.gold,
+        )
     }
 }
 
@@ -497,7 +496,7 @@ private fun StreakLedger(rows: List<Pair<String, String>>) {
  * The current month as plain numerals. Active days come from [StreakManager], which records
  * them on every launch, so this is a record of real opens rather than a back-calculation from
  * the streak count (which would wrongly fill in missed days). A day that was opened is in ink
- * with a gold dot under it; today wears a gold ring.
+ * in a gold disc; today wears a gold ring.
  */
 @Composable
 private fun StreakMonth(activeDays: Set<Int>) {
@@ -515,7 +514,16 @@ private fun StreakMonth(activeDays: Set<Int>) {
         today.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // The opened days light one after another when the month is scrolled to.
+    val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
+    val lit = remember { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(onScreen.seen) {
+        if (!reduce && onScreen.seen) lit.animateTo(1f, tween(1800, 150, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    val order = remember(effectiveActiveDays) { effectiveActiveDays.sorted().withIndex().associate { it.value to it.index } }
+
+    Column(modifier = Modifier.fillMaxWidth().then(onScreen.modifier)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -552,24 +560,25 @@ private fun StreakMonth(activeDays: Set<Int>) {
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        val turn = order[day]?.let { n ->
+                            val step = 1f / (order.size + 3)
+                            ((lit.value - n * step) / (step * 4)).coerceIn(0f, 1f)
+                        } ?: 0f
+                        val glow = turn * turn * (3f - 2f * turn)
+                        val fill = c.gold
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .then(if (isToday) Modifier.border(1.dp, c.gold, CircleShape) else Modifier),
+                                .size(38.dp)
+                                .then(if (isToday) Modifier.border(1.dp, c.gold, CircleShape) else Modifier)
+                                .drawBehind { if (glow > 0f) drawCircle(fill, radius = 15.dp.toPx() * (0.6f + 0.4f * glow), alpha = glow) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "$day",
                                 style = OrbitaraTitle.copy(fontSize = 18.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum"),
-                                color = if (isActive) c.ink else c.inkMuted.copy(alpha = 0.8f),
+                                color = androidx.compose.ui.graphics.lerp(c.inkSecondary, OrbitaraTheme.colors.canvas, glow),
                             )
                         }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            Modifier
-                                .size(4.dp)
-                                .background(if (isActive) c.gold else Color.Transparent, CircleShape),
-                        )
                     }
                 }
             }
