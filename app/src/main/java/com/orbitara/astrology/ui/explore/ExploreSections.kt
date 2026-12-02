@@ -249,13 +249,24 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
             .padding(top = 13.dp, bottom = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = WesternSky.symbol(p.name),
-                style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 21.sp),
-                color = c.ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(30.dp),
-            )
+            // The body itself, still and small; the nodes are points in the sky, so they keep a sign.
+            val id = p.name.lowercase()
+            androidx.compose.foundation.layout.Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                when {
+                    id == "moon" -> {
+                        val angle = remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
+                        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle }, size = 26.dp)
+                    }
+                    com.orbitara.astrology.ui.components.PlanetMaps.has(id) ->
+                        com.orbitara.astrology.ui.components.PlanetGlobe(id, if (id == "saturn") 38.dp else 26.dp, turnMillis = null)
+                    else -> Text(
+                        text = WesternSky.symbol(p.name),
+                        style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 21.sp),
+                        color = c.ink,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Spacer(Modifier.width(10.dp))
             Text(
                 text = name,

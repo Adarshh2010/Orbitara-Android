@@ -60,33 +60,38 @@ internal object PlanetMaps {
         "sun" -> 7f; "mars" -> 25f; "jupiter" -> 3f; "saturn" -> 14f; "uranus" -> 82f; "neptune" -> 28f; else -> 2f
     }
 
-    internal fun shader(context: Context, name: String, wrap: Shader.TileMode): Pair<BitmapShader, Int>? = runCatching {
-        context.assets.open("planets/$name.webp").use { BitmapFactory.decodeStream(it) }
+    internal fun shader(context: Context, name: String, wrap: Shader.TileMode, sample: Int = 1): Pair<BitmapShader, Int>? = runCatching {
+        context.assets.open("planets/$name.webp").use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
             ?.let { BitmapShader(it, wrap, Shader.TileMode.CLAMP) to it.width }
     }.getOrNull()
 }
 
 /** The last few maps stay ready, so paging back and forth never blinks. */
-private val loadedGlobes = android.util.LruCache<String, Globe>(4)
+private val loadedGlobes = android.util.LruCache<String, Globe>(14)
 
 private val SandRing = android.graphics.LightingColorFilter(0xFFD9CBB0.toInt(), 0)
 
 private class Globe(val surface: Paint, val mapWidth: Float, val ring: Paint?, val ringWidth: Float)
 
 @Composable
-internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, turnMillis: Int = 70_000) {
+internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, turnMillis: Int? = 70_000) {
     val context = LocalContext.current.applicationContext
     val reduce = LocalMotionPreferences.current.reduceMotion
-    val globe by produceState(loadedGlobes[id], id) {
+    // A thumbnail needs a quarter of the map; a full page needs all of it.
+    val sample = if (size.value <= 64f) 4 else 1
+    val key = "$id@$sample"
+    val globe by produceState(loadedGlobes[key], key) {
         if (value == null) value = withContext(Dispatchers.IO) {
-            val map = PlanetMaps.shader(context, id, Shader.TileMode.REPEAT) ?: return@withContext null
+            val map = PlanetMaps.shader(context, id, Shader.TileMode.REPEAT, sample) ?: return@withContext null
             val ring = if (id == "saturn") PlanetMaps.shader(context, "saturn_ring", Shader.TileMode.CLAMP) else null
             fun paint(s: BitmapShader) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = s }
             Globe(paint(map.first), map.second.toFloat(), ring?.let { paint(it.first) }, ring?.second?.toFloat() ?: 0f)
-        }?.also { loadedGlobes.put(id, it) }
+        }?.also { loadedGlobes.put(key, it) }
     }
     val arrived by animateFloatAsState(if (globe == null) 0f else 1f, if (reduce) snap() else tween(700), label = "globe_arrives")
-    val turn: State<Float> = if (reduce) remember { mutableFloatStateOf(0.2f) } else {
+    val turn: State<Float> = if (reduce || turnMillis == null) remember { mutableFloatStateOf(0.2f) } else {
         rememberInfiniteTransition(label = "globe").animateFloat(
             0f, 1f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
         )

@@ -121,4 +121,13 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h560dp-xxhdpi") fun waitingDay() = waiting(false)
     @Test @Config(qualifiers = "w412dp-h560dp-xxhdpi") fun waitingNight() = waiting(true)
+    private fun skyNow(dark: Boolean) = shot("sky_now", dark) {
+        val sky = listOf("Sun" to 223.0, "Moon" to 150.0, "Mercury" to 215.0, "Venus" to 184.0, "Mars" to 152.0, "Jupiter" to 122.0, "Saturn" to 344.0, "Rahu" to 300.0, "Ketu" to 120.0)
+            .map { (n, l) -> com.orbitara.astrology.data.PlanetPosition(name = n, longitude = l, rasiName = "Leo", isRetrograde = n == "Saturn") }
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp)) {
+            com.orbitara.astrology.ui.explore.SkyNowCard(sky, null, {}, {})
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun skyNowDay() = skyNow(false)
+    @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun skyNowNight() = skyNow(true)
 }
