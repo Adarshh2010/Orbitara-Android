@@ -690,15 +690,9 @@ internal fun TypingBody(id: String, modifier: Modifier = Modifier) {
 internal fun TypingMoon(modifier: Modifier = Modifier) {
     val motion = LocalMotionPreferences.current
     val tonight = remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
-    val turn = if (motion.reduceMotion) null else {
-        rememberInfiniteTransition(label = "typing_moon").animateFloat(
-            tonight, tonight + 360f,
-            infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart),
-            label = "typing_moon_angle",
-        )
-    }
-    Box(modifier) {
-        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { turn?.value ?: tonight }, size = 36.dp)
+    val turn = com.orbitara.astrology.utils.rememberVisibleLoop(8000, still = 0f)
+    Box(modifier.then(turn.modifier)) {
+        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { tonight + turn.value * 360f }, size = 36.dp)
     }
 }
 

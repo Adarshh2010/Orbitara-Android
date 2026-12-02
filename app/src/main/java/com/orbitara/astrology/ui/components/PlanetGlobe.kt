@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.components
 
+import com.orbitara.astrology.utils.rememberVisibleLoop
 import androidx.compose.ui.util.lerp
 import kotlin.math.floor
 import kotlinx.coroutines.launch
@@ -25,17 +26,10 @@ import android.graphics.Canvas as NativeCanvas
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Build
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -114,11 +108,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
         }?.also { loadedGlobes.put(key, it) }
     }
     val arrived by animateFloatAsState(if (globe == null) 0f else 1f, if (reduce) snap() else tween(700), label = "globe_arrives")
-    val turn: State<Float> = if (!motion.allowAmbientMotion || turnMillis == null) remember { mutableFloatStateOf(0.2f) } else {
-        rememberInfiniteTransition(label = "globe").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
-        )
-    }
+    val turn = rememberVisibleLoop(turnMillis ?: 70_000, enabled = turnMillis != null)
     // A large globe arrives as a sunrise: a thin lit edge that widens to day while the planet
     // drifts to its place. A tap gives one calm turn. Nothing springs or swings back.
     val scope = rememberCoroutineScope()
@@ -137,7 +127,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
     val mesh = remember(sample) { SphereMesh(if (sample > 1) 12 else 28) }
     val rings = remember { RingMesh() }
     Canvas(
-        modifier.requiredSize(size).then(onScreen.modifier).graphicsLayer { alpha = arrived }
+        modifier.requiredSize(size).then(onScreen.modifier).then(turn.modifier).graphicsLayer { alpha = arrived }
             .then(
                 if (!playful || reduce) Modifier else Modifier.pointerInput(id) {
                     detectTapGestures {

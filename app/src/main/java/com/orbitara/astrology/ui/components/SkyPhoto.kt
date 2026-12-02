@@ -1,12 +1,9 @@
 package com.orbitara.astrology.ui.components
 
+import com.orbitara.astrology.utils.rememberVisibleLoop
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -15,11 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
@@ -53,17 +47,12 @@ internal fun SkyPhoto(name: String, modifier: Modifier = Modifier, height: Dp = 
     val arrived by animateFloatAsState(
         if (photo == null) 0f else 1f, if (motion.reduceMotion) snap() else tween(1100), label = "photo_arrives",
     )
-    val drift: State<Float> = if (!motion.allowAmbientMotion) remember { mutableFloatStateOf(0.4f) } else {
-        rememberInfiniteTransition(label = "photo").animateFloat(
-            0f, 1f,
-            infiniteRepeatable(tween(26_000, easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)), RepeatMode.Reverse),
-            label = "photo_drift",
-        )
-    }
+    val drift = rememberVisibleLoop(26_000, reverse = true, easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f), still = 0.4f)
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
+            .then(drift.modifier)
             .layout { measurable, constraints ->
                 val extra = bleed.roundToPx() * 2
                 val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))

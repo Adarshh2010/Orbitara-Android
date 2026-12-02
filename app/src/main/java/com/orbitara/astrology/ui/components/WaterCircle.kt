@@ -1,19 +1,13 @@
 package com.orbitara.astrology.ui.components
 
+import com.orbitara.astrology.utils.rememberVisibleLoop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,24 +40,22 @@ internal fun WaterCircle(value: Float, colour: Color, size: Dp, order: Int = 0, 
     // By night the pastel would glow like candy: the water is its deep shade, and the rim keeps the light one.
     val dark = OrbitaraTheme.colors.isDark
     val paper = if (dark) ink else OrbitaraTheme.colors.canvas
-    val deep = if (dark) androidx.compose.ui.graphics.lerp(colour, OrbitaraTheme.colors.canvas, 0.5f) else colour
+    // Calmed toward the page's ink by day, so five of them read as one set and never as a toy.
+    val deep = androidx.compose.ui.graphics.lerp(colour, if (dark) OrbitaraTheme.colors.canvas else ink, if (dark) 0.5f else 0.22f)
     val motion = LocalMotionPreferences.current
     val onScreen = rememberOnScreen()
     val rise = remember(value) { Animatable(if (motion.reduceMotion) 1f else 0f) }
     LaunchedEffect(value, onScreen.seen) {
         if (!motion.reduceMotion && onScreen.seen) rise.animateTo(1f, tween(2200, 150 + order * 140, CubicBezierEasing(0.3f, 0.1f, 0.15f, 1f)))
     }
-    val flow: State<Float> = if (!motion.allowAmbientMotion) remember { mutableFloatStateOf(0.2f) } else {
-        rememberInfiniteTransition(label = "water").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "water_flow",
-        )
-    }
+    val flow = rememberVisibleLoop(5200)
     val measurer = rememberTextMeasurer()
     val style = OrbitaraTitle.copy(fontSize = 18.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum, tnum")
-    Canvas(modifier.size(size).then(onScreen.modifier).clearAndSetSemantics { }) {
+    Canvas(modifier.size(size).then(onScreen.modifier).then(flow.modifier).clearAndSetSemantics { }) {
         val r = this.size.minDimension / 2f - 1.2.dp.toPx()
         val disc = Path().apply { addOval(Rect(center, r)) }
-        val amount = value.coerceIn(0f, 1f) * rise.value
+        // The waterline always shows: a nearly full round is still water, not a button.
+        val amount = (0.06f + 0.80f * value.coerceIn(0f, 1f)) * rise.value
         val level = center.y + r - 2f * r * amount
         val swell = 2.4.dp.toPx() * (0.35f + 0.65f * sin(PI.toFloat() * amount.coerceIn(0.05f, 0.95f)))
         val phase = flow.value * 2f * PI.toFloat() + order * 1.3f
@@ -87,6 +79,6 @@ internal fun WaterCircle(value: Float, colour: Color, size: Dp, order: Int = 0, 
             drawPath(front, deep)
             clipPath(front) { drawText(number, color = paper, topLeft = at) }
         }
-        drawCircle(colour, r, center, style = Stroke(1.2.dp.toPx()))
+        drawCircle(colour, r, center, style = Stroke(1.dp.toPx()), alpha = if (dark) 0.7f else 0.55f)
     }
 }

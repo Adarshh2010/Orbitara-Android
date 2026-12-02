@@ -1,19 +1,13 @@
 package com.orbitara.astrology.ui.compatibility
 
+import com.orbitara.astrology.utils.rememberVisibleLoop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -70,18 +64,14 @@ internal fun LivingHeart(score: Int, rose: androidx.compose.ui.graphics.Color, m
         haptic.play(HapticFeedbackType.Light)
         launch { fill.animateTo(1f, tween(3200, easing = Rise)) }
     }
-    val flow: State<Float> = if (!motion.allowAmbientMotion) remember { mutableFloatStateOf(0.18f) } else {
-        rememberInfiniteTransition(label = "heart_water").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(6500, easing = LinearEasing), RepeatMode.Restart), label = "heart_flow",
-        )
-    }
+    val flow = rememberVisibleLoop(6500)
     val measurer = rememberTextMeasurer()
     val measure = remember { PathMeasure() }
     val numberStyle = OrbitaraTitle.copy(fontSize = 72.sp, lineHeight = 76.sp, fontFeatureSettings = "lnum, tnum")
     val captionStyle = TodayCaption.copy(fontSize = 13.sp)
 
     Canvas(
-        modifier.size(width = 252.dp, height = 232.dp).then(onScreen.modifier)
+        modifier.size(width = 252.dp, height = 232.dp).then(onScreen.modifier).then(flow.modifier)
             .clearAndSetSemantics { contentDescription = "$score out of 100" },
     ) {
         val inset = 5.dp.toPx()
