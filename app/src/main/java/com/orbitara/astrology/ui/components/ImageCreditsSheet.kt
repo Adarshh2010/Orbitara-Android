@@ -31,7 +31,7 @@ private val CREDITS = listOf(
     ),
     CreditEntry(
         title = "Tarot cards",
-        description = "Pamela Colman Smith, 1909, via Wikimedia Commons, toned to ink and paper. Two cards lightly retouched.",
+        description = "Pamela Colman Smith, 1909, via Wikimedia Commons, toned to ink and paper. Six cards lightly retouched.",
         license = "Public Domain"
     ),
     CreditEntry(
