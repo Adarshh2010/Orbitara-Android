@@ -83,15 +83,11 @@ internal fun PlanetSheet(
             val body = planets.firstOrNull { it.name.equals(story.id, ignoreCase = true) }
             val sign = body?.let { WesternSky.sign(it) } ?: ""
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
-                Box(Modifier.fillMaxWidth().height(248.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        story.id == "moon" -> {
-                            val angle = androidx.compose.runtime.remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
-                            com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle }, size = 220.dp)
-                        }
-                        com.orbitara.astrology.ui.components.PlanetMaps.has(story.id) ->
-                            com.orbitara.astrology.ui.components.PlanetGlobe(story.id, size = if (story.id == "saturn") 380.dp else 220.dp)
-                        else -> Image(
+                if (com.orbitara.astrology.ui.components.hasSkyBody(story.id)) {
+                    com.orbitara.astrology.ui.components.SkyBody(story.id)
+                } else {
+                    Box(Modifier.fillMaxWidth().height(248.dp), contentAlignment = Alignment.Center) {
+                        Image(
                             painter = painterResource(story.backgroundImageRes),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,

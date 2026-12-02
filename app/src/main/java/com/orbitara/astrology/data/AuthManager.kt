@@ -36,7 +36,7 @@ import kotlin.coroutines.resume
 object AuthManager {
     private const val TAG = "CosmicAuth"
 
-    private val auth = FirebaseAuth.getInstance()
+    private val auth by lazy { FirebaseAuth.getInstance() }
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun isLoggedIn(): Boolean = auth.currentUser?.isAnonymous == false

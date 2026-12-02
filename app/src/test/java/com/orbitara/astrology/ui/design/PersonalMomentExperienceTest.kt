@@ -60,7 +60,7 @@ class PersonalMomentExperienceTest {
         compose.onNodeWithText(pick.note.question).assertDoesNotExist()
         compose.onNodeWithText("Read more", substring = true).performScrollTo().performClick()
         compose.onNodeWithText(com.orbitara.astrology.data.readables.Readables.get(pick.note.related)!!.title).assertExists()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
     }
     @Test fun orbitaraReadingTypographyAndOneLinkWorkInBothThemesAtDoubleTextSize() {
         val pick = MomentEngine.choose(context).first { it.evidence != null }

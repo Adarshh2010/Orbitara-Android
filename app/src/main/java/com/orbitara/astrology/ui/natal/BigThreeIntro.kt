@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.natal
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -106,7 +107,7 @@ fun BigThreeIntro(
                 Box(
                     Modifier.heightIn(min = 48.dp).pressable(onClick = onDone).padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
+                ) { androidx.compose.material3.Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Close, contentDescription = "Close", tint = c.ink, modifier = Modifier.size(20.dp)) }
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
                 val (point, sign, reading) = pages[index]

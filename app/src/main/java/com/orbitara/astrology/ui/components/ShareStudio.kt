@@ -213,7 +213,7 @@ fun ShareStudio(
                 Box(
                     Modifier.heightIn(min = 44.dp).pressable(enabled = !busy, onClick = onDismiss).padding(start = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
+                ) { androidx.compose.material3.Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.ink, modifier = Modifier.size(20.dp)) }
             }
             Column(Modifier.weight(1f).sheetMaxHeight().verticalScroll(rememberScrollState())) {
                 Box(

@@ -90,7 +90,8 @@ fun CelestialEventDetailSheet(
         dragHandle = null,
     ) {
         Box(modifier = Modifier.sheetMaxHeight().fillMaxSize()) {
-            EngravedSky(
+            val body = remember(event) { bodyOf(event, guide?.planet) }
+            if (body == null) EngravedSky(
                 plate = com.orbitara.astrology.ui.components.sky.rememberSkyPlate("sky_event"),
                 placement = SkyPlacement.HeaderEnd,
                 intensity = 0.6f,
@@ -132,7 +133,11 @@ fun CelestialEventDetailSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(if (body == null) 20.dp else 0.dp))
+                if (body != null) {
+                    com.orbitara.astrology.ui.components.SkyBody(body, moonAngle = 180f.takeIf { body == "moon" })
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 val eventDates = event.displayDate
                 val status = when {
@@ -210,6 +215,14 @@ fun CelestialEventDetailSheet(
         }
     }
 }
+
+/** The body an event is about, when there is one picture that tells it: a Full Moon, the Sun, a planet. */
+private fun bodyOf(event: CosmicEventsRepository.CelestialEvent, retrograde: String?): String? = when (event.type) {
+    CosmicEventsRepository.EventType.FULL_MOON, CosmicEventsRepository.EventType.SUPERMOON -> "moon"
+    CosmicEventsRepository.EventType.EQUINOX -> "sun"
+    CosmicEventsRepository.EventType.RETROGRADE -> retrograde?.lowercase()
+    else -> null
+}?.takeIf { com.orbitara.astrology.ui.components.hasSkyBody(it) }
 
 /**
  * The rest of a retrograde page: where it lands for this reader, what the planet looks after,

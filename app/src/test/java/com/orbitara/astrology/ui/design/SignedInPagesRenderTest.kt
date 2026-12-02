@@ -88,4 +88,9 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun pairDay() = pair(false)
     @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun pairNight() = pair(true)
+    private fun story(dark: Boolean) = shot("planet_story", dark) {
+        com.orbitara.astrology.ui.components.ReadableContent(listOf("planet_venus"), null, {}, {})
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun storyDay() = story(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun storyNight() = story(true)
 }

@@ -75,7 +75,7 @@ class LibraryExperienceTest {
         compose.onNodeWithText("NASA Science · Moon phases").assertExists()
         compose.onNodeWithText("Mark as read").performScrollTo().performClick()
         compose.onNodeWithText("Read · mark unread").assertIsDisplayed()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithTag("library_filter:Unread").performScrollTo().performClick()
         compose.onNodeWithTag("library_read:moon_waxing_crescent").assertDoesNotExist()
     }

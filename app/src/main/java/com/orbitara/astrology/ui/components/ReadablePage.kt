@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.components
 
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -106,7 +107,7 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
                     Box(
                         Modifier.heightIn(min = 48.dp).pressable(onClick = onClose).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
+                    ) { androidx.compose.material3.Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.ink, modifier = Modifier.size(20.dp)) }
                 }
                 if (id == READABLE_INDEX) {
                     com.orbitara.astrology.ui.explore.LibraryPage(onClose = onClose, embedded = true, onAsk = onAsk)
@@ -123,13 +124,17 @@ internal fun ReadableContent(stack: List<String>, lead: String?, onOpen: (String
 @Composable
 private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
-    val body = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp)
+    val bodyStyle = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 18.sp, lineHeight = 30.sp)
     val (library, progress) = rememberLibraryProgress()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     androidx.compose.runtime.LaunchedEffect(library, readable.id) { library.open(readable.id) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         val plate = readable.plate?.let { key -> SkyPlate.entries.firstOrNull { it.key == key } }
-        if (plate != null) {
+        // A planet's story opens on the planet itself; everything else on its engraving.
+        val body = readable.id.removePrefix("planet_").takeIf { readable.kind == Readable.Kind.PLANET && hasSkyBody(it) }
+        if (body != null) {
+            SkyBody(body)
+        } else if (plate != null) {
             Box(Modifier.fillMaxWidth().height(190.dp).clipToBounds()) {
                 EngravedSky(plate = plate, placement = SkyPlacement.Vignette, intensity = 0.9f)
             }
@@ -174,7 +179,7 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
             }
             com.orbitara.astrology.theme.readingParagraphs(section.body).forEachIndexed { index, paragraph ->
                 if (index > 0) Spacer(Modifier.height(16.dp))
-                Text(paragraph, style = body, color = c.ink)
+                Text(paragraph, style = bodyStyle, color = c.ink)
             }
         }
 
