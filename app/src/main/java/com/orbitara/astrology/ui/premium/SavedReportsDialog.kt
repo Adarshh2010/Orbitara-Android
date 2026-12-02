@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,13 +77,15 @@ internal fun SavedReportsDialog(onClose: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Saved reports", style = MaterialTheme.typography.headlineSmall,
+                    Text("Saved reports", style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 30.sp, lineHeight = 36.sp),
                         modifier = Modifier.semantics { heading() })
-                    TextButton(onClick = onClose) { Text("Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose) {
+                        androidx.compose.material3.Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
+                    }
                 }
                 val saved = entries
                 when {
-                    saved == null -> CircularProgressIndicator(Modifier.padding(24.dp))
+                    saved == null -> com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.padding(24.dp).size(20.dp))
                     saved.isEmpty() -> Text(
                         "Completed reports are saved here for your account. Open a report from Profile to get started.",
                         modifier = Modifier.padding(24.dp),

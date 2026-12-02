@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +77,9 @@ internal fun ReportChapterReader(
                             }
                         }
                     }
-                    TextButton(onClick = onClose) { Text("Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose) {
+                        androidx.compose.material3.Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Close, contentDescription = "Close", modifier = Modifier.size(20.dp))
+                    }
                 }
                 LazyColumn(
                     state = list,

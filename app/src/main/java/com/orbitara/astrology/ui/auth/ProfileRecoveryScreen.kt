@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.auth
 
+import androidx.compose.ui.unit.sp
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -93,7 +94,7 @@ internal fun ProfileRecoveryScreen(
             .verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Couldn’t load your saved chart", style = MaterialTheme.typography.headlineMedium, color = LabelPrimary)
+        Text("Couldn’t load your saved chart", style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 30.sp, lineHeight = 36.sp), color = LabelPrimary)
         Text(
             if (route == ProfileRecoveryRoute.MISSING) {
                 "We couldn’t find birth details for this account. If you originally used a different sign-in method, sign out and try it. If this is the right account, contact support."
@@ -104,14 +105,15 @@ internal fun ProfileRecoveryScreen(
             color = LabelSecondary,
         )
         user?.email?.let { Text(it, color = LabelSecondary) }
-        Button(
+        com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+            text = "Try loading my chart again",
             onClick = {
                 actionError = null
                 route = null
                 attempt += 1
             },
             enabled = !signingOut,
-        ) { Text("Try loading my chart again") }
+        )
         TextButton(
             onClick = {
                 val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@myorbitara.app"))

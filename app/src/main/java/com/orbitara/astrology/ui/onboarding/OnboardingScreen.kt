@@ -251,15 +251,11 @@ fun OnboardingScreen(
         ) { checkpoint() }
 
         if (saveError && currentPage != PAGE_FINISH) {
-            androidx.compose.material3.AlertDialog(
+            com.orbitara.astrology.ui.components.OrbitaraDialog(
                 onDismissRequest = { saveError = false },
-                title = { androidx.compose.material3.Text("Couldn’t save your profile") },
-                text = { androidx.compose.material3.Text("Your answers are kept. Please try again after your account has loaded.") },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = { saveError = false }) {
-                        androidx.compose.material3.Text("OK")
-                    }
-                },
+                title = "Couldn’t save your profile",
+                message = "Your answers are kept. Please try again after your account has loaded.",
+                actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("OK") { saveError = false }),
             )
         }
 
@@ -383,7 +379,7 @@ fun OnboardingScreen(
                             Text("Your chart is ready. Try saving it again to open Ask.")
                             TextButton(onClick = { finishOnboarding(page) }) { Text("Try again") }
                         } else {
-                            CircularProgressIndicator()
+                            com.orbitara.astrology.ui.components.ActivityIndicator()
                             Text("Opening Ask…")
                         }
                     }

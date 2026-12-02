@@ -249,9 +249,7 @@ internal fun CompatibilityResultPane(
 
         if (onAskAboutMatch != null) {
             Spacer(Modifier.height(18.dp))
-            OutlinedButton(onClick = onAskAboutMatch, modifier = Modifier.fillMaxWidth()) {
-                Text("Ask about this match")
-            }
+            com.orbitara.astrology.ui.home.today.TodaySecondaryPill("Ask about this match", onClick = onAskAboutMatch, modifier = Modifier.fillMaxWidth())
         }
 
         Spacer(Modifier.height(26.dp))

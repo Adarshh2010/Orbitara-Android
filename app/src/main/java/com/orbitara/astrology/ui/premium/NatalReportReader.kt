@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.premium
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,13 +129,9 @@ internal fun NatalReportReader(
         actions = {
             if (personal != null || prepared?.library != null) {
                 when {
-                    unlocked -> Button(onClick = {
-                        if (session.isCurrent()) onOpenStudio()
-                    }) { Text("Open print studio") }
+                    unlocked -> com.orbitara.astrology.ui.home.today.TodayPrimaryPill("Open print studio", onClick = { if (session.isCurrent()) onOpenStudio() }, modifier = Modifier.fillMaxWidth())
                     session == null -> Text("Log in from Profile to open and keep the full report.")
-                    else -> Button(onClick = { if (session.isCurrent()) showCheckout = true }) {
-                        Text("See your full chart")
-                    }
+                    else -> com.orbitara.astrology.ui.home.today.TodayPrimaryPill("See your full chart", onClick = { if (session.isCurrent()) showCheckout = true }, modifier = Modifier.fillMaxWidth())
                 }
             }
         },

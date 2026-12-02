@@ -284,4 +284,16 @@ class SignedInPagesRenderTest {
             }
         }
     }
+    private fun dialog(dark: Boolean) = shot("dialog", dark) {
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
+            onDismissRequest = {}, title = "Remove saved question?",
+            message = "This removes the saved request from this phone.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Keep question", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) {},
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Remove", role = com.orbitara.astrology.ui.components.ActionRole.Destructive) {},
+            ),
+        )
+    }
+    @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun dialogDay() = dialog(false)
+    @Test @Config(qualifiers = "w412dp-h500dp-xhdpi") fun dialogNight() = dialog(true)
 }

@@ -187,7 +187,7 @@ fun TarotReadingScreen(
                     Text("Couldn't keep today's card. Please try again.", style = TodayBody, color = c.inkSecondary)
                     TodaySecondaryPill("Try drawing today's card again", onClick = { attempt++ })
                 } else {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = c.gold)
+                    com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(24.dp), color = c.gold)
                 }
             } else if (!isDaily && spread == null) {
                 TarotQuestionStep(

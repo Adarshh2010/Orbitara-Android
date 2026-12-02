@@ -374,7 +374,7 @@ fun YourPersonScreen(userProfile: UserProfile, onClose: () -> Unit, onAsk: (() -
                     Spacer(Modifier.height(16.dp))
                     if (lookup == YourPerson.Lookup.CHECKING || checkingAgain) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.gold)
+                            com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(18.dp), color = c.gold)
                             Text("Checking for saved details…", style = TodayBody, color = c.inkSecondary)
                         }
                     } else {

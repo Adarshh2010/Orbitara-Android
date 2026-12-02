@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.onboarding
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -149,28 +150,29 @@ fun BirthTimeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(CardBackgroundSubtle)
-                    .border(1.dp, if (!isTimeKnown) AccentGold.copy(alpha = 0.4f) else SeparatorColor, RoundedCornerShape(12.dp))
-                    .clickable {
+                    .selectable(
+                        selected = !isTimeKnown,
+                        role = androidx.compose.ui.semantics.Role.Checkbox,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) {
                         haptic.play(HapticFeedbackType.Selection)
                         isTimeKnown = !isTimeKnown
                     }
-                    .padding(vertical = 12.dp, horizontal = 14.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(
-                    selected = !isTimeKnown,
-                    onClick = {
-                        haptic.play(HapticFeedbackType.Selection)
-                        isTimeKnown = !isTimeKnown
-                    },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = AccentGold,
-                        unselectedColor = LabelTertiary,
+                Box(
+                    Modifier.size(22.dp).border(1.dp, if (!isTimeKnown) AccentGold else LabelTertiary, androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!isTimeKnown) androidx.compose.material3.Icon(
+                        com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null,
+                        tint = AccentGold, modifier = Modifier.size(13.dp),
                     )
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                }
+                Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(
                         text = if (other != null) "I don't know their birth time" else "I don't know my exact birth time",

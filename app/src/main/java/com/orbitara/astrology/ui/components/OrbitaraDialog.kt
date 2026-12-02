@@ -90,8 +90,8 @@ fun OrbitaraDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val p = OrbitaraTheme.colors
-    val surface = if (p.isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val hairline = if (p.isDark) Color(0xFF38383A) else Color(0xFFD1D1D6)
+    val surface = p.cardElevated
+    val hairline = p.separatorOpaque
     val textPrimary = p.textPrimary
     val textSecondary = p.textSecondary
 
@@ -184,8 +184,8 @@ fun OrbitaraDialogInline(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val p = OrbitaraTheme.colors
-    val surface = if (p.isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val hairline = if (p.isDark) Color(0xFF38383A) else Color(0xFFD1D1D6)
+    val surface = p.cardElevated
+    val hairline = p.separatorOpaque
     val textPrimary = p.textPrimary
     val textSecondary = p.textSecondary
 

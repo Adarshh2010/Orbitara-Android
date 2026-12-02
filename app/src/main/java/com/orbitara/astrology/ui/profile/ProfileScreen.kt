@@ -1164,11 +1164,11 @@ fun ProfileScreen(
     }
 
     membershipMessage?.takeIf { profileAccount?.isCurrent() == true }?.let { message ->
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { membershipMessage = null },
-            title = { Text("Store and purchases") },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { membershipMessage = null }) { Text("OK") } },
+            title = "Store and purchases",
+            message = message,
+            actions = listOf(com.orbitara.astrology.ui.components.OrbitaraDialogAction("OK") { membershipMessage = null }),
         )
     }
 

@@ -550,17 +550,17 @@ fun AskScreen(
             AskDraftHandoff.take(draft, AuthManager.getCurrentUser()?.uid)
             replaceDraft = null
         }
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = ::keepCurrent,
-            title = { Text("Replace your Ask draft?") },
-            text = { Text("Keep what you were writing or replace it with the suggested question.") },
-            confirmButton = {
-                TextButton(onClick = {
+            title = "Replace your Ask draft?",
+            message = "Keep what you were writing or replace it with the suggested question.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Keep current draft", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { keepCurrent() },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Use new question") {
                     if (viewModel.askState.value == AskState.IDLE) acceptDraft(draft)
                     replaceDraft = null
-                }) { Text("Use new question") }
-            },
-            dismissButton = { TextButton(onClick = ::keepCurrent) { Text("Keep current draft") } },
+                },
+            ),
         )
     }
 
@@ -680,17 +680,17 @@ fun AskScreen(
     var showSharePrompt by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showInviteStudio by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (confirmDiscardRecovery && needsRecovery && askState == AskState.IDLE) {
-        AlertDialog(
+        com.orbitara.astrology.ui.components.OrbitaraDialog(
             onDismissRequest = { confirmDiscardRecovery = false },
-            title = { Text("Remove saved question?") },
-            text = { Text("This removes the saved request from this phone. You may lose access to an outstanding reply here.") },
-            confirmButton = {
-                TextButton(onClick = {
+            title = "Remove saved question?",
+            message = "This removes the saved request from this phone. You may lose access to an outstanding reply here.",
+            actions = listOf(
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Keep question", role = com.orbitara.astrology.ui.components.ActionRole.Cancel) { confirmDiscardRecovery = false },
+                com.orbitara.astrology.ui.components.OrbitaraDialogAction("Remove", role = com.orbitara.astrology.ui.components.ActionRole.Destructive) {
                     confirmDiscardRecovery = false
                     viewModel.discardRecovery(context)
-                }) { Text("Remove") }
-            },
-            dismissButton = { TextButton(onClick = { confirmDiscardRecovery = false }) { Text("Keep question") } },
+                },
+            ),
         )
     }
     if (showInviteStudio) com.orbitara.astrology.ui.components.InviteShareSheet { showInviteStudio = false }
