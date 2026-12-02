@@ -74,7 +74,7 @@ private val SandRing = android.graphics.LightingColorFilter(0xFFD9CBB0.toInt(), 
 private class Globe(val surface: Paint, val mapWidth: Float, val ring: Paint?, val ringWidth: Float)
 
 @Composable
-internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier) {
+internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, turnMillis: Int = 70_000) {
     val context = LocalContext.current.applicationContext
     val reduce = LocalMotionPreferences.current.reduceMotion
     val globe by produceState(loadedGlobes[id], id) {
@@ -88,7 +88,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier) {
     val arrived by animateFloatAsState(if (globe == null) 0f else 1f, if (reduce) snap() else tween(700), label = "globe_arrives")
     val turn: State<Float> = if (reduce) remember { mutableFloatStateOf(0.2f) } else {
         rememberInfiniteTransition(label = "globe").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(70_000, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
+            0f, 1f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
         )
     }
     // The ring's brightest band is nearly white and would vanish on paper: sand there, ice at night.

@@ -502,7 +502,7 @@ internal fun ThinkingRitual(
         AstrologerHeader()
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TypingMoon()
+            TypingBody(bodyForStep(label))
             Spacer(Modifier.width(14.dp))
             AnimatedContent(
                 targetState = label,
@@ -648,10 +648,44 @@ internal fun AstrologerHeader(typing: Boolean = false, confirmedDeep: Boolean = 
 }
 
 /**
- * The reply is being written: a small real Moon filling and emptying, one cycle every eight
- * seconds. Orbitara's own sign of waiting, in place of three chat dots. Tonight's Moon, still,
- * for reduced motion.
+ * The planet a waiting line is about: the one it names, or the one that looks after the part of
+ * life it names. Anything else is the Moon.
  */
+internal fun bodyForStep(step: String): String {
+    val s = step.lowercase()
+    listOf("venus", "saturn", "jupiter", "mercury", "mars", "sun", "moon").firstOrNull { Regex("\\b$it\\b").containsMatchIn(s) }?.let { return it }
+    return when {
+        "7th" in s || "5th house of romance" in s -> "venus"
+        "10th" in s || "6th" in s -> "saturn"
+        "2nd" in s || "11th" in s || "9th" in s -> "jupiter"
+        "learning" in s || "3rd" in s -> "mercury"
+        else -> "moon"
+    }
+}
+
+/** The small body beside the waiting line; it changes with the line, one fading into the next. */
+@Composable
+internal fun TypingBody(id: String, modifier: Modifier = Modifier) {
+    val motion = LocalMotionPreferences.current
+    Box(
+        modifier.size(44.dp).semantics { contentDescription = "Your astrologer is writing" },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = id.takeIf { it == "moon" || com.orbitara.astrology.ui.components.PlanetMaps.has(it) } ?: "moon",
+            transitionSpec = { fadeIn(tween(motion.duration(600))) togetherWith fadeOut(tween(motion.duration(400))) },
+            contentAlignment = Alignment.Center,
+            label = "typing_body",
+        ) { body ->
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                if (body == "moon") TypingMoon()
+                else com.orbitara.astrology.ui.components.PlanetGlobe(body, if (body == "saturn") 54.dp else 38.dp, turnMillis = 16_000)
+            }
+        }
+    }
+}
+
+/** A small real Moon filling and emptying, one cycle every eight seconds; still for reduced motion. */
 @Composable
 internal fun TypingMoon(modifier: Modifier = Modifier) {
     val motion = LocalMotionPreferences.current
@@ -663,7 +697,7 @@ internal fun TypingMoon(modifier: Modifier = Modifier) {
             label = "typing_moon_angle",
         )
     }
-    Box(modifier.semantics { contentDescription = "Your astrologer is writing" }) {
+    Box(modifier) {
         com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { turn?.value ?: tonight }, size = 36.dp)
     }
 }

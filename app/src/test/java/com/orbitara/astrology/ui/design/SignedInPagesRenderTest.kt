@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.design
 
+import androidx.compose.ui.unit.sp
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -40,6 +41,10 @@ class SignedInPagesRenderTest {
 
     @org.junit.Before fun firebase() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        // Session tracking talks to a service that does not exist here and crashes in the background.
+        org.robolectric.Shadows.shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).applicationInfo!!.apply {
+            metaData = (metaData ?: android.os.Bundle()).apply { putBoolean("firebase_sessions_enabled", false) }
+        }
         if (com.google.firebase.FirebaseApp.getApps(app).isEmpty()) {
             com.google.firebase.FirebaseApp.initializeApp(app, com.google.firebase.FirebaseOptions.Builder()
                 .setApplicationId("1:1:android:1").setApiKey("TEST_FIREBASE_API_KEY").setProjectId("test").build())
@@ -61,6 +66,8 @@ class SignedInPagesRenderTest {
     private fun shot(name: String, dark: Boolean, content: @Composable () -> Unit) {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
+        // Maps and frames are decoded off the main thread; give them a moment before the picture.
+        repeat(6) { Thread.sleep(150); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -102,4 +109,16 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun bodiesDay() = retrograde(false)
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun bodiesNight() = retrograde(true)
+    private fun waiting(dark: Boolean) = shot("ask_bodies", dark) {
+        Column(Modifier.padding(24.dp)) {
+            listOf("Reading your Venus", "Reading your Saturn", "Reading Jupiter's transit", "Reading your Mercury", "Opening your chart", "Reading your Mars").forEach {
+                androidx.compose.foundation.layout.Row(Modifier.padding(vertical = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    com.orbitara.astrology.ui.ask.TypingBody(com.orbitara.astrology.ui.ask.bodyForStep(it))
+                    androidx.compose.material3.Text("  $it…", style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp), color = OrbitaraTheme.colors.textSecondary)
+                }
+            }
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h560dp-xxhdpi") fun waitingDay() = waiting(false)
+    @Test @Config(qualifiers = "w412dp-h560dp-xxhdpi") fun waitingNight() = waiting(true)
 }
