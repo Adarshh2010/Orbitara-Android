@@ -76,9 +76,19 @@ internal fun YourChapters(
         )
         chapters.forEach { ch ->
             Spacer(Modifier.height(20.dp))
-            TodayEyebrow("${d(ch.since)} – ${d(ch.until)}", color = c.inkMuted)
-            Spacer(Modifier.height(6.dp))
-            Text(ch.title, style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    TodayEyebrow("${d(ch.since)} – ${d(ch.until)}", color = c.inkMuted)
+                    Spacer(Modifier.height(6.dp))
+                    Text(ch.title, style = OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 32.sp), color = c.ink)
+                }
+                val body = ch.planet.lowercase()
+                if (com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+                    Spacer(Modifier.width(20.dp))
+                    com.orbitara.astrology.ui.components.SkyThumb(body, 44.dp)
+                    Spacer(Modifier.width(10.dp))
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(ch.body, style = TodayBody.copy(fontSize = 16.sp, lineHeight = 26.sp), color = c.inkSecondary)
             Text(

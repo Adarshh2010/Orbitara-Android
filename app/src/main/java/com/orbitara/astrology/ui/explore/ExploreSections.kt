@@ -253,12 +253,7 @@ private fun SkyRow(p: PlanetPosition, onClick: () -> Unit) {
             val id = p.name.lowercase()
             androidx.compose.foundation.layout.Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                 when {
-                    id == "moon" -> {
-                        val angle = remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
-                        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle }, size = 26.dp)
-                    }
-                    com.orbitara.astrology.ui.components.PlanetMaps.has(id) ->
-                        com.orbitara.astrology.ui.components.PlanetGlobe(id, if (id == "saturn") 38.dp else 26.dp, turnMillis = null)
+                    com.orbitara.astrology.ui.components.hasSkyBody(id) -> com.orbitara.astrology.ui.components.SkyThumb(id, 26.dp)
                     else -> Text(
                         text = WesternSky.symbol(p.name),
                         style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 21.sp),

@@ -79,7 +79,14 @@ fun PlanetPlacementSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CelestialNode(planet = planet, size = 52.dp, showGlow = false, showGlyph = false)
+            val body = planet.name.lowercase()
+            // The Moon of a birth chart is not tonight's Moon, so it keeps its sign here.
+            if (body != "moon" && com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+                com.orbitara.astrology.ui.components.SkyThumb(body, 52.dp, Modifier.padding(start = if (body == "saturn") 10.dp else 0.dp))
+                if (body == "saturn") Spacer(modifier = Modifier.width(10.dp))
+            } else {
+                CelestialNode(planet = planet, size = 52.dp, showGlow = false, showGlyph = false)
+            }
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 TodayEyebrow(text = if (hasHouse) "House ${planet.house}" else "Placement")

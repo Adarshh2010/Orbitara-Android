@@ -84,7 +84,11 @@ internal fun PlanetSheet(
             val sign = body?.let { WesternSky.sign(it) } ?: ""
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 44.dp)) {
                 if (com.orbitara.astrology.ui.components.hasSkyBody(story.id)) {
-                    com.orbitara.astrology.ui.components.SkyBody(story.id)
+                    com.orbitara.astrology.ui.components.SkyBody(
+                        story.id,
+                        // A swipe to the next planet turns this one under the finger.
+                        nudge = { (pager.currentPage - page + pager.currentPageOffsetFraction) * 0.35f },
+                    )
                 } else {
                     Box(Modifier.fillMaxWidth().height(248.dp), contentAlignment = Alignment.Center) {
                         Image(

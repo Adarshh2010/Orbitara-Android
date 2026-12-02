@@ -174,8 +174,23 @@ private fun ProContinuation(title: String, line: String, feature: String) {
 private fun AheadRow(item: SkyAhead.Item, onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
-        TodayEyebrow(javaDate(item).format(dayFormat))
-        Text(item.title, style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                TodayEyebrow(javaDate(item).format(dayFormat))
+                Text(item.title, style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+            }
+            val body = item.planet.lowercase()
+            if (com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+                val angle = when (item.kind) {
+                    SkyAhead.Kind.FULL_MOON -> 180f
+                    SkyAhead.Kind.NEW_MOON -> 0f
+                    else -> null
+                }
+                com.orbitara.astrology.ui.components.SkyThumb(
+                    body, 40.dp, Modifier.padding(start = 20.dp, end = 8.dp), moonAngle = angle,
+                )
+            }
+        }
         Text(item.body, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 6.dp))
         Text(
             "Ask about this",

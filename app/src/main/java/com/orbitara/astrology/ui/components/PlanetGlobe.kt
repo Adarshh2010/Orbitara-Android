@@ -1,5 +1,17 @@
 package com.orbitara.astrology.ui.components
 
+import androidx.compose.ui.util.lerp
+import kotlin.math.floor
+import kotlinx.coroutines.launch
+import com.orbitara.astrology.utils.rememberOnScreen
+import com.orbitara.astrology.utils.rememberHapticFeedback
+import com.orbitara.astrology.utils.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -71,12 +83,22 @@ internal object PlanetMaps {
 /** The last few maps stay ready, so paging back and forth never blinks. */
 private val loadedGlobes = android.util.LruCache<String, Globe>(14)
 
+private val GlobeSettle = CubicBezierEasing(0.22f, 0.61f, 0.2f, 1f)
+
+/** Gathers speed gently, then glides for most of the way. */
+private val GlobeTurn = CubicBezierEasing(0.45f, 0.05f, 0.15f, 1f)
+
 private val SandRing = android.graphics.LightingColorFilter(0xFFD9CBB0.toInt(), 0)
 
 private class Globe(val surface: Paint, val mapWidth: Float, val ring: Paint?, val ringWidth: Float)
 
 @Composable
-internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, turnMillis: Int? = 70_000) {
+internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, turnMillis: Int? = 70_000,
+    /** A large globe: it arrives with the sunrise, and a tap turns it once. */
+    playful: Boolean = false,
+    /** Extra turn, in whole revolutions, from whatever is being dragged around it. */
+    nudge: () -> Float = { 0f },
+) {
     val context = LocalContext.current.applicationContext
     val reduce = LocalMotionPreferences.current.reduceMotion
     // A thumbnail needs a quarter of the map; a full page needs all of it.
@@ -96,11 +118,35 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
             0f, 1f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
         )
     }
+    // A large globe arrives as a sunrise: a thin lit edge that widens to day while the planet
+    // drifts to its place. A tap gives one calm turn. Nothing springs or swings back.
+    val scope = rememberCoroutineScope()
+    val haptic = rememberHapticFeedback()
+    val onScreen = rememberOnScreen()
+    val spin = remember { Animatable(0f) }
+    val dawn = remember { Animatable(if (playful && !reduce) 0f else 1f) }
+    LaunchedEffect(globe != null, onScreen.seen, reduce) {
+        if (globe != null && onScreen.seen && playful && !reduce) {
+            launch { spin.snapTo(-0.12f); spin.animateTo(0f, tween(3600, easing = GlobeSettle)) }
+            dawn.animateTo(1f, tween(3200, 150, GlobeSettle))
+        } else if (reduce) dawn.snapTo(1f)
+    }
     // The ring's brightest band is nearly white and would vanish on paper: sand there, ice at night.
     val paper = !com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
     val mesh = remember { SphereMesh() }
     val rings = remember { RingMesh() }
-    Canvas(modifier.requiredSize(size).graphicsLayer { alpha = arrived }.clearAndSetSemantics { }) {
+    Canvas(
+        modifier.requiredSize(size).then(onScreen.modifier).graphicsLayer { alpha = arrived }
+            .then(
+                if (!playful || reduce) Modifier else Modifier.pointerInput(id) {
+                    detectTapGestures {
+                        haptic.play(HapticFeedbackType.Light)
+                        scope.launch { if (!spin.isRunning) spin.animateTo(spin.value + 0.5f, tween(4200, easing = GlobeTurn)) }
+                    }
+                },
+            )
+            .clearAndSetSemantics { },
+    ) {
         val g = globe ?: return@Canvas
         g.ring?.colorFilter = if (paper) SandRing else null
         val r = this.size.minDimension / 2f / if (g.ring != null) 2.3f else 1.02f
@@ -111,7 +157,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
                 g.ring?.let { rings.draw(canvas.nativeCanvas, cx, cy, r, g.ringWidth, it, front = false) }
                 // The mesh runs a pixel past the disc and is cut by a smooth circle.
                 clipPath(Path().apply { addOval(Rect(center, r)) }) {
-                    mesh.draw(canvas.nativeCanvas, cx, cy, r + 1.5f, turn.value, g.mapWidth, g.surface)
+                    mesh.draw(canvas.nativeCanvas, cx, cy, r + 1.5f, turn.value + spin.value + nudge(), g.mapWidth, g.surface)
                 }
             }
         }
@@ -122,7 +168,8 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
             Brush.radialGradient(
                 0f to Color.Transparent, 0.3f to Color.Black.copy(alpha = 0.04f), 0.55f to Color.Black.copy(alpha = 0.2f),
                 0.78f to Color.Black.copy(alpha = 0.55f), 1f to Color.Black.copy(alpha = 0.86f),
-                center = Offset(cx - r * 0.42f, cy - r * 0.38f), radius = r * 1.62f,
+                center = Offset(cx - r * lerp(1.25f, 0.42f, dawn.value), cy - r * lerp(0.75f, 0.38f, dawn.value)),
+                radius = r * lerp(1.05f, 1.62f, dawn.value),
             )
         }
         drawCircle(shade, radius = r, center = center)
@@ -164,13 +211,14 @@ private class SphereMesh {
 
     fun draw(canvas: NativeCanvas, cx: Float, cy: Float, r: Float, turn: Float, mapWidth: Float, paint: Paint) {
         val mapHeight = mapWidth / 2f
+        val whole = turn - floor(turn)
         for (n in 0 until count) {
             xy[n * 2] = cx + unitX[n] * r
             xy[n * 2 + 1] = cy + unitY[n] * r
             val j = n % (cols + 1)
             val i = n / (cols + 1)
             // West to east across the map; the globe turns the way planets do.
-            uv[n * 2] = (j.toFloat() / cols * 0.5f + 1f - turn) * mapWidth
+            uv[n * 2] = (j.toFloat() / cols * 0.5f + 1f - whole) * mapWidth
             uv[n * 2 + 1] = (i.toFloat() / rows).coerceIn(0.002f, 0.998f) * mapHeight
         }
         canvas.drawVertices(NativeCanvas.VertexMode.TRIANGLES, xy.size, xy, 0, uv, 0, null, 0, order, 0, order.size, paint)

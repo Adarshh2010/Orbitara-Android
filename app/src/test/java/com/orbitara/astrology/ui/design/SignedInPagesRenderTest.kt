@@ -67,7 +67,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(6) { Thread.sleep(150); compose.waitForIdle() }
+        repeat(if (name in setOf("chapters", "sky_ahead")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -130,4 +130,36 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun skyNowDay() = skyNow(false)
     @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun skyNowNight() = skyNow(true)
+    private fun chapters(dark: Boolean) = shot("chapters", dark) {
+        Column(Modifier.padding(24.dp)) { com.orbitara.astrology.ui.home.today.YourChapters(profile.copy(latitude = 51.5, longitude = -0.12), {}) }
+    }
+    @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun chaptersDay() = chapters(false)
+    @Test @Config(qualifiers = "w412dp-h640dp-xxhdpi") fun chaptersNight() = chapters(true)
+    private fun ahead(dark: Boolean) = shot("sky_ahead", dark) {
+        com.orbitara.astrology.ui.explore.SkyAheadScreen(profile.copy(latitude = 51.5, longitude = -0.12), {}, {})
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun aheadDay() = ahead(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun aheadNight() = ahead(true)
+    private fun placement(dark: Boolean) = shot("placement", dark) {
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        com.orbitara.astrology.ui.natal.PlanetPlacementSheet(planet = chart.planets.first { it.name.equals("Saturn", true) }, onAskOracle = {}, onDismiss = {})
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun placementDay() = placement(false)
+    @Test @Config(qualifiers = "w412dp-h915dp-xxhdpi") fun placementNight() = placement(true)
+    /** The sunrise, frame by frame, on a clock moved by hand. */
+    @Test @Config(qualifiers = "w300dp-h300dp-xhdpi") fun sunrise() {
+        compose.mainClock.autoAdvance = false
+        ThemePreferences.isDarkState.value = true
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalOrbitaraColors provides CelestialObsidianPalette,
+                LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
+            ) { Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas)) { com.orbitara.astrology.ui.components.SkyBody("mars") } }
+        }
+        repeat(8) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeByFrame() }
+        listOf(300L, 500L, 700L, 900L, 1400L).forEachIndexed { n, ms ->
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "sunrise_$n.png").path)
+        }
+    }
 }
