@@ -188,8 +188,8 @@ class SignedInPagesRenderTest {
     private fun cards(dark: Boolean) = shot("tarot_cards", dark) {
         val deck = com.orbitara.astrology.data.FULL_TAROT_DECK
         androidx.compose.foundation.layout.Row(Modifier.padding(16.dp)) {
-            listOf("The Moon", "2 of Cups", "9 of Wands").forEach { name ->
-                com.orbitara.astrology.ui.tarot.PremiumTarotCard(deck.first { it.name == name }, 180f, "PAST", {}, Modifier.weight(1f).padding(6.dp))
+            listOf("The Hierophant" to 0f, "The Star" to 60f, "The High Priestess" to 180f).forEach { (name, turned) ->
+                com.orbitara.astrology.ui.tarot.PremiumTarotCard(deck.first { it.name == name }, turned, "PAST", {}, Modifier.weight(1f).padding(6.dp))
             }
         }
     }

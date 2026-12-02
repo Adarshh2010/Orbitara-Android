@@ -229,8 +229,8 @@ fun TarotReadingScreen(
                     val rotation by animateFloatAsState(
                         targetValue = if (revealed) 180f else 0f,
                         animationSpec = tween(
-                            durationMillis = motion.duration(700),
-                            easing = FastOutSlowInEasing
+                            durationMillis = motion.duration(1250),
+                            easing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0.05f, 0.2f, 1f)
                         ),
                         label = "cardFlip"
                     )
@@ -444,7 +444,11 @@ fun PremiumTarotCard(
                     .clearAndSetSemantics { }
                     .graphicsLayer {
                         rotationY = rotation
-                        cameraDistance = 14f * density
+                        cameraDistance = 24f * density
+                        // Draws back a little as it turns, so its edges never reach the label above.
+                        val lift = kotlin.math.sin(Math.toRadians(rotation.toDouble().coerceIn(0.0, 180.0))).toFloat()
+                        scaleX = 1f - 0.04f * lift
+                        scaleY = 1f - 0.04f * lift
                     }
                     .clip(RoundedCornerShape(10.dp))
                     .border(
@@ -537,32 +541,18 @@ private fun CardBackFace() {
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
                 style = Stroke(width = 0.5.dp.toPx())
             )
-
-            // Concentric rings, still
-            drawCircle(
-                color = gold.copy(alpha = 0.30f),
-                radius = minDim * 0.32f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 0.7.dp.toPx())
-            )
-            drawCircle(
-                color = gold.copy(alpha = 0.45f),
-                radius = minDim * 0.20f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 0.7.dp.toPx())
-            )
-
-            // Central diamond
-            val dSize = minDim * 0.06f
-            val diamondPath = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx, cy - dSize)
-                lineTo(cx + dSize, cy)
-                lineTo(cx, cy + dSize)
-                lineTo(cx - dSize, cy)
-                close()
-            }
-            drawPath(diamondPath, color = gold.copy(alpha = 0.55f), style = Stroke(width = 0.8.dp.toPx()))
         }
+        // The deck's own engraving, Hevelius's Draco, as on Home's Tarot plate.
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(
+                if (palette.isDark) com.orbitara.astrology.R.drawable.engraving_draco else com.orbitara.astrology.R.drawable.engraving_draco_ink,
+            ),
+            contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(gold),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            alpha = 0.85f,
+            modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp),
+        )
     }
 }
 
