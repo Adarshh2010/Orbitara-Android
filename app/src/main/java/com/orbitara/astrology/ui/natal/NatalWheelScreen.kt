@@ -402,20 +402,9 @@ fun NatalWheelScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    if (!vedic || hasHouses) {
-                        com.orbitara.astrology.ui.components.ObservatorySignature(
-                            calculation = chartData.calculation?.copy(referenceFrame = if (vedic) "sidereal_lahiri" else "tropical"),
-                        )
-                    }
                     if (!vedic && closeAngles.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(36.dp))
                         TodayEyebrow(text = "Close angles")
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Pairs of planets sitting at a classic angle to each other, tightest first. Measured from your own positions.",
-                            style = TodayCaption,
-                            color = c.inkSecondary
-                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         TodayHairline()
                         closeAngles.take(6).forEach { aspect ->
@@ -447,7 +436,7 @@ fun NatalWheelScreen(
                                 }
                                 Text(
                                     text = String.format(java.util.Locale.US, "%.1f° off", aspect.orb),
-                                    style = OrbitaraTechnical,
+                                    style = TodayCaption.copy(fontFeatureSettings = "tnum"),
                                     color = c.inkMuted
                                 )
                             }
@@ -464,6 +453,11 @@ fun NatalWheelScreen(
                             action = if (SubscriptionManager.hasNatalChartAccess) "Make my chart card" else "Unlock chart sharing",
                             onClick = { showShareStudio = true },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        )
+                    }
+                    if (!vedic || hasHouses) {
+                        com.orbitara.astrology.ui.components.ObservatorySignature(
+                            calculation = chartData.calculation?.copy(referenceFrame = if (vedic) "sidereal_lahiri" else "tropical"),
                         )
                     }
                     Spacer(modifier = Modifier.height(64.dp))
