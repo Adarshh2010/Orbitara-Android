@@ -442,7 +442,11 @@ fun ExploreScreen(
 
         // Planet pages: one planet at a time, swipe for the next.
         activeStoryIndex?.takeIf { liveTransitStories.isNotEmpty() }?.let { storyIndex ->
+            val risingSign by androidx.compose.runtime.produceState<Int?>(null, userProfile) {
+                value = runCatching { risingSignOf(userProfile) }.getOrNull()
+            }
             PlanetSheet(
+                risingSign = risingSign,
                 stories = liveTransitStories,
                 planets = rawPlanets,
                 startIndex = storyIndex,

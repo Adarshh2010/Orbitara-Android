@@ -58,6 +58,8 @@ internal fun PlanetSheet(
     horizonLabel: String?,
     onAsk: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** The reader's rising sign (0 to 11) on the same zodiac as [planets]; null without a birth time. */
+    risingSign: Int? = null,
 ) {
     val c = rememberTodayColors()
     val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))) { stories.size }
@@ -116,21 +118,32 @@ internal fun PlanetSheet(
                 }
                 Spacer(Modifier.height(22.dp))
                 Text(story.slides.firstOrNull()?.description.orEmpty(), style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
+                // The reader's own house first: what this planet is doing in their life now.
+                val house = houseFor(body, sign, userSign, risingSign)
+                val impact = house?.let { com.orbitara.astrology.data.PlanetHouses.meaning(story.id, it) }
+                if (house != null && impact != null) {
+                    Spacer(Modifier.height(22.dp))
+                    TodayHairline()
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        "In your ${ordinal(house)} house",
+                        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                        color = c.ink,
+                    )
+                    Text(
+                        houseMeaning(house).replaceFirstChar(Char::uppercase),
+                        style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                        color = c.gold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(impact, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
+                }
                 Spacer(Modifier.height(18.dp))
                 TodayHairline()
                 Spacer(Modifier.height(14.dp))
                 Mark("Astronomy")
                 Spacer(Modifier.height(6.dp))
                 Text(planetAstronomyFact(story.id), style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.inkSecondary)
-
-                forYouLine(story.name, sign, userSign)?.let { line ->
-                    Spacer(Modifier.height(18.dp))
-                    TodayHairline()
-                    Spacer(Modifier.height(14.dp))
-                    Mark("From your Sun sign")
-                    Spacer(Modifier.height(6.dp))
-                    Text(line, style = TodayBody.copy(fontSize = 15.sp, lineHeight = 24.sp), color = c.ink)
-                }
                 Spacer(Modifier.height(10.dp))
                 com.orbitara.astrology.ui.components.ReadableLink(
                     com.orbitara.astrology.data.readables.Readables.planetId(story.id), onAsk = onAsk,
@@ -139,7 +152,9 @@ internal fun PlanetSheet(
                 val placement = if (sign.isNotBlank()) "${story.name} in $sign" else story.name
                 TodayPrimaryPill(
                     text = "Ask about ${story.name}",
-                    onClick = { onAsk("What does $placement mean for me right now?") },
+                    onClick = {
+                        onAsk(if (house != null) "What does ${story.name} in my ${ordinal(house)} house mean for me right now?" else "What does $placement mean for me right now?")
+                    },
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -152,6 +167,15 @@ internal fun PlanetSheet(
             }
         }
     }
+}
+
+/** From the rising sign when there is a birth time, as everywhere else; otherwise from the Sun sign. */
+private fun houseFor(body: PlanetPosition?, sign: String, userSign: String?, risingSign: Int?): Int? = when {
+    body == null -> null
+    risingSign != null && body.longitude != 0.0 ->
+        com.orbitara.astrology.data.PlanetHouses.house((body.longitude / 30.0).toInt().mod(12), risingSign)
+    userSign != null && sign.isNotBlank() -> houseFrom(userSign, sign)
+    else -> null
 }
 
 private fun planetAstronomyFact(planetId: String): String =

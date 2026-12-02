@@ -268,7 +268,7 @@ private val HOUSE_MEANING = listOf(
     "rest, solitude and what you keep to yourself",
 )
 
-private fun ordinal(n: Int) = when (n) {
+internal fun ordinal(n: Int) = when (n) {
     1 -> "1st"; 2 -> "2nd"; 3 -> "3rd"; else -> "${n}th"
 }
 
@@ -279,6 +279,8 @@ internal fun houseFrom(userSign: String, sign: String): Int? {
     if (u < 0 || s < 0) return null
     return ((s - u + 12) % 12) + 1
 }
+
+internal fun houseMeaning(house: Int): String = HOUSE_MEANING[house - 1]
 
 /** "the Moon is in your 4th house today: home, family and rest." */
 internal fun forYouLine(bodyName: String, sign: String, userSign: String?): String? {

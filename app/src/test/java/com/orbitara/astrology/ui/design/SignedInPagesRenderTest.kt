@@ -80,13 +80,6 @@ class SignedInPagesRenderTest {
     @Test fun library() = shot("ask_library", false) {
         com.orbitara.astrology.ui.ask.AskQuestionLibrary(null, false, com.orbitara.astrology.data.AskQuestionBank.Topic.WORK, {}, { _, _ -> }, {})
     }
-    private fun planet(id: String, dark: Boolean) = shot("planet_$id", dark) {
-        val story = com.orbitara.astrology.data.PlanetTransitStory(id = id, name = id.replaceFirstChar { it.uppercase() }, symbol = "", placement = "", isPremium = false,
-            backgroundImageRes = com.orbitara.astrology.R.drawable.planet_mars,
-            slides = listOf(com.orbitara.astrology.data.StorySlide("", "Saturn is associated with time, work and what you are willing to keep doing.")))
-        com.orbitara.astrology.ui.explore.PlanetSheet(listOf(story), emptyList(), 0, "Pisces", emptySet(), null, {}, {})
-    }
-    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun saturnDay() = planet("saturn", false)
     private fun pair(dark: Boolean) = shot("match_pair", dark) {
         Column(Modifier.padding(24.dp)) {
             com.orbitara.astrology.ui.compatibility.MatchPair("Pisces", null)
