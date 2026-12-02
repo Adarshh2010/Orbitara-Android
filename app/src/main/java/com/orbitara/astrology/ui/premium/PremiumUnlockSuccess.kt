@@ -63,7 +63,7 @@ sealed interface UnlockedProduct {
         override val palette = PaywallPalette.Chart
         override val eyebrow = "Birth chart report · yours"
         override val headline = "Your whole chart\nis open"
-        override val lines = listOf("Every planet and all twelve houses, read in full", "Your written reading and print-ready poster as a PDF, 📩 sent to your email", "On every device you sign in to")
+        override val lines = listOf("Every planet and all twelve houses, read in full", "Your written reading and print-ready poster as a PDF, sent to your email", "On every device you sign in to")
         override val primaryAction = "See my chart"
     }
 
@@ -84,7 +84,7 @@ sealed interface UnlockedProduct {
         override val palette = PaywallPalette.Chart
         override val eyebrow = "Your 2027 · yours"
         override val headline = "Your year ahead\nis ready"
-        override val lines = listOf("Twelve months read against your own chart", "Best days, care days and what to do with each", "Yours to keep as a PDF, and 📩 sent to your email")
+        override val lines = listOf("Twelve months read against your own chart", "Best days, care days and what to do with each", "Yours to keep as a PDF, and sent to your email")
         override val primaryAction = "Open my 2027"
     }
 
@@ -92,7 +92,7 @@ sealed interface UnlockedProduct {
         override val palette = PaywallPalette.Relationship
         override val eyebrow = "Compatibility report · yours"
         override val headline = "The full report\nis yours"
-        override val lines = listOf("Every chapter on the two of you, from both birth dates", "Attraction, talking, friction and repair, the long run", "Yours to keep as a PDF, and 📩 sent to your email")
+        override val lines = listOf("Every chapter on the two of you, from both birth dates", "Attraction, talking, friction and repair, the long run", "Yours to keep as a PDF, and sent to your email")
         override val primaryAction = "Open the report"
     }
 

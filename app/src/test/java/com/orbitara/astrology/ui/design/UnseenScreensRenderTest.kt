@@ -141,7 +141,7 @@ class UnseenScreensRenderTest {
             SkyHorizon("London", 51.5, -0.12),
         )
         compose.setContent { Theme(false) {
-            com.orbitara.astrology.ui.home.today.MoonHistorySheet(plan = plan, tonight = plan.sky(), onDismiss = {}, onAskImpact = {})
+            com.orbitara.astrology.ui.home.today.MoonNightsPage(plan = plan, tonight = plan.sky(), onDismiss = {}, onAskImpact = {})
         } }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "moon_history_light.png").path)

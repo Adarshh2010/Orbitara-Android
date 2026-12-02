@@ -659,7 +659,7 @@ internal fun TarotQuestionStep(question: String, onQuestionChange: (String) -> U
         TarotSynthesis.SUGGESTIONS.forEach { idea ->
             Text(
                 idea,
-                style = TodayBody.copy(fontSize = 16.sp),
+                style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp),
                 color = c.ink,
                 modifier = Modifier.fillMaxWidth().pressable { onQuestionChange(idea) }.padding(vertical = 14.dp),
             )

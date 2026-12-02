@@ -27,7 +27,7 @@ object ReportMailer {
 
     fun sendInBackground(context: Context, document: ReportDocument, availableData: Set<String>) {
         val app = context.applicationContext
-        _notice.value = "📩 Sending the PDF to your email…"
+        _notice.value = "Sending the PDF to your email…"
         scope.launch {
             val result = runCatching {
                 ReportPdfRenderer.render(app, document, stockFor(), minSections = ReportArchive.minimumSections(document.kind), availableData = availableData)
@@ -41,13 +41,13 @@ object ReportMailer {
             runCatching { file.parentFile?.deleteRecursively() }
             _notice.value = when {
                 email == null -> null
-                email.isNotBlank() -> "📩 We’ve also emailed the PDF to $email."
-                else -> "📩 We’ve also emailed the PDF to you."
+                email.isNotBlank() -> "We’ve also emailed the PDF to $email."
+                else -> "We’ve also emailed the PDF to you."
             }
             if (email != null) {
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     com.orbitara.astrology.ui.components.OrbitaraToastController.showSuccess(
-                        "📩 Your report is in your inbox",
+                        "Your report is in your inbox",
                         if (email.isNotBlank()) "We sent the PDF to $email." else "We sent the PDF to your email.",
                     )
                 }

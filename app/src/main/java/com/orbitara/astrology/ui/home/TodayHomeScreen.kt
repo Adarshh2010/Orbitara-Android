@@ -226,7 +226,6 @@ fun HomeScreen(
         mutableStateOf<Pair<TodayMoonPlan, LocalMoonSky>?>(null)
     }
     val moonSky = eveningMoon?.second
-    val moonNights = remember(eveningMoon) { eveningMoon?.let { (plan, sky) -> plan.history(sky) }.orEmpty() }
     LaunchedEffect(moonDay, zone, context.assets) {
         eveningMoon = withContext(Dispatchers.IO) {
             val horizon = SkyHorizon.catalog(context.assets)[zone.id]
@@ -485,7 +484,6 @@ fun HomeScreen(
                     // the page is still opening above them.
                     MoonCard(
                         sky = moonSky,
-                        nights = moonNights,
                         modifier = Modifier.bringIntoViewRequester(moonTarget)
                             .onGloballyPositioned { moonPlaced = true }
                             .revealOnView(),
@@ -574,7 +572,7 @@ fun HomeScreen(
     }
 
     moonHistory?.let { (plan, tonight) ->
-        com.orbitara.astrology.ui.home.today.MoonHistorySheet(
+        com.orbitara.astrology.ui.home.today.MoonNightsPage(
             plan = plan,
             tonight = tonight,
             onDismiss = { moonHistory = null },

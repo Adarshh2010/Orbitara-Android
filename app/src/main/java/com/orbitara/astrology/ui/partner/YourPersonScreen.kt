@@ -553,7 +553,7 @@ private fun EditBody(
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 if (name.isEmpty()) {
-                    Text("Their first name", style = fieldStyle, color = c.inkMuted.copy(alpha = 0.6f))
+                    Text("Their first name", style = fieldStyle, color = c.inkMuted)
                 }
                 inner()
             }

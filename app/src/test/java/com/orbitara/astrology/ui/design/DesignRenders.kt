@@ -136,7 +136,7 @@ class DesignRenders {
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))
-                    MoonCard(sky = LocalMoon.at(51.5, -0.12, placeLabel = "London"), nights = (0L..6L).map { LocalMoon.at(51.5, -0.12, instant = java.time.Instant.now().minusSeconds(it * 86_400)) }, stay = stay.takeUnless { readingCarriesWindow })
+                    MoonCard(sky = LocalMoon.at(51.5, -0.12, placeLabel = "London"), stay = stay.takeUnless { readingCarriesWindow })
                     Spacer(Modifier.height(40.dp))
                     TodayHairline()
                     Spacer(Modifier.height(32.dp))

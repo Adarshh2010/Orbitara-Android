@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.components
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,7 +101,7 @@ fun OrbitaraDropdown(
     modifier: Modifier = Modifier,
 ) {
     var showSheet by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val rule = com.orbitara.astrology.ui.home.today.rememberTodayColors().hairline
     // items[0] is the placeholder; an empty list would have nothing to show or pick.
     if (items.isEmpty()) return
 
@@ -108,18 +110,18 @@ fun OrbitaraDropdown(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(CardBackgroundSubtle)
-                .border(1.dp, SeparatorColor, shape)
                 .iosPressable(hapticType = HapticFeedbackType.Selection) { showSheet = true }
-                .padding(horizontal = 12.dp, vertical = 16.dp),
+                .heightIn(min = 48.dp)
+                .drawBehind {
+                    drawLine(rule, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 0.8.dp.toPx())
+                },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             // Clamped: the list can be rebuilt for a frame while the index is caller state.
             val safeIndex = selectedIndex.coerceIn(0, items.lastIndex)
             Text(
                 text = items[safeIndex],
-                style = MaterialTheme.typography.bodyMedium,
+                style = com.orbitara.astrology.ui.home.today.TodayBody,
                 color = if (safeIndex > 0) LabelPrimary else LabelTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -144,8 +146,8 @@ fun OrbitaraDropdown(
             Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
                 Text(
                     text = items[0],
-                    style = MaterialTheme.typography.titleMedium,
-                    color = LabelSecondary,
+                    style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                    color = LabelPrimary,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
                 )
                 val listState = rememberLazyListState(

@@ -1,5 +1,8 @@
 package com.orbitara.astrology.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -371,41 +374,30 @@ private fun MatcherInput(
     onCheck: () -> Unit,
 ) {
     Column {
-        Text(
-            text = "See where your Sun signs connect and where you might approach things differently.",
-            style = TodayBody,
-            color = rememberTodayColors().ink,
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
         TodayEyebrow("Their details")
         Spacer(modifier = Modifier.height(12.dp))
 
-        OutlinedTextField(
+        Text(text = "Their name", style = TodayCaption, color = rememberTodayColors().inkMuted)
+        androidx.compose.foundation.text.BasicTextField(
             value = partnerName,
             onValueChange = onPartnerNameChange,
-            label = {
-                Text(
-                    text = "Their name",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelTertiary,
-                )
-            },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AccentGold.copy(alpha = 0.55f),
-                unfocusedBorderColor = Color.Transparent,
-                focusedTextColor = LabelPrimary,
-                unfocusedTextColor = LabelPrimary,
-                cursorColor = AccentGold,
-                focusedContainerColor = if (com.orbitara.astrology.theme.ThemePreferences.isCurrentDark()) Color(0xFF1C1C22) else Color(0x14767680),
-                unfocusedContainerColor = if (com.orbitara.astrology.theme.ThemePreferences.isCurrentDark()) Color(0xFF1C1C22) else Color(0x14767680),
+            textStyle = TodayBody.copy(color = rememberTodayColors().ink),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(AccentGold),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words,
             ),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Their name" },
+            decorationBox = { inner ->
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    if (partnerName.isEmpty()) Text("Add a name", style = TodayBody, color = rememberTodayColors().inkMuted)
+                    inner()
+                }
+            },
         )
+        TodayHairline()
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         Text(
             text = "Date of birth",
@@ -435,7 +427,6 @@ private fun MatcherInput(
             onBirthPlace = onPartnerPlace,
             labelStyle = TodayCaption,
             valueStyle = TodayBody,
-            forFullReportOnly = true,
         )
 
         Spacer(modifier = Modifier.height(22.dp))

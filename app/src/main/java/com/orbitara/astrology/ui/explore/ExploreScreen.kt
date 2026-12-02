@@ -599,7 +599,7 @@ fun ExploreScreen(
                                 activeStoryIndex = idx
                             }
                         },
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }

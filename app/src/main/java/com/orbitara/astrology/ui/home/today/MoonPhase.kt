@@ -70,129 +70,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.orbitara.astrology.ui.components.OrbitaraIcons
 
-private const val SYNODIC_MONTH_DAYS = 29.530588853
-private val ShadowColor = Color(0xFF040406)
 private val EaseSettle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
-
-/**
- * The Moon as it actually looks tonight.
- *
- * A real lunar photograph (res/drawable/real_moon_hd, alpha-masked to the disc) with the
- * unlit part drawn over it from the computed illuminated fraction. The shadow is not solid:
- * at 90% it leaves the maria faintly visible, which is earthshine, and is what a thin
- * crescent really looks like to the eye.
- *
- * Geometry: the terminator is the half-ellipse whose horizontal semi-axis is r·|1 − 2k| for
- * illuminated fraction k. Drawn for a waxing moon (lit on the right, as seen from the
- * northern hemisphere) and mirrored for a waning one.
- *
- * On first appearance the phase sweeps in from new to tonight's value — the only motion on
- * the disc. Reduce Motion shows tonight's phase immediately.
- */
-@Composable
-fun MoonPhaseDisc(
-    illuminatedFraction: Float,
-    isWaxing: Boolean,
-    size: Dp,
-    modifier: Modifier = Modifier,
-    /** Lets a row of nights fill one after another, left to right. */
-    delayMillis: Int = 0,
-) {
-    val motion = LocalMotionPreferences.current
-    val moon = rememberMoonPhoto(size)
-    val target = illuminatedFraction.coerceIn(0f, 1f)
-
-    // The sweep waits for the disc to be on screen: on Today it sits below the fold, and it
-    // used to play out before anyone had scrolled down to it.
-    val onScreen = rememberOnScreen()
-    val fraction = remember { Animatable(if (motion.reduceMotion || onScreen.seen) target else 0f) }
-    LaunchedEffect(target, motion.reduceMotion, onScreen.seen) {
-        if (motion.reduceMotion) fraction.snapTo(target)
-        else if (onScreen.seen) fraction.animateTo(target, tween(1700, delayMillis, EaseSettle))
-    }
-
-    Canvas(modifier = modifier.size(size).then(onScreen.modifier).clearAndSetSemantics { }) {
-        val r = this.size.minDimension / 2f
-        val center = this.center
-
-        // No halo around the disc: a glow reads as generated. The photographed Moon, its
-        // darkened limb and the true phase shadow are the whole picture.
-        val disc = Path().apply { addOval(Rect(center, r)) }
-        clipPath(disc) {
-            drawImage(
-                image = moon,
-                srcOffset = IntOffset.Zero,
-                srcSize = IntSize(moon.width, moon.height),
-                dstOffset = IntOffset((center.x - r).roundToInt(), (center.y - r).roundToInt()),
-                dstSize = IntSize((2 * r).roundToInt(), (2 * r).roundToInt()),
-            )
-            // Limb darkening: the edge of a sphere reflects less light toward the viewer.
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0.60f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.34f),
-                    center = center,
-                    radius = r,
-                ),
-                radius = r,
-                center = center,
-            )
-            if (isWaxing) {
-                drawPhaseShadow(center, r, fraction.value)
-            } else {
-                withTransform({ scale(-1f, 1f, pivot = center) }) {
-                    drawPhaseShadow(center, r, fraction.value)
-                }
-            }
-        }
-    }
-}
-
-/** The Moon's photograph, decoded once per sharpness: seven small discs share one small bitmap. */
-@Composable
-private fun rememberMoonPhoto(size: Dp): ImageBitmap {
-    val resources = LocalContext.current.resources
-    val px = with(LocalDensity.current) { size.roundToPx() }
-    return remember(px) {
-        var sample = 1
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
-        BitmapFactory.decodeResource(resources, R.drawable.real_moon_hd, bounds)
-        while (bounds.outWidth / (sample * 2) >= px) sample *= 2
-        moonPhotos.getOrPut(sample) {
-            BitmapFactory.decodeResource(
-                resources, R.drawable.real_moon_hd,
-                BitmapFactory.Options().apply { inSampleSize = sample; inScaled = false },
-            ).asImageBitmap()
-        }
-    }
-}
-
-private val moonPhotos = HashMap<Int, ImageBitmap>()
-
-private fun DrawScope.drawPhaseShadow(center: Offset, r: Float, fraction: Float) {
-    val path = phaseShadowPath(center, r, fraction)
-    drawPath(path, ShadowColor.copy(alpha = 0.9f))
-    // A soft band across the terminator. Real terminators are not razor edges: the Sun is a
-    // disc, not a point, and the lunar surface is rough.
-    drawPath(path, ShadowColor.copy(alpha = 0.32f), style = Stroke(width = r * 0.09f, cap = StrokeCap.Round))
-}
-
-/** The unlit region of a waxing moon with illuminated fraction [fraction]. */
-private fun phaseShadowPath(center: Offset, r: Float, fraction: Float): Path {
-    val path = Path()
-    val circle = Rect(center, r)
-    val ex = r * abs(1f - 2f * fraction)
-    val ellipse = Rect(center.x - ex, center.y - r, center.x + ex, center.y + r)
-    path.moveTo(center.x, center.y - r)
-    // Unlit limb: top → left → bottom.
-    path.arcTo(circle, -90f, -180f, false)
-    // Terminator back to the top: through the right while a crescent, through the left once
-    // gibbous.
-    if (fraction < 0.5f) path.arcTo(ellipse, 90f, -180f, false)
-    else path.arcTo(ellipse, 90f, 180f, false)
-    path.close()
-    return path
-}
 
 /**
  * Tonight's Moon, read from the sky above the user rather than from a table.
@@ -206,8 +84,6 @@ fun MoonCard(
     modifier: Modifier = Modifier,
     onOpenHistory: () -> Unit = {},
     onAskImpact: (String) -> Unit = {},
-    /** The last seven nights, newest first; drawn as a row of small Moons. */
-    nights: List<LocalMoonSky> = emptyList(),
     /** The minute the Moon leaves its sign; null leaves the line as phase, sign and rise. */
     stay: com.orbitara.astrology.data.SkyToday.MoonStay? = null,
 ) {
@@ -246,7 +122,7 @@ fun MoonCard(
                     (inSign?.let { ". $it" } ?: "") + (rises?.let { ". Rises at $it" } ?: "")
             },
         ) {
-            MoonPhaseDisc(sky.illuminatedFraction.toFloat(), sky.isWaxing, size = 112.dp)
+            MoonTonight(sky)
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
                 TodayEyebrow("Tonight")
@@ -274,8 +150,21 @@ fun MoonCard(
         }
         Spacer(Modifier.height(24.dp))
         MoonLinkRow("What tonight means for you") { onAskImpact(moonImpactQuestion(sky)) }
-        if (nights.size > 1) MoonWeek(nights, onOpenHistory) else MoonLinkRow("The last seven nights", onClick = onOpenHistory)
+        MoonLinkRow("The Moon, night by night", onClick = onOpenHistory)
     }
+}
+
+/** Tonight's Moon in NASA's own frames: the light crosses the disc once, then rests. */
+@Composable
+private fun MoonTonight(sky: LocalMoonSky) {
+    val reduce = LocalMotionPreferences.current.reduceMotion
+    val onScreen = rememberOnScreen()
+    val target = sky.filmAngle
+    val angle = remember { Animatable(if (reduce || onScreen.seen) target else 0f) }
+    LaunchedEffect(target, reduce, onScreen.seen) {
+        if (reduce) angle.snapTo(target) else if (onScreen.seen) angle.animateTo(target, tween(2200, easing = EaseSettle))
+    }
+    MoonFilm(elongation = { angle.value }, size = 112.dp, modifier = onScreen.modifier)
 }
 
 /** One way on from the Moon: its name and a chevron, between hairlines. */
@@ -303,55 +192,6 @@ private fun RowScope.MoonLinkLabel(title: String) {
     )
     Spacer(Modifier.width(12.dp))
     Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
-}
-
-/**
- * The week as the sky drew it: seven small Moons, oldest first, each with the light it really had.
- * They fill one after another when the row scrolls into view, ending on tonight in its gold ring.
- */
-@Composable
-private fun MoonWeek(nights: List<LocalMoonSky>, onClick: () -> Unit) {
-    val c = rememberTodayColors()
-    val locale = LocalConfiguration.current.locales[0]
-    val week = nights.asReversed()
-    TodayHairline()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .pressable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .padding(top = 18.dp, bottom = 14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) { MoonLinkLabel("The last seven nights") }
-        Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
-            week.forEachIndexed { index, night ->
-                val isTonight = index == week.lastIndex
-                Column(Modifier.width(38.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .size(38.dp)
-                            .then(if (isTonight) Modifier.border(1.dp, c.gold, CircleShape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MoonPhaseDisc(
-                            illuminatedFraction = night.illuminatedFraction.toFloat(),
-                            isWaxing = night.isWaxing,
-                            size = 28.dp,
-                            delayMillis = index * 110,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        night.localDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, locale),
-                        style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = if (isTonight) c.gold else c.inkMuted,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
 }
 
 /** The question sent to the astrologer, in the words a person would use. */

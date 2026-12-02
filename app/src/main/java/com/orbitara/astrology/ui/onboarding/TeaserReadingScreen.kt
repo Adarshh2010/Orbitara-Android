@@ -280,7 +280,7 @@ fun TeaserReadingScreen(
                                         Text(
                                             text = insight.label,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = LabelQuaternary,
+                                            color = LabelTertiary,
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {

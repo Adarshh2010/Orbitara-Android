@@ -149,7 +149,7 @@ internal fun SkyNowCard(
 ) {
     val c = rememberTodayColors()
     var showAll by rememberSaveable { mutableStateOf(false) }
-    TodayCard(modifier = modifier, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         when {
             planets == null && unavailableReason == null -> {
                 Spacer(Modifier.height(14.dp))
@@ -323,19 +323,14 @@ internal fun ExploreToolPage(
                 .verticalScroll(rememberScrollState()),
         ) {
             Box(Modifier.fillMaxWidth()) {
-                com.orbitara.astrology.ui.components.sky.EngravedSky(
-                    plate = SkyPlate.ARGO,
-                    placement = com.orbitara.astrology.ui.components.sky.SkyPlacement.HeaderEnd,
-                    intensity = 0.18f,
-                    grain = false,
-                    modifier = Modifier.matchParentSize(),
-                )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink, modifier = Modifier.weight(1f))
-                TodaySecondaryPill(text = "Done", onClick = onClose)
+                androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                    Icon(OrbitaraIcons.Close, contentDescription = "Close", tint = c.ink, modifier = Modifier.size(22.dp))
+                }
             }
             }
             Spacer(Modifier.height(8.dp))

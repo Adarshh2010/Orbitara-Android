@@ -168,10 +168,7 @@ internal fun JournalComposer(
             TodayHairline()
             // One scrollable writing page leaves room for the keyboard, long prompts and large type.
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("TAKE A BREATH. BEGIN ANYWHERE.", style = TodayCaption.copy(fontSize = 12.sp, letterSpacing = 1.3.sp), color = c.gold, modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(26.dp))
                 if (needsCopy) {
                     Text("The saved entry changed. You can keep these words as a separate entry.",
                         style = TodayCaption, color = c.inkSecondary, modifier = Modifier.padding(bottom = 12.dp))
@@ -188,8 +185,6 @@ internal fun JournalComposer(
                             modifier = Modifier.padding(start = 22.dp).heightIn(min = 44.dp).pressable(enabled = !busy) { question = "" }.wrapContentHeight())
                     }
                 } else Spacer(Modifier.height(20.dp))
-                Text("How does it feel to be you today?", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
-                Spacer(Modifier.height(10.dp))
                 JournalMoodPicker(mood, enabled = !busy, onSelect = { mood = it })
                 Spacer(Modifier.height(22.dp))
                 TodayHairline()
@@ -203,7 +198,7 @@ internal fun JournalComposer(
                         .focusRequester(focus).semantics { contentDescription = "Your journal entry" },
                     decorationBox = { inner ->
                         Box {
-                            if (text.isEmpty()) Text("Start with what happened, how it felt, or what you wish you had said\n\nYour words do not need to be polished", style = JournalReading, color = c.inkSecondary.copy(alpha = .65f))
+                            if (text.isEmpty()) Text("Start with what happened, how it felt, or what you wish you had said", style = JournalReading, color = c.inkSecondary.copy(alpha = .65f))
                             inner()
                         }
                     },

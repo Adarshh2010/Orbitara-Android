@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import com.orbitara.astrology.theme.pressable
+import com.orbitara.astrology.ui.home.today.TodayCaption
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -177,10 +179,9 @@ private fun AheadRow(item: SkyAhead.Item, onAsk: (String) -> Unit) {
         Text(item.body, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 6.dp))
         Text(
             "Ask about this",
-            style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-            color = c.ink,
-            modifier = Modifier.padding(top = 8.dp).clickable { onAsk("What will ${item.title.lowercase(Locale.US)} mean for me?") },
-        )
+            style = TodayCaption.copy(fontSize = 15.sp),
+            color = c.gold,
+            modifier = Modifier.heightIn(min = 44.dp).pressable(role = androidx.compose.ui.semantics.Role.Button) { onAsk("What will ${item.title.lowercase(Locale.US)} mean for me?") }.padding(vertical = 12.dp))
     }
 }
 
@@ -283,8 +284,9 @@ fun YourWeekScreen(
         if (isPro) {
             TodayEyebrow("A question to write about", modifier = Modifier.padding(top = 30.dp))
             Text(loaded.journalPrompt, style = RitualStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
-            Text("Write about it", style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-                color = c.ink, modifier = Modifier.padding(top = 12.dp).clickable { onWrite(loaded.journalPrompt) })
+            Text("Write about it", style = TodayCaption.copy(fontSize = 15.sp),
+                color = c.gold,
+                modifier = Modifier.heightIn(min = 44.dp).pressable(role = androidx.compose.ui.semantics.Role.Button) { onWrite(loaded.journalPrompt) }.padding(vertical = 12.dp))
         } else {
             Spacer(Modifier.height(22.dp))
             ProContinuation("The rest of your week",
@@ -451,7 +453,7 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
         (if (isPro) r.steps else r.steps.take(1)).forEachIndexed { index, step ->
             TodayHairline()
             Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                Text("${index + 1}", style = RitualStyle, color = c.gold)
+                if (isPro) Text("${index + 1}", style = RitualStyle, color = c.gold)
                 Text(step, style = TodayBody, color = c.ink)
             }
         }
@@ -459,8 +461,9 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
             modifier = Modifier.padding(top = 16.dp))
         if (isPro) {
             Text(if (isNew) "Write your intention" else "Write what you’re letting go",
-                style = TodayBody.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-                color = c.ink, modifier = Modifier.padding(top = 14.dp).clickable { onWrite(item.prompt) })
+                style = TodayCaption.copy(fontSize = 15.sp),
+                color = c.gold,
+                modifier = Modifier.heightIn(min = 44.dp).pressable(role = androidx.compose.ui.semantics.Role.Button) { onWrite(item.prompt) }.padding(vertical = 12.dp))
         } else {
             Spacer(Modifier.height(22.dp))
             ProContinuation("The full ritual", "All three steps for every New and Full Moon, written for your chart.", "Moon ritual")

@@ -1055,9 +1055,9 @@ private fun IdleContent(
             if (index > 0) TodayHairline()
             Text(
                 text = tip,
-                style = TodayCaption,
+                style = TodayBody,
                 color = c.inkSecondary,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.padding(vertical = 14.dp),
             )
         }
 

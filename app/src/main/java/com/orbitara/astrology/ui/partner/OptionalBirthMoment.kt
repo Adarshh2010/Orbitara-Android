@@ -56,7 +56,6 @@ internal fun OptionalBirthMoment(
     labelStyle: TextStyle,
     valueStyle: TextStyle,
     modifier: Modifier = Modifier,
-    forFullReportOnly: Boolean = false,
 ) {
     val c = rememberTodayColors()
     var editingTime by rememberSaveable { mutableStateOf(false) }
@@ -80,16 +79,6 @@ internal fun OptionalBirthMoment(
             labelStyle = labelStyle,
             valueStyle = valueStyle,
             onClick = { editingPlace = true },
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = if (forFullReportOnly) {
-                "Optional. A birth time and place add their rising sign and exact Moon to the full report."
-            } else {
-                "Both optional. With a birth time and place, the reading gets sharper: their rising sign and exact Moon."
-            },
-            style = TodayCaption,
-            color = c.inkMuted,
         )
     }
 
@@ -140,7 +129,7 @@ private fun MomentRow(
         Text(
             text = value ?: placeholder,
             style = valueStyle,
-            color = if (value != null) c.ink else c.inkMuted.copy(alpha = 0.6f),
+            color = if (value != null) c.ink else c.inkMuted,
             maxLines = 2,
             modifier = Modifier.weight(1f),
         )
