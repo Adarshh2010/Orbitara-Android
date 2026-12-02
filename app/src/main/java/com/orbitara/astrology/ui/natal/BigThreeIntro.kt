@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.natal
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -204,6 +206,19 @@ private fun BirthMoonRow(moon: com.orbitara.astrology.data.BirthMoon) {
     val c = rememberTodayColors()
     val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
     val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
+    var sharing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (sharing) {
+        com.orbitara.astrology.ui.components.ShareStudio(
+            title = "Your birth Moon",
+            subtitle = "For your story",
+            cardType = "birth_moon",
+            caption = "The Moon when I was born: ${moon.phase.lowercase()}. Orbitara.",
+            renderKey = moon,
+            onDismiss = { sharing = false },
+            render = { com.orbitara.astrology.utils.ShareCards.birthMoon(context, moon) },
+        )
+    }
     val angle = remember(moon) { androidx.compose.animation.core.Animatable(if (reduce) moon.angle else 0f) }
     androidx.compose.runtime.LaunchedEffect(moon, onScreen.seen) {
         if (!reduce && onScreen.seen) {
@@ -220,6 +235,12 @@ private fun BirthMoonRow(moon: com.orbitara.astrology.data.BirthMoon) {
             Spacer(Modifier.height(6.dp))
             Text(moon.phase, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
             Text("${moon.percent}% lit", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary)
+            Text(
+                "Share your Moon",
+                style = TodayCaption.copy(fontSize = 15.sp),
+                color = c.gold,
+                modifier = Modifier.heightIn(min = 44.dp).pressable { sharing = true }.padding(top = 10.dp, bottom = 8.dp),
+            )
         }
     }
     TodayHairline()

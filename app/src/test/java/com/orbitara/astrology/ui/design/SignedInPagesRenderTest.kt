@@ -254,4 +254,16 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h520dp-xhdpi") fun proofDay() = proof(false)
     @Test @Config(qualifiers = "w412dp-h520dp-xhdpi") fun proofNight() = proof(true)
+    /** The birth Moon story card, as the bitmap people post. */
+    @Test fun birthMoonCard() {
+        if (System.getProperty("roborazzi.test.record") != "true") return
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        for (dark in listOf(true, false)) {
+            com.orbitara.astrology.utils.ShareCardKit.dark = dark
+            val card = com.orbitara.astrology.utils.ShareCards.birthMoon(context, com.orbitara.astrology.data.BirthMoon(135f, "Waxing gibbous", 85))
+            File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "birth_moon_${if (dark) "dark" else "light"}.png").outputStream().use {
+                card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
 }

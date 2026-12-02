@@ -193,6 +193,36 @@ internal object ShareCards {
         return bitmap
     }
 
+    // ── The Moon when they were born ─────────────────────────────────────────
+
+    /** One large real Moon, its phase, and nothing else: no name, date or place unless typed. */
+    fun birthMoon(context: Context, moon: com.orbitara.astrology.data.BirthMoon): Bitmap {
+        val f = ShareCardKit.fonts(context)
+        val m = ShareCardKit.Night
+        val (bitmap, canvas) = ShareCardKit.newCard()
+        canvas.drawColor(m.base)
+        ShareCardKit.masthead(canvas, f, m, "")
+        val frame = Math.floorMod(Math.round(moon.angle / 5f), 72)
+        val art = runCatching {
+            context.assets.open("moon/%02d.webp".format(java.util.Locale.ROOT, frame)).use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+        val r = W * 0.335f
+        val cx = W / 2f
+        val cy = 765f
+        if (art != null) {
+            val disc = android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(disc)
+            canvas.drawBitmap(art, null, RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+        }
+        ShareCardKit.eyebrow(canvas, f, "The Moon when I was born", W / 2f, 1215f, m.accent, Paint.Align.CENTER)
+        val y = ShareCardKit.draw(canvas, ShareCardKit.fit(moon.phase, f.display, m.ink, CONTENT_W, 150f, 110f, 72f, 1, CENTER), MARGIN, 1240f)
+        ShareCardKit.draw(canvas, ShareCardKit.fit("${moon.percent}% lit", f.sans, m.muted, CONTENT_W, 50f, 34f, 28f, 1, CENTER), MARGIN, y + 14f)
+        ShareCardKit.footer(canvas, f, m, "See yours in Orbitara")
+        return bitmap
+    }
+
     // ── Daily horoscope ──────────────────────────────────────────────────────
 
     fun daily(
