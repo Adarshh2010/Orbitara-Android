@@ -266,4 +266,22 @@ class SignedInPagesRenderTest {
             }
         }
     }
+    private val moonA = com.orbitara.astrology.data.BirthMoon(135f, "Waxing gibbous", 85)
+    private val moonB = com.orbitara.astrology.data.BirthMoon(300f, "Waning crescent", 25)
+    private fun two(dark: Boolean) = shot("two_moons", dark) {
+        Box(Modifier.padding(24.dp)) { com.orbitara.astrology.ui.compatibility.TwoMoons("Marsh", "Alexandria", moonA, moonB) }
+    }
+    @Test @Config(qualifiers = "w412dp-h420dp-xhdpi") fun twoDay() = two(false)
+    @Test @Config(qualifiers = "w412dp-h420dp-xhdpi") fun twoNight() = two(true)
+    @Test fun twoMoonsCard() {
+        if (System.getProperty("roborazzi.test.record") != "true") return
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        for (dark in listOf(true, false)) {
+            com.orbitara.astrology.utils.ShareCardKit.dark = dark
+            val card = com.orbitara.astrology.utils.ShareCards.twoMoons(context, "Marsh", moonA, "Alexandria", moonB)
+            File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "two_moons_card_${if (dark) "dark" else "light"}.png").outputStream().use {
+                card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
 }

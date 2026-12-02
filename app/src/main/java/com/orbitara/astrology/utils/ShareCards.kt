@@ -202,25 +202,49 @@ internal object ShareCards {
         val (bitmap, canvas) = ShareCardKit.newCard()
         canvas.drawColor(m.base)
         ShareCardKit.masthead(canvas, f, m, "")
-        val frame = Math.floorMod(Math.round(moon.angle / 5f), 72)
-        val art = runCatching {
-            context.assets.open("moon/%02d.webp".format(java.util.Locale.ROOT, frame)).use { android.graphics.BitmapFactory.decodeStream(it) }
-        }.getOrNull()
-        val r = W * 0.335f
-        val cx = W / 2f
-        val cy = 765f
-        if (art != null) {
-            val disc = android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) }
-            canvas.save()
-            canvas.clipPath(disc)
-            canvas.drawBitmap(art, null, RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            canvas.restore()
-        }
+        drawMoon(canvas, context, moon, W / 2f, 765f, W * 0.335f)
         ShareCardKit.eyebrow(canvas, f, "The Moon when I was born", W / 2f, 1215f, m.accent, Paint.Align.CENTER)
         val y = ShareCardKit.draw(canvas, ShareCardKit.fit(moon.phase, f.display, m.ink, CONTENT_W, 150f, 110f, 72f, 1, CENTER), MARGIN, 1240f)
         ShareCardKit.draw(canvas, ShareCardKit.fit("${moon.percent}% lit", f.sans, m.muted, CONTENT_W, 50f, 34f, 28f, 1, CENTER), MARGIN, y + 14f)
         ShareCardKit.footer(canvas, f, m, "See yours in Orbitara")
         return bitmap
+    }
+
+    /** Two real Moons, one for each of them. Names only when the sender chooses to show them. */
+    fun twoMoons(
+        context: Context,
+        yourName: String,
+        yours: com.orbitara.astrology.data.BirthMoon,
+        theirName: String,
+        theirs: com.orbitara.astrology.data.BirthMoon,
+    ): Bitmap {
+        val f = ShareCardKit.fonts(context)
+        val m = ShareCardKit.Night
+        val (bitmap, canvas) = ShareCardKit.newCard()
+        canvas.drawColor(m.base)
+        ShareCardKit.masthead(canvas, f, m, "")
+        ShareCardKit.eyebrow(canvas, f, "The Moons we were born under", W / 2f, 500f, m.accent, Paint.Align.CENTER)
+        val half = CONTENT_W / 2
+        listOf(yourName to yours, theirName to theirs).forEachIndexed { n, (name, moon) ->
+            val left = MARGIN + n * half
+            drawMoon(canvas, context, moon, left + half / 2f, 800f, W * 0.185f)
+            val y = ShareCardKit.draw(canvas, ShareCardKit.fit(ShareCardKit.plain(name), f.display, m.ink, half - 24, 90f, 66f, 40f, 1, CENTER), left + 12f, 1050f)
+            ShareCardKit.draw(canvas, ShareCardKit.fit(moon.phase, f.sans, m.muted, half - 24, 60f, 34f, 26f, 1, CENTER), left + 12f, y + 12f)
+        }
+        ShareCardKit.footer(canvas, f, m, "See yours in Orbitara")
+        return bitmap
+    }
+
+    private fun drawMoon(canvas: Canvas, context: Context, moon: com.orbitara.astrology.data.BirthMoon, cx: Float, cy: Float, r: Float) {
+        val frame = Math.floorMod(Math.round(moon.angle / 5f), 72)
+        val art = runCatching {
+            context.assets.open("moon/%02d.webp".format(java.util.Locale.ROOT, frame)).use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull() ?: return
+        canvas.save()
+        canvas.clipPath(android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) })
+        canvas.drawBitmap(art, null, RectF(cx - r, cy - r, cx + r, cy + r), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+        art.recycle()
     }
 
     // ── Daily horoscope ──────────────────────────────────────────────────────

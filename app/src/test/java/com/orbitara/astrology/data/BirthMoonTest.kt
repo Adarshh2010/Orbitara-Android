@@ -18,4 +18,11 @@ class BirthMoonTest {
         assertTrue(born(LocalDate.of(1996, 3, 19), "10:45").percent <= 1)
         assertNull(BirthMoon.of(null))
     }
+
+    @Test fun theDateAloneAgreesWithTheChartAtNoon() {
+        listOf(LocalDate.of(1988, 2, 29), LocalDate.of(1996, 3, 8), LocalDate.of(2004, 11, 20)).forEach { d ->
+            val gap = Math.abs(((BirthMoon.on(d).angle - born(d, "12:00").angle) + 540f) % 360f - 180f)
+            assertTrue("$d $gap", gap < 2f)
+        }
+    }
 }

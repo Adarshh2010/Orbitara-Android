@@ -118,6 +118,7 @@ internal fun CompatibilityResultPane(
     onShowReport: () -> Unit,
     onStartOver: (() -> Unit)?,
     onAskAboutMatch: (() -> Unit)? = null,
+    moons: Pair<com.orbitara.astrology.data.BirthMoon, com.orbitara.astrology.data.BirthMoon>? = null,
 ) {
     val c = rememberTodayColors()
     val love = rememberLovePalette(c)
@@ -235,6 +236,16 @@ internal fun CompatibilityResultPane(
         Spacer(Modifier.height(36.dp))
 
         Text(text = insight, style = TodayBody, color = c.ink, modifier = Modifier.fillMaxWidth())
+
+        moons?.let { (yours, theirs) ->
+            TwoMoons(
+                yourName = userName.trim().substringBefore(' ').ifBlank { "You" },
+                theirName = partnerName.trim().substringBefore(' ').ifBlank { "Them" },
+                yours = yours,
+                theirs = theirs,
+                modifier = Modifier.padding(top = 32.dp, bottom = 8.dp),
+            )
+        }
 
         if (onAskAboutMatch != null) {
             Spacer(Modifier.height(18.dp))

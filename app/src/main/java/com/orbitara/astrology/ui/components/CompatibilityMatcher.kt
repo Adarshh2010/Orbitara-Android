@@ -328,6 +328,13 @@ fun CompatibilityMatcher(
                         onShowReport = { openReport() },
                         onStartOver = if (initialPerson == null) ({ reset() }) else null,
                         onAskAboutMatch = if (owner != null) ({ askAboutMatch() }) else null,
+                        moons = remember(userProfile, readerDate, partnerDate) {
+                            partnerDate?.let {
+                                val yours = com.orbitara.astrology.data.BirthMoon.of(com.orbitara.astrology.data.NatalChartCache.get(userProfile))
+                                    ?: com.orbitara.astrology.data.BirthMoon.on(readerDate)
+                                yours to com.orbitara.astrology.data.BirthMoon.on(it)
+                            }
+                        },
                     )
 
                     CompatibilityStage.REPORT -> {
