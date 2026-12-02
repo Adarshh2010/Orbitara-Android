@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.explore
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
@@ -159,10 +160,15 @@ fun SoulMetricsScreen(
 
             results.forEach { result ->
                 TodayHairline()
-                val steps = userProfile.birthYear.trim().toIntOrNull()
-                    ?.takeIf { result.kind == NumberStories.Kind.LIFE_PATH }
-                    ?.let { com.orbitara.astrology.data.LifePathSteps.of(userProfile.birthDay, userProfile.birthMonth, it) }
-                    ?.takeIf { it.final == result.number }
+                // Only shown when it lands on the very number being read.
+                val steps = remember(result, userProfile) {
+                    when (result.kind) {
+                        NumberStories.Kind.LIFE_PATH -> userProfile.birthYear.trim().toIntOrNull()
+                            ?.let { com.orbitara.astrology.data.NumberSteps.lifePath(userProfile.birthDay, userProfile.birthMonth, it) }
+                        NumberStories.Kind.SOUL_URGE -> com.orbitara.astrology.data.NumberSteps.soulUrge(userProfile.name)
+                        NumberStories.Kind.DESTINY -> com.orbitara.astrology.data.NumberSteps.destiny(userProfile.name)
+                    }?.takeIf { it.final == result.number }
+                }
                 NumberSection(result = result, isPro = isPro, onAsk = { ask(result.question()) }, steps = steps)
             }
 
@@ -258,7 +264,7 @@ private fun NumberSection(
     result: SoulNumbers.Result,
     isPro: Boolean,
     onAsk: () -> Unit,
-    steps: com.orbitara.astrology.data.LifePathSteps.Steps? = null,
+    steps: com.orbitara.astrology.data.NumberSteps.Steps? = null,
 ) {
     val chapter = remember(result) { NumberStories.chapter(result.number, result.kind) } ?: return
     val c = rememberTodayColors()
@@ -303,38 +309,35 @@ private fun NumberSection(
 }
 
 /**
- * The Life Path shown being worked out: the birthday, its three digits, their sum, and the number
- * that is left. The finished line stays above the number as its working. Nothing below moves.
+ * A number shown being worked out: what it starts from, what is added, and what is left. The finished line stays above the number as its working. Nothing below moves.
  */
 @Composable
-internal fun NumberForming(steps: com.orbitara.astrology.data.LifePathSteps.Steps, title: String) {
+internal fun NumberForming(steps: com.orbitara.astrology.data.NumberSteps.Steps, title: String) {
     val c = rememberTodayColors()
     val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
     val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
-    val lines = remember(steps) { listOf(steps.date, steps.parts, steps.line) }
+    val lines = steps.lines
     var step by remember(steps) { mutableStateOf(if (reduce) lines.lastIndex else 0) }
     val number = remember(steps) { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(steps, onScreen.seen) {
         if (reduce || !onScreen.seen) return@LaunchedEffect
-        kotlinx.coroutines.delay(1100)
-        step = 1
-        kotlinx.coroutines.delay(1300)
-        step = 2
+        for (next in 1..lines.lastIndex) {
+            kotlinx.coroutines.delay(1300)
+            step = next
+        }
         kotlinx.coroutines.delay(500)
         number.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.61f, 0.2f, 1f)))
     }
-    Column(onScreen.modifier.semantics(mergeDescendants = true) { contentDescription = "${steps.line}. $title" }) {
-        androidx.compose.animation.Crossfade(
-            targetState = step,
-            animationSpec = androidx.compose.animation.core.tween(600),
-            modifier = Modifier.heightIn(min = 28.dp),
-            label = "life_path_working",
-        ) { at ->
-            Text(
-                lines[at],
-                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp, fontFeatureSettings = "lnum, tnum"),
-                color = c.inkSecondary,
-            )
+    Column(onScreen.modifier.semantics(mergeDescendants = true) { contentDescription = "${lines.last()}. $title" }) {
+        val style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 25.sp, fontFeatureSettings = "lnum, tnum")
+        androidx.compose.foundation.layout.Box {
+            // Holds the height of the longest line from the start, so a long name moves nothing.
+            Text(lines.maxBy { it.length }, style = style, modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { })
+            androidx.compose.animation.Crossfade(
+                targetState = step,
+                animationSpec = androidx.compose.animation.core.tween(600),
+                label = "number_working",
+            ) { at -> Text(lines[at], style = style, color = c.inkSecondary) }
         }
         androidx.compose.foundation.layout.Box(
             Modifier.graphicsLayer {

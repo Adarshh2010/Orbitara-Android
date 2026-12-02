@@ -229,7 +229,7 @@ class SignedInPagesRenderTest {
                 LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
                 LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
             ) { Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).padding(20.dp)) {
-                com.orbitara.astrology.ui.explore.NumberForming(com.orbitara.astrology.data.LifePathSteps.of(8, 3, 1996), "The one who finishes")
+                com.orbitara.astrology.ui.explore.NumberForming(com.orbitara.astrology.data.NumberSteps.destiny("Alexandria Montgomery Rivera")!!, "The one who finishes")
             } }
         }
         listOf(600L, 1400L, 1500L, 1800L).forEachIndexed { n, ms ->
@@ -237,6 +237,6 @@ class SignedInPagesRenderTest {
             compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "forming_${if (dark) "d" else "l"}$n.png").path)
         }
     }
-    @Test @Config(qualifiers = "w360dp-h140dp-xhdpi") fun formingDay() = forming(false)
-    @Test @Config(qualifiers = "w360dp-h140dp-xhdpi") fun formingNight() = forming(true)
+    @Test @Config(qualifiers = "w360dp-h170dp-xhdpi") fun formingDay() = forming(false)
+    @Test @Config(qualifiers = "w360dp-h170dp-xhdpi") fun formingNight() = forming(true)
 }
