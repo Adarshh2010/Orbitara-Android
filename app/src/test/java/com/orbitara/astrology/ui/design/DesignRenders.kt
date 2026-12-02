@@ -120,9 +120,6 @@ class DesignRenders {
                     )
                     // The rest of Home, in Home's own order and spacing, so the render is the page
                     // a reader scrolls and not only its three headline sections.
-                    Spacer(Modifier.height(22.dp))
-                    TodayHairline()
-                    com.orbitara.astrology.ui.components.ObservatorySignature()
                     Spacer(Modifier.height(24.dp))
                     com.orbitara.astrology.ui.home.today.YourPersonCard(
                         yourSign = "Pisces", yourName = "Marsh", person = null, onAsk = {}, onAdd = {},
@@ -144,6 +141,9 @@ class DesignRenders {
                         questions = RecommendedQuestions.forToday(dayOfYear = 288, isPremium = false, count = 8),
                         onAsk = {},
                     )
+                    Spacer(Modifier.height(32.dp))
+                    TodayHairline()
+                    com.orbitara.astrology.ui.components.ObservatorySignature()
                     Spacer(Modifier.height(64.dp))
                     com.orbitara.astrology.ui.home.today.TodayColophon(firstName = "Marsh", moonAgeDays = LocalMoon.at(51.5, -0.12).ageDays)
                 }

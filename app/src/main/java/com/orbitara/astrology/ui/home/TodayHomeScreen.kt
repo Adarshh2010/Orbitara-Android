@@ -506,13 +506,13 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(32.dp))
                     TodayHairline()
-                    com.orbitara.astrology.ui.components.ObservatorySignature(
-                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
-                    )
                     com.orbitara.astrology.ui.home.today.AddWidgetLink(
                         kind = com.orbitara.astrology.widget.OrbitaraWidgets.Kind.TODAY,
                         label = "Put today's reading on your home screen",
                         modifier = Modifier.padding(top = 4.dp),
+                    )
+                    com.orbitara.astrology.ui.components.ObservatorySignature(
+                        calculation = com.orbitara.astrology.data.NatalChartCache.get(userProfile)?.calculation,
                     )
                     // The page closes like a printed one instead of running out into blank canvas.
                     Spacer(Modifier.height(64.dp))
