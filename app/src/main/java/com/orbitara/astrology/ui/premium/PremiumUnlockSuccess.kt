@@ -170,11 +170,27 @@ fun PremiumUnlockSuccess(
             ) {
                 Spacer(Modifier.height(36.dp))
                 Column(modifier = Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * 8.dp.toPx() }) {
-                    com.orbitara.astrology.ui.components.OrbitaraMark(
-                        size = 30.dp,
-                        strokeColor = colors.gold,
-                        modifier = Modifier.semantics { contentDescription = "Purchase complete" },
-                    )
+                    if (product is UnlockedProduct.Pro) {
+                        // Their golden badge, made in front of them: the first thing they own.
+                        val seal = remember(product) { Animatable(if (motion.reduceMotion) 1f else 0f) }
+                        LaunchedEffect(product) {
+                            if (!motion.reduceMotion) {
+                                seal.animateTo(1f, tween(2400, 350, CubicBezierEasing(0.4f, 0f, 0.25f, 1f)))
+                                haptic.play(HapticFeedbackType.Light)
+                            }
+                        }
+                        com.orbitara.astrology.ui.components.ProSeal(
+                            size = 84.dp,
+                            drawn = { seal.value },
+                            modifier = Modifier.semantics { contentDescription = "Purchase complete" },
+                        )
+                    } else {
+                        com.orbitara.astrology.ui.components.OrbitaraMark(
+                            size = 30.dp,
+                            strokeColor = colors.gold,
+                            modifier = Modifier.semantics { contentDescription = "Purchase complete" },
+                        )
+                    }
                     Spacer(Modifier.height(26.dp))
                     TodayEyebrow(product.eyebrow)
                     Spacer(Modifier.height(12.dp))

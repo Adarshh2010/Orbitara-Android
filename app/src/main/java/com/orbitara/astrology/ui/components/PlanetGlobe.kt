@@ -100,7 +100,8 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
     nudge: () -> Float = { 0f },
 ) {
     val context = LocalContext.current.applicationContext
-    val reduce = LocalMotionPreferences.current.reduceMotion
+    val motion = LocalMotionPreferences.current
+    val reduce = motion.reduceMotion
     // A thumbnail needs a quarter of the map; a full page needs all of it.
     val sample = if (size.value <= 64f) 4 else 1
     val key = "$id@$sample"
@@ -113,7 +114,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
         }?.also { loadedGlobes.put(key, it) }
     }
     val arrived by animateFloatAsState(if (globe == null) 0f else 1f, if (reduce) snap() else tween(700), label = "globe_arrives")
-    val turn: State<Float> = if (reduce || turnMillis == null) remember { mutableFloatStateOf(0.2f) } else {
+    val turn: State<Float> = if (!motion.allowAmbientMotion || turnMillis == null) remember { mutableFloatStateOf(0.2f) } else {
         rememberInfiniteTransition(label = "globe").animateFloat(
             0f, 1f, infiniteRepeatable(tween(turnMillis, easing = LinearEasing), RepeatMode.Restart), label = "globe_turn",
         )
@@ -133,7 +134,7 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
     }
     // The ring's brightest band is nearly white and would vanish on paper: sand there, ice at night.
     val paper = !com.orbitara.astrology.theme.OrbitaraTheme.colors.isDark
-    val mesh = remember { SphereMesh() }
+    val mesh = remember(sample) { SphereMesh(if (sample > 1) 12 else 28) }
     val rings = remember { RingMesh() }
     Canvas(
         modifier.requiredSize(size).then(onScreen.modifier).graphicsLayer { alpha = arrived }
@@ -182,9 +183,8 @@ internal fun PlanetGlobe(id: String, size: Dp, modifier: Modifier = Modifier, tu
 }
 
 /** The half of a sphere that faces the reader, as a fixed grid; only the map slides under it. */
-private class SphereMesh {
-    private val rows = 28
-    private val cols = 28
+private class SphereMesh(private val rows: Int) {
+    private val cols = rows
     private val count = (rows + 1) * (cols + 1)
     private val unitX = FloatArray(count)
     private val unitY = FloatArray(count)

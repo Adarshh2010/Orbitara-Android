@@ -162,4 +162,22 @@ class SignedInPagesRenderTest {
             compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "sunrise_$n.png").path)
         }
     }
+    /** The golden badge being made after buying Pro, frame by frame. */
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun sealMoment() {
+        compose.mainClock.autoAdvance = false
+        ThemePreferences.isDarkState.value = false
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalOrbitaraColors provides SolarParchmentPalette,
+                LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
+            ) {
+                com.orbitara.astrology.ui.premium.PremiumUnlockSuccess(
+                    product = com.orbitara.astrology.ui.premium.UnlockedProduct.Pro(), onPrimaryAction = {}, onDismiss = {})
+            }
+        }
+        listOf(900L, 700L, 500L, 500L, 900L).forEachIndexed { n, ms ->
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "seal_$n.png").path)
+        }
+    }
 }
