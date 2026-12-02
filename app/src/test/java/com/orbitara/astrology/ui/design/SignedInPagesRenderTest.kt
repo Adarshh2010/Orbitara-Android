@@ -239,4 +239,19 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w360dp-h170dp-xhdpi") fun formingDay() = forming(false)
     @Test @Config(qualifiers = "w360dp-h170dp-xhdpi") fun formingNight() = forming(true)
+    private fun proof(dark: Boolean) {
+        val e = { t: String, d: String -> com.orbitara.astrology.viewmodel.ReadingEvidence(t, d) }
+        compose.setContent { Theme(dark) { Box(Modifier.padding(16.dp)) {
+            com.orbitara.astrology.ui.ask.ReadingBasisNote(com.orbitara.astrology.viewmodel.ReadingBasis("Vedic birth chart", true, listOf(
+                e("Venus in Capricorn", "In your 12th house, love grows slowly and in private."),
+                e("Saturn over your 2nd house", "Money asks for patience until June 2027."),
+                e("Current period: Mercury and Venus", "It runs until May 2027."),
+                e("7th house of partners", "Ruled by the Sun, so you notice confidence first."))), "proof")
+        } } }
+        compose.onNodeWithText("The astrology behind this").performClick()
+        repeat(8) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "proof_${if (dark) "dark" else "light"}.png").path)
+    }
+    @Test @Config(qualifiers = "w412dp-h520dp-xhdpi") fun proofDay() = proof(false)
+    @Test @Config(qualifiers = "w412dp-h520dp-xhdpi") fun proofNight() = proof(true)
 }
