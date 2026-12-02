@@ -1,5 +1,8 @@
 package com.orbitara.astrology.ui.onboarding
 
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,22 +95,13 @@ fun NotificationsAskScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 .clip(shape)
                 .background(OrbitaraTheme.colors.card)
                 .border(1.dp, c.hairline, shape)
+                .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(on); role = androidx.compose.ui.semantics.Role.Switch }
                 .pressable(scaleTo = 0.99f) { turnOn() }
                 .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Turn on notifications", style = TodayBody.copy(fontSize = 18.sp), color = c.ink, modifier = Modifier.weight(1f))
-            Switch(
-                checked = on,
-                onCheckedChange = { checked -> if (checked) turnOn() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = c.primaryInk,
-                    checkedTrackColor = c.primaryFill,
-                    uncheckedThumbColor = c.inkMuted,
-                    uncheckedTrackColor = OrbitaraTheme.colors.canvas,
-                    uncheckedBorderColor = c.hairline,
-                ),
-            )
+            com.orbitara.astrology.ui.profile.ProfileSwitch(on)
         }
     }
 }

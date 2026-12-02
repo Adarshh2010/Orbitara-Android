@@ -2243,7 +2243,7 @@ private fun ProfileRow(
  * so the whole row is the target the way it is in Settings.
  */
 @Composable
-private fun ProfileSwitch(checked: Boolean) {
+internal fun ProfileSwitch(checked: Boolean) {
     val c = rememberTodayColors()
     val t by androidx.compose.animation.core.animateFloatAsState(
         if (checked) 1f else 0f,

@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.journal
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Switch
@@ -57,9 +58,12 @@ internal fun JournalShareSheet(entry: JournalEntry, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(vertical = 8.dp),
             )
             Text("${words.codePointCount(0, words.length)} / $JOURNAL_SHARE_LIMIT characters\nYour original entry stays as you wrote it", style = TodayCaption, color = c.inkSecondary)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(showDate, role = androidx.compose.ui.semantics.Role.Switch) { showDate = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Include the date", style = TodayCaption, color = c.inkSecondary, modifier = Modifier.weight(1f))
-                Switch(checked = showDate, onCheckedChange = { showDate = it }, colors = SwitchDefaults.colors(checkedTrackColor = c.gold))
+                com.orbitara.astrology.ui.profile.ProfileSwitch(showDate)
             }
             TodayHairline()
         },

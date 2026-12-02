@@ -97,14 +97,15 @@ internal fun SavedReportsDialog(onClose: () -> Unit) {
                             val subtitle = listOf(cover.subjectLine, cover.dateLine)
                                 .filter { it.isNotBlank() && it != cover.title }
                                 .joinToString(" · ")
-                            ListItem(
-                                headlineContent = { Text(report.document.kind.title()) },
-                                supportingContent = if (subtitle.isBlank()) null else { { Text(subtitle) } },
-                                modifier = Modifier.clickable {
-                                    if (session.isCurrent()) selected = report
-                                },
-                            )
-                            HorizontalDivider()
+                            val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
+                            Column(
+                                Modifier.fillMaxWidth().clickable { if (session.isCurrent()) selected = report }
+                                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                            ) {
+                                Text(report.document.kind.title(), style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 27.sp), color = c.ink)
+                                if (subtitle.isNotBlank()) Text(subtitle, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = c.inkSecondary)
+                            }
+                            com.orbitara.astrology.ui.home.today.TodayHairline(Modifier.padding(horizontal = 24.dp))
                         }
                     }
                 }
@@ -125,7 +126,8 @@ private fun ArchivedReportReader(entry: ReportArchive.Entry, session: ReportWrit
         unlocked = true,
         onClose = onClose,
         actions = {
-            Button(
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill(
+                text = if (exporting) "Preparing PDF…" else "Share PDF",
                 onClick = {
                     exporting = true
                     message = null
@@ -158,9 +160,8 @@ private fun ArchivedReportReader(entry: ReportArchive.Entry, session: ReportWrit
                     }
                 },
                 enabled = !exporting,
-            ) {
-                Text(if (exporting) "Preparing PDF…" else "Share PDF")
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         },
     )
