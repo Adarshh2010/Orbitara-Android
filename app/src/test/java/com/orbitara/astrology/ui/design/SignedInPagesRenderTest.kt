@@ -220,4 +220,23 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w220dp-h220dp-xxhdpi") fun orbitDay() = orbit(false)
     @Test @Config(qualifiers = "w220dp-h220dp-xxhdpi") fun orbitNight() = orbit(true)
+    /** The Life Path being worked out, frame by frame. */
+    private fun forming(dark: Boolean) {
+        compose.mainClock.autoAdvance = false
+        ThemePreferences.isDarkState.value = dark
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
+                LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
+            ) { Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).padding(20.dp)) {
+                com.orbitara.astrology.ui.explore.NumberForming(com.orbitara.astrology.data.LifePathSteps.of(8, 3, 1996), "The one who finishes")
+            } }
+        }
+        listOf(600L, 1400L, 1500L, 1800L).forEachIndexed { n, ms ->
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "forming_${if (dark) "d" else "l"}$n.png").path)
+        }
+    }
+    @Test @Config(qualifiers = "w360dp-h140dp-xhdpi") fun formingDay() = forming(false)
+    @Test @Config(qualifiers = "w360dp-h140dp-xhdpi") fun formingNight() = forming(true)
 }

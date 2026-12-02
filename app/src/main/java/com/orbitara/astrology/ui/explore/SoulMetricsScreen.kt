@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.explore
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -157,7 +159,11 @@ fun SoulMetricsScreen(
 
             results.forEach { result ->
                 TodayHairline()
-                NumberSection(result = result, isPro = isPro, onAsk = { ask(result.question()) })
+                val steps = userProfile.birthYear.trim().toIntOrNull()
+                    ?.takeIf { result.kind == NumberStories.Kind.LIFE_PATH }
+                    ?.let { com.orbitara.astrology.data.LifePathSteps.of(userProfile.birthDay, userProfile.birthMonth, it) }
+                    ?.takeIf { it.final == result.number }
+                NumberSection(result = result, isPro = isPro, onAsk = { ask(result.question()) }, steps = steps)
             }
 
             if (isPro) {
@@ -248,7 +254,12 @@ fun SoulMetricsScreen(
 }
 
 @Composable
-private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean, onAsk: () -> Unit) {
+private fun NumberSection(
+    result: SoulNumbers.Result,
+    isPro: Boolean,
+    onAsk: () -> Unit,
+    steps: com.orbitara.astrology.data.LifePathSteps.Steps? = null,
+) {
     val chapter = remember(result) { NumberStories.chapter(result.number, result.kind) } ?: return
     val c = rememberTodayColors()
     Column(
@@ -258,7 +269,7 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean, onAsk: () 
     ) {
         Text(text = result.label.uppercase(), style = OrbitaraEyebrow, color = c.gold)
         Spacer(modifier = Modifier.height(6.dp))
-        NumberHeading(result.number, chapter.title)
+        if (steps != null) NumberForming(steps, chapter.title) else NumberHeading(result.number, chapter.title)
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = chapter.opening, style = com.orbitara.astrology.ui.home.today.TodayReading, color = c.ink)
         NumberStories.lore(result.number)?.let { fact ->
@@ -288,6 +299,49 @@ private fun NumberSection(result: SoulNumbers.Result, isPro: Boolean, onAsk: () 
             Text(chapter.practice, style = TodayReading, color = c.ink)
         }
         AskRow(text = "Ask about my ${result.label} number", onClick = onAsk)
+    }
+}
+
+/**
+ * The Life Path shown being worked out: the birthday, its three digits, their sum, and the number
+ * that is left. The finished line stays above the number as its working. Nothing below moves.
+ */
+@Composable
+internal fun NumberForming(steps: com.orbitara.astrology.data.LifePathSteps.Steps, title: String) {
+    val c = rememberTodayColors()
+    val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
+    val lines = remember(steps) { listOf(steps.date, steps.parts, steps.line) }
+    var step by remember(steps) { mutableStateOf(if (reduce) lines.lastIndex else 0) }
+    val number = remember(steps) { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(steps, onScreen.seen) {
+        if (reduce || !onScreen.seen) return@LaunchedEffect
+        kotlinx.coroutines.delay(1100)
+        step = 1
+        kotlinx.coroutines.delay(1300)
+        step = 2
+        kotlinx.coroutines.delay(500)
+        number.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.61f, 0.2f, 1f)))
+    }
+    Column(onScreen.modifier.semantics(mergeDescendants = true) { contentDescription = "${steps.line}. $title" }) {
+        androidx.compose.animation.Crossfade(
+            targetState = step,
+            animationSpec = androidx.compose.animation.core.tween(600),
+            modifier = Modifier.heightIn(min = 28.dp),
+            label = "life_path_working",
+        ) { at ->
+            Text(
+                lines[at],
+                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 28.sp, fontFeatureSettings = "lnum, tnum"),
+                color = c.inkSecondary,
+            )
+        }
+        androidx.compose.foundation.layout.Box(
+            Modifier.graphicsLayer {
+                alpha = number.value
+                translationY = (1f - number.value) * 10.dp.toPx()
+            },
+        ) { NumberHeading(steps.final, title) }
     }
 }
 
