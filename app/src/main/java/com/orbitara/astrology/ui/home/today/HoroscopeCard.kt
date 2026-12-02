@@ -486,8 +486,8 @@ internal object TodayScoreScale {
 }
 
 /**
- * Today at a glance: five percentages from the shared reading, each with a thin bar that grows
- * in once. Tapping any bar opens "What moves this today".
+ * Today at a glance: five percentages from the shared reading, each a small round of water that
+ * rises to it and keeps moving. Tapping one opens "What moves this today".
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -498,7 +498,6 @@ private fun TodayAtAGlance(
     todo: String = "",
 ) {
     val c = rememberTodayColors()
-    val motion = LocalMotionPreferences.current
     // Display percent (45..98), spread around the day's own average; the bar fills to it.
     val shown = remember(scores) { TodayScoreScale.displayAll(scores.filterKeys { k -> GLANCE_AREAS.any { it.first == k } }) }
     val items = GLANCE_AREAS.mapNotNull { (key, label) ->
@@ -508,13 +507,6 @@ private fun TodayAtAGlance(
 
     var selectedDriver by remember { mutableStateOf<com.orbitara.astrology.data.LocalEnergyScores.AreaDriver?>(null) }
 
-    val grow = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!motion.reduceMotion) {
-            grow.animateTo(1f, tween(1000, delayMillis = 250, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
-        }
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -522,10 +514,11 @@ private fun TodayAtAGlance(
                 contentDescription = "Today at a glance: " +
                     items.joinToString { "${it.second} ${(it.third * 100).roundToInt()} percent" }
             },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items.forEach { (key, label, value) ->
+        items.forEachIndexed { order, (key, label, value) ->
             Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .weight(1f)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
@@ -540,29 +533,11 @@ private fun TodayAtAGlance(
                     }
                     .padding(vertical = 4.dp),
             ) {
-                Text(
-                    text = "${(value * 100).roundToInt()}%",
-                    style = TodayBody.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                    color = c.ink,
+                com.orbitara.astrology.ui.components.WaterCircle(
+                    value = value, colour = TodayPalette.area(label, c.isDark), size = 54.dp, order = order,
                 )
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(c.inkMuted.copy(alpha = 0.18f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(value * grow.value)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(TodayPalette.area(label, c.isDark)),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
+                Spacer(Modifier.height(8.dp))
+                Text(label, style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary, maxLines = 1)
             }
         }
     }

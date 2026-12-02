@@ -2,7 +2,6 @@ package com.orbitara.astrology.ui.compatibility
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -58,9 +56,13 @@ internal fun MatchPair(
 ) {
     val c = rememberTodayColors()
     val reduce = LocalMotionPreferences.current.reduceMotion
-    val thread by animateFloatAsState(
-        if (theirSign == null) 0f else 1f, if (reduce) snap() else tween(1100, 150, Settle), label = "match_thread",
-    )
+    // Starts from nothing every time, so on the result the thread is drawn in front of the reader.
+    val drawn = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduce && theirSign != null) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(theirSign) {
+        val to = if (theirSign == null) 0f else 1f
+        if (reduce) drawn.snapTo(to) else drawn.animateTo(to, tween(1600, 350, Settle))
+    }
+    val thread = drawn.value
     Row(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = if (theirSign == null) "You, $yourSign" else "You, $yourSign, and them, $theirSign"

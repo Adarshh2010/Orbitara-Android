@@ -324,4 +324,35 @@ class SignedInPagesRenderTest {
         com.orbitara.astrology.ui.natal.LockedPlacementSheet(
             com.orbitara.astrology.ui.natal.LockedSubject.Planet(chart.planets.first { it.name.equals("Saturn", true) }), {}, {}, {})
     }
+    /** The living heart, frame by frame. */
+    private fun heart(dark: Boolean) {
+        compose.mainClock.autoAdvance = false
+        ThemePreferences.isDarkState.value = dark
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalOrbitaraColors provides if (dark) CelestialObsidianPalette else SolarParchmentPalette,
+                LocalMotionPreferences provides MotionPreferences(reduceMotion = false, lowPowerDevice = false),
+            ) { Box(Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas).padding(16.dp)) {
+                com.orbitara.astrology.ui.compatibility.LivingHeart(66, if (dark) androidx.compose.ui.graphics.Color(0xFFB2545A) else androidx.compose.ui.graphics.Color(0xFFA8514F))
+            } }
+        }
+        listOf(1000L, 1100L, 900L, 1200L, 2000L).forEachIndexed { n, ms ->
+            compose.mainClock.advanceTimeBy(ms)
+            compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "heart_${if (dark) "d" else "l"}$n.png").path)
+        }
+    }
+    @Test @Config(qualifiers = "w284dp-h264dp-xhdpi") fun heartDay() = heart(false)
+    @Test @Config(qualifiers = "w284dp-h264dp-xhdpi") fun heartNight() = heart(true)
+    private fun glance(dark: Boolean) = shot("glance", dark) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(24.dp)) {
+            listOf("Love" to 0.67f, "Work" to 0.87f, "Money" to 0.63f, "Health" to 0.45f, "Mind" to 0.83f).forEachIndexed { n, (label, v) ->
+                Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    com.orbitara.astrology.ui.components.WaterCircle(v, com.orbitara.astrology.ui.home.today.TodayPalette.area(label, dark), 54.dp, n)
+                    androidx.compose.material3.Text(label, style = com.orbitara.astrology.ui.home.today.TodayCaption, color = OrbitaraTheme.colors.textSecondary)
+                }
+            }
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h140dp-xxhdpi") fun glanceDay() = glance(false)
+    @Test @Config(qualifiers = "w412dp-h140dp-xxhdpi") fun glanceNight() = glance(true)
 }

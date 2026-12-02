@@ -83,6 +83,7 @@ class DesignRenders {
         headline = "Send the message you wrote first",
         embrace = listOf("Listen to a friend", "Offer help", "Be patient"),
         release = listOf("Impulsive spending", "Overthinking small issues", "Ignoring advice"),
+        categoryScores = mapOf("relationship" to 0.67f, "career" to 0.87f, "finances" to 0.63f, "health" to 0.45f, "mind" to 0.83f),
     )
 
     @Composable

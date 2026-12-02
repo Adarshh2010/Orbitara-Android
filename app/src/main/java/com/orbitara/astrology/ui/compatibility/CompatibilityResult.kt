@@ -78,7 +78,7 @@ import kotlin.math.sin
 /** Room left under the last control so the floating nav bar never sits on top of it. */
 private val FloatingNavClearance: Dp = 132.dp
 
-/** The match's accents: Orbitara's own gold on paper or night. The names stay from the old rose set. */
+/** The match's accents: a deep rose, the same pigment as Love on Today, never a bright pink. */
 internal data class LovePalette(
     val rose: Color,
     val roseDeep: Color,
@@ -90,11 +90,11 @@ internal data class LovePalette(
 @Composable
 internal fun rememberLovePalette(c: TodayColors): LovePalette = remember(c) {
     LovePalette(
-        rose = c.gold,
-        roseDeep = c.gold,
-        blush = c.gold.copy(alpha = 0.08f),
+        rose = if (c.isDark) Color(0xFFB2545A) else Color(0xFFA8514F),
+        roseDeep = if (c.isDark) Color(0xFFD98C86) else Color(0xFF8F403F),
+        blush = (if (c.isDark) Color(0xFFD98C86) else Color(0xFFA8514F)).copy(alpha = 0.08f),
         track = c.hairline,
-        onRose = c.primaryInk,
+        onRose = if (c.isDark) Color(0xFF09090D) else Color(0xFFFAF7F2),
     )
 }
 
@@ -204,7 +204,7 @@ internal fun CompatibilityResultPane(
         )
 
         Spacer(Modifier.height(24.dp))
-        MatchScore(score = reading.overall, animate = !reduceMotion)
+        LivingHeart(score = reading.overall, rose = love.rose)
 
         if (facets.isNotEmpty()) {
             Spacer(Modifier.height(36.dp))
@@ -212,10 +212,10 @@ internal fun CompatibilityResultPane(
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             ) {
-                facets.forEach { facet ->
+                facets.forEachIndexed { order, facet ->
                     // Each number opens its long read.
                     Box(Modifier.fillMaxWidth().iosPressable(hapticType = HapticFeedbackType.Selection) { openFacet = facet.label }) {
-                        SoftFacetBar(facet = facet, c = c, love = love, animate = !reduceMotion)
+                        SoftFacetBar(facet = facet, c = c, love = love, animate = !reduceMotion, order = order)
                     }
                 }
             }
@@ -320,13 +320,16 @@ private fun SoftFacetBar(
     c: TodayColors,
     love: LovePalette,
     animate: Boolean,
+    order: Int = 0,
 ) {
-    val fraction by animateFloatAsState(
-        targetValue = facet.score.coerceIn(0, 100) / 100f,
-        animationSpec = if (animate) tween(1000, easing = FastOutSlowInEasing) else tween(0),
-        label = "facet_${facet.label}",
-    )
-    Column(modifier = Modifier.fillMaxWidth()) {
+    // Each line is drawn when it is scrolled to, one after another, with its number counting along.
+    val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
+    val drawn = remember(facet) { androidx.compose.animation.core.Animatable(if (animate) 0f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(facet, animate, onScreen.seen) {
+        if (animate && onScreen.seen) drawn.animateTo(1f, tween(1700, order * 180, androidx.compose.animation.core.CubicBezierEasing(0.3f, 0.1f, 0.15f, 1f)))
+    }
+    val fraction = facet.score.coerceIn(0, 100) / 100f * drawn.value
+    Column(modifier = Modifier.fillMaxWidth().then(onScreen.modifier)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = friendlyFacetLabel(facet.label),
@@ -347,7 +350,7 @@ private fun SoftFacetBar(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${facet.score}%",
+                text = "${(facet.score * drawn.value).toInt()}%",
                 style = TextStyle(
                     fontFamily = OrbitaraSansFamily,
                     fontWeight = FontWeight.SemiBold,
@@ -357,42 +360,20 @@ private fun SoftFacetBar(
             )
         }
         Spacer(Modifier.height(10.dp))
-        ScoreLine(fraction, Modifier.fillMaxWidth())
+        ScoreLine(fraction, love.rose, Modifier.fillMaxWidth())
     }
 }
 
-/** A hairline from nothing to whole, with the gold drawn along it as far as the score. */
+/** A hairline from nothing to whole, with the colour drawn along it as far as the score. */
 @Composable
-private fun ScoreLine(fraction: Float, modifier: Modifier = Modifier) {
+private fun ScoreLine(fraction: Float, colour: Color, modifier: Modifier = Modifier) {
     val c = rememberTodayColors()
     androidx.compose.foundation.Canvas(modifier.height(8.dp)) {
         val y = size.height / 2f
         val end = size.width * fraction.coerceIn(0f, 1f)
         drawLine(c.hairline, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
-        drawLine(c.gold, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(end, y), 1.6.dp.toPx())
-        drawCircle(c.gold, 3.dp.toPx(), androidx.compose.ui.geometry.Offset(end, y))
-    }
-}
-
-/** The one number, large and quiet, counting up once. */
-@Composable
-private fun MatchScore(score: Int, animate: Boolean) {
-    val c = rememberTodayColors()
-    val shown = remember(score) { androidx.compose.animation.core.Animatable(if (animate) 0f else score.toFloat()) }
-    androidx.compose.runtime.LaunchedEffect(score, animate) {
-        if (animate) shown.animateTo(score.toFloat(), tween(1800, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.61f, 0.2f, 1f)))
-        else shown.snapTo(score.toFloat())
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "$score out of 100" },
-    ) {
-        Text(
-            "${shown.value.toInt()}",
-            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 72.sp, lineHeight = 78.sp, fontFeatureSettings = "lnum, tnum"),
-            color = c.gold,
-        )
-        Text("out of 100", style = TodayCaption, color = c.inkSecondary)
+        drawLine(colour, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(end, y), 1.6.dp.toPx())
+        drawCircle(colour, 3.dp.toPx(), androidx.compose.ui.geometry.Offset(end, y))
     }
 }
 
