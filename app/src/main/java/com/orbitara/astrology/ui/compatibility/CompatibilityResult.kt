@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.compatibility
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,7 +78,7 @@ import kotlin.math.sin
 /** Room left under the last control so the floating nav bar never sits on top of it. */
 private val FloatingNavClearance: Dp = 132.dp
 
-/** Rose / blush accents, tuned separately for each theme rather than inverted. */
+/** The match's accents: Orbitara's own gold on paper or night. The names stay from the old rose set. */
 internal data class LovePalette(
     val rose: Color,
     val roseDeep: Color,
@@ -87,24 +88,14 @@ internal data class LovePalette(
 )
 
 @Composable
-internal fun rememberLovePalette(c: TodayColors): LovePalette = remember(c.isDark) {
-    if (c.isDark) {
-        LovePalette(
-            rose = Color(0xFFF2A3B3),
-            roseDeep = Color(0xFFE07A93),
-            blush = Color(0xFFF2A3B3).copy(alpha = 0.10f),
-            track = Color(0xFFF2A3B3).copy(alpha = 0.16f),
-            onRose = Color(0xFF3A1720),
-        )
-    } else {
-        LovePalette(
-            rose = Color(0xFFD0637A),
-            roseDeep = Color(0xFFB2465F),
-            blush = Color(0xFFFBEAEE),
-            track = Color(0xFFD0637A).copy(alpha = 0.14f),
-            onRose = Color.White,
-        )
-    }
+internal fun rememberLovePalette(c: TodayColors): LovePalette = remember(c) {
+    LovePalette(
+        rose = c.gold,
+        roseDeep = c.gold,
+        blush = c.gold.copy(alpha = 0.08f),
+        track = c.hairline,
+        onRose = c.primaryInk,
+    )
 }
 
 /** The free, local Sun-sign result and the actions it can lead to. */
@@ -178,15 +169,12 @@ internal fun CompatibilityResultPane(
             DataInfoButton(info = DataInfos.compatibility)
         }
 
-        CoupleRow(
-            userName = userName.ifBlank { "You" },
-            partnerName = partnerName.ifBlank { "Them" },
-            userSign = userSign,
-            partnerSign = partnerSign,
-            c = c,
-            love = love,
+        MatchPair(
+            yourSign = userSign,
+            theirSign = partnerSign,
+            yourName = userName.trim().substringBefore(' ').ifBlank { "You" },
+            theirName = partnerName.trim().substringBefore(' ').ifBlank { "Them" },
         )
-
 
         if (story != null) {
             Spacer(Modifier.height(24.dp))
@@ -216,7 +204,7 @@ internal fun CompatibilityResultPane(
         )
 
         Spacer(Modifier.height(24.dp))
-        HeartScore(score = reading.overall, love = love, ink = c.ink, animate = !reduceMotion)
+        MatchScore(score = reading.overall, animate = !reduceMotion)
 
         if (facets.isNotEmpty()) {
             Spacer(Modifier.height(36.dp))
@@ -322,162 +310,7 @@ private fun heartPath(width: Float, height: Float, inset: Float): Path {
     }
 }
 
-@Composable
-private fun HeartScore(
-    score: Int,
-    love: LovePalette,
-    ink: Color,
-    animate: Boolean,
-) {
-    val target = score.coerceIn(0, 100) / 100f
-    val progress = remember { Animatable(if (animate) 0f else target) }
-    LaunchedEffect(target) {
-        if (animate) {
-            progress.animateTo(target, tween(durationMillis = 1400, easing = FastOutSlowInEasing))
-        } else {
-            progress.snapTo(target)
-        }
-    }
-    val shown = (progress.value * 100f).toInt()
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(width = 220.dp, height = 200.dp)
-            .semantics { contentDescription = "Chart alignment score $score out of 100" },
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokePx = 14.dp.toPx()
-            val outline = heartPath(size.width, size.height, strokePx)
-            // Soft blush fill behind everything.
-            drawPath(path = outline, color = love.blush)
-            drawPath(
-                path = outline,
-                color = love.track,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-            val measure = PathMeasure()
-            measure.setPath(outline, false)
-            val length = measure.length
-            if (progress.value > 0f && length > 0f) {
-                val segment = Path()
-                measure.getSegment(0f, length * progress.value, segment, true)
-                drawPath(
-                    path = segment,
-                    color = love.rose,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
-            }
-        }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 18.dp),
-        ) {
-            Text(
-                text = "$shown / 100",
-                // The score is set in the display serif, like every other headline number, and
-                // sized to sit inside the heart with room to spare.
-                style = TextStyle(
-                    fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 40.sp,
-                    lineHeight = 44.sp,
-                ),
-                color = ink,
-            )
-            Text(
-                text = "chart alignment",
-                style = TextStyle(
-                    fontFamily = OrbitaraSansFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                ),
-                color = love.roseDeep.takeIf { love.onRose == Color.White } ?: love.rose,
-            )
-        }
-    }
-}
-
 // ── The two of them ──────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun CoupleRow(
-    userName: String,
-    partnerName: String,
-    userSign: String,
-    partnerSign: String,
-    c: TodayColors,
-    love: LovePalette,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        PersonChip(userName, userSign, c, love, Modifier.weight(1f))
-        Text(
-            text = "&",
-            style = TextStyle(
-                fontFamily = OrbitaraSerifFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 24.sp,
-            ),
-            color = love.rose,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-        PersonChip(partnerName, partnerSign, c, love, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun PersonChip(
-    name: String,
-    sign: String,
-    c: TodayColors,
-    love: LovePalette,
-    modifier: Modifier = Modifier,
-) {
-    val glyph = remember(sign) {
-        zodiacSigns.firstOrNull { it.name.equals(sign, ignoreCase = true) }?.symbol
-            ?.let { "$it︎" }
-            .orEmpty()
-    }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(love.blush)
-                .border(1.dp, love.rose.copy(alpha = 0.35f), CircleShape),
-        ) {
-            Text(
-                text = glyph.ifBlank { name.take(1).uppercase() },
-                style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily, fontSize = 24.sp, fontWeight = FontWeight.Normal),
-                color = love.rose,
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = name,
-            style = TextStyle(
-                fontFamily = OrbitaraSansFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-            ),
-            color = c.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = sign,
-            style = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp),
-            color = c.inkMuted,
-        )
-    }
-}
 
 // ── Breakdown ────────────────────────────────────────────────────────────────────────────
 
@@ -523,22 +356,43 @@ private fun SoftFacetBar(
                 color = c.inkSecondary,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(100.dp))
-                .background(love.track),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(love.rose),
-            )
-        }
+        Spacer(Modifier.height(10.dp))
+        ScoreLine(fraction, Modifier.fillMaxWidth())
+    }
+}
+
+/** A hairline from nothing to whole, with the gold drawn along it as far as the score. */
+@Composable
+private fun ScoreLine(fraction: Float, modifier: Modifier = Modifier) {
+    val c = rememberTodayColors()
+    androidx.compose.foundation.Canvas(modifier.height(8.dp)) {
+        val y = size.height / 2f
+        val end = size.width * fraction.coerceIn(0f, 1f)
+        drawLine(c.hairline, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
+        drawLine(c.gold, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(end, y), 1.6.dp.toPx())
+        drawCircle(c.gold, 3.dp.toPx(), androidx.compose.ui.geometry.Offset(end, y))
+    }
+}
+
+/** The one number, large and quiet, counting up once. */
+@Composable
+private fun MatchScore(score: Int, animate: Boolean) {
+    val c = rememberTodayColors()
+    val shown = remember(score) { androidx.compose.animation.core.Animatable(if (animate) 0f else score.toFloat()) }
+    androidx.compose.runtime.LaunchedEffect(score, animate) {
+        if (animate) shown.animateTo(score.toFloat(), tween(1800, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 0.61f, 0.2f, 1f)))
+        else shown.snapTo(score.toFloat())
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = "$score out of 100" },
+    ) {
+        Text(
+            "${shown.value.toInt()}",
+            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 72.sp, lineHeight = 78.sp, fontFeatureSettings = "lnum, tnum"),
+            color = c.gold,
+        )
+        Text("out of 100", style = TodayCaption, color = c.inkSecondary)
     }
 }
 

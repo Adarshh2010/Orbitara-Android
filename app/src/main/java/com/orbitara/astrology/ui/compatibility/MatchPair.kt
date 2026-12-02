@@ -49,7 +49,13 @@ private val Settle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
  * drawn between. The heights never change, so the form under it does not move.
  */
 @Composable
-internal fun MatchPair(yourSign: String, theirSign: String?, modifier: Modifier = Modifier) {
+internal fun MatchPair(
+    yourSign: String,
+    theirSign: String?,
+    modifier: Modifier = Modifier,
+    yourName: String? = null,
+    theirName: String? = null,
+) {
     val c = rememberTodayColors()
     val reduce = LocalMotionPreferences.current.reduceMotion
     val thread by animateFloatAsState(
@@ -63,7 +69,7 @@ internal fun MatchPair(yourSign: String, theirSign: String?, modifier: Modifier 
     ) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Plate(yourSign)
-            Caption(yourSign)
+            Caption(yourSign, yourName)
         }
         Canvas(Modifier.width(44.dp).height(132.dp).clearAndSetSemantics { }) {
             val y = size.height / 2f
@@ -87,7 +93,7 @@ internal fun MatchPair(yourSign: String, theirSign: String?, modifier: Modifier 
                     Caption("Them")
                 } else {
                     Plate(sign)
-                    Caption(sign)
+                    Caption(sign, theirName)
                 }
             }
         }
@@ -111,8 +117,15 @@ private fun Plate(sign: String) {
 }
 
 @Composable
-private fun Caption(text: String) {
+private fun Caption(text: String, name: String? = null) {
     val c = rememberTodayColors()
     Spacer(Modifier.height(8.dp))
+    if (name != null) Text(
+        name,
+        style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 27.sp),
+        color = c.ink,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
     Text(text, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 24.sp), color = c.inkSecondary, maxLines = 1)
 }

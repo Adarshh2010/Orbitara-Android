@@ -303,4 +303,25 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedDay() = locked(false)
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedNight() = locked(true)
+    private fun result(dark: Boolean) = shot("match_result", dark) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
+            com.orbitara.astrology.ui.compatibility.CompatibilityResultPane("Marsh Rivera", "Alexandria", "Pisces", "Leo",
+                com.orbitara.astrology.data.CompatibilityEngine.read("Pisces", "Leo", 8, 3, 2, 8), {}, {}, {}, moonA to moonB)
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun resultDay() = result(false)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun resultNight() = result(true)
+    private fun numbers(dark: Boolean) = shot("numerology_full", dark) {
+        com.orbitara.astrology.ui.explore.SoulMetricsScreen(userProfile = profile, onBack = {}, onAskQuestion = {})
+    }
+    @Test @Config(qualifiers = "w412dp-h2200dp-xhdpi") fun numbersDay() = numbers(false)
+    @Test @Config(qualifiers = "w412dp-h2200dp-xhdpi") fun numbersNight() = numbers(true)
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedHouse() = shot("locked_house", false) {
+        com.orbitara.astrology.ui.natal.LockedPlacementSheet(com.orbitara.astrology.ui.natal.LockedSubject.House(8), {}, {}, {})
+    }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun lockedSaturn() = shot("locked_saturn", true) {
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        com.orbitara.astrology.ui.natal.LockedPlacementSheet(
+            com.orbitara.astrology.ui.natal.LockedSubject.Planet(chart.planets.first { it.name.equals("Saturn", true) }), {}, {}, {})
+    }
 }
