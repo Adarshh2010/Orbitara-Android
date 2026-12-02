@@ -1075,16 +1075,8 @@ fun ProfileScreen(
                     Column {
                         Text(
                             text = "Choose a portrait",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp),
                             color = pInk
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "This picture appears on your profile.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = pInk2,
-                            fontSize = 12.sp
                         )
                     }
                     IconButton(onClick = { showAvatarPickerSheet = false }) {
@@ -1798,8 +1790,7 @@ private fun BirthDetailsEditorDialog(
     ) {
             Column(modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    text = "These are the values your whole chart is calculated from. " +
-                        "Correcting them recalculates your chart and clears cached readings.",
+                    text = "Changing these redraws your chart and your readings.",
                     color = pInk2,
                     style = MaterialTheme.typography.bodySmall,
                     lineHeight = 18.sp,
@@ -1838,14 +1829,6 @@ private fun BirthDetailsEditorDialog(
                     label = "BIRTH TIME",
                     value = formatBirthTime(time),
                     onChange = { editingTime = true },
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Not sure? Leave it for now. Your planets read the same, and you can " +
-                        "add the time whenever you find it.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = pInk3,
-                    lineHeight = 15.sp,
                 )
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -2384,14 +2367,14 @@ private fun SavedCompatibilityScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Match your chart with someone to see chemistry, trust, and your keepsake PDF report.",
+                        text = "Match your chart with someone and it is kept here.",
                         style = TodayBody,
                         color = c.inkSecondary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     TodayPrimaryPill(
-                        text = "Calculate compatibility",
+                        text = "Check compatibility",
                         onClick = onAddNewReading,
                     )
                 }
@@ -2402,16 +2385,6 @@ private fun SavedCompatibilityScreen(
                         .padding(horizontal = 20.dp),
                     contentPadding = PaddingValues(bottom = 120.dp),
                 ) {
-                    item {
-                        Text(
-                            text = "SAVED REPORTS & KEEPSAKE PDFS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.inkMuted,
-                            letterSpacing = 1.2.sp,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
-                        )
-                    }
-
                     items(savedReports, key = { "${it.partnerName}_${it.generatedAt}" }) { report ->
                         SavedCompatibilityReportRow(
                             report = report,
@@ -2434,7 +2407,7 @@ private fun SavedCompatibilityScreen(
                     item {
                         Spacer(modifier = Modifier.height(20.dp))
                         TodaySecondaryPill(
-                            text = "+ New compatibility reading",
+                            text = "New compatibility reading",
                             onClick = onAddNewReading,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -2489,13 +2462,7 @@ private fun SavedCompatibilityReportRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "View and export",
-                    style = TodayCaption.copy(fontSize = 12.sp),
-                    color = c.inkSecondary,
-                )
-            }
+                            }
 
             Spacer(modifier = Modifier.width(12.dp))
 

@@ -298,6 +298,7 @@ fun SelfRatingScreen(
                 style = androidx.compose.ui.text.TextStyle(
                     fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
                     fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp,
+                    lineBreak = androidx.compose.ui.text.style.LineBreak.Heading,
                 ),
                 color = LabelPrimary,
                 textAlign = TextAlign.Center,
@@ -314,15 +315,10 @@ fun SelfRatingScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // The readout. Sans, per the house rule in Type.kt: sans for what the user operates,
-            // serif for what the user is told. This numeral is the slider talking back.
+            // The readout, in the same serif as every large figure in the app.
             Text(
                 text = score.toString(),
-                fontFamily = OrbitaraSansFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 72.sp,
-                lineHeight = 76.sp,
-                letterSpacing = (-2).sp,
+                style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 72.sp, lineHeight = 76.sp, fontFeatureSettings = "lnum"),
                 color = lerp(LabelPrimary, temperature, if (score >= 8) 0.55f else 0.12f),
             )
 
@@ -624,7 +620,6 @@ private fun RatingInsightCard(
         label = "rating_card_scale",
     )
 
-    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -632,17 +627,7 @@ private fun RatingInsightCard(
                 scaleX = cardScale
                 scaleY = cardScale
             }
-            .clip(shape)
-            .background(
-                if (isDark) Color(0xFF141624).copy(alpha = 0.85f)
-                else palette.cardElevated.copy(alpha = 0.90f)
-            )
-            .border(
-                1.dp,
-                AccentGold.copy(alpha = if (isDark) 0.28f else 0.18f),
-                shape
-            )
-            .padding(20.dp),
+            .padding(vertical = 4.dp),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -658,10 +643,7 @@ private fun RatingInsightCard(
 
             Text(
                 text = data.recognition,
-                fontFamily = OrbitaraSerifFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 18.sp,
-                lineHeight = 27.sp,
+                style = com.orbitara.astrology.ui.home.today.TodayReading,
                 color = LabelSecondary,
             )
 

@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.onboarding.cinematic
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -157,167 +159,37 @@ fun AstronomicalTimeInstrument(
             modifier = Modifier
                 .semantics {
                     val amPmStr = if (isAm) "AM" else "PM"
-                    contentDescription = "Selected time: $hour hours, $minute minutes $amPmStr. Tap hour or minute to adjust."
+                    contentDescription = "Selected time: $hour hours, $minute minutes $amPmStr. "
                 }
                 .padding(vertical = 4.dp),
         ) {
-            // Hour Button
-            Surface(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    isAdjustingMinutes = false
-                },
-                shape = RoundedCornerShape(14.dp),
-                color = if (!isAdjustingMinutes) AccentGold.copy(alpha = 0.16f) else Color.Transparent,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = if (!isAdjustingMinutes) AccentGold else SeparatorColor.copy(alpha = 0.4f),
-                ),
-                modifier = Modifier.padding(2.dp),
-            ) {
-                Text(
-                    text = String.format(Locale.US, "%02d", hour),
-                    style = OrbitaraNumeric.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 44.sp,
-                        color = if (!isAdjustingMinutes) AccentGold else LabelPrimary,
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                )
+            TimeNumeral(String.format(Locale.US, "%02d", hour), "Hour", chosen = !isAdjustingMinutes) {
+                haptic.play(HapticFeedbackType.Selection)
+                isAdjustingMinutes = false
             }
-
-            Text(
-                text = ":",
-                style = OrbitaraNumeric.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 42.sp,
-                    color = LabelSecondary.copy(alpha = 0.7f),
-                ),
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-
-            // Minute Button
-            Surface(
-                onClick = {
-                    haptic.play(HapticFeedbackType.Selection)
-                    isAdjustingMinutes = true
-                },
-                shape = RoundedCornerShape(14.dp),
-                color = if (isAdjustingMinutes) AccentGold.copy(alpha = 0.16f) else Color.Transparent,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = if (isAdjustingMinutes) AccentGold else SeparatorColor.copy(alpha = 0.4f),
-                ),
-                modifier = Modifier.padding(2.dp),
-            ) {
-                Text(
-                    text = String.format(Locale.US, "%02d", minute),
-                    style = OrbitaraNumeric.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 44.sp,
-                        color = if (isAdjustingMinutes) AccentGold else LabelPrimary,
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                )
+            Text(":", style = NumeralStyle, color = LabelSecondary, modifier = Modifier.padding(horizontal = 4.dp))
+            TimeNumeral(String.format(Locale.US, "%02d", minute), "Minute", chosen = isAdjustingMinutes) {
+                haptic.play(HapticFeedbackType.Selection)
+                isAdjustingMinutes = true
             }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // AM / PM and Celestial Phase Selector
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // AM Button
-                Surface(
-                    onClick = {
-                        if (!isAm) {
-                            haptic.play(HapticFeedbackType.Selection)
-                            onTimeChanged(hour, minute, true)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isAm) AccentGold else if (isDark) Color(0xFF1E2130) else palette.cardInset,
-                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "AM",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isAm) Color(0xFF0D0C10) else LabelSecondary,
-                        )
+            Spacer(modifier = Modifier.width(20.dp))
+            Column {
+                DayHalf("AM", chosen = isAm) {
+                    if (!isAm) {
+                        haptic.play(HapticFeedbackType.Selection)
+                        onTimeChanged(hour, minute, true)
                     }
                 }
-
-                // PM Button
-                Surface(
-                    onClick = {
-                        if (isAm) {
-                            haptic.play(HapticFeedbackType.Selection)
-                            onTimeChanged(hour, minute, false)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (!isAm) AccentGold else if (isDark) Color(0xFF1E2130) else palette.cardInset,
-                    modifier = Modifier.size(width = 56.dp, height = 48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "PM",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (!isAm) Color(0xFF0D0C10) else LabelSecondary,
-                        )
+                DayHalf("PM", chosen = !isAm) {
+                    if (isAm) {
+                        haptic.play(HapticFeedbackType.Selection)
+                        onTimeChanged(hour, minute, false)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Ring Selector Tab Pill: [ Hour Dial | Minute Dial ]
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(if (isDark) Color(0xFF161822) else palette.cardInset)
-                .padding(3.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (!isAdjustingMinutes) AccentGold.copy(alpha = 0.22f) else Color.Transparent)
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Selection)
-                        isAdjustingMinutes = false
-                    }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    text = "Hour",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (!isAdjustingMinutes) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (!isAdjustingMinutes) AccentGold else LabelSecondary,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isAdjustingMinutes) AccentGold.copy(alpha = 0.22f) else Color.Transparent)
-                    .clickable {
-                        haptic.play(HapticFeedbackType.Selection)
-                        isAdjustingMinutes = true
-                    }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    text = "Minute",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isAdjustingMinutes) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isAdjustingMinutes) AccentGold else LabelSecondary,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // ── Main Dial Surface ──
         if (!showStandardPicker) {
@@ -326,7 +198,7 @@ fun AstronomicalTimeInstrument(
                 modifier = Modifier
                     .size(236.dp)
                     .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF14151F) else palette.cardElevated)
+                    .background(palette.cardElevated)
                     .border(
                         width = 1.2.dp,
                         color = AccentGold.copy(alpha = 0.45f),
@@ -535,11 +407,63 @@ fun AstronomicalTimeInstrument(
             },
         ) {
             Text(
-                text = if (showStandardPicker) "Switch to astronomical dial" else "Switch to standard picker",
+                text = if (showStandardPicker) "Use the dial" else "Set it with buttons",
                 style = MaterialTheme.typography.bodySmall,
                 color = AccentGold.copy(alpha = 0.9f),
             )
         }
+    }
+}
+
+/** The time's large serif figures, set like the app's headlines. */
+private val NumeralStyle = com.orbitara.astrology.theme.OrbitaraTitle.copy(
+    fontSize = 44.sp,
+    lineHeight = 50.sp,
+    fontFeatureSettings = "lnum, tnum",
+)
+
+/** The hour or the minute: ink and a gold rule when the dial is setting it, quiet otherwise. */
+@Composable
+private fun TimeNumeral(text: String, name: String, chosen: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .selectable(
+                selected = chosen,
+                role = Role.Tab,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "$name $text" }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+    ) {
+        Text(text, style = NumeralStyle, color = if (chosen) LabelPrimary else LabelSecondary)
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.width(36.dp).height(1.6.dp).background(if (chosen) AccentGold else Color.Transparent))
+    }
+}
+
+@Composable
+private fun DayHalf(text: String, chosen: Boolean, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 52.dp, height = 48.dp)
+            .selectable(
+                selected = chosen,
+                role = Role.RadioButton,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (chosen) AccentGold else LabelSecondary,
+        )
     }
 }
 
@@ -561,21 +485,10 @@ private fun StandardTimeFallbackPicker(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isDark) Color(0xFF141724) else palette.cardInset)
-            .border(1.dp, SeparatorColor, RoundedCornerShape(16.dp))
-            .padding(20.dp),
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "Set the time",
-                style = MaterialTheme.typography.titleSmall,
-                color = LabelPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -590,8 +503,8 @@ private fun StandardTimeFallbackPicker(
                         Text("+", fontSize = 24.sp, color = AccentGold)
                     }
                     Text(
-                        text = String.format(Locale.US, "%02d h", hour),
-                        style = OrbitaraNumeric.copy(fontWeight = FontWeight.Bold, fontSize = 28.sp),
+                        text = String.format(Locale.US, "%02d", hour),
+                        style = NumeralStyle,
                         color = LabelPrimary,
                     )
                     TextButton(onClick = {
@@ -605,7 +518,7 @@ private fun StandardTimeFallbackPicker(
 
                 Text(
                     text = ":",
-                    style = OrbitaraNumeric.copy(fontWeight = FontWeight.Bold, fontSize = 28.sp),
+                    style = NumeralStyle,
                     color = LabelSecondary,
                 )
 
@@ -619,8 +532,8 @@ private fun StandardTimeFallbackPicker(
                         Text("+", fontSize = 24.sp, color = AccentGold)
                     }
                     Text(
-                        text = String.format(Locale.US, "%02d m", minute),
-                        style = OrbitaraNumeric.copy(fontWeight = FontWeight.Bold, fontSize = 28.sp),
+                        text = String.format(Locale.US, "%02d", minute),
+                        style = NumeralStyle,
                         color = LabelPrimary,
                     )
                     TextButton(onClick = {

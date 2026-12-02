@@ -139,7 +139,7 @@ internal fun OnboardingHeader(
         }
         Text(
             headline,
-            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp),
+            style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 40.sp, lineHeight = 45.sp, letterSpacing = (-0.4).sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
             color = c.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 420.dp),
