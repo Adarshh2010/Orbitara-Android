@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.design
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.sp
 import android.app.Application
 import androidx.compose.foundation.background
@@ -210,4 +211,13 @@ class SignedInPagesRenderTest {
             compose.onRoot().captureRoboImage(File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "match_$n.png").path)
         }
     }
+    private fun orbit(dark: Boolean) = shot("sky_ring", dark) {
+        val sky = listOf("Sun" to 223.0, "Moon" to 150.0, "Mercury" to 215.0, "Venus" to 184.0, "Mars" to 152.0, "Jupiter" to 122.0, "Saturn" to 344.0)
+            .map { (n, l) -> com.orbitara.astrology.data.PlanetPosition(name = n, longitude = l, rasiName = "Leo") }
+        Column(Modifier.padding(20.dp)) {
+            com.orbitara.astrology.ui.explore.OrbitRing(sky, Modifier.padding(8.dp).size(148.dp), ascendant = 40.0, upNow = setOf("saturn", "sun", "mercury", "venus"))
+        }
+    }
+    @Test @Config(qualifiers = "w220dp-h220dp-xxhdpi") fun orbitDay() = orbit(false)
+    @Test @Config(qualifiers = "w220dp-h220dp-xxhdpi") fun orbitNight() = orbit(true)
 }

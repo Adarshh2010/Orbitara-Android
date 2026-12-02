@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.explore
 
+import androidx.compose.foundation.layout.offset
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
@@ -114,7 +115,7 @@ internal fun TonightCard(
                 planets = planets.orEmpty(),
                 ascendant = live?.ascendant,
                 upNow = live?.upNow.orEmpty(),
-                modifier = Modifier.size(136.dp),
+                modifier = Modifier.size(148.dp),
             )
             Spacer(Modifier.width(22.dp))
             Column(Modifier.weight(1f)) {
@@ -289,8 +290,17 @@ internal fun OrbitRing(
     }
     val knowHorizon = ascendant != null
     val glyphStyle = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 11.sp, color = c.ink)
-    val sunMoonStyle = glyphStyle.copy(fontSize = 13.sp)
-    Canvas(modifier.semantics { contentDescription = "Where the planets are right now" }) {
+    // The bodies that crowd the same degrees step inward, one behind the other.
+    val crowds = remember(bodies) {
+        val placed = mutableListOf<Double>()
+        bodies.map { (_, lon) -> placed.count { abs(((it - lon + 540) % 360) - 180) < 13 }.also { placed += lon } }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.semantics { contentDescription = "Where the planets are right now" },
+        contentAlignment = Alignment.Center,
+    ) {
+    val ringPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() / 2f }
+    Canvas(Modifier.fillMaxSize()) {
         val r = size.minDimension / 2f
         val center = Offset(size.width / 2f, size.height / 2f)
         val hair = 0.8.dp.toPx()
@@ -311,23 +321,42 @@ internal fun OrbitRing(
             // The horizon: a rule straight across, a little past the ring on both sides.
             drawLine(c.ink.copy(alpha = 0.45f), Offset(center.x - r - 4.dp.toPx(), center.y), Offset(center.x + r + 4.dp.toPx(), center.y), hair)
         }
-        val placed = mutableListOf<Double>()
-        bodies.forEach { (p, lon) ->
-            val crowd = placed.count { abs(((it - lon + 540) % 360) - 180) < 9 }
-            placed += lon
+        bodies.forEachIndexed { n, (p, lon) ->
             val key = p.name.lowercase()
             val lit = !knowHorizon || key in upNow
             val alpha = if (lit) 1f else 0.38f
             val a = at(asc + (lon - asc) * settle.value)
             val onRing = center + Offset(cos(a) * (r - hair), -sin(a) * (r - hair))
-            val big = key == "sun" || key == "moon"
-            drawCircle(c.ink, if (big) 2.6.dp.toPx() else 1.8.dp.toPx(), onRing, alpha = alpha)
-            val gr = r * (0.80f - 0.13f * crowd).coerceAtLeast(0.30f)
-            val g = center + Offset(cos(a) * gr, -sin(a) * gr)
-            val layout = measurer.measure(WesternSky.symbol(p.name), if (big) sunMoonStyle else glyphStyle)
-            drawText(layout, topLeft = g - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = settle.value * alpha)
+            drawCircle(c.ink, 1.6.dp.toPx(), onRing, alpha = alpha)
+            if (!com.orbitara.astrology.ui.components.hasSkyBody(key)) {
+                val gr = r * (0.80f - 0.25f * crowds[n]).coerceAtLeast(0.30f)
+                val g = center + Offset(cos(a) * gr, -sin(a) * gr)
+                val layout = measurer.measure(WesternSky.symbol(p.name), glyphStyle)
+                drawText(layout, topLeft = g - Offset(layout.size.width / 2f, layout.size.height / 2f), alpha = settle.value * alpha)
+            }
         }
         drawCircle(c.ink.copy(alpha = 0.55f), 2.2.dp.toPx(), center, style = Stroke(hair))
+    }
+    // The planets themselves, at their true places: they sweep in from the horizon once, then
+    // keep the sky's own pace. Below the horizon they are dim, as they are in the real sky.
+    bodies.forEachIndexed { n, (p, lon) ->
+        val key = p.name.lowercase()
+        if (com.orbitara.astrology.ui.components.hasSkyBody(key)) androidx.compose.runtime.key(key) {
+            val lit = !knowHorizon || key in upNow
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .offset {
+                        val asc = if (knowHorizon) turn.value.toDouble() else 0.0
+                        val a = angleFor(asc + (lon - asc) * settle.value - asc)
+                        val gr = ringPx * (0.80f - 0.25f * crowds[n]).coerceAtLeast(0.30f)
+                        androidx.compose.ui.unit.IntOffset((cos(a) * gr).toInt(), (-sin(a) * gr).toInt())
+                    }
+                    .graphicsLayer { alpha = settle.value * if (lit) 1f else 0.4f },
+            ) {
+                com.orbitara.astrology.ui.components.SkyThumb(key, if (key == "sun" || key == "moon") 18.dp else 15.dp, still = true)
+            }
+        }
+    }
     }
 }
 

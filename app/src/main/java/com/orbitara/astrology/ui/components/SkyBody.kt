@@ -60,13 +60,13 @@ private fun PlayfulMoon(moonAngle: Float?, nudge: () -> Float) {
  * Check [hasSkyBody] first when there is something else to show instead.
  */
 @Composable
-internal fun SkyThumb(id: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, moonAngle: Float? = null) {
+internal fun SkyThumb(id: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, moonAngle: Float? = null, still: Boolean = false) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         if (id == "moon") {
             val angle = moonAngle ?: remember { com.orbitara.astrology.data.LocalMoon.elongationDeg().toFloat() }
             MoonFilm(elongation = { angle }, size = size)
         } else {
-            PlanetGlobe(id, if (id == "saturn") size * 1.45f else size, turnMillis = 40_000)
+            PlanetGlobe(id, if (id == "saturn") size * 1.45f else size, turnMillis = if (still) null else 40_000)
         }
     }
 }
