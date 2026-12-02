@@ -136,6 +136,7 @@ fun OrbitaraDropdown(
 
     if (showSheet) {
         ModalBottomSheet(
+            contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
             onDismissRequest = { showSheet = false },
             containerColor = SystemDarkElevated,
             dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },

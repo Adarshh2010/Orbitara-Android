@@ -199,10 +199,6 @@ fun SkyAheadScreen(profile: UserProfile, onBack: () -> Unit, onAsk: (String) -> 
     SkyPage(onBack) {
         TodayEyebrow("Your sky ahead")
         Text("What’s coming\nfor you", style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
-        Text(
-            "The planets that matter most, moving through your chart. Each one changes a part of your life for weeks, months or years.",
-            style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 12.dp),
-        )
         if (rising == -1) BirthTimeNote()
         val shown = if (isPro) items else items.take(2)
         shown.forEachIndexed { index, item ->
@@ -217,8 +213,6 @@ fun SkyAheadScreen(profile: UserProfile, onBack: () -> Unit, onAsk: (String) -> 
             ProContinuation("${items.size - 2} more dates ahead",
                 "See every change in your chart for the next two years, and ask about any of them.", "Your sky ahead")
         }
-        Text("Dates from the planets’ real positions, in your whole-sign houses.", style = TodayBody.copy(fontSize = 13.sp),
-            color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
     }
 }
 
@@ -471,7 +465,6 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
             Spacer(Modifier.height(22.dp))
             ProContinuation("The full ritual", "All three steps for every New and Full Moon, written for your chart.", "Moon ritual")
         }
-        Text("A New Moon and a Full Moon every month.", style = TodayBody.copy(fontSize = 13.sp), color = c.inkMuted, modifier = Modifier.padding(top = 36.dp))
     }
 }
 

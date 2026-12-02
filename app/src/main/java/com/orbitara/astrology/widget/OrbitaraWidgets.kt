@@ -1,5 +1,6 @@
 package com.orbitara.astrology.widget
 
+import com.orbitara.astrology.data.notYetAsked
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -285,7 +286,7 @@ private const val KEY_OFFSET = "offset"
 /** One real-life question a day from the Ask bank; "Another" turns to the next one. */
 internal fun widgetQuestion(date: LocalDate, offset: Int): Pair<String, String> {
     val topics = AskQuestionBank.topics.filterNot { it.isPro }
-    val all = topics.flatMap { topic -> AskQuestionBank.questions(topic, null).map { topic.label to it } }
+    val all = topics.flatMap { topic -> AskQuestionBank.questions(topic, null).notYetAsked().map { topic.label to it } }
     val index = Math.floorMod(date.toEpochDay().toInt() * 7 + offset, all.size)
     return all[index]
 }

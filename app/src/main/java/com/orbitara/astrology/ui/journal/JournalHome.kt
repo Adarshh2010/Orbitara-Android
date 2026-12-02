@@ -148,8 +148,6 @@ internal fun JournalHomeContent(
                         item("first_page") {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp)) {
                                 Text("A thought, a day, something to remember.", style = JournalReading, color = c.inkSecondary)
-                                Spacer(Modifier.height(10.dp))
-                                Text("Your saved words will appear here.", style = TodayCaption, color = c.inkSecondary)
                             }
                         }
                     } else {

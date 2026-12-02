@@ -128,6 +128,21 @@ internal fun ProActivationScreen(
  *  - sound: SanctuaryFreeTones; streak: StreakManager.restoreStreak
  * If a gate is removed, remove its line. Today's reading is free for everyone, so it is not here.
  */
+/** Shown last in every list of what Pro brings; the gold seal is drawn right after it. */
+internal const val PRO_BADGE_BENEFIT = "A golden badge"
+
+/** The words of one benefit, with the gold seal after the badge line. */
+@Composable
+internal fun ProBenefitText(title: String, style: TextStyle, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = style, color = color, modifier = Modifier.weight(1f, fill = false))
+        if (title == PRO_BADGE_BENEFIT) {
+            Spacer(Modifier.width(10.dp))
+            com.orbitara.astrology.ui.components.ProSeal(size = 22.dp)
+        }
+    }
+}
+
 internal val proInventory: List<ProBenefit>
     get() = listOf(
         ProBenefit("${SubscriptionManager.PREMIUM_FAIR_USE_DAILY_QUESTIONS} questions every day", ""),
@@ -144,6 +159,7 @@ internal val proInventory: List<ProBenefit>
         ProBenefit("Your full week and every New and Full Moon ritual", ""),
         ProBenefit("Your whole Rising reading, every day", ""),
         ProBenefit("A lost streak back for free", ""),
+        ProBenefit(PRO_BADGE_BENEFIT, ""),
         // The owner asked for this closing line (17 Nov 2026), over the earlier no-catch-all rule.
         ProBenefit("And many more", ""),
     )
@@ -183,6 +199,7 @@ internal fun ProBenefitList(colors: TodayColors, row: @Composable (String) -> Un
     Column(Modifier.fillMaxWidth().animateContentSize(tween(CosmicMotion.Standard, easing = CosmicMotion.Emphasized))) {
         proHighlights.forEach { row(it.title) }
         if (open) proMore.forEach { row(it.title) }
+        row(PRO_BADGE_BENEFIT) // always the last line, with the seal itself after the words
         Row(
             Modifier
                 .fillMaxWidth()
@@ -217,7 +234,7 @@ private fun ProIncludedRow(item: ProBenefit, colors: TodayColors) {
             tint = colors.gold, modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(item.title, style = ProLabel.copy(fontSize = 18.sp, lineHeight = 23.sp), color = colors.ink)
+        ProBenefitText(item.title, ProLabel.copy(fontSize = 18.sp, lineHeight = 23.sp), colors.ink)
     }
 }
 

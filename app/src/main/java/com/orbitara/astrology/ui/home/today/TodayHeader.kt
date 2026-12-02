@@ -91,8 +91,9 @@ fun TodayCompactBar(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { alpha = progress }
-            .background(canvas.copy(alpha = 0.94f))
+            // The paper closes over the greeting first, then the title arrives on it: words never
+            // show through words.
+            .background(canvas.copy(alpha = (progress * 2f).coerceAtMost(1f)))
             .statusBarsPadding()
             .height(44.dp),
         contentAlignment = Alignment.Center,
@@ -101,6 +102,7 @@ fun TodayCompactBar(progress: Float, modifier: Modifier = Modifier) {
             text = "Today",
             style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 24.sp),
             color = c.ink,
+            modifier = Modifier.graphicsLayer { alpha = ((progress - 0.5f) * 2f).coerceIn(0f, 1f) },
         )
         TodayHairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = progress })
     }

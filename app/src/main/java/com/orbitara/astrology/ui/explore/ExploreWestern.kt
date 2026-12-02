@@ -145,15 +145,7 @@ internal fun BigThreeRow(
     val clickModifier = if (onOpenChart != null) baseModifier.pressable(scaleTo = 0.99f, role = Role.Button, onClick = onOpenChart) else baseModifier
     Column(clickModifier) {
         Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Mark("Your big three") }
-            // Named, because the Vedic kundali places most people about one sign earlier.
-            Text(
-                text = com.orbitara.astrology.data.reports.NatalSigns.SYSTEM_WESTERN,
-                style = TodayCaption.copy(fontSize = 12.sp),
-                color = c.inkMuted,
-            )
-        }
+        Mark("Your big three")
         Row(
             modifier = Modifier
                 .fillMaxWidth()

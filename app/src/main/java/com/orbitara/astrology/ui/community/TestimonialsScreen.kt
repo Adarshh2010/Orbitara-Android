@@ -241,6 +241,7 @@ fun TestimonialsScreen(
 
         if (showComparisonSheet) {
             ModalBottomSheet(
+                contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
                 onDismissRequest = { showComparisonSheet = false },
                 containerColor = OrbitaraTheme.colors.canvas,
                 dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
@@ -269,6 +270,7 @@ fun TestimonialsSheet(
     onUnlockPro: () -> Unit = {},
 ) {
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.card,

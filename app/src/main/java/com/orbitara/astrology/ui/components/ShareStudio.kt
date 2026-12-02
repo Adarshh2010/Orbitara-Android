@@ -58,7 +58,7 @@ internal fun ShareWordChoice(options: List<String>, selected: Int, onSelect: (In
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(label, style = OrbitaraRitual.copy(fontSize = 19.sp), color = if (i == selected) c.ink else c.inkMuted)
+                Text(label, style = OrbitaraRitual.copy(fontSize = 18.sp), color = if (i == selected) c.ink else c.inkMuted)
                 Spacer(Modifier.height(3.dp))
                 Box(Modifier.width(22.dp).height(1.5.dp).background(if (i == selected) c.gold else androidx.compose.ui.graphics.Color.Transparent))
             }
@@ -194,6 +194,7 @@ fun ShareStudio(
     }
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
@@ -207,12 +208,12 @@ fun ShareStudio(
                 Column(Modifier.weight(1f)) {
                     TodayEyebrow(subtitle)
                     Spacer(Modifier.height(6.dp))
-                    Text(title, style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.ink)
+                    Text(title, style = OrbitaraRitual.copy(fontSize = 30.sp, lineHeight = 36.sp), color = c.ink)
                 }
                 Box(
                     Modifier.heightIn(min = 44.dp).pressable(enabled = !busy, onClick = onDismiss).padding(start = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Close", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+                ) { Text("Close", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
             }
             Column(Modifier.weight(1f).sheetMaxHeight().verticalScroll(rememberScrollState())) {
                 Box(
@@ -231,7 +232,7 @@ fun ShareStudio(
                     } else if (error == null) {
                         com.orbitara.astrology.ui.components.ActivityIndicator(Modifier.size(24.dp), color = c.gold, strokeWidth = 1.5.dp)
                     } else {
-                        Text("Draw it again", style = OrbitaraRitual.copy(fontSize = 19.sp), color = c.gold,
+                        Text("Draw it again", style = OrbitaraRitual.copy(fontSize = 18.sp), color = c.gold,
                             modifier = Modifier.pressable { retry++ })
                     }
                 }
@@ -244,7 +245,7 @@ fun ShareStudio(
                 if (allowNames) {
                     Text(
                         if (includeNames) "Names are on the card. Take them off" else "Put names on the card",
-                        style = TodayCaption.copy(fontSize = 14.sp), color = c.gold,
+                        style = TodayCaption.copy(fontSize = 15.sp), color = c.gold,
                         modifier = Modifier.heightIn(min = 44.dp).pressable(enabled = !busy) { includeNames = !includeNames }
                             .padding(vertical = 12.dp),
                     )
@@ -302,7 +303,7 @@ fun ShareStudio(
 private fun ShareLink(text: String, enabled: Boolean, onClick: () -> Unit) {
     val c = rememberTodayColors()
     Box(Modifier.heightIn(min = 48.dp).pressable(enabled = enabled, onClick = onClick).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = TodayCaption.copy(fontSize = 14.sp), color = if (enabled) c.gold else c.inkMuted)
+        Text(text, style = TodayCaption.copy(fontSize = 15.sp), color = if (enabled) c.gold else c.inkMuted)
     }
 }
 
@@ -344,6 +345,7 @@ fun InviteShareSheet(onDecline: (() -> Unit)? = null, onDismiss: () -> Unit) {
         return
     }
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = decline,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,
@@ -374,7 +376,7 @@ internal fun InviteChoices(sign: String?, reward: Int, onChoose: (InviteAudience
             Spacer(Modifier.height(8.dp))
             Text(
                 "Who should ask the sky with you?",
-                style = OrbitaraRitual.copy(fontSize = 28.sp, lineHeight = 34.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                style = OrbitaraRitual.copy(fontSize = 30.sp, lineHeight = 36.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
                 color = c.ink, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
@@ -391,17 +393,17 @@ internal fun InviteChoices(sign: String?, reward: Int, onChoose: (InviteAudience
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, style = OrbitaraRitual.copy(fontSize = 22.sp, lineHeight = 26.sp), color = c.ink)
+                        Text(title, style = OrbitaraRitual.copy(fontSize = 21.sp, lineHeight = 26.sp), color = c.ink)
                         Text(detail, style = TodayCaption, color = c.inkMuted)
                     }
-                    Text("Make it", style = TodayCaption.copy(fontSize = 14.sp), color = c.gold)
+                    Text("Make it", style = TodayCaption.copy(fontSize = 15.sp), color = c.gold)
                 }
                 TodayHairline()
             }
             Box(
                 Modifier.heightIn(min = 48.dp).pressable(onClick = onDismiss).padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Not now", style = TodayCaption.copy(fontSize = 14.sp), color = c.inkMuted) }
+            ) { Text("Not now", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkMuted) }
         }
     }
 }

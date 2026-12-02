@@ -366,7 +366,7 @@ fun TodayWordTabs(
                         color = when {
                             !on -> c.inkMuted.copy(alpha = 0.45f)
                             chosen -> c.ink
-                            else -> c.inkMuted
+                            else -> c.inkSecondary
                         },
                         maxLines = 1,
                     )

@@ -196,6 +196,7 @@ private fun OfferSheet(
 ) {
     val c = rememberTodayColors()
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,

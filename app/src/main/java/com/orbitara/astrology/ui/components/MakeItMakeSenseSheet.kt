@@ -48,6 +48,7 @@ fun MakeItMakeSenseSheet(
     val isDark = OrbitaraTheme.colors.isDark
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = if (isDark) Color(0xFF0C0A15) else OrbitaraTheme.colors.cardElevated,

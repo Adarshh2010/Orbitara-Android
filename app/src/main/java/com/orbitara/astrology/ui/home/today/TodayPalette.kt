@@ -30,6 +30,7 @@ object TodayPalette {
         InsightCategory.MONEY -> sage
         InsightCategory.FUTURE -> dustyBlue
         InsightCategory.FAMILY -> teal
+        InsightCategory.FRIENDS -> sage
         InsightCategory.MIND -> lavender
         InsightCategory.INTIMACY -> wine
     }.pick(dark)

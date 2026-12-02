@@ -47,6 +47,8 @@ object AccountScopedData {
         LibraryProgress.PREFS,
         MomentStore.PREFS,
         ExploreNews.PREFS,
+        AskedQuestions.PREFS,
+        "ask_suggestion_memory",
     )
 
     fun wipe(context: Context) {
@@ -62,6 +64,7 @@ object AccountScopedData {
                 runCatching { app.deleteSharedPreferences(name) }
             }
         }
+        AskedQuestions.clear()
         epoch.intValue += 1
         runCatching { com.orbitara.astrology.data.reports.ReportWriting.clear(app) }
         runCatching { com.orbitara.astrology.data.reports.ReportArchive.clear(app) }

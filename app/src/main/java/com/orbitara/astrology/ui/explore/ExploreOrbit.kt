@@ -146,9 +146,6 @@ internal fun TonightCard(
                             sample.moon?.let { m ->
                                 Text(moonLine(m, sample.now.toLocalTime()), style = TodayCaption.copy(fontSize = 12.sp, lineHeight = 17.sp), color = c.inkSecondary)
                             }
-                            sample.horizonLabel?.let { city ->
-                                Text("Horizon estimated near $city", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
-                            }
                         }
                         Spacer(Modifier.height(8.dp))
                         Text("All planets", style = TodayCaption.copy(fontSize = 13.sp), color = c.inkSecondary)
@@ -176,16 +173,6 @@ internal fun TonightCard(
                         text = mercuryLine(mercury),
                         style = OrbitaraRitual.copy(fontSize = 16.sp, lineHeight = 22.sp),
                         color = c.ink,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Tradition: Double-check travel, contracts and messages.",
-                        style = TodayCaption.copy(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Normal,
-                        ),
-                        color = c.gold.copy(alpha = 0.9f),
                     )
                 }
             }

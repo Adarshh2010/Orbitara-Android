@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.ask
 
+import androidx.compose.ui.semantics.heading
 import com.orbitara.astrology.ui.components.sheetMaxHeight
 
 import androidx.compose.animation.AnimatedContent
@@ -150,9 +151,7 @@ internal fun AskNotSurePopup(
         containerColor = a.surfaceRaised,
         scrimColor = Color.Black.copy(alpha = if (a.isDark) 0.55f else 0.32f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        // The content pads for the navigation bar itself; the sheet adding it too doubled the
-        // gap at the bottom and left the sheet sitting above the screen edge.
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() },
     ) {
         BeginCard(
@@ -165,7 +164,7 @@ internal fun AskNotSurePopup(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight().verticalScroll(rememberScrollState())
-                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp),
+                .padding(bottom = 8.dp),
         )
     }
 }
@@ -188,7 +187,7 @@ private fun BeginCard(
     val language = UserManager.getSelectedLanguage(LocalContext.current)
     val day = java.time.LocalDate.now().dayOfYear
     val questions = remember(personName, selected, shuffleSeed, language, day) {
-        FeaturedQuestions.discovery(selected, personName, language, day + shuffleSeed, POPUP_QUESTIONS)
+        FeaturedQuestions.fresh(selected, personName, language, day + shuffleSeed, POPUP_QUESTIONS)
     }
     val totalQuestions = remember(personName) {
         topics.sumOf { FeaturedQuestions.discovery(it, personName, language, day).size }
@@ -280,7 +279,7 @@ private fun BeginCard(
                 filled = true,
                 onClick = {
                     // A locked topic still routes through onPick, which opens the Pro gate.
-                    val q = if (!locked) FeaturedQuestions.discovery(selected, personName, language, day).randomOrNull()
+                    val q = if (!locked) FeaturedQuestions.fresh(selected, personName, language, day + shuffleSeed).randomOrNull()
                     else questions.firstOrNull()
                     if (q != null) onPick(q, selected)
                 },
@@ -477,6 +476,7 @@ internal fun AskQuestionLibrary(
         val questions = remember(personName, language, day) {
             topics.associateWith { FeaturedQuestions.discovery(it, personName, language, day) }
         }
+        val sectionStarts = remember { com.orbitara.astrology.data.QuestionLibrary.sections.associate { it.questions.first() to it.title } }
         val pager = rememberPagerState(initialPage = topics.indexOf(initialTopic).coerceAtLeast(0)) { topics.size }
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         var query by remember { mutableStateOf("") }
@@ -592,6 +592,17 @@ internal fun AskQuestionLibrary(
                                 }
                             }
                             itemsIndexed(list, key = { _, q -> q }) { index, q ->
+                                // A short heading where a new part of the topic begins, so a long
+                                // list can be scanned instead of read.
+                                val sectionTitle = if (locked) null else sectionStarts[q]
+                                if (sectionTitle != null) {
+                                    Text(
+                                        text = sectionTitle,
+                                        style = AskSerif.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
+                                        color = a.ink,
+                                        modifier = Modifier.padding(top = 34.dp, bottom = 6.dp).semantics { this.heading() },
+                                    )
+                                }
                                 QuestionLine(
                                     index = index,
                                     text = q,
@@ -622,7 +633,7 @@ internal fun AskQuestionLibrary(
                             if (currentLocked) {
                                 onLockedTopic()
                             } else {
-                                val q = FeaturedQuestions.discovery(current, personName, language, day).randomOrNull()
+                                val q = FeaturedQuestions.fresh(current, personName, language, day).randomOrNull()
                                 if (q != null) onPick(q, current)
                             }
                         },

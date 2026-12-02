@@ -128,6 +128,7 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.canvas,
         contentColor = colors.textPrimary,
+        contentWindowInsets = { stableSheetInsets() },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().sheetMaxHeight()
@@ -161,10 +162,6 @@ fun AstrologerDisclosureSheet(onDismiss: () -> Unit) {
                     Text(detail, style = typography.Body)
                 }
             }
-            Text(
-                "When it appears beneath an answer, open “The astrology behind this” to see the chart details that shaped it.",
-                style = typography.Body,
-            )
             Text(
                 "Add your birth time and your rising sign and houses settle to the minute. Readings are written from your calculated chart by a third-party service.",
                 style = typography.Caption,

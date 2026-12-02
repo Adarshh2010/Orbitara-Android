@@ -309,6 +309,6 @@ private fun TrialBenefitRow(title: String, colors: TodayColors) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(com.orbitara.astrology.ui.components.OrbitaraIcons.Check, contentDescription = null, tint = colors.gold, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
-        Text(title, style = PromoBody.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), color = colors.ink)
+        ProBenefitText(title, PromoBody.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), colors.ink)
     }
 }

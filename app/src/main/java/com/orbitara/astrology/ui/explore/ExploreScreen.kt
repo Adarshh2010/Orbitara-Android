@@ -579,6 +579,7 @@ fun ExploreScreen(
 
         if (showSkySheet) {
             androidx.compose.material3.ModalBottomSheet(
+                contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
                 dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 onDismissRequest = { showSkySheet = false },
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -606,6 +607,7 @@ fun ExploreScreen(
 
         if (showEventsSheet) {
             androidx.compose.material3.ModalBottomSheet(
+                contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
                 dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
                 onDismissRequest = { showEventsSheet = false },
                 sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),

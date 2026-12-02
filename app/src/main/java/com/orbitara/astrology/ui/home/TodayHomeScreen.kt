@@ -226,6 +226,7 @@ fun HomeScreen(
         mutableStateOf<Pair<TodayMoonPlan, LocalMoonSky>?>(null)
     }
     val moonSky = eveningMoon?.second
+    val moonNights = remember(eveningMoon) { eveningMoon?.let { (plan, sky) -> plan.history(sky) }.orEmpty() }
     LaunchedEffect(moonDay, zone, context.assets) {
         eveningMoon = withContext(Dispatchers.IO) {
             val horizon = SkyHorizon.catalog(context.assets)[zone.id]
@@ -266,7 +267,8 @@ fun HomeScreen(
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         questionShuffle = kotlin.random.Random.nextInt(1, 1_000_000)
     }
-    val questions = remember(questionShuffle, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.lifeScore, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
+    val askedKeys = com.orbitara.astrology.data.AskedQuestions.keys
+    val questions = remember(questionShuffle, askedKeys, isPremium, userProfile.gender, userProfile.coreFocus, userProfile.lifeScore, userProfile.birthYear, userProfile.birthMonth, userProfile.birthDay) {
         RecommendedQuestions.forToday(
             dayOfYear = questionShuffle,
             isPremium = isPremium,
@@ -483,6 +485,7 @@ fun HomeScreen(
                     // the page is still opening above them.
                     MoonCard(
                         sky = moonSky,
+                        nights = moonNights,
                         modifier = Modifier.bringIntoViewRequester(moonTarget)
                             .onGloballyPositioned { moonPlaced = true }
                             .revealOnView(),

@@ -186,13 +186,6 @@ internal fun CompatibilityResultPane(
             love = love,
         )
 
-        Text(
-            text = "This comparison uses your Sun signs.",
-            style = TodayCaption,
-            color = c.inkSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 12.dp),
-        )
 
         if (story != null) {
             Spacer(Modifier.height(24.dp))

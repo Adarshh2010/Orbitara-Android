@@ -886,6 +886,7 @@ class AskViewModel : ViewModel() {
         com.orbitara.astrology.data.UserManager.saveFullChatHistory(context, messageHistories)
 
         lastUserMessageText = questionText.trim()
+        com.orbitara.astrology.data.AskedQuestions.record(context, questionText)
         val deep = deeperAnswerId != null || SubscriptionManager.isDeepAnalysisActive
         if (deeperAnswerId == null && deep) SubscriptionManager.setDeepAnalysisEnabled(false)
         sendAsk(PendingAsk(

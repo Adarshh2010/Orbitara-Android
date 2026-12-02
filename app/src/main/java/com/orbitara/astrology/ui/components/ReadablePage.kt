@@ -143,7 +143,10 @@ private fun ReadableArticle(readable: Readable, lead: String?, onOpen: (String) 
         Spacer(Modifier.height(6.dp))
         Text("${readable.minutes} min read", style = TodayCaption, color = c.inkMuted)
 
-        androidx.compose.material3.TextButton(onClick = { library.toggleSaved(readable.id) }) {
+        androidx.compose.material3.TextButton(
+            onClick = { library.toggleSaved(readable.id) },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        ) {
             Text(if (readable.id in progress.saved) "Saved for later" else "Save for later", color = c.gold)
         }
 

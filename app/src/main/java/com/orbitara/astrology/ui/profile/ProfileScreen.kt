@@ -557,9 +557,10 @@ fun ProfileScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = effectiveUserProfile.name.ifBlank { "Add your name" },
-                                style = ProfileLargeTitle,
+                                // A long name steps down a size and may take two lines, so it is never cut.
+                                style = ProfileLargeTitle.let { if (effectiveUserProfile.name.length > 12) it.copy(fontSize = 30.sp, lineHeight = 34.sp) else it },
                                 color = if (effectiveUserProfile.name.isBlank()) tc.inkMuted else tc.ink,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .weight(1f, fill = false)
@@ -936,7 +937,7 @@ fun ProfileScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsBottomHeight(WindowInsets.navigationBars)
-                    .background(page.copy(alpha = 0.92f)),
+                    .background(page),
             )
         }
     }
@@ -1055,6 +1056,7 @@ fun ProfileScreen(
     // ── 1.5 CELESTIAL AVATAR PICKER SHEET ──
     if (showAvatarPickerSheet) {
         ModalBottomSheet(
+            contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
             onDismissRequest = { showAvatarPickerSheet = false },
             containerColor = pSheet,
             dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle() }
@@ -1419,6 +1421,7 @@ fun ProfileScreen(
             val chart = chartData
             if (chart != null) {
                 ModalBottomSheet(
+                    contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
                     onDismissRequest = { selectedPlanet = null },
                     containerColor = pSheet,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -1454,6 +1457,7 @@ fun ProfileScreen(
                         plottedPlanets.filter { it.house == house }
                     }
                     ModalBottomSheet(
+                        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
                         onDismissRequest = { selectedHouse = null },
                         containerColor = pSheet,
                         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),

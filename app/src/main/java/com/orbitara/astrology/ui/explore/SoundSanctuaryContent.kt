@@ -243,7 +243,7 @@ internal fun SoundSanctuaryContent(
     }
     }
     panel?.let { shown ->
-        ModalBottomSheet(dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = { panel = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ModalBottomSheet(contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() }, dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = { panel = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = c.card, contentColor = c.textPrimary, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -260,9 +260,6 @@ internal fun SoundSanctuaryContent(
                 Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
                 when (shown) {
                     SanctuaryPanel.Timer -> {
-                        Text("The tone stops when your time is up.", fontFamily = OrbitaraSansFamily, fontSize = 15.sp,
-                            lineHeight = 22.sp, color = c.textSecondary)
-                        Spacer(Modifier.height(14.dp))
                         Column(Modifier.selectableGroup()) {
                             SanctuaryTimers.forEach { minutes ->
                                 SheetChoice(if (minutes == 0) "No timer" else "$minutes minutes", minutes == timer) {
@@ -272,9 +269,7 @@ internal fun SoundSanctuaryContent(
                         }
                     }
                     SanctuaryPanel.Volume -> {
-                        Text("Start low and find a comfortable level.", fontFamily = OrbitaraSansFamily,
-                            fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(8.dp))
                         Slider(volume, onVolume, modifier = Modifier.semantics { contentDescription = "Sound volume" },
                             colors = SliderDefaults.colors(thumbColor = c.textPrimary, activeTrackColor = c.textPrimary,
                                 inactiveTrackColor = c.separatorOpaque))

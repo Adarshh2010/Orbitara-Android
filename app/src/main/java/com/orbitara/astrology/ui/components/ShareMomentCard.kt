@@ -71,7 +71,7 @@ fun ShareMomentCard(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = OrbitaraRitual.copy(fontSize = 19.sp, lineHeight = 23.sp), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (body.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))
                 Text(body, style = TodayCaption, color = c.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)

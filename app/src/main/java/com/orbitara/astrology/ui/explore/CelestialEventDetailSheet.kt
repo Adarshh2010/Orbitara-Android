@@ -82,6 +82,7 @@ fun CelestialEventDetailSheet(
     }
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = OrbitaraTheme.colors.canvas,

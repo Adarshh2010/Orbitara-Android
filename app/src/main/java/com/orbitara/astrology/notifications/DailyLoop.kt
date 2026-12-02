@@ -1,5 +1,6 @@
 package com.orbitara.astrology.notifications
 
+import com.orbitara.astrology.data.notYetAsked
 import com.orbitara.astrology.data.AskQuestionBank.Topic as AskTopic
 import android.annotation.SuppressLint
 import android.app.AlarmManager
@@ -457,7 +458,7 @@ object DailyLoop {
         val tab = com.orbitara.astrology.data.RecommendedQuestions.categoryForGoal(goal).askTab
         val topic = bank.topicForTab(tab)
             ?: listOf(AskTopic.WORK, AskTopic.SELF, AskTopic.SOCIAL)[Math.floorMod(date.dayOfYear, 3)]
-        val pool = bank.questions(topic, personName = null)
+        val pool = bank.questions(topic, personName = null).notYetAsked()
         pool.getOrNull(Math.floorMod(date.toEpochDay().toInt(), pool.size))
     }.getOrNull()
 

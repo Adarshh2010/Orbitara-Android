@@ -810,6 +810,7 @@ private fun PalmCameraSheet(
     }
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colors.card,

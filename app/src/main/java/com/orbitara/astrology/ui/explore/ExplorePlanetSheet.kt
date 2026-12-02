@@ -61,6 +61,7 @@ internal fun PlanetSheet(
     val c = rememberTodayColors()
     val pager = rememberPagerState(initialPage = startIndex.coerceIn(0, (stories.size - 1).coerceAtLeast(0))) { stories.size }
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitara.astrology.data.LocalMoonSky
@@ -54,6 +53,7 @@ internal fun MoonHistorySheet(
     val nights = remember(plan, tonight) { plan.history(tonight) }
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) },
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -75,7 +75,7 @@ internal fun MoonHistorySheet(
                     TodayEyebrow("The Moon this week")
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "The last 7 nights",
+                        text = "The last seven nights",
                         style = OrbitaraHeroHeadline.copy(fontSize = 30.sp, lineHeight = 36.sp),
                         color = c.ink,
                     )
@@ -88,9 +88,7 @@ internal fun MoonHistorySheet(
                     size = 64.dp,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text("Each evening at 9 PM, in your phone’s time zone.", style = TodayCaption, color = c.inkSecondary)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
 
             nights.forEachIndexed { index, sky ->
                 NightRow(sky = sky, label = nightLabel(index, sky.localDate))
@@ -135,7 +133,11 @@ private fun NightRow(sky: LocalMoonSky, label: String) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
-            Text(sky.phaseName, style = TodayBody.copy(fontWeight = FontWeight.Medium), color = c.ink)
+            Text(
+                sky.phaseName.lowercase().replaceFirstChar { it.uppercase() },
+                style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 21.sp, lineHeight = 26.sp),
+                color = c.ink,
+            )
         }
         Text(detail, style = TodayCaption, color = c.inkSecondary)
     }

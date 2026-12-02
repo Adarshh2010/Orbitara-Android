@@ -47,7 +47,7 @@ object FeaturedQuestions {
         count: Int = Int.MAX_VALUE,
         exclude: Collection<String> = emptyList(),
     ): List<String> {
-        val all = discovery(topic, personName, language, day = 0).shuffled(kotlin.random.Random(seed))
+        val all = discovery(topic, personName, language, day = 0).notYetAsked().shuffled(kotlin.random.Random(seed))
         // Questions the reader already asked or was just shown go last, so a visit shows new
         // ones while the topic still has any; only a nearly exhausted topic repeats.
         val seen = exclude.map { sameQuestionKey(it) }.toSet()

@@ -95,13 +95,10 @@ import kotlin.math.floor
  * makes the rest of the panel credible; a product that claims perfect precision is a product whose
  * other claims you stop trusting.
  *
- * @param verificationLine when true, prints the provenance footer. Turn it off where the panel is
- *   embedded under a heading that already says the same thing.
  */
 @Composable
 fun LiveSkyPanel(
     modifier: Modifier = Modifier,
-    verificationLine: Boolean = true,
 ) {
     val motion = LocalMotionPreferences.current
 
@@ -170,16 +167,6 @@ fun LiveSkyPanel(
             }
         }
 
-        if (verificationLine) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                // Every clause here is checkable. That is the entire point of the panel.
-                text = "Calculated from NASA/JPL orbital elements and astronomical formulae, for this minute.",
-                style = MaterialTheme.typography.labelSmall,
-                color = LabelTertiary,
-                lineHeight = 15.sp,
-            )
-        }
     }
 }
 

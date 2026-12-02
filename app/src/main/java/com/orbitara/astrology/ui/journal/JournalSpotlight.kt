@@ -69,7 +69,6 @@ internal fun JournalSpotlightReader(
                 IconButton(onClick = onClose) { Icon(OrbitaraIcons.Close, "Close Spotlight", Modifier.size(20.dp), tint = c.ink) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     TodayEyebrow("SPOTLIGHT", color = c.gold)
-                    Text("Your words deserve a little light.", style = TodayCaption.copy(fontSize = 12.sp), color = c.inkSecondary)
                 }
                 Box {
                     IconButton(onClick = { menu = true }) { Text("More", style = TodayCaption, color = c.gold) }

@@ -198,7 +198,7 @@ object AskQuestionBank {
     )
 
     /** A fresh shuffle of the intimacy questions, at most [count]. */
-    fun intimacyShuffled(count: Int = Int.MAX_VALUE): List<String> = intimacy.shuffled().take(count)
+    fun intimacyShuffled(count: Int = Int.MAX_VALUE): List<String> = intimacy.notYetAsked().shuffled().take(count)
 
     /** The Ask tabs for this reader: the four doors, and Intimacy for adults only. */
     fun askTabsFor(adult: Boolean): List<String> = if (adult) askTabs + INTIMACY_TAB else askTabs
@@ -240,18 +240,21 @@ object AskQuestionBank {
     fun questions(topic: Topic, personName: String?): List<String> = when (topic) {
         Topic.LOVE -> {
             val first = firstName(personName)
-            if (first != null) loveWithPerson.map { it.replace(NAME, first) } else loveGeneral
+            if (first != null) (loveWithPerson + QuestionLibrary.withPerson).map { it.replace(NAME, first) }
+            else loveGeneral + QuestionLibrary.questions(topic)
         }
-        Topic.SELF -> self
-        Topic.WORK -> work
-        Topic.SOCIAL -> social
+        Topic.SELF -> self + QuestionLibrary.questions(topic)
+        Topic.WORK -> work + QuestionLibrary.questions(topic)
+        Topic.SOCIAL -> social + QuestionLibrary.questions(topic)
     }
 
     /**
      * Hinglish questions for Ask's library and empty page, on top of the six translated editions
      * in [FeaturedQuestions]: everyday questions in the Roman-script Hindi people type.
      */
-    fun hinglish(topic: Topic): List<String> = when (topic) {
+    fun hinglish(topic: Topic): List<String> = hinglishShort(topic) + QuestionLibrary.hinglish(topic)
+
+    private fun hinglishShort(topic: Topic): List<String> = when (topic) {
         Topic.SELF -> listOf(
             "Log mujhme sabse pehle kya notice karte hain?",
             "Mera chhupa hua talent kya hai?",
@@ -319,7 +322,7 @@ object AskQuestionBank {
     }
 
     /** Love questions that never name a person, for a reader with nobody added. */
-    fun soloLove(count: Int = Int.MAX_VALUE): List<String> = loveGeneral.shuffled().take(count)
+    fun soloLove(count: Int = Int.MAX_VALUE): List<String> = questions(Topic.LOVE, null).notYetAsked().shuffled().take(count)
 
     /**
      * Whether [question] is about one specific other person, which is the only case where Ask
@@ -329,14 +332,14 @@ object AskQuestionBank {
     fun isAboutSpecificPerson(question: String): Boolean {
         val q = " ${question.lowercase()} "
         return listOf(
-            "partner", "my relationship", "compatib", "synastry", "my ex", "crush",
+            "partner", "my relationship", "compatib", "synastry", "crush",
             "boyfriend", "girlfriend", "husband", "wife", "fiance", "tied to",
-        ).any { it in q }
+        ).any { it in q } || Regex("\\bmy ex\\b").containsMatchIn(q) // a whole word: "my exam" is not about anyone
     }
 
     /** A fresh shuffle of [topic]'s questions, at most [count] of them. */
     fun shuffled(topic: Topic, personName: String?, count: Int = Int.MAX_VALUE): List<String> =
-        questions(topic, personName).shuffled().take(count)
+        questions(topic, personName).notYetAsked().shuffled().take(count)
 
     /** The bank topic behind an Ask tab (its category id or its label), or null for other categories. */
     fun topicForTab(tab: String): Topic? =

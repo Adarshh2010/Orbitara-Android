@@ -105,6 +105,5 @@ internal fun YourChapters(
             Spacer(Modifier.width(12.dp))
             Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(18.dp))
         }
-        TodayHairline()
     }
 }

@@ -78,7 +78,6 @@ fun MainScreen(
         )
     }
     val selectedDestination = MainDestination.fromSavedName(selectedDestinationName)
-    var savedReadingsRequest by remember { mutableStateOf<JournalManager.Session?>(null) }
 
     var destinationHistory by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
@@ -113,7 +112,6 @@ fun MainScreen(
     }
 
     LaunchedEffect(selectedDestination) {
-        if (selectedDestination != MainDestination.Journal) savedReadingsRequest = null
         AnalyticsManager.logScreenView(selectedDestination.analyticsName, "MainScreen")
     }
 
@@ -320,20 +318,11 @@ fun MainScreen(
                             onNavigateToOrba = onNavigateToVoid,
                             isVisible = selectedDestination == MainDestination.Ask && pagerState.currentPage == MainDestination.Ask.ordinal,
                             viewModel = askViewModel,
-                            onOpenSavedReadings = if (journalEnabled) {
-                                {
-                                    savedReadingsRequest = JournalManager.session()
-                                    goToDestination(MainDestination.Journal)
-                                }
-                            } else null,
                         )
                         MainDestination.Journal -> if (journalEnabled) {
                             JournalScreen(
                                 onNavigateBack = { goToDestination(MainDestination.Home) },
                                 onNavigateToAsk = { goToDestination(MainDestination.Ask) },
-                                openSavedReadings = selectedDestination == MainDestination.Journal &&
-                                    savedReadingsRequest?.let(JournalManager::isCurrent) == true,
-                                onSavedReadingsOpened = { savedReadingsRequest = null },
                             )
                         } else {
                             com.orbitara.astrology.ui.gate.FeaturePausedState(

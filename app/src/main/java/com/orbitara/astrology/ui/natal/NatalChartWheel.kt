@@ -359,6 +359,7 @@ fun NatalChartExplorer(
     // ── Sheets ──
     openPlanet?.let { planet ->
         ModalBottomSheet(
+            contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
             onDismissRequest = { openPlanet = null; selectedName = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = OrbitaraTheme.colors.cardElevated,
@@ -375,6 +376,7 @@ fun NatalChartExplorer(
     }
     openHouse?.let { house ->
         ModalBottomSheet(
+            contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
             onDismissRequest = { openHouse = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = OrbitaraTheme.colors.cardElevated,
@@ -394,6 +396,7 @@ fun NatalChartExplorer(
     val lockedSubject = lockedPlanet?.let { LockedSubject.Planet(it) } ?: lockedHouse?.let { LockedSubject.House(it) }
     lockedSubject?.let { subject ->
         ModalBottomSheet(
+            contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
             onDismissRequest = { lockedPlanet = null; lockedHouse = null; selectedName = null },
             containerColor = OrbitaraTheme.colors.cardElevated,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -466,7 +469,7 @@ private fun LegendSwatch(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.width(14.dp).height(2.dp).background(color))
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text = label, style = TodayCaption.copy(fontSize = 11.sp), color = c.inkMuted)
+        Text(text = label, style = TodayCaption.copy(fontSize = 12.sp), color = c.inkMuted)
     }
 }
 
@@ -502,7 +505,7 @@ private fun PlacementRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "${planet.name} in ${planet.englishSign()}",
-                style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 19.sp, lineHeight = 23.sp),
+                style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 18.sp, lineHeight = 23.sp),
                 color = c.ink,
             )
             val meta = listOfNotNull(
@@ -524,7 +527,7 @@ private fun PlacementRow(
             ) {
                 Icon(OrbitaraIcons.Lock, contentDescription = null, tint = c.gold, modifier = Modifier.size(11.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(text = "Pro", style = TodayCaption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
+                Text(text = "Pro", style = TodayCaption.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.gold)
             }
         } else {
             Text(text = "Read", style = TodayCaption.copy(fontSize = 12.sp), color = c.gold)
@@ -606,7 +609,7 @@ internal fun LockedPlacementSheet(
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,
-            style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 28.sp, lineHeight = 32.sp),
+            style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 34.sp),
             color = c.ink,
             textAlign = TextAlign.Center,
         )

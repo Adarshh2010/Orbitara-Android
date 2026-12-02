@@ -158,8 +158,6 @@ internal fun PalmLineReport(
             else PalmLockedArea(area, texts[selected], onUnlock)
         }
         if (!isPro) PalmProClose(onUnlock)
-        Text("The reading begins with your photograph. Its language draws on the classical palmistry tradition described in Cheiro’s Palmistry for All.",
-            style = TodayCaption, color = c.inkSecondary)
         TodayHairline()
         OrbitaraLockup(iconSize = 14.dp, textColor = c.inkMuted, markColor = c.gold)
     }

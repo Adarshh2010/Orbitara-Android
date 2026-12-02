@@ -19,6 +19,7 @@ class CosmicApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         com.orbitara.astrology.data.ChartCacheManager.initialize(this)
+        com.orbitara.astrology.data.AskedQuestions.load(this)
         // The real logo for printed charts and report PDFs (a 320x248 PNG).
         try {
             com.orbitara.astrology.utils.BrandLogo.prepare(this)

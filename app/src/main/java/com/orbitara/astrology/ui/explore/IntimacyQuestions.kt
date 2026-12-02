@@ -43,7 +43,7 @@ import com.orbitara.astrology.ui.home.today.rememberTodayColors
 @Composable
 internal fun IntimacyQuestions(onAsk: (String) -> Unit) {
     val c = rememberTodayColors()
-    val order = remember { AskQuestionBank.intimacyShuffled() }
+    val order = remember(com.orbitara.astrology.data.AskedQuestions.keys) { AskQuestionBank.intimacyShuffled() }
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Text(

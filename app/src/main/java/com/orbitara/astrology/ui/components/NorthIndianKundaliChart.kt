@@ -623,6 +623,7 @@ private fun VedicHouseInspectorSheet(
     val occupants = chartData.planets.filter { it.house == houseNumber && !it.name.equals("Ascendant", ignoreCase = true) }
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = CardBackground,

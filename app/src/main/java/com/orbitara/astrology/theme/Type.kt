@@ -470,7 +470,9 @@ val OrbitaraRitual: TextStyle = TextStyle(
  * Cormorant upright: section titles, names and values (a sign, "Sun in Scorpio", an event
  * title). Anything read as a name or a heading is upright; the italic is for sentences.
  */
-val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal)
+// Medium, not regular: Cormorant's regular hairlines thin out on paper and blur on the night
+// canvas at the 17 to 26sp these names are set at; 500 holds in both themes.
+val OrbitaraTitle: TextStyle = OrbitaraRitual.copy(fontWeight = FontWeight.Medium, fontStyle = FontStyle.Normal)
 
 /**
  * Technical / Monospace data display (degrees, dates, coordinates).

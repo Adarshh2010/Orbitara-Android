@@ -94,7 +94,7 @@ fun ObservatorySignature(
 @Composable
 fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () -> Unit) {
     val c = OrbitaraTheme.colors
-    ModalBottomSheet(dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = onDismiss,
+    ModalBottomSheet(contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() }, dragHandle = { com.orbitara.astrology.ui.components.OrbitaraSheetHandle(roomy = true) }, onDismissRequest = onDismiss,
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.canvas, contentColor = c.textPrimary) {
         Column(Modifier.fillMaxWidth().sheetMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp)
@@ -118,7 +118,7 @@ fun CalculationMethodSheet(calculation: ChartCalculation? = null, onDismiss: () 
                     color = c.textSecondary, modifier = Modifier.padding(top = 5.dp, bottom = 24.dp))
             }
             MethodChapter("01", "The orbital data", "Published JPL/Standish orbital elements describe planetary motion. Our live-sky engine uses those elements with astronomical formulae for the Sun and Moon.")
-            MethodChapter("02", "The calculation", "Keplerian motion, geocentric positions and the Lahiri conversion give the sky its structure. The local engine uses approximate series; an ephemeris-sourced chart carries its own calculation source. Tropical and sidereal views are labelled separately.")
+            MethodChapter("02", "The calculation", "Keplerian motion, geocentric positions and the Lahiri conversion give the sky its structure. Tropical and sidereal views are labelled separately.")
             MethodChapter("03", "The stars", "Every star you see in Orbitara is a real one, from the Yale Bright Star Catalogue: the roughly nine thousand stars bright enough to see with the naked eye, each at its catalogued position and drawn by its true brightness. The constellation figures are Johannes Hevelius's, engraved in 1690.")
             MethodChapter("04", "The personal reading", "Your birth details place your chart within that sky. Orbitara interprets the supplied placements in the language of your question. The mathematics determines the positions; the reading is astrology.")
             Text("AVAILABLE OFFLINE", fontFamily = OrbitaraSansFamily, fontSize = 12.sp,

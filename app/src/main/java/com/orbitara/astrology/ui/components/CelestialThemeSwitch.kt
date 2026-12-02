@@ -404,14 +404,6 @@ fun CelestialAppearanceDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Text(
-                    text = "Tap or swipe to switch between day and night colours.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LabelSecondary,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
 
                 // Additional Advanced Theme Presets
                 ThemeMode.entries.forEach { mode ->

@@ -80,14 +80,14 @@ internal fun DataInfoSheet(
         containerColor = colors.card,
         contentColor = colors.textPrimary,
         scrimColor = colors.canvas.copy(alpha = if (colors.isDark) 0.72f else 0.48f),
+        contentWindowInsets = { stableSheetInsets() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-                .navigationBarsPadding(),
+                .padding(bottom = 32.dp),
         ) {
             com.orbitara.astrology.ui.home.today.TodayEyebrow(eyebrow)
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

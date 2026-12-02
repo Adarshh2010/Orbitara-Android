@@ -184,7 +184,6 @@ internal fun TodayContents(
                 Spacer(Modifier.width(12.dp))
                 Icon(OrbitaraIcons.ChevronRight, contentDescription = null, tint = c.gold, modifier = Modifier.size(18.dp))
             }
-            TodayHairline()
         }
     }
 }

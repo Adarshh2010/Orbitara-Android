@@ -8,10 +8,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -109,7 +111,6 @@ fun AskScreen(
     modifier: Modifier = Modifier,
     isVisible: Boolean = true,
     viewModel: AskViewModel = viewModel(),
-    onOpenSavedReadings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val sign = userProfile.zodiacSign ?: zodiacSigns.first()
@@ -160,6 +161,7 @@ fun AskScreen(
     // ── Suggestions while typing: the same question bank as the library and the tabs ──
     val suggestPersonName = YourPerson.current.value?.name
     val discoveryLanguage = UserManager.getSelectedLanguage(context)
+    val askedKeys = com.orbitara.astrology.data.AskedQuestions.keys
     val suggestPool = remember(suggestPersonName, isPremium, discoveryLanguage) {
         buildMap {
             for (topic in AskQuestionBank.topics.filter { isPremium || !it.isPro }) {
@@ -275,7 +277,7 @@ fun AskScreen(
     // What Ask suggested on recent visits and what the reader asked go last, so the three
     // questions here are new each time (AskSuggestionMemory).
     val recentSuggestions = remember(questionShuffle, selectedCategory) { com.orbitara.astrology.data.AskSuggestionMemory.recent(context) }
-    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionShuffle, isPremium) {
+    val suggestedFollowUps = remember(chatMessages.size, askState, selectedCategory, sign.name, yourPerson, questionLanguage, questionShuffle, isPremium, askedKeys) {
         if (chatMessages.isEmpty()) {
             val bankTopic = AskQuestionBank.topicForTab(selectedCategory)
             if (selectedCategory.equals(AskQuestionBank.INTIMACY_TAB, ignoreCase = true)) {
@@ -807,7 +809,7 @@ fun AskScreen(
                     .fillMaxWidth()
                     .entrance(0, entrance)
                     .animateContentSize(tween(260))
-                    .padding(start = 24.dp, end = 20.dp, top = if (inConversation) 6.dp else 10.dp),
+                    .padding(start = 24.dp, end = 20.dp, top = 8.dp),
                 verticalAlignment = if (inConversation) Alignment.CenterVertically else Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -819,36 +821,51 @@ fun AskScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                     }
-                    // The astrologer's name, at section size: the page's one large line is the
-                    // hero under it, so the two never compete.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Orbitara",
-                            style = AskSerif.copy(
-                                fontSize = if (inConversation) 21.sp else 24.sp,
-                                lineHeight = if (inConversation) 25.sp else 28.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = (-0.3).sp,
-                            ),
-                            color = a.ink,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        androidx.compose.material3.IconButton(
-                            onClick = {
+                    // The astrologer's name, the same size whether or not a conversation has
+                    // started, so the header never jumps. The "i" is set inside the line, after
+                    // the last word, so on a narrow phone it wraps with the name instead of
+                    // pushing it; the whole name is the button, so the target is generous.
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            append("Orbitara astrologer")
+                            append("\u2009")
+                            appendInlineContent("info", "(i)")
+                        },
+                        inlineContent = mapOf(
+                            "info" to androidx.compose.foundation.text.InlineTextContent(
+                                androidx.compose.ui.text.Placeholder(
+                                    width = 22.sp,
+                                    height = 22.sp,
+                                    placeholderVerticalAlign = androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter,
+                                ),
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(OrbitaraIcons.Info, contentDescription = null, tint = a.gold, modifier = Modifier.size(16.dp))
+                                }
+                            },
+                        ),
+                        style = AskSerif.copy(
+                            fontSize = 24.sp,
+                            lineHeight = 28.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = (-0.3).sp,
+                        ),
+                        color = a.ink,
+                        maxLines = 2,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "How Ask reads your chart",
+                            ) {
                                 haptic.play(HapticFeedbackType.Selection)
                                 showAstrologerDisclosure = true
-                            },
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Icon(
-                                OrbitaraIcons.Info,
-                                contentDescription = "How Ask reads your chart",
-                                tint = a.gold,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
+                            }
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .semantics { contentDescription = "Orbitara astrologer. How Ask reads your chart" },
+                    )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -870,14 +887,6 @@ fun AskScreen(
                         DeepReadingPill(isPremium = isPremium)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onOpenSavedReadings != null) {
-                            androidx.compose.material3.IconButton(
-                                onClick = onOpenSavedReadings,
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                Icon(OrbitaraIcons.Book, "Saved readings", tint = a.inkSecondary, modifier = Modifier.size(19.dp))
-                            }
-                        }
                         QuestionMeter(
                             label = if (isPremium) confirmedProQuestions?.let { "$it left today" } ?: "Questions"
                             else if (questionsRemaining == 1) "1 question" else "$questionsRemaining questions",
@@ -1551,7 +1560,7 @@ private fun AskEmptyHero(
         // The page's title, in the astrologer's voice. Home already says hello; this one asks.
         Text(
             text = if (firstName.isNotBlank()) "Go on, $firstName. Ask it." else "Go on. Ask it.",
-            style = AskSerif.copy(fontSize = 40.sp, lineHeight = 44.sp),
+            style = AskSerif.copy(fontSize = 40.sp, lineHeight = 44.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
             color = a.ink,
         )
         // A line about the reader, from a placement they rarely see written about. It arrives once
@@ -1577,7 +1586,7 @@ private fun AskEmptyHero(
                         Spacer(Modifier.width(10.dp))
                         Text(
                             t.receipt,
-                            style = OrbitaraTechnical.copy(fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.6.sp),
+                            style = AskSans.copy(fontSize = 12.sp, lineHeight = 15.sp, letterSpacing = 1.6.sp),
                             color = a.inkMuted,
                         )
                     }
@@ -1984,6 +1993,7 @@ private fun DailyQuestionDepletedSheet(
     val packPrice = creditPackages[com.orbitara.astrology.data.CreditCatalog.packs.first().productId]?.price?.formatted
 
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = OrbitaraTheme.colors.canvas,

@@ -598,7 +598,7 @@ internal fun AskUserLine(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = text.trim(),
-            style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSans.copy(fontSize = 17.sp, lineHeight = 25.sp)),
+            style = com.orbitara.astrology.theme.ReadingTypography.forText(text, AskSans.copy(fontSize = 16.sp, lineHeight = 25.sp)),
             color = a.ink,
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
@@ -715,7 +715,7 @@ internal fun AskAnswerBeat(
     // Calm reading type: a touch smaller than before with more leading, so a long answer
     // reads like a page rather than a wall.
     val bodyStyle = com.orbitara.astrology.theme.ReadingTypography.forText(text,
-        com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 19.sp, lineHeight = 31.sp))
+        com.orbitara.astrology.theme.ReadingTypography.Body.copy(fontSize = 18.sp, lineHeight = 30.sp))
 
     Column(
         modifier = modifier

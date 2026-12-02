@@ -205,6 +205,7 @@ fun FeatureInfoSheet(
 ) {
     val c = rememberTodayColors()
     ModalBottomSheet(
+        contentWindowInsets = { com.orbitara.astrology.ui.components.stableSheetInsets() },
         onDismissRequest = onDismiss,
         containerColor = OrbitaraTheme.colors.canvas,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

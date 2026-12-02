@@ -112,7 +112,7 @@ fun BottomNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.canvas.copy(alpha = 0.97f))
+            .background(colors.canvas)
             .drawBehind { drawLine(hairline, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 0.6.dp.toPx()) }
             .navigationBarsPadding(),
         contentAlignment = Alignment.TopCenter,

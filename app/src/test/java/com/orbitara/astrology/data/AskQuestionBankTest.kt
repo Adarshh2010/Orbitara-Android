@@ -23,13 +23,13 @@ class AskQuestionBankTest {
     }
 
     @Test
-    fun everyDoorHoldsTwelveToTwentyShortFirstPersonQuestions() {
+    fun everyDoorHoldsALargeLibraryOfShortFirstPersonQuestions() {
         // First person, said or implied ("Is it time to quit?").
         val firstPerson = Regex("\\b(I|I'm|me|my|myself)\\b|^Is it time\\b")
         AskQuestionBank.topics.forEach { topic ->
             listOf(null, "Rahul Mehta").forEach { person ->
                 val qs = AskQuestionBank.questions(topic, person)
-                assertTrue("${topic.name}: ${qs.size}", qs.size in 12..20)
+                assertTrue("${topic.name}: ${qs.size}", qs.size >= 45)
                 assertEquals(qs.size, qs.distinct().size)
                 qs.forEach { q ->
                     assertTrue(q, q.split(" ").size <= 9)
@@ -89,5 +89,22 @@ class AskQuestionBankTest {
             // The same visit keeps its order (a recomposition must not reshuffle).
             assertEquals(FeaturedQuestions.fresh(topic, null, "English", 7, 5), FeaturedQuestions.fresh(topic, null, "English", 7, 5))
         }
+    }
+
+    @Test fun anAskedQuestionLeavesTheFrontPagesAndStaysInTheLibrary() {
+        val asked = AskQuestionBank.questions(Topic.WORK, null).first()
+        try {
+            AskedQuestions.replaceForTest(listOf(asked.uppercase() + " "))
+            (1..20).forEach { seed -> assertFalse(asked in FeaturedQuestions.fresh(Topic.WORK, null, "English", seed)) }
+            assertTrue(asked in FeaturedQuestions.discovery(Topic.WORK, null, "English", 0))
+            val home = RecommendedQuestions.forToday(dayOfYear = 3, isPremium = true).map { it.question }
+            AskedQuestions.replaceForTest(home)
+            assertTrue(RecommendedQuestions.forToday(dayOfYear = 3, isPremium = true).none { it.question in home })
+        } finally { AskedQuestions.clear() }
+    }
+
+    @Test fun anExamIsNotAnEx() {
+        assertFalse(AskQuestionBank.isAboutSpecificPerson("Will I pass my exam?"))
+        assertTrue(AskQuestionBank.isAboutSpecificPerson("Is my ex coming back?"))
     }
 }
