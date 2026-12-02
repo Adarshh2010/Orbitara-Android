@@ -57,16 +57,14 @@ import com.orbitara.astrology.ui.home.today.*
 import com.orbitara.astrology.utils.LocalMotionPreferences
 import kotlinx.coroutines.delay
 
-/** One readable area of the palm: its line id, label, the trait tradition reads in it, and its ink. */
-internal data class PalmArea(val id: String, val label: String, val trait: String, val day: Color, val night: Color) {
-    fun color(dark: Boolean) = if (dark) night else day
-}
+/** One readable area of the palm: its line id, label, and the trait tradition reads in it. */
+internal data class PalmArea(val id: String, val label: String, val trait: String)
 
 internal val PalmAreas = listOf(
-    PalmArea("heart", "Heart line", "Emotional depth", Color(0xFFA8514F), Color(0xFFF0A9A3)),
-    PalmArea("head", "Head line", "Focus and reasoning", Color(0xFF3F6A93), Color(0xFF9EC2E8)),
-    PalmArea("life", "Life line", "Vitality and resilience", Color(0xFF9C7224), Color(0xFFF0CB7E)),
-    PalmArea("mounts", "Mounts", "Ambition and confidence", Color(0xFF6A5D98), Color(0xFFC3B7EC)),
+    PalmArea("heart", "Heart line", "Emotional depth"),
+    PalmArea("head", "Head line", "Focus and reasoning"),
+    PalmArea("life", "Life line", "Vitality and resilience"),
+    PalmArea("mounts", "Mounts", "Ambition and confidence"),
 )
 
 /**
@@ -100,15 +98,8 @@ internal fun PalmLineReport(
         if (photo != null) {
             PalmPhotoWithTraces(photo, tracesById, selected, showLines, reducedMotion, c.isDark)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PalmAreas.filter { it.id in tracesById }.forEach { area ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(14.dp).height(1.5.dp).background(area.color(c.isDark)))
-                        Spacer(Modifier.width(5.dp))
-                        Text(area.label.removeSuffix(" line"), style = TodayCaption, color = c.inkSecondary)
-                    }
-                }
                 if (result.traces.isNotEmpty()) {
-                    Text(if (showLines) "Original" else "Show lines", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
+                    Text(if (showLines) "See the photo" else "See the lines", style = TodayCaption.copy(fontWeight = FontWeight.SemiBold),
                         color = c.gold, modifier = Modifier.clip(RoundedCornerShape(50))
                             .selectable(!showLines, role = Role.Switch, onClick = { showLines = !showLines })
                             .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp))
@@ -194,7 +185,7 @@ private val PALM_LORE = mapOf(
     "mounts" to "The raised areas of the palm take names from classical mythology. Jupiter sits beneath the index finger, Apollo beneath the ring finger, Venus at the thumb and Luna along the outer palm.",
 )
 
-/** The photo, untouched, with each traced line drawing itself on in turn. */
+/** Their own palm in the plate's ink and paper, each line drawn on in gold; the photo itself is one tap away. */
 @Composable
 private fun PalmPhotoWithTraces(
     photo: Bitmap,
@@ -213,31 +204,46 @@ private fun PalmPhotoWithTraces(
         delay(250)
         draw.animateTo(ordered.size.toFloat(), tween(1100 * ordered.size.coerceAtLeast(1), easing = LinearEasing))
     }
-    // No travelling highlight on the drawn lines: a glint reads as decoration, not a reading.
-    val shimmer: androidx.compose.runtime.State<Float>? = null
     val selectedId = PalmAreas.getOrNull(selected)?.id
     val focus by animateFloatAsState(if (selectedId == null) 0f else 1f, tween(350), label = "palm_focus")
 
     Box(Modifier.fillMaxWidth().aspectRatio(photo.width.toFloat() / photo.height).clip(RoundedCornerShape(24.dp))
         .semantics { contentDescription = "Your palm photograph with ${ordered.size} traced lines" }) {
-        Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        val toned by animateFloatAsState(if (showLines) 1f else 0f, tween(if (reducedMotion) 0 else 900), label = "palm_tone")
+        val image = remember(photo) { photo.asImageBitmap() }
+        Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Image(image, null, Modifier.fillMaxSize().graphicsLayer { alpha = toned }, contentScale = ContentScale.Fit, colorFilter = PlateTone)
         if (showLines && ordered.isNotEmpty()) {
             Canvas(Modifier.matchParentSize()) {
-                // A light veil makes the lines legible on any skin tone and lighting.
-                drawRect(Color.Black.copy(alpha = 0.22f))
                 ordered.forEachIndexed { index, (area, trace) ->
                     val progress = (draw.value - index).coerceIn(0f, 1f)
                     if (progress <= 0f) return@forEachIndexed
                     val dim = if (selectedId == null || selectedId == area.id) 1f else 1f - 0.7f * focus
                     val emphasis = if (selectedId == area.id) 1f + 0.35f * focus else 1f
-                    drawGlowingTrace(trace, area.color(true), FastOutSlowInEasing.transform(progress), dim, emphasis, shimmer?.value)
+                    drawTrace(trace, FastOutSlowInEasing.transform(progress), dim, emphasis)
                 }
             }
         }
     }
 }
 
-private fun DrawScope.drawGlowingTrace(trace: PalmLineTrace, color: Color, progress: Float, alpha: Float, emphasis: Float, shimmer: Float?) {
+/** A photograph printed as the old plate is: ink for the shadows, paper for the light. */
+internal val PlateTone = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+    androidx.compose.ui.graphics.ColorMatrix(
+        floatArrayOf(
+            0.331f, 0.653f, 0.122f, 0f, -14f,
+            0.327f, 0.643f, 0.120f, 0f, -17f,
+            0.312f, 0.614f, 0.115f, 0f, -19f,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    ),
+)
+
+/** The gold of the engraving's own lines, on the same paper by day and by night. */
+private val PlateGold = Color(0xFF9A7220)
+private val PlatePaper = Color(0xFFF5EFE3)
+
+private fun DrawScope.drawTrace(trace: PalmLineTrace, progress: Float, alpha: Float, emphasis: Float) {
     val path = smoothPath(trace.points, size)
     val measure = PathMeasure().apply { setPath(path, false) }
     val length = measure.length
@@ -245,16 +251,11 @@ private fun DrawScope.drawGlowingTrace(trace: PalmLineTrace, color: Color, progr
     val visible = Path()
     measure.getSegment(0f, length * progress, visible, true)
     val w = 2.6.dp.toPx() * emphasis
-    // Soft outer glow, a dark keyline for contrast, then the bright core.
-    drawPath(visible, color.copy(alpha = 0.22f * alpha), style = Stroke(w * 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(visible, Color.Black.copy(alpha = 0.45f * alpha), style = Stroke(w * 2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(visible, color.copy(alpha = alpha), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    if (progress < 1f) {
-        // The pen tip while the line is being drawn.
-        val tip = measure.getPosition(length * progress)
-        drawCircle(color.copy(alpha = 0.35f * alpha), w * 4f, tip)
-        drawCircle(Color.White.copy(alpha = alpha), w * 1.1f, tip)
-    }
+    // A hair of paper either side keeps the gold clear of the shadows it crosses.
+    drawPath(visible, PlatePaper.copy(alpha = 0.75f * alpha), style = Stroke(w * 2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(visible, PlateGold.copy(alpha = alpha), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // The pen, while the line is being drawn.
+    if (progress < 1f) drawCircle(PlateGold.copy(alpha = alpha), w * 1.5f, measure.getPosition(length * progress))
 }
 
 /** Catmull-Rom through the reader's points: a smooth stroke that still passes through every one. */

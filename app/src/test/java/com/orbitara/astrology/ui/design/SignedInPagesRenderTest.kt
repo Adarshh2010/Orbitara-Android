@@ -375,4 +375,14 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h1100dp-xhdpi") fun palmDay() = palm(false)
     @Test @Config(qualifiers = "w412dp-h1100dp-xhdpi") fun palmNight() = palm(true)
+    private fun palmRead(dark: Boolean) = shot("palm_reading", dark) {
+        val r = com.orbitara.astrology.data.PalmReadingResult(isValidPalm = true,
+            heartLine = "Your heart line runs long and gently curved. You love with loyalty and you remember small kindnesses for years.",
+            headLine = "Your head line is clear and nearly straight. You think things through before you speak.",
+            lifeLine = "Your life line sweeps wide around the thumb.", mounts = "Your Jupiter mount is full.",
+            metrics = mapOf("heart" to com.orbitara.astrology.data.PalmMetric(90, 82, "long"), "head" to com.orbitara.astrology.data.PalmMetric(88, 76, "long"), "life" to com.orbitara.astrology.data.PalmMetric(91, 87, "long")))
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) { com.orbitara.astrology.ui.components.PalmLineReport(r.copy(traces = listOf(com.orbitara.astrology.data.PalmLineTrace("heart", listOf(listOf(0.3f,0.45f),listOf(0.5f,0.42f),listOf(0.7f,0.36f))), com.orbitara.astrology.data.PalmLineTrace("life", listOf(listOf(0.65f,0.45f),listOf(0.5f,0.6f),listOf(0.48f,0.8f))))), null, isPro = false, onUnlock = {}) }
+    }
+    @Test @Config(qualifiers = "w412dp-h1500dp-xhdpi") fun palmReadDay() = palmRead(false)
+    @Test @Config(qualifiers = "w412dp-h1500dp-xhdpi") fun palmReadNight() = palmRead(true)
 }

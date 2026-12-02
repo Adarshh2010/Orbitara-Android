@@ -1,5 +1,7 @@
 package com.orbitara.astrology.ui.components
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -1121,10 +1123,7 @@ private fun IdleContent(
 private fun ScanningContent(bitmap: Bitmap?) {
     val c = rememberTodayColors()
     val reduceMotion = LocalMotionPreferences.current.reduceMotion
-    val transition = rememberInfiniteTransition(label = "palm_scan")
-    val sweep by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "palm_scan_sweep",
-    )
+    val sweep = com.orbitara.astrology.utils.rememberVisibleLoop(6500, reverse = true, easing = FastOutSlowInEasing, still = 0.5f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1137,6 +1136,7 @@ private fun ScanningContent(bitmap: Bitmap?) {
                 .aspectRatio(bitmap?.let { it.width.toFloat() / it.height }?.coerceIn(0.5f, 1.4f) ?: 0.78f)
                 .clip(RoundedCornerShape(24.dp))
                 .background(com.orbitara.astrology.theme.OrbitaraTheme.colors.card)
+                .then(sweep.modifier)
                 .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center,
         ) {
@@ -1148,25 +1148,21 @@ private fun ScanningContent(bitmap: Bitmap?) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            // Their photo turning into the plate: ink above a fine gold line, the photo below it.
+            bitmap?.let { bmp ->
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = PlateTone,
+                    modifier = Modifier.fillMaxSize().drawWithContent {
+                        clipRect(bottom = size.height * sweep.value) { this@drawWithContent.drawContent() }
+                    },
+                )
+            }
             Canvas(Modifier.matchParentSize()) {
-                drawRect(Color.Black.copy(alpha = 0.28f))
-                val gold = c.gold
-                // Corner brackets, like a viewfinder locked on.
-                val arm = size.minDimension * 0.12f
-                val inset = 14.dp.toPx()
-                val stroke = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
-                listOf(Offset(inset, inset) to Offset(1f, 1f), Offset(size.width - inset, inset) to Offset(-1f, 1f),
-                    Offset(inset, size.height - inset) to Offset(1f, -1f), Offset(size.width - inset, size.height - inset) to Offset(-1f, -1f),
-                ).forEach { (corner, dir) ->
-                    val p = Path().apply {
-                        moveTo(corner.x, corner.y + dir.y * arm); lineTo(corner.x, corner.y); lineTo(corner.x + dir.x * arm, corner.y)
-                    }
-                    drawPath(p, gold, style = stroke)
-                }
-                if (!reduceMotion) {
-                    val y = size.height * (0.06f + 0.88f * sweep)
-                    drawLine(gold, Offset(inset, y), Offset(size.width - inset, y), 2.dp.toPx(), cap = StrokeCap.Round)
-                }
+                val y = size.height * sweep.value
+                drawLine(c.gold, Offset(0f, y), Offset(size.width, y), 1.4.dp.toPx())
             }
         }
 
