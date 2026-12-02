@@ -269,7 +269,9 @@ internal fun SoundSanctuaryContent(
                         }
                     }
                     SanctuaryPanel.Volume -> {
-                        Spacer(Modifier.height(8.dp))
+                        Text("Start low and find a comfortable level.", fontFamily = OrbitaraSansFamily,
+                            fontSize = 15.sp, lineHeight = 22.sp, color = c.textSecondary)
+                        Spacer(Modifier.height(20.dp))
                         Slider(volume, onVolume, modifier = Modifier.semantics { contentDescription = "Sound volume" },
                             colors = SliderDefaults.colors(thumbColor = c.textPrimary, activeTrackColor = c.textPrimary,
                                 inactiveTrackColor = c.separatorOpaque))

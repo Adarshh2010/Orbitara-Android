@@ -64,7 +64,7 @@ internal fun OptionalBirthMoment(
 
     Column(modifier.fillMaxWidth()) {
         MomentRow(
-            label = "Their birth time",
+            label = "Their birth time (optional)",
             value = birthTime.takeIf { it.isNotBlank() }?.let(::formatTime),
             placeholder = "Add a time",
             labelStyle = labelStyle,
@@ -73,7 +73,7 @@ internal fun OptionalBirthMoment(
         )
         Spacer(Modifier.height(22.dp))
         MomentRow(
-            label = "Their birth place",
+            label = "Their birth place (optional)",
             value = birthPlace.takeIf { it.isNotBlank() },
             placeholder = "Add a place",
             labelStyle = labelStyle,

@@ -1830,6 +1830,12 @@ private fun BirthDetailsEditorDialog(
                     value = formatBirthTime(time),
                     onChange = { editingTime = true },
                 )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Not sure? You can add the time later.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = pInk2,
+                )
 
                 Spacer(modifier = Modifier.height(18.dp))
                 EditorChoiceRow(
