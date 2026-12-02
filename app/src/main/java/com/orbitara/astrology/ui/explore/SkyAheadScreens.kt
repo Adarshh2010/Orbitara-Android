@@ -180,10 +180,9 @@ private fun AheadRow(item: SkyAhead.Item, onAsk: (String) -> Unit) {
                 Text(item.title, style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
             }
             val body = item.planet.lowercase()
-            if (com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+            if (item.kind != SkyAhead.Kind.NEW_MOON && com.orbitara.astrology.ui.components.hasSkyBody(body)) {
                 val angle = when (item.kind) {
                     SkyAhead.Kind.FULL_MOON -> 180f
-                    SkyAhead.Kind.NEW_MOON -> 0f
                     else -> null
                 }
                 com.orbitara.astrology.ui.components.SkyThumb(
@@ -383,8 +382,11 @@ internal fun WeekDays(
                     color = if (chosen) c.gold else c.inkMuted)
                 Text(day.date.dayOfMonth.toString(), style = TitleStyle.copy(fontSize = 21.sp, lineHeight = 26.sp),
                     color = if (open) c.ink else c.inkMuted, modifier = Modifier.padding(top = 2.dp))
-                Text(SkyAhead.SIGNS[day.sign].take(3), style = TodayBody.copy(fontSize = 12.sp, lineHeight = 15.sp),
-                    color = c.inkSecondary, modifier = Modifier.padding(top = 2.dp))
+                // That day's own Moon, in place of a cut-off sign name; the sign is spelled out below.
+                com.orbitara.astrology.ui.components.SkyThumb(
+                    "moon", 20.dp, Modifier.padding(top = 6.dp),
+                    moonAngle = phases[i].elongationDeg.toFloat(),
+                )
             }
         }
     }
@@ -393,8 +395,30 @@ internal fun WeekDays(
     val sky = phases[selected.coerceIn(phases.indices)]
     val happening = events.filter { it.on.toString() == day.date.toString() }
     Spacer(Modifier.height(18.dp))
-    TodayEyebrow(if (selected == 0) "Today" else day.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())))
-    Text("Moon in ${SkyAhead.SIGNS[day.sign]}", style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+    // Choosing a day moves the light across the Moon from the last day to this one.
+    val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val angles = remember(phases) {
+        FloatArray(phases.size).also { out ->
+            phases.forEachIndexed { i, p ->
+                var a = p.elongationDeg.toFloat()
+                if (i > 0) while (a < out[i - 1]) a += 360f
+                out[i] = a
+            }
+        }
+    }
+    val angle = androidx.compose.animation.core.animateFloatAsState(
+        angles[selected.coerceIn(angles.indices)],
+        if (reduce) androidx.compose.animation.core.snap()
+        else androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
+        label = "week_moon",
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            TodayEyebrow(if (selected == 0) "Today" else day.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())))
+            Text("Moon in ${SkyAhead.SIGNS[day.sign]}", style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        }
+        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle.value }, size = 60.dp)
+    }
     val detail: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
             day.house?.let { house ->
@@ -460,6 +484,11 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
         }
         val item = r.item
         val isNew = item.kind == SkyAhead.Kind.NEW_MOON
+        // A Full Moon is worth a page; a New Moon is a dark disc, so its page stays words.
+        if (!isNew) {
+            com.orbitara.astrology.ui.components.SkyBody("moon", moonAngle = 180f)
+            Spacer(Modifier.height(12.dp))
+        }
         TodayEyebrow(javaDate(item).format(dayFormat))
         Text(item.title, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
         Text(item.body, style = TodayReading, color = c.ink, modifier = Modifier.padding(top = 14.dp))
