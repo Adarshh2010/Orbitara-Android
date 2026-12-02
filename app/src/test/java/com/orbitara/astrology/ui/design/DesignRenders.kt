@@ -450,6 +450,7 @@ class DesignRenders {
                     Themed(dark) {
                         com.orbitara.astrology.ui.natal.BigThreeIntro(
                             sun = "Libra", moon = "Pisces", rising = "Virgo", onDone = {}, startAt = point, onWallpaper = {},
+                            birthMoon = com.orbitara.astrology.data.BirthMoon(135f, "Waxing gibbous", 85),
                         )
                     }
                 }

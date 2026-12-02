@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.natal
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -74,6 +75,8 @@ fun BigThreeIntro(
     onWallpaper: (() -> Unit)? = null,
     /** On the last page, a quiet way into the longer read about the same three signs. */
     onReadMore: (() -> Unit)? = null,
+    /** Their Moon on the night they were born, shown on the Moon page. */
+    birthMoon: com.orbitara.astrology.data.BirthMoon? = null,
 ) {
     val pages = remember(sun, moon, rising) {
         listOf(SignReadings.Point.SUN to sun, SignReadings.Point.MOON to moon, SignReadings.Point.RISING to rising)
@@ -111,7 +114,7 @@ fun BigThreeIntro(
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
                 val (point, sign, reading) = pages[index]
-                BigThreePage(point, sign, reading)
+                BigThreePage(point, sign, reading, birthMoon.takeIf { point == SignReadings.Point.MOON })
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                 val last = pager.currentPage >= pages.lastIndex
@@ -150,7 +153,12 @@ fun BigThreeIntro(
 }
 
 @Composable
-private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignReadings.Reading) {
+private fun BigThreePage(
+    point: SignReadings.Point,
+    sign: String,
+    reading: SignReadings.Reading,
+    birthMoon: com.orbitara.astrology.data.BirthMoon?,
+) {
     val c = rememberTodayColors()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
@@ -170,6 +178,7 @@ private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignR
             style = TextStyle(fontFamily = OrbitaraNoteFamily, fontSize = 16.sp, lineHeight = 25.sp),
             color = c.inkSecondary,
         )
+        if (birthMoon != null) BirthMoonRow(birthMoon)
         Spacer(Modifier.height(26.dp))
         TodayEyebrow("In real life")
         Spacer(Modifier.height(10.dp))
@@ -189,6 +198,33 @@ private fun BigThreePage(point: SignReadings.Point, sign: String, reading: SignR
     }
 }
 
+/** The Moon of the reader's first night: its light crosses the disc once and rests on their phase. */
+@Composable
+private fun BirthMoonRow(moon: com.orbitara.astrology.data.BirthMoon) {
+    val c = rememberTodayColors()
+    val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
+    val onScreen = com.orbitara.astrology.utils.rememberOnScreen()
+    val angle = remember(moon) { androidx.compose.animation.core.Animatable(if (reduce) moon.angle else 0f) }
+    androidx.compose.runtime.LaunchedEffect(moon, onScreen.seen) {
+        if (!reduce && onScreen.seen) {
+            angle.animateTo(moon.angle, tween(3200, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
+        }
+    }
+    Spacer(Modifier.height(26.dp))
+    TodayHairline()
+    Row(Modifier.fillMaxWidth().then(onScreen.modifier).padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.orbitara.astrology.ui.home.today.MoonFilm(elongation = { angle.value }, size = 76.dp)
+        Spacer(Modifier.width(20.dp))
+        Column(Modifier.weight(1f)) {
+            TodayEyebrow("The Moon when you were born", color = c.inkMuted)
+            Spacer(Modifier.height(6.dp))
+            Text(moon.phase, style = com.orbitara.astrology.theme.OrbitaraTitle.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
+            Text("${moon.percent}% lit", style = TodayCaption.copy(fontSize = 15.sp), color = c.inkSecondary)
+        }
+    }
+    TodayHairline()
+}
+
 /** [BigThreeIntro] over any screen, full bleed, dismissed by Back or its own Close. */
 @Composable
 fun BigThreeDialog(
@@ -200,6 +236,7 @@ fun BigThreeDialog(
     doneLabel: String = "Done",
     onDone: () -> Unit = onDismiss,
     onWallpaper: (() -> Unit)? = null,
+    birthMoon: com.orbitara.astrology.data.BirthMoon? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -208,7 +245,7 @@ fun BigThreeDialog(
         com.orbitara.astrology.ui.components.FullBleedDialogBars()
         BigThreeIntro(
             sun = sun, moon = moon, rising = rising,
-            onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper,
+            onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper, birthMoon = birthMoon,
         )
     }
 }
