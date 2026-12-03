@@ -284,11 +284,7 @@ fun ChartRevealScreen(
                         if (unknownBirthTime) {
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                // The label CalculationProvenance.LIMITS promises. Without it a
-                                // noon ascendant reads as the reader's own.
-                                text = "Cast for noon because your birth time is unknown. " +
-                                    "The Moon can change sign during a day; your rising sign " +
-                                    "and houses are hidden until an exact time is added.",
+                                text = "Add your birth time to see your Rising sign and houses, and to be sure of your Moon.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = LabelTertiary,
                                 textAlign = TextAlign.Center,

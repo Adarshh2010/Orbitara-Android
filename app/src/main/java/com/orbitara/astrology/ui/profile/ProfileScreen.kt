@@ -1663,7 +1663,7 @@ private fun ChartUnavailableCallout(
 }
 
 /**
- * The noon-chart disclosure, shown under a chart cast without a known birth time.
+ * Shown under a chart without a known birth time. How such a chart is worked out is in Terms.
  */
 @Composable
 private fun UnknownBirthTimeNotice() {
@@ -1684,8 +1684,7 @@ private fun UnknownBirthTimeNotice() {
         )
         Spacer(modifier = Modifier.width(CosmicSpacing.XSmall.dp))
         Text(
-            text = "Cast for 12:00. Add your birth time and your ascendant and houses " +
-                "settle to the minute.",
+            text = "Add your birth time to see your Rising sign and houses.",
             style = MaterialTheme.typography.bodySmall,
             color = pInk2,
             lineHeight = 16.sp,

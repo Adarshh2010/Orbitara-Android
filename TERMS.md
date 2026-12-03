@@ -1,6 +1,6 @@
 # Orbitara Terms of Service
 
-**Last Updated:** August 2026
+**Last Updated:** December 2026
 
 ## 1. Agreement to Terms
 By viewing or using Orbitara ("the App"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the application.
@@ -19,6 +19,8 @@ Orbitara offers premium subscriptions (Orbitara Pro) via auto-renewing Google Pl
 
 ## 5. Disclaimer regarding Astrological Advice
 The astrological, esoteric, and tarot readings provided by Orbitara are for entertainment and self-reflection purposes only. They are not a substitute for professional financial, medical, psychiatric, or legal advice. We make no guarantees about the accuracy or reliability of any predictions or insights.
+
+If you do not give a birth time, Orbitara works out your chart for 12:00 noon on your birth date. Rising signs and houses are not shown, and the Moon or a planet near a sign change may be in the neighboring sign. You can add your birth time later.
 
 ## 6. Limitation of Liability
 In no event will we or our directors, employees, or agents be liable to you or any third party for any direct, indirect, consequential, exemplary, incidental, special, or punitive damages, including lost profit, lost revenue, loss of data, or other damages arising from your use of the App.

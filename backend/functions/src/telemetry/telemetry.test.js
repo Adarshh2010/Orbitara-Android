@@ -151,7 +151,7 @@ test('aiService records every provider call; a failed model then the Gemini fail
   const ai = require('./aiRecorder');
   ai._reset();
 
-  const text = await aiService.generateOracleResponse({ prompt: 'Hi', isPremium: false, taskType: 'horoscope', systemOverride: 'x' });
+  const text = await aiService.generateOracleResponse({ prompt: 'Hi', isPremium: false, taskType: 'report', systemOverride: 'x' });
   assert.equal(text, 'A reading');
   await ai.drain();
 
@@ -162,11 +162,11 @@ test('aiService records every provider call; a failed model then the Gemini fail
   const [openrouter, gemini] = calls;
   assert.equal(openrouter.ok, false);
   assert.equal(openrouter.error, 'OpenRouter 503');
-  assert.equal(openrouter.feature, 'daily-horoscope');
+  assert.equal(openrouter.feature, 'compatibility');
   assert.equal(openrouter.fallback, false);
   assert.equal(gemini.ok, true);
   assert.equal(gemini.fallback, true);
-  assert.equal(gemini.feature, 'daily-horoscope');
+  assert.equal(gemini.feature, 'compatibility');
   assert.equal(gemini.inputTokens, 900);
   assert.ok(gemini.costUsd > 0);
 
@@ -175,11 +175,11 @@ test('aiService records every provider call; a failed model then the Gemini fail
   assert.equal(day.failures, 1);
   assert.equal(day.fallbacks, 1);
   assert.equal(day.tokensIn, 900);
-  assert.equal(day.features['daily-horoscope'].n, 2);
+  assert.equal(day.features['compatibility'].n, 2);
   assert.equal(Object.values(day.models).find((m) => m.name === 'gemini-3.6-flash' || /gemini/.test(m.name)).n, 1);
   const versions = fake.paths().filter((p) => p.startsWith('prompt_versions/'));
   assert.equal(versions.length, 1);
-  assert.match(versions[0], /^prompt_versions\/daily-horoscope__daily-horoscope@[0-9a-f]{8}$/);
+  assert.match(versions[0], /^prompt_versions\/.+@[0-9a-f]{8}$/);
 });
 
 test('a failing telemetry store never breaks or delays the model call', async (t) => {

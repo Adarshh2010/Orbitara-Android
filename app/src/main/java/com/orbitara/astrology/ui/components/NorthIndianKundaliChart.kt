@@ -431,21 +431,15 @@ private fun KundaliKey(chart: NatalChartData, ascendantIsApproximate: Boolean) {
 
     Column(modifier = Modifier.padding(top = 10.dp, start = 4.dp, end = 4.dp)) {
         Text(
-            // The lagna is only stated flatly when it was cast from a known birth time.
-            // Without one the chart is cast for noon — a standard convention, and right for
-            // every planet's sign, but the ascendant and therefore all twelve house
-            // positions are only as right as noon happens to be. Naming the sign without
-            // that caveat would make the one uncertain placement read as the most certain.
+            // The lagna is stated only when it was cast from a known birth time.
             text = when {
                 ascendant == null ->
                     "House 1 is the top diamond. Houses run anticlockwise. Sign numbers are " +
                         "not shown because this chart has no ascendant."
 
                 ascendantIsApproximate ->
-                    "House 1 is the top diamond. Houses run anticlockwise; the numbers are " +
-                        "signs, 1 Aries to 12 Pisces. Cast for noon with a " +
-                        "${KundaliChartLayout.signLabel(ascendant)} lagna; add your birth " +
-                        "time and the lagna and houses settle to the minute."
+                    "The numbers are signs, 1 Aries to 12 Pisces. Add your birth time to see " +
+                        "your lagna and houses."
 
                 else ->
                     "House 1 is the top diamond. Your " +

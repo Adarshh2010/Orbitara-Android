@@ -406,9 +406,9 @@ object ChartPrintRenderer {
         }
 
         val bigThree = listOf(
-            "${getPlanetSymbol("Sun")}  ${if (spec.hasExactBirthTime) "SUN" else "SUN AT NOON"}" to spec.chart.sunSign,
-            "${getPlanetSymbol("Moon")}  ${if (spec.hasExactBirthTime) "MOON" else "MOON AT NOON"}" to spec.chart.moonSign,
-            "${getPlanetSymbol("Ascendant")}  RISING" to if (spec.hasExactBirthTime) spec.chart.ascendant else "Unknown",
+            "${getPlanetSymbol("Sun")}  SUN" to spec.chart.sunSign,
+            "${getPlanetSymbol("Moon")}  MOON" to spec.chart.moonSign,
+            "${getPlanetSymbol("Ascendant")}  RISING" to if (spec.hasExactBirthTime) spec.chart.ascendant else "—",
         )
         // Reference labels are wider than "SUN". Shrink all three labels together so
         // one row does not use three different text sizes. Measured rather than assumed, because the
@@ -444,7 +444,7 @@ object ChartPrintRenderer {
                 isAntiAlias = true
             }
             canvas.drawText(
-                "NOON REFERENCE · BIRTH TIME UNKNOWN",
+                "FROM THE BIRTH DATE",
                 w / 2f,
                 h * 0.762f,
                 caption,

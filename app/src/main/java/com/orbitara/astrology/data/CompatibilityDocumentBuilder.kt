@@ -292,7 +292,7 @@ object CompatibilityDocumentBuilder {
             startsOnNewPage = true,
             blocks = listOf(
                 Block.Paragraph(
-                    "The Moon describes your emotional instincts: what soothes you when you feel overwhelmed, and what makes you feel cared for and safe. Without birth times, each Moon sign is taken at noon on the birth date. The Moon changes sign every two to three days, so if either of you was born near a change, the true sign may be the neighbouring one.",
+                    "The Moon describes your emotional instincts: what soothes you when you feel overwhelmed, and what makes you feel cared for and safe. Each Moon sign here comes from the birth date. The Moon changes sign every two to three days, so if either of you was born near a change, the true sign may be the neighbouring one.",
                     lead = true,
                 ),
                 Block.SubHeading("$you: ${inSign("Moon", uMoon)}"),
@@ -628,10 +628,10 @@ object CompatibilityDocumentBuilder {
                 dateLine = "$userBirthLabel  ·  $partnerBirthLabel",
                 eyebrow = "Orbitara Compatibility Report",
             ),
-            frameNote = "Chapters use sidereal positions (Lahiri ayanamsa) at noon UTC on each birth date. " +
+            frameNote = "Chapters use sidereal positions (Lahiri ayanamsa) for each birth date. " +
                 "The headline score uses Western sun signs, the same as the free compatibility check.",
             provenance = listOf(
-                "Planet positions were calculated for 12:00 UTC on each birth date with Orbitara's " +
+                "Planet positions were calculated for each birth date with Orbitara's " +
                     "built-in ephemeris, then converted to sidereal signs with the Lahiri ayanamsa. " +
                     "No birth times were used, so there are no houses or rising signs.",
                 "The headline score (${profile.overallScore} / 100) is the same sun-sign score the free " +

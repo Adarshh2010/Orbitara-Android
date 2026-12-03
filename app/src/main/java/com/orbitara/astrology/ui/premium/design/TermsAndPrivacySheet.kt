@@ -53,7 +53,10 @@ private val PolicySections = listOf(
         heading = "Terms of service",
         body = "Orbitara provides astrological interpretations for entertainment, personal " +
             "reflection, and self-discovery purposes. Readings should not replace " +
-            "professional medical, legal, or financial advice.",
+            "professional medical, legal, or financial advice. If you do not give a birth time, " +
+            "your chart is worked out for 12:00 noon on your birth date. Rising signs and houses " +
+            "are not shown, and the Moon or a planet near a sign change may be in the " +
+            "neighboring sign.",
     ),
     PolicySection(
         heading = "Billing",

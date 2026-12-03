@@ -1,6 +1,6 @@
 # Orbitara Privacy Policy
 
-**Effective date:** August 28, 2026
+**Effective date:** December 3, 2026
 
 Orbitara uses the information you provide to calculate and present astrology readings. This
 policy describes the current Android app and is the canonical privacy-policy source for the
@@ -9,7 +9,7 @@ Google Play listing and in-app disclosure.
 ## Information we process
 
 - Account information supplied through Firebase Authentication.
-- Birth date, birth time, birth location, and the chart calculated from those details.
+- Birth date, birth time, birth location, and the chart calculated from those details. If you leave your birth time empty, we store no birth time; your chart is worked out for 12:00 noon on your birth date.
 - Questions, generated readings, saved journal entries, and app preferences when required to
   provide or synchronize those features.
 - Purchase and entitlement status supplied by Google Play and RevenueCat. Orbitara does not

@@ -314,12 +314,13 @@ internal fun coordinatesLines(f: ChartRevealFacts): List<LedgerLine> = buildList
         .joinToString(", ").ifBlank { f.placeShort }, at = 400f))
     val offset = f.utcOffset ?: return@buildList
     add(LedgerLine("Clock offset on that date", "UTC $offset", at = 2200f))
-    f.utc?.let { utc ->
+    // Only a birth time the reader gave is ever written out.
+    f.utc?.takeIf { f.knownTime }?.let { utc ->
         // Universal Time is written on the 24-hour clock everywhere, as astronomers write it.
         val sameDay = f.birthDate == utc.toLocalDate()
         val time = utc.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US)) + " UT" +
             if (sameDay) "" else ", " + ChartReveal.dateLabel(utc.toLocalDate(), Locale.getDefault())
-        add(LedgerLine(if (f.knownTime) "Birth moment in UT" else "Noon, in UT", time, at = 2700f, emphasis = true))
+        add(LedgerLine("Birth moment in UT", time, at = 2700f, emphasis = true))
     }
 }
 
@@ -330,7 +331,7 @@ internal fun daysLines(f: ChartRevealFacts): List<LedgerLine> {
         ChartMath.fixed(j.day - utc.dayOfMonth, 5).substringAfter('.')) else null
     return listOf(
         LedgerLine(if (j.shifted) "Y, M   (Jan, Feb count as 13, 14)" else "Y, M", "${j.year}, ${j.month}", at = 900f),
-        LedgerLine(if (f.knownTime) "D   day + fraction, UT" else "D   day + noon, in UT", ChartMath.fixed(j.day, 5), at = 1350f),
+        LedgerLine("D   day + fraction, UT", ChartMath.fixed(j.day, 5), at = 1350f),
         LedgerLine("⌊365.25 (Y + 4716)⌋", "${j.yearTerm}", at = 1800f, rollFrom = "0", rollMs = 500f),
         LedgerLine("⌊30.6001 (M + 1)⌋", "${j.monthTerm}", at = 2250f),
         LedgerLine("B = 2 − A + ⌊A ÷ 4⌋", signed(j.b), at = 2700f),

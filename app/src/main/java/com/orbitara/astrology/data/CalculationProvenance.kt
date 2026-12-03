@@ -171,10 +171,9 @@ object CalculationProvenance {
      * more trust than a badge would.
      */
     val LIMITS: List<String> = listOf(
-        "Without a birth time we cast your chart for noon. That is a standard convention and " +
-            "it is right for every planet's sign, but your ascendant and all twelve house " +
-            "positions are only as right as noon happens to be. The app labels the chart when " +
-            "this applies rather than letting you read a noon ascendant as your own.",
+        "Without a birth time we read your chart from your birth date. Your Rising sign and " +
+            "houses stay hidden, because they cannot be known, and the Moon or a planet close " +
+            "to a sign change may really be in the sign next to it.",
         "On-device positions are good to roughly a degree. That is ample for signs, houses, " +
             "nakshatras and transits, and it is not arc-second work. We do not claim it is.",
         "If the ephemeris cannot be reached, the app says so. It will not fill the gap with a " +
@@ -239,13 +238,11 @@ object CalculationProvenance {
         ),
         Faq(
             question = "Do I need my exact birth time?",
-            answer = "For your Sun, Moon and planetary signs, no, those are right regardless. " +
+            answer = "For most planets' signs, no. The Moon moves quickly, so its sign may differ. " +
                 "For your ascendant and your twelve houses, yes, because those depend on the " +
                 "rotation of the Earth and move about one degree every four minutes. Without a " +
-                "birth time Orbitara casts your chart for noon, which is the standard " +
-                "convention, and labels the chart wherever that approximation is doing the " +
-                "work rather than letting you read a noon ascendant as your own. Adding your " +
-                "time later recasts the chart immediately.",
+                "birth time Orbitara hides them. Adding your time later recasts the chart " +
+                "immediately.",
         ),
         Faq(
             question = "What happens to my birth details?",

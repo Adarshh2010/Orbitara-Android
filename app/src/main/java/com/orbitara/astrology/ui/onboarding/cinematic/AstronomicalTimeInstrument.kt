@@ -99,6 +99,9 @@ fun AstronomicalTimeInstrument(
     isAm: Boolean,
     onTimeChanged: (hour: Int, minute: Int, isAm: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** False until the reader picks an hour: no time is shown that they did not choose. */
+    hourChosen: Boolean = true,
+    onHourChosen: () -> Unit = {},
 ) {
     val haptic = rememberHapticFeedback()
     val motion = LocalMotionPreferences.current
@@ -114,6 +117,8 @@ fun AstronomicalTimeInstrument(
     val currentHour by rememberUpdatedState(hour)
     val currentMinute by rememberUpdatedState(minute)
     val currentIsAm by rememberUpdatedState(isAm)
+    val currentHourChosen by rememberUpdatedState(hourChosen)
+    val currentOnHourChosen by rememberUpdatedState(onHourChosen)
     val currentOnTimeChanged by rememberUpdatedState(onTimeChanged)
     var showStandardPicker by remember { mutableStateOf(false) }
 
@@ -159,16 +164,16 @@ fun AstronomicalTimeInstrument(
             modifier = Modifier
                 .semantics {
                     val amPmStr = if (isAm) "AM" else "PM"
-                    contentDescription = "Selected time: $hour hours, $minute minutes $amPmStr. "
+                    contentDescription = if (hourChosen) "Selected time: $hour hours, $minute minutes $amPmStr. " else "No time chosen yet"
                 }
                 .padding(vertical = 4.dp),
         ) {
-            TimeNumeral(String.format(Locale.US, "%02d", hour), "Hour", chosen = !isAdjustingMinutes) {
+            TimeNumeral(if (hourChosen) String.format(Locale.US, "%02d", hour) else "--", "Hour", chosen = !isAdjustingMinutes) {
                 haptic.play(HapticFeedbackType.Selection)
                 isAdjustingMinutes = false
             }
             Text(":", style = NumeralStyle, color = LabelSecondary, modifier = Modifier.padding(horizontal = 4.dp))
-            TimeNumeral(String.format(Locale.US, "%02d", minute), "Minute", chosen = isAdjustingMinutes) {
+            TimeNumeral(if (hourChosen) String.format(Locale.US, "%02d", minute) else "--", "Minute", chosen = isAdjustingMinutes) {
                 haptic.play(HapticFeedbackType.Selection)
                 isAdjustingMinutes = true
             }
@@ -206,7 +211,7 @@ fun AstronomicalTimeInstrument(
                     )
                     .semantics {
                         role = Role.Button
-                        contentDescription = if (isAdjustingMinutes) "Minute dial: $minute minutes" else "Hour dial: $hour o'clock"
+                        contentDescription = if (isAdjustingMinutes) "Minute dial: $minute minutes" else if (hourChosen) "Hour dial: $hour o'clock" else "Hour dial, nothing chosen"
                     }
                     .pointerInput(isAdjustingMinutes) {
                         fun updateAngle(offset: Offset) {
@@ -230,9 +235,10 @@ fun AstronomicalTimeInstrument(
                             } else {
                                 val rawH = ((deg / 30f).roundToInt()) % 12
                                 val newH = if (rawH == 0) 12 else rawH
-                                if (newH != currentHour) {
+                                if (newH != currentHour || !currentHourChosen) {
                                     haptic.play(HapticFeedbackType.Selection)
                                     currentOnTimeChanged(newH, currentMinute, currentIsAm)
+                                    currentOnHourChosen()
                                 }
                             }
                         }
@@ -261,9 +267,10 @@ fun AstronomicalTimeInstrument(
                             } else {
                                 val rawH = ((deg / 30f).roundToInt()) % 12
                                 val newH = if (rawH == 0) 12 else rawH
-                                if (newH != currentHour) {
+                                if (newH != currentHour || !currentHourChosen) {
                                     haptic.play(HapticFeedbackType.Selection)
                                     currentOnTimeChanged(newH, currentMinute, currentIsAm)
+                                    currentOnHourChosen()
                                 }
                             }
                         }
@@ -331,7 +338,7 @@ fun AstronomicalTimeInstrument(
                             cx + rInner * cos(a).toFloat(),
                             cy + rInner * sin(a).toFloat(),
                         )
-                        val isSelectedH = hour == h
+                        val isSelectedH = hourChosen && hour == h
                         val studColor = when {
                             isSelectedH -> AccentGold
                             !isAdjustingMinutes -> AccentGold.copy(alpha = 0.5f)
@@ -350,7 +357,7 @@ fun AstronomicalTimeInstrument(
                     )
 
                     // Hand Line
-                    drawLine(
+                    if (hourChosen) drawLine(
                         color = AccentGold.copy(alpha = 0.75f),
                         start = center,
                         end = tip,
@@ -359,7 +366,9 @@ fun AstronomicalTimeInstrument(
                     )
 
                     // ── Celestial Marker: Sun or Moon ──
-                    if (isDaytime) {
+                    if (!hourChosen) {
+                        // Nothing to point at yet.
+                    } else if (isDaytime) {
                         // Golden Sun Marker
                         drawCircle(color = AccentGold, radius = 5.dp.toPx(), center = tip)
                         drawCircle(color = Color.White, radius = 2.dp.toPx(), center = tip)
@@ -393,7 +402,11 @@ fun AstronomicalTimeInstrument(
                 hour = hour,
                 minute = minute,
                 isAm = isAm,
-                onTimeChanged = onTimeChanged,
+                onTimeChanged = { h, m, am ->
+                    if (h != hour) onHourChosen()
+                    onTimeChanged(h, m, am)
+                },
+                hourChosen = hourChosen,
             )
         }
 
@@ -477,6 +490,7 @@ private fun StandardTimeFallbackPicker(
     isAm: Boolean,
     onTimeChanged: (hour: Int, minute: Int, isAm: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    hourChosen: Boolean = true,
 ) {
     val haptic = rememberHapticFeedback()
     val palette = OrbitaraTheme.colors
@@ -503,7 +517,7 @@ private fun StandardTimeFallbackPicker(
                         Text("+", fontSize = 24.sp, color = AccentGold)
                     }
                     Text(
-                        text = String.format(Locale.US, "%02d", hour),
+                        text = if (hourChosen) String.format(Locale.US, "%02d", hour) else "--",
                         style = NumeralStyle,
                         color = LabelPrimary,
                     )
@@ -532,7 +546,7 @@ private fun StandardTimeFallbackPicker(
                         Text("+", fontSize = 24.sp, color = AccentGold)
                     }
                     Text(
-                        text = String.format(Locale.US, "%02d", minute),
+                        text = if (hourChosen) String.format(Locale.US, "%02d", minute) else "--",
                         style = NumeralStyle,
                         color = LabelPrimary,
                     )

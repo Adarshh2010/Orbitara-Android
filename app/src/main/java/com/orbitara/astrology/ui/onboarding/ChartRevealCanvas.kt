@@ -156,7 +156,7 @@ internal class RevealLabels(private val measurer: TextMeasurer, facts: ChartReve
     val latitude = facts.latitude?.let { m("${ChartMath.fixed(abs(it), 2)}°${if (it < 0) "S" else "N"}") }
     val longitude = facts.longitude?.let { m("${ChartMath.fixed(abs(it), 2)}°${if (it < 0) "W" else "E"}") }
     val j2000 = m("J2000.0")
-    val birth = m(if (facts.knownTime) "birth" else "birth (noon)")
+    val birth = m("birth")
     val days = facts.daysFromJ2000?.let { m("D = ${ChartMath.fixed(it, 2)} days") }
     val quarter = listOf("0°", "90°", "180°", "270°").map { m(it)!! }
     val gmst = facts.gmst?.takeIf { facts.knownTime }?.let { m("GMST ${ChartMath.fixed(it, 2)}°") }

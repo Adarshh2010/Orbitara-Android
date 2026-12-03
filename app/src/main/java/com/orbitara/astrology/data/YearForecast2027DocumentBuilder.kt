@@ -446,15 +446,15 @@ object YearForecast2027DocumentBuilder {
                 ),
                 Block.DefinitionList(buildList {
                     add("No houses, no rising sign" to
-                        "Every sign placement behind this report was cast for noon on your birth " +
+                        "Every sign placement behind this report comes from your birth " +
                             "date, and this year-reading is built from sign placements alone. It " +
                             "uses no houses and no rising sign, so it cannot say which area of " +
                             "your life a given transit lands in. That is the single biggest " +
                             "thing a birth time and place would add, and it is where your natal " +
                             "report goes deeper.")
                     add("The Moon is approximate" to
-                        "It moves about thirteen degrees a day, and the placements here were " +
-                            "cast for noon, so its sign is an informed estimate rather than a " +
+                        "It moves about thirteen degrees a day, and the placements here come " +
+                            "from your birth date, so its sign is an informed estimate rather than a " +
                             "certainty. If the emotional descriptions do not fit, this is the " +
                             "most likely reason.")
                     add("Sidereal frame" to
@@ -505,7 +505,7 @@ object YearForecast2027DocumentBuilder {
                     "assigned one.",
                 "Positions are sidereal on the Lahiri ayanamsa, matching the rest of the app. " +
                     "Dates will differ from a Western tropical almanac by close to one sign.",
-                "Your sign placements were cast for 12:00 UTC on your birth date. This " +
+                "Your sign placements come from your birth date. This " +
                     "year-reading uses no houses and no rising sign, so no part of it depends " +
                     "on a birth time.",
             ),

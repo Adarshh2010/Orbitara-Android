@@ -49,6 +49,8 @@ fun BirthTimeScreen(
     var selectedMinute by rememberSaveable { mutableIntStateOf(0) }
     var selectedAmPm by rememberSaveable { mutableIntStateOf(2) } // 2 = PM
     var isTimeKnown by rememberSaveable { mutableStateOf(true) }
+    // A time is kept only once the reader has picked an hour; an untouched clock saves nothing.
+    var hourChosen by rememberSaveable { mutableStateOf(false) }
 
     // Parse initial time if provided (format HH:mm)
     LaunchedEffect(initialTime) {
@@ -57,6 +59,7 @@ fun BirthTimeScreen(
             val h = parts.getOrNull(0)?.toIntOrNull() ?: 12
             val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
             selectedMinute = m
+            hourChosen = true
             when {
                 h == 0 -> {
                     selectedHour = 12
@@ -79,7 +82,7 @@ fun BirthTimeScreen(
     }
 
     fun getTimeString(): String {
-        if (!isTimeKnown) return ""
+        if (!isTimeKnown || !hourChosen) return ""
         val isPm = selectedAmPm == 2
         val hour24 = when {
             selectedHour == 12 && !isPm -> 0
@@ -136,6 +139,8 @@ fun BirthTimeScreen(
                         hour = selectedHour,
                         minute = selectedMinute,
                         isAm = selectedAmPm == 1,
+                        hourChosen = hourChosen,
+                        onHourChosen = { hourChosen = true },
                         onTimeChanged = { h, m, am ->
                             selectedHour = h
                             selectedMinute = m
@@ -184,7 +189,7 @@ fun BirthTimeScreen(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = if (other != null) "That's fine. Their chart is read from the date alone."
-                                else "No problem. Your chart is read from noon for now. Add the time later and your houses settle to the minute.",
+                                else "No problem. You can add it later to see your Rising sign and houses.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentGold.copy(alpha = 0.85f),
                             lineHeight = 16.sp,
@@ -206,7 +211,7 @@ fun BirthTimeScreen(
                 .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
             CinematicContinueButton(
-                text = "Continue",
+                text = if (isTimeKnown && !hourChosen) "Continue without a time" else "Continue",
                 onClick = {
                     haptic.play(HapticFeedbackType.Selection)
                     onTimeCollected(getTimeString())

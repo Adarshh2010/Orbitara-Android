@@ -172,7 +172,7 @@ test('the earlier reading reaches the Ask prompt with the rule to keep its verdi
   const withMemory = buildOracleSystemPrompt({ prompt: 'Will I get a promotion this year?', earlierReading }).system;
   assert.match(withMemory, /Your earlier reading for this same question, given on 2026-11-01/);
   assert.match(withMemory, /Yes, the promotion comes in November 2026\./);
-  assert.match(withMemory, /Give the same verdict and the same window/);
+  assert.match(withMemory, /Keep any interpretation and timing that the supplied facts still support/);
   assert.doesNotMatch(buildOracleSystemPrompt({ prompt: 'Will I get a promotion this year?' }).system, /Your earlier reading/);
   assert.doesNotMatch(buildOracleSystemPrompt({ prompt: 'x', taskType: 'horoscope', systemOverride: 'h', earlierReading }).system, /Your earlier reading/);
 });
