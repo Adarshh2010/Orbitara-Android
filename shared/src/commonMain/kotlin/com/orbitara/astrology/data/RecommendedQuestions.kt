@@ -30,6 +30,7 @@ object RecommendedQuestions {
         @ObjCName("you")
         SELF("You", "\u2022", "Growth"),
         FAMILY("Family", "\u25CE", "Family"),
+        FRIENDS("Friends", "\u25C9", "Family"),
         MIND("Mind", "\u27E1", "Growth"),
         INTIMACY("Intimacy", "\u25C6", "Intimacy", isPremiumOnly = true),
     }
@@ -102,6 +103,7 @@ object RecommendedQuestions {
             "When is a good year to start a family?",
             "Should I call the relative I've avoided?",
         ),
+        InsightCategory.FRIENDS to emptyList(),
         InsightCategory.MIND to listOf(
             "Why is my mind so busy at night?",
             "Why do small things annoy me lately?",
@@ -320,10 +322,11 @@ object RecommendedQuestions {
         sorted.forEach { category ->
             // The age questions for a topic come up first, so they are the ones shown most days.
             val hinglish = language.equals("Hinglish", ignoreCase = true)
-            val agePool = if (hinglish) emptyList() else ageQuestions(category, age)
-            val questions = if (hinglish) hinglishHomeQuestions[category]?.let { questionsInOrder(it, category, dayOfYear) } ?: questionsForCategory(category, dayOfYear, gender)
+            val agePool = if (hinglish) emptyList() else ageQuestions(category, age).unasked()
+            val everything = if (hinglish) hinglishHomeQuestions[category]?.let { questionsInOrder(it, category, dayOfYear) } ?: questionsForCategory(category, dayOfYear, gender)
             else if (agePool.isEmpty()) questionsForCategory(category, dayOfYear, gender)
             else (agePool.shuffledLikeJava(dayOfYear * 13L + category.ordinal).take(1) + questionsForCategory(category, dayOfYear, gender)).distinct()
+            val questions = everything.unasked()
             if (questions.isEmpty()) return@forEach
             val offset = if (agePool.isNotEmpty() && dayOfYear % 2 == 0) 0
             else (dayOfYear * 7 + category.ordinal * 13).mod(questions.size)
@@ -334,7 +337,7 @@ object RecommendedQuestions {
         }
         // Where their life is right now leads: one question for that, in the Mind topic when the
         // stretch is hard and in Future otherwise, replacing that topic's usual card.
-        val life = lifeQuestions(lifeScore, language.equals("Hinglish", ignoreCase = true))
+        val life = lifeQuestions(lifeScore, language.equals("Hinglish", ignoreCase = true)).unasked()
         if (life.isNotEmpty()) {
             val lifeCategory = if (lifeScore <= 3) InsightCategory.MIND else InsightCategory.FUTURE
             val pick = life[dayOfYear.mod(life.size)]
@@ -343,6 +346,10 @@ object RecommendedQuestions {
         }
         return result.take(count)
     }
+    /** Drops what was asked, strictly: a Home topic with nothing new left simply steps aside. */
+    private fun List<String>.unasked(): List<String> =
+        AskedQuestions.keys.let { asked -> if (asked.isEmpty()) this else filter { AskedQuestions.keyOf(it) !in asked } }
+
     /**
      * Questions for where the reader said their life is (onboarding's 0 to 10 rating): a hard
      * stretch asks when it lifts and who to lean on, the middle asks about change and direction,
@@ -398,7 +405,7 @@ object RecommendedQuestions {
         dayOfYear: Int,
         gender: String = "",
     ): List<String> {
-        val pool = homeQuestionsByCategory.getValue(category)
+        val pool = homeQuestionsByCategory.getValue(category) + libraryFor(category)
         val genderPool = when (gender.trim().lowercase()) {
             "male" -> maleQuestionsByCategory[category].orEmpty()
             "female" -> femaleQuestionsByCategory[category].orEmpty()
@@ -410,6 +417,21 @@ object RecommendedQuestions {
         } else {
             pool.shuffledWith(random)
         }
+    }
+
+    /** The big library's questions for a Home topic, on top of its own list. */
+    private fun libraryFor(category: InsightCategory): List<String> = with(QuestionLibrary) {
+        when (category) {
+            InsightCategory.LOVE -> listOf(meeting, dating, heart, marriage)
+            InsightCategory.WORK -> listOf(job, business, study)
+            InsightCategory.MONEY -> listOf(money)
+            InsightCategory.FUTURE -> listOf(next)
+            InsightCategory.SELF -> listOf(you)
+            InsightCategory.FAMILY -> listOf(family, home)
+            InsightCategory.FRIENDS -> listOf(friends)
+            InsightCategory.MIND -> listOf(mind)
+            InsightCategory.INTIMACY -> emptyList()
+        }.flatMap { it.questions }
     }
 
     private fun questionsInOrder(pool: List<String>, category: InsightCategory, dayOfYear: Int): List<String> =

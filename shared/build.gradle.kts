@@ -42,7 +42,7 @@ val androidReferenceSources = tasks.register<Sync>("androidReferenceSources") {
     from("../app/src/main/java/com/orbitara/astrology/data") {
         include(
             "PlanetaryTransitEngine.kt", "LocalMoon.kt", "LocalNatalChart.kt", "WesternChartView.kt",
-            "RecommendedQuestions.kt", "AskQuestionBank.kt", "FeaturedQuestions.kt", "ZodiacData.kt", "SignReadings.kt",
+            "RecommendedQuestions.kt", "AskQuestionBank.kt", "FeaturedQuestions.kt", "QuestionLibrary.kt", "ZodiacData.kt", "SignReadings.kt",
             "CosmicEventsRepository.kt", "readables/*.kt", "moments/*.kt", "TarotData.kt", "TarotReadingsDatabase.kt",
             "TarotSynthesis.kt", "NumerologyEngine.kt", "CompatibilityEngine.kt", "CompatibilitySynastryEngine.kt", "JournalMutation.kt",
             "CompatibilityPoetry.kt", "Transit2027Engine.kt", "RetrogradeGuide.kt", "PalmReadingAccess.kt", "SkyTension.kt",
