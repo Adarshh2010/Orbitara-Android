@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -26,7 +25,7 @@ import androidx.compose.ui.unit.sp
  * move is to ask for the missing piece.
  */
 @Composable
-internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
+internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier, onAdd: () -> Unit = {}) {
     val c = com.orbitara.astrology.ui.home.today.rememberTodayColors()
     Box(
         modifier = modifier
@@ -39,6 +38,8 @@ internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
         // Set like every other page: a serif line, a sentence in the reading face and one
         // quiet line. It was a calendar icon over centred bold type with a blue link.
         Column(modifier = Modifier.padding(bottom = 80.dp)) {
+            com.orbitara.astrology.ui.components.SkyBody("moon")
+            Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "Your reading starts with your birthday",
                 style = com.orbitara.astrology.theme.OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 44.sp),
@@ -48,23 +49,15 @@ internal fun MissingBirthDateRecovery(modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Your chart is drawn from the day you were born. Add your birthday in " +
-                    "Profile and today's reading is here at once.",
+                text = "Your chart is drawn from the day you were born. Add it in " +
+                    "Profile, under Your chart, and today's reading is here at once.",
                 style = com.orbitara.astrology.ui.home.today.TodayReading,
                 color = c.inkSecondary,
             )
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Deliberately a line of text rather than a button. Tabs are owned by
-            // MainScreen, and a Home-level composable reaching up to switch them would mean
-            // threading a callback through for a state that should not occur, whereas the
-            // Profile tab is one tap away and already visible below this text.
-            Text(
-                text = "It is in the Profile tab, under Your chart",
-                style = com.orbitara.astrology.ui.home.today.TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-                color = c.gold,
-            )
+            com.orbitara.astrology.ui.home.today.TodayPrimaryPill("Add your birthday", onClick = onAdd)
         }
     }
 }

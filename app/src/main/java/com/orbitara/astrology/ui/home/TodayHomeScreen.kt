@@ -111,7 +111,7 @@ fun HomeScreen(
 ) {
     val sign = userProfile.zodiacSign
     if (sign == null) {
-        MissingBirthDateRecovery(modifier = modifier)
+        MissingBirthDateRecovery(modifier = modifier, onAdd = onNavigateToProfile)
         return
     }
 

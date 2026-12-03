@@ -217,7 +217,7 @@ fun CelestialEventDetailSheet(
 }
 
 /** The body an event is about, when there is one picture that tells it: a Full Moon, the Sun, a planet. */
-private fun bodyOf(event: CosmicEventsRepository.CelestialEvent, retrograde: String?): String? = when (event.type) {
+internal fun bodyOf(event: CosmicEventsRepository.CelestialEvent, retrograde: String?): String? = when (event.type) {
     CosmicEventsRepository.EventType.FULL_MOON, CosmicEventsRepository.EventType.SUPERMOON -> "moon"
     CosmicEventsRepository.EventType.EQUINOX -> "sun"
     CosmicEventsRepository.EventType.RETROGRADE -> retrograde?.lowercase()

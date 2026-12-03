@@ -35,6 +35,18 @@ import java.io.File
 class UnseenScreensRenderTest {
     @get:Rule val compose = createComposeRule()
 
+    /** Some of these pages read the signed-in account, so Firebase must exist (test values only). */
+    @org.junit.Before fun firebase() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).applicationInfo!!.apply {
+            metaData = (metaData ?: android.os.Bundle()).apply { putBoolean("firebase_sessions_enabled", false) }
+        }
+        if (com.google.firebase.FirebaseApp.getApps(app).isEmpty()) {
+            com.google.firebase.FirebaseApp.initializeApp(app, com.google.firebase.FirebaseOptions.Builder()
+                .setApplicationId("1:1:android:1").setApiKey("TEST_FIREBASE_API_KEY").setProjectId("test").build())
+        }
+    }
+
     private val profile = UserProfile(name = "Marsh Rivera", birthYear = "1996", birthMonth = 3, birthDay = 8,
         birthTime = "06:40", birthPlace = "London, UK", zodiacSign = zodiacSigns.first { it.name == "Pisces" })
 

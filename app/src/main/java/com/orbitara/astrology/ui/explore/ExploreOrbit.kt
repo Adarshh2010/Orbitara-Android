@@ -425,6 +425,11 @@ internal fun EventsList(
                     Spacer(Modifier.width(8.dp))
                     Mark("New", strong = true)
                 }
+                // The body the event is about, still: a list of turning globes would be noise.
+                bodyOf(e, e.title.substringBefore(" retrograde", "").ifBlank { null })?.let { body ->
+                    Spacer(Modifier.width(12.dp))
+                    com.orbitara.astrology.ui.components.SkyThumb(body, 34.dp, Modifier.padding(top = 4.dp), moonAngle = 180f, still = true)
+                }
             }
         }
     }
