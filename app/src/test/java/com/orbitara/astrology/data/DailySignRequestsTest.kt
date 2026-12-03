@@ -72,19 +72,7 @@ class DailySignRequestsTest {
     }
 
     @Test
-    fun `published lead is available for Sun and older spelling remains readable`() {
-        val lead = DailyHoroscopeRepository.parsePayload("""{"text":"Leave an hour open.","sunLead":" finding a quieter pace ","risingLead":"older wording"}""")!!
-        assertEquals("Asha, today may feel like finding a quieter pace.", dailySunOpening(lead.sunLead, " Asha "))
-        val legacy = DailyHoroscopeRepository.parsePayload("""{"text":"Leave an hour open.","sunLead":true,"risingLead":"making room for a conversation."}""")!!
-        assertEquals("Today may feel like making room for a conversation.", dailySunOpening(legacy.sunLead, ""))
-        assertEquals("Asha, today may feel like time to pause.", dailySunOpening("Today may feel like time to pause", "Asha"))
-        assertEquals("Asha, today may feel like a day to pause and notice what needs your attention.", dailySunOpening("", "Asha"))
-        for (sign in listOf("Leo Sun", "Cancer Moon", "Virgo Rising")) {
-            assertEquals("Asha, today your $sign may feel like time to pause.", dailySunOpening("time to pause", "Asha", sign = sign))
-        }
-        assertEquals("Today your Leo Sun may feel like time to pause.", dailySunOpening("time to pause", "", sign = "Leo Sun"))
-        assertEquals("Asha, today may feel like it's all about one clear reply.", dailySunOpening("", "Asha", "One clear reply."))
-        assertEquals("Today may feel like finding a quieter pace.", dailySunOpening("finding a quieter pace", "", "one clear reply"))
+    fun `a local reflection is never stored as a published reading`() {
         assertNull(DailyHoroscopeRepository.parsePayload("""{"text":"Local reflection","isGeneralGuidance":true}"""))
     }
 }

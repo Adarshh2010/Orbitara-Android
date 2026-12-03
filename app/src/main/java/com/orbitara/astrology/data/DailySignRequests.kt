@@ -42,30 +42,3 @@ internal class DailySignRequests<T>(
         return shared.await()
     }
 }
-
-/**
- * "Asha, today your Leo Sun may feel like …", and the same for the Moon and Rising readings ([sign]). The phrase is the server's `sunLead`. When a
- * reading has none (readings made before the server wrote it, or an old cache), the day's own
- * theme, `focus`, finishes the sentence ("… like it's all about one clear reply."), so the
- * opener still changes every day. Only with neither does it use the one stock phrase.
- */
-internal fun dailySunOpening(lead: String, firstName: String, focus: String = "", sign: String = ""): String {
-    val name = firstName.trim()
-    val prefix = "Today may feel like"
-    val raw = lead.trim()
-    val withoutPrefix = if (raw.equals(prefix, ignoreCase = true) ||
-        (raw.startsWith(prefix, ignoreCase = true) && raw.getOrNull(prefix.length)?.let { it.isWhitespace() || it in ":—" } == true)
-    ) raw.drop(prefix.length).trimStart { it.isWhitespace() || it in ":—" } else raw
-    val theme = focus.trim().trimEnd('.', '!', '?', ',', ';', ':').trim()
-        .takeIf { it.any(Char::isLetter) && it.length <= 60 }
-        ?.replaceFirstChar { it.lowercase() }
-    val phrase = withoutPrefix.takeIf { it.any(Char::isLetter) }
-        ?: theme?.let { "it's all about $it." }
-        ?: "a day to pause and notice what needs your attention."
-    val start = when {
-        sign.isNotBlank() -> (if (name.isEmpty()) "Today" else "$name, today") + " your $sign may feel like"
-        name.isEmpty() -> prefix
-        else -> "$name, today may feel like"
-    }
-    return "$start $phrase" + if (phrase.last() in ".!?") "" else "."
-}

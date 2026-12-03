@@ -101,7 +101,6 @@ fun HoroscopeCard(
      * then Libra."), when the reading rests on the Moon. It follows the reason on the same line.
      */
     moonWindow: String? = null,
-    firstName: String = "",
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -115,36 +114,17 @@ fun HoroscopeCard(
             ),
     ) {
         if (reading == null) {
-            SkeletonLines(lines = 2, lastLineFraction = 0.55f, lineHeight = 22)
-            Spacer(Modifier.height(18.dp))
-            SkeletonLines(lines = 4)
+            SkeletonLines(lines = 6)
+            Spacer(Modifier.height(16.dp))
+            Basis("", basis, signName)
             return@Column
         }
 
-        // One opening, the same for Sun, Moon and Rising: their name, whose sign this is, and what
-        // the day may feel like. It replaces a theme label and a separate headline.
-        val signLine = "$signName ${basis.label}"
-        val opening = if (reading.isGeneralGuidance) {
-            reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
-        } else com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName, reading.focus, signLine)
+        // The page opens on the reading itself: no label, date or headline above it.
         if (reading.isGeneralGuidance) {
             TodayEyebrow(if (reading.why.isBlank()) "Daily reflection" else "On-device reading")
             Spacer(Modifier.height(12.dp))
         }
-        val at = opening.indexOf(signLine)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Text(
-                text = androidx.compose.ui.text.buildAnnotatedString {
-                    append(opening)
-                    if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = c.gold), at, at + signLine.length)
-                },
-                style = OrbitaraHeroHeadline.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
-                color = c.ink,
-                modifier = Modifier.weight(1f),
-            )
-            BasisInfoButton(basis, signName, Modifier.offset(x = 14.dp, y = (-6).dp).requiredSize(48.dp))
-        }
-        Spacer(Modifier.height(20.dp))
         // Short readings are complete on arrival; older long readings expand by paragraph.
         val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
         val shortReading = remember(reading.text) { com.orbitara.astrology.data.DailyReadingPresentation.isShort(reading.text) }
@@ -154,7 +134,7 @@ fun HoroscopeCard(
         val risingLocked = basis == com.orbitara.astrology.data.DailyReadingBasis.RISING && !isPro && !reading.isGeneralGuidance
         if (risingLocked) {
             val (open, rest) = remember(reading.text) { halfReading(paragraphs.joinToString("\n\n")) }
-            Text(text = open, style = TodayReading, color = c.ink)
+            Text(text = raisedInitial(open, c.gold), style = TodayReading, color = c.ink)
             if (rest.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
                 LockedRest(rest)
@@ -174,14 +154,13 @@ fun HoroscopeCard(
         } else paragraphs.forEachIndexed { i, para ->
             if (i == 0 || expanded || shortReading || reading.isGeneralGuidance) {
                 if (i > 0) Spacer(Modifier.height(14.dp))
-                Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
+                if (i == 0) Text(text = raisedInitial(para, c.gold), style = TodayReading, color = c.ink)
+                else Text(text = para, style = TodayReading, color = c.inkSecondary)
             }
         }
 
-        if (reading.why.isNotBlank()) {
-            Spacer(Modifier.height(16.dp))
-            ReceiptLine(text = listOfNotNull(reading.why.trim(), moonWindow).joinToString(" "))
-        }
+        Spacer(Modifier.height(16.dp))
+        Basis(listOfNotNull(reading.why.trim().takeIf(String::isNotEmpty), moonWindow).joinToString(" "), basis, signName)
 
         val picks = picksFrom?.takeUnless { it.isGeneralGuidance }
 
@@ -227,6 +206,26 @@ fun HoroscopeCard(
                 date = date,
             )
         }
+    }
+}
+
+/** The first letter as an old book sets it: larger, in gold, standing on the same line. */
+private fun raisedInitial(text: String, gold: androidx.compose.ui.graphics.Color) = androidx.compose.ui.text.buildAnnotatedString {
+    append(text)
+    if (text.firstOrNull()?.isLetter() == true) addStyle(
+        androidx.compose.ui.text.SpanStyle(
+            color = gold, fontSize = 40.sp, fontFamily = com.orbitara.astrology.theme.OrbitaraSerifFamily,
+        ),
+        0, 1,
+    )
+}
+
+/** What the reading rests on, with the one place to learn more about that sign. */
+@Composable
+private fun Basis(why: String, basis: com.orbitara.astrology.data.DailyReadingBasis, signName: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { if (why.isNotEmpty()) ReceiptLine(why) }
+        BasisInfoButton(basis, signName, Modifier.offset(x = 14.dp))
     }
 }
 

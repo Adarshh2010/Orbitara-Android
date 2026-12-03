@@ -321,8 +321,6 @@ object UserManager {
                 luckyColor = jsonObj.optString("luckyColor", ""),
                 luckyNumber = jsonObj.optInt("luckyNumber", 0),
                 focus = jsonObj.optString("focus", ""),
-                sunLead = (jsonObj.opt("sunLead") as? String)?.takeIf(String::isNotBlank)
-                    ?: (jsonObj.opt("risingLead") as? String).orEmpty(),
                 isGeneralGuidance = jsonObj.optBoolean("isGeneralGuidance", false),
                 headline = jsonObj.optString("headline", ""),
                 embrace = jsonObj.optJSONArray("embrace")?.let { arr ->
@@ -358,7 +356,6 @@ object UserManager {
             if (result.luckyColor.isNotBlank()) put("luckyColor", result.luckyColor)
             if (result.luckyNumber > 0) put("luckyNumber", result.luckyNumber)
             if (result.focus.isNotBlank()) put("focus", result.focus)
-            if (result.sunLead.isNotBlank()) put("sunLead", result.sunLead)
             put("isGeneralGuidance", result.isGeneralGuidance)
             if (result.headline.isNotBlank()) put("headline", result.headline)
             if (result.embrace.isNotEmpty()) put("embrace", org.json.JSONArray(result.embrace))

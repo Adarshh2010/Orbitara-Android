@@ -121,8 +121,6 @@ object CosmicOracleManager {
         val luckyColor: String = "",
         val luckyNumber: Int = 0,
         val focus: String = "",
-        /** A phrase for the Sun opening. Others use the same shared reading body. */
-        val sunLead: String = "",
         /**
          * True when [text] is the pre-written reading for this sign rather than one generated
          * for today's sky.

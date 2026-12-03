@@ -272,10 +272,6 @@ object DailyHoroscopeRepository {
             embrace = embrace,
             release = release,
             bestTime = payload["bestTime"]?.jsonPrimitive?.contentOrNull.orEmpty().take(24),
-            sunLead = listOf("sunLead", "risingLead").firstNotNullOfOrNull { key ->
-                (payload[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.trim()
-                    ?.takeIf { it.isNotEmpty() && !isCorruptedOrPromptLeak(it) }
-            }.orEmpty(),
         )
     }
 

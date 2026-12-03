@@ -411,7 +411,6 @@ fun HomeScreen(
                             signName = readSign.name,
                             basis = effectiveBasis,
                             dateLabel = shortDate,
-                            firstName = firstName.orEmpty(),
                             date = today,
                             reading = reading,
                             picksFrom = dayPicks,
