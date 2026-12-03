@@ -1284,6 +1284,23 @@ object BackendApiClient {
         }
     }
 
+    /** Asks our server to send the reset email. The HTTP status, or null when it could not be reached. */
+    internal suspend fun requestPasswordReset(email: String): Int? = withContext(Dispatchers.IO) {
+        if (!isBackendAvailable()) return@withContext null
+        try {
+            val request = Request.Builder()
+                .url("$BACKEND_URL/password-reset")
+                .withStandardHeaders()
+                .post(JSONObject().put("email", email).toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { it.code }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** A partner request uses the captured account's token, even if auth changes during header construction. */
     internal suspend fun requestPartner(
         owner: String,

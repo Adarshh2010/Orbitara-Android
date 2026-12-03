@@ -23,4 +23,10 @@ class PasswordResetTest {
         assertTrue(AuthManager.passwordResetError(FirebaseTooManyRequestsException("x"))!!.contains("wait"))
         assertTrue(AuthManager.passwordResetError(IllegalStateException())!!.contains("try again"))
     }
+
+    @Test fun firebaseIsTriedOnlyWhenOurServerCouldNotSend() {
+        assertTrue(AuthManager.passwordResetAnswer(200) is AuthResult.Success)
+        for (code in listOf(400, 429)) assertTrue(AuthManager.passwordResetAnswer(code) is AuthResult.Error)
+        for (code in listOf(null, 401, 404, 500, 503)) assertNull(AuthManager.passwordResetAnswer(code))
+    }
 }

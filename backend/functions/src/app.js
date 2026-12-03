@@ -1612,6 +1612,30 @@ function createApp() {
     }
   });
 
+  // Forgot password: no account is signed in, so App Check and the caller's address are the gate.
+  const resetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    message: { error: 'Too many requests, please try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
+  });
+  app.post('/password-reset', resetLimiter, verifyAppCheck, async (req, res) => {
+    // Every answer takes about as long, so the wait says nothing about the address.
+    const atLeast = new Promise((resolve) => { setTimeout(resolve, process.env.NODE_ENV === 'test' ? 0 : 1200); });
+    try {
+      const outcome = await require('./services/passwordResetService').request(req.body?.email);
+      await atLeast;
+      if (outcome === 'invalid') return res.status(400).json({ error: 'A valid email is required' });
+      if (outcome === 'limited') return res.status(429).json({ error: 'Too many requests, please try again later.' });
+      return res.json({ sent: true });
+    } catch (error) {
+      console.error('Password reset failed:', error.code || error.message);
+      return res.status(503).json({ error: 'Could not send the email' });
+    }
+  });
+
   // The weekly email: the reader's choice and the signs it is written for.
   app.post('/email-prefs', verifyAuthenticatedRequest, requireUser, apiLimiter, async (req, res) => {
     try {

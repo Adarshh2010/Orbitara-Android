@@ -172,4 +172,4 @@ ${storeFooter()}
 }
 
 module.exports = {
-  openLink, addresses, addressFor, storeFooter, westernSign, signEmoji, monthName, render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };
+  SITE, openLink, addresses, addressFor, storeFooter, westernSign, signEmoji, monthName, render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };

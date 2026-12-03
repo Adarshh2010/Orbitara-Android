@@ -182,6 +182,9 @@ object AuthManager {
             return AuthResult.Error("Please enter your email address first.")
         }
 
+        // Our server sends it from our own domain. Firebase is the spare, so a server problem
+        // never leaves someone locked out.
+        passwordResetAnswer(BackendApiClient.requestPasswordReset(cleanEmail))?.let { return it }
         return suspendCancellableCoroutine { continuation ->
             auth.sendPasswordResetEmail(cleanEmail)
                 .addOnCompleteListener { task ->
@@ -190,6 +193,14 @@ object AuthManager {
                     )
                 }
         }
+    }
+
+    /** What our server's answer means; null when Firebase should be tried instead. */
+    internal fun passwordResetAnswer(status: Int?): AuthResult? = when (status) {
+        200 -> AuthResult.Success
+        400 -> AuthResult.Error(BAD_EMAIL)
+        429 -> AuthResult.Error("Too many attempts. Please wait an hour and try again.")
+        else -> null
     }
 
     internal fun passwordResetError(error: Throwable?): String? = when (error) {

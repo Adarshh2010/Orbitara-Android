@@ -89,6 +89,10 @@ async function boot(seed = {}, options = {}) {
         return { uid };
       },
       deleteUser: async (uid) => { deletedUsers.push(uid); },
+      generatePasswordResetLink: async (email) => {
+        if (email !== 'reader@example.test') throw Object.assign(new Error('none'), { code: 'auth/user-not-found' });
+        return 'https://project.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=one%2Dtime&apiKey=k';
+      },
     }),
   });
   stubModule('firebase-admin/app-check', {
@@ -1340,3 +1344,38 @@ test('one account cannot burst past 8 questions a minute, whichever instance ser
   assert.equal(api.fake.read(`rate_limits/${UID}`).ask.count, 8, 'the count lives in Firestore, shared by every instance');
 });
 
+// ── Forgot password ─────────────────────────────────────────────────────────
+
+test('a password reset goes out from our own domain, and unknown addresses look the same', async (t) => {
+  process.env.RESEND_API_KEY = 'test-key';
+  const http2 = installFetch({ 'https://api.resend.com/emails': async () => jsonResponse(200, { id: 'm' }) });
+  const api = await boot();
+  t.after(() => { http2.restore(); delete process.env.RESEND_API_KEY; return api.close(); });
+  const ask = (email, extra = {}) => api.call('POST', '/password-reset', { token: null, body: { email }, ...extra });
+
+  const known = await ask(' Reader@example.test ');
+  const unknown = await ask('nobody@example.test');
+  assert.deepEqual([known.status, known.body], [unknown.status, unknown.body]);
+  assert.equal(known.status, 200);
+  assert.equal(http2.calls.length, 1);
+  const mail = JSON.parse(http2.calls[0].init.body);
+  assert.match(mail.from, /@myorbitara\.app>$/);
+  assert.deepEqual(mail.to, ['reader@example.test']);
+  assert.ok(mail.html.includes('https://myorbitara.app/account/action?mode=resetPassword&oobCode=one-time'));
+  assert.doesNotMatch(mail.html + mail.text, /firebaseapp|astrocat|cloudfunctions/);
+
+  assert.equal((await ask('not an email')).status, 400);
+  assert.equal((await ask('reader@example.test', { appCheck: null })).status, 401);
+  await ask('reader@example.test');
+  await ask('reader@example.test');
+  assert.equal((await ask('reader@example.test')).status, 429);
+  assert.equal(http2.calls.length, 3);
+});
+
+test('a reset that could not be sent is said, so the app can try another way', async (t) => {
+  process.env.RESEND_API_KEY = 'test-key';
+  const http2 = installFetch({ 'https://api.resend.com/emails': async () => jsonResponse(500, {}) });
+  const api = await boot();
+  t.after(() => { http2.restore(); delete process.env.RESEND_API_KEY; return api.close(); });
+  assert.equal((await api.call('POST', '/password-reset', { token: null, body: { email: 'reader@example.test' } })).status, 503);
+});
