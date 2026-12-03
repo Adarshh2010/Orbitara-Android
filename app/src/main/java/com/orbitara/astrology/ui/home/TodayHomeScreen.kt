@@ -406,14 +406,16 @@ fun HomeScreen(
                         },
                         modifier = Modifier.padding(bottom = 22.dp),
                     )
-                    val notice by androidx.compose.runtime.produceState<com.orbitara.astrology.data.SkyNotices.Notice?>(null, userProfile, today) {
+                    val noticeNow by androidx.compose.runtime.produceState<Pair<com.orbitara.astrology.data.SkyNotices.Notice, Boolean>?>(null, userProfile, today) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            com.orbitara.astrology.data.YourSkyToday.rising(context, userProfile)
-                                ?.let { com.orbitara.astrology.data.YourSkyToday.notice(it, today) }
+                            val sky = com.orbitara.astrology.data.YourSkyToday
+                            val rising = sky.rising(context, userProfile)
+                            if (rising != null) sky.notice(rising, today)?.let { it to false }
+                            else sky.solarNotice(sign.name, today)?.let { it to true }
                         }
                     }
                     val askOwner = com.orbitara.astrology.data.AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
-                    val askWhy: (() -> Unit)? = notice?.let { n ->
+                    val askWhy: (() -> Unit)? = noticeNow?.let { (n, _) ->
                         askOwner?.let { owner ->
                             {
                                 com.orbitara.astrology.data.AskDraftHandoff.offer(owner, n.ask)
@@ -423,7 +425,7 @@ fun HomeScreen(
                     }
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
-                            personal = notice?.let { com.orbitara.astrology.data.YourSkyToday.paragraph(it, firstName, today) },
+                            personal = noticeNow?.let { (n, solar) -> com.orbitara.astrology.data.YourSkyToday.paragraph(n, firstName, today, solar) },
                             onAskWhy = askWhy,
                             signName = readSign.name,
                             basis = effectiveBasis,

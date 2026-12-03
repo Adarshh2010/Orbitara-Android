@@ -44,4 +44,14 @@ class SkyNoticesTest {
         assertEquals(2, texts.count { "Asha" in it })
         assertTrue(texts.none { "null" in it })
     }
+
+    @Test fun withoutABirthTimeTheHouseIsCountedFromTheSunSignAndSaysSo() {
+        val date = LocalDate.of(2026, 12, 4)
+        val notice = YourSkyToday.solarNotice("Leo", date, ZoneId.of("UTC"))!!
+        assertTrue("from your Sun sign" in YourSkyToday.paragraph(notice, null, date, solar = true))
+        assertNull(YourSkyToday.solarNotice("nowhere", date, ZoneId.of("UTC")))
+        // The Sun is always in the 1st house of the sign it is moving through.
+        val sunDay = (0L..5L).map { date.plusDays(it) }.first { SkyNotices.planetFor(it.toEpochDay()) == "Sun" }
+        assertEquals(1, YourSkyToday.solarNotice("Sagittarius", sunDay, ZoneId.of("UTC"))!!.house)
+    }
 }

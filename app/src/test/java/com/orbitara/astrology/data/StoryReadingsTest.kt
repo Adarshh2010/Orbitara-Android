@@ -48,7 +48,7 @@ class StoryReadingsTest {
             assertEquals(3, chapters.map { it.opening }.toSet().size)
             assertEquals(3, chapters.map { it.turningPoint }.toSet().size)
             assertEquals(3, chapters.map { it.practice }.toSet().size)
-            assertTrue(chapters.all { it.opening.length > 200 && it.turningPoint.length > 100 })
+            assertTrue(chapters.all { it.opening.length > 200 && it.turningPoint.length > 90 })
         }
         assertNull(NumberStories.chapter(0, NumberStories.Kind.LIFE_PATH))
         assertNull(NumberStories.together("Alex", null, 3, 7))

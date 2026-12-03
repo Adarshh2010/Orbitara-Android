@@ -309,6 +309,7 @@ fun ExploreScreen(
                 bigThreeAt?.let { point ->
                     com.orbitara.astrology.ui.natal.BigThreeDialog(
                         sun = b.sun, moon = b.moon, rising = b.rising,
+                        birthStar = remember(userProfile) { com.orbitara.astrology.data.YourSkyToday.birthStar(com.orbitara.astrology.data.NatalChartCache.get(userProfile)) },
                         birthMoon = remember(userProfile) { com.orbitara.astrology.data.BirthMoon.of(com.orbitara.astrology.data.NatalChartCache.get(userProfile)) },
                         startAt = point,
                         onDismiss = { bigThreeAt = null },

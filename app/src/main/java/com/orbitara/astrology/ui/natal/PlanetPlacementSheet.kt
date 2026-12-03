@@ -209,11 +209,13 @@ fun PlanetPlacementSheet(
 
 /** The Moon's star at birth: its name and sign in the sky, then how it shows in a life. */
 @Composable
-internal fun BirthStarReading(star: com.orbitara.astrology.data.BirthStars.Star) {
+internal fun BirthStarReading(star: com.orbitara.astrology.data.BirthStars.Star, rule: Boolean = true) {
     val c = rememberTodayColors()
     Column {
-        Spacer(modifier = Modifier.height(24.dp))
-        TodayHairline()
+        if (rule) {
+            Spacer(modifier = Modifier.height(24.dp))
+            TodayHairline()
+        }
         Spacer(modifier = Modifier.height(20.dp))
         TodayEyebrow("Your birth star")
         Spacer(modifier = Modifier.height(6.dp))

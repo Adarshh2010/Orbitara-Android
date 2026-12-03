@@ -452,6 +452,7 @@ class DesignRenders {
                         com.orbitara.astrology.ui.natal.BigThreeIntro(
                             sun = "Libra", moon = "Pisces", rising = "Virgo", onDone = {}, startAt = point, onWallpaper = {},
                             birthMoon = com.orbitara.astrology.data.BirthMoon(135f, "Waxing gibbous", 85),
+                            birthStar = com.orbitara.astrology.data.BirthStars.named("Revati"),
                         )
                     }
                 }

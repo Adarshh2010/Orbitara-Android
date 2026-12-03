@@ -69,150 +69,150 @@ object NumberStories {
     private data class Depth(val soul: String, val soulPractice: String, val gift: String, val giftPractice: String)
     private val depth = mapOf(
         1 to Depth(
-            "It is often easier for you to say what you do not want than to name the thing you would choose. Freedom needs a direction sometimes. Start with the choice that feels like yours, even if nobody else would have picked it.",
-            "Name a decision you can make for yourself this week.",
-            "Going first can become a role you feel trapped in. Letting somebody else lead gives you a chance to learn, and it gives them a chance to surprise you. Initiative is still yours when you choose to use it.",
-            "Ask someone how they would approach a task before you offer your own plan."
+            "You know what you don’t want, but naming what you do want is harder. So you may push people away when you only needed a choice.",
+            "Make one choice for yourself this week and don’t ask anyone first.",
+            "Because you go first so often, people stop offering. Letting someone else lead for once gives you rest and may show you a better way.",
+            "Ask someone “How would you do it?” before you share your plan.",
         ),
         2 to Depth(
-            "You cannot always tell how close you are by how quickly someone replies. When you need reassurance, asking plainly can be kinder than quietly gathering clues. Give the other person a chance to meet a need they can actually hear.",
-            "Turn one hint into a clear, gentle request.",
-            "You see both sides so clearly that choosing feels unfair. But understanding everybody does not mean agreeing with everybody. A useful contribution can be thoughtful and definite at the same time.",
-            "Offer your own recommendation after you have heard the other views."
+            "A late reply can feel like someone is losing interest. Often they are just busy. Asking plainly works better than looking for signs.",
+            "Turn one hint into a clear sentence: “I’d like you to call me tonight.”",
+            "You understand everyone’s side, so choosing feels unfair. People still need to hear what you think is right.",
+            "In your next group talk, give your opinion before the end.",
         ),
         3 to Depth(
-            "If you are always the funny one, a serious feeling can seem hard to bring into the room. You can start simply. You do not owe anyone a clever version of something that matters to you.",
-            "Tell someone what has been on your mind without turning it into a joke.",
-            "An idea changes when you put it into words someone else can understand. Do not wait until you can say everything. The one example that makes a person nod is often the best place to start.",
-            "Explain one idea using the simplest example you can find."
+            "When you are always the funny one, people miss it when you are sad. You may need to say it without a joke.",
+            "Tell one person what is on your mind, with no joke at the end.",
+            "You wait until you can explain it perfectly. One simple example is usually enough for people to get it.",
+            "Explain one idea to a friend in three sentences.",
         ),
         4 to Depth(
-            "Certainty is comforting, but waiting for it can make a good possibility feel dangerous. You might need a little room to try something without promising it will last forever. A trial is a choice too.",
-            "Try one small change for a week before deciding whether it belongs.",
-            "When people trust you to handle things, they may stop noticing how much they hand over. Reliability works better with clear agreements. You can explain what a task needs without quietly absorbing every extra part.",
-            "Make one vague responsibility specific: what, when, and whose help you need."
+            "You want to be sure before you try. But some things only become clear once you start, and you can stop if it goes wrong.",
+            "Try one small change for a week, then decide.",
+            "People hand you more and more because you never drop anything. Being reliable should not mean doing everyone’s share.",
+            "For one task, say clearly what you will do and what you won’t.",
         ),
         5 to Depth(
-            "Freedom can mean choosing where to stay as much as choosing when to leave. Notice which relationships make you feel more yourself. Those may be the places where a promise gives you something, instead of taking something away.",
-            "Tell someone what would help you feel both close and free.",
-            "Being able to adapt does not mean you must accept every last-minute change. Your flexibility is a skill, and it deserves a little support. Decide what can move and what needs to remain steady.",
-            "Name the one part of a changing plan that you need to keep."
+            "You fear being stuck, so you may leave before you know if something was good. The right people give you closeness and space.",
+            "Tell someone close what helps you feel free with them.",
+            "You adjust to everything, so people change plans on you. You are allowed to say what cannot move.",
+            "In one plan this week, name the part that must stay the same.",
         ),
         6 to Depth(
-            "The home you want may depend less on getting everything right than on being able to be honest there. Try leaving one small imperfection alone. Notice whether the evening still holds affection when you stop arranging it.",
-            "Choose company over one nonessential chore.",
-            "Helping works best when you know what help is wanted. The answer may be different from the solution you had ready. Asking first makes space for the other person's choices as well as your care.",
-            "Ask, ‘Would you like ideas, a hand, or someone to listen?’"
+            "You try to make everything nice before you can relax. Home feels better when you can be honest in it, even if it is messy.",
+            "Leave one chore and sit with someone you love.",
+            "You often help before anyone asks. Some people wanted you to listen, so your effort goes unnoticed.",
+            "Ask “Do you want help, or do you want me to listen?”",
         ),
         7 to Depth(
-            "Quiet and closeness can live in the same relationship, but another person may need to know what your silence means. A few clear words can keep time alone from feeling like a closed door.",
-            "Tell someone when you need quiet and when you would like to reconnect.",
-            "There is a point when more research stops improving a decision. You already have enough to try a small step. Let the result give you information that thinking alone cannot provide.",
-            "Choose one low-stakes question you can answer by trying."
+            "Your silence makes sense to you, but others may think you are upset with them. One sentence can save a fight.",
+            "Tell someone “I need some quiet, I’ll call you at eight.”",
+            "At some point more reading stops helping. You already know enough to try, and trying will teach you the rest.",
+            "Pick one small question and find out by doing it.",
         ),
         8 to Depth(
-            "Having a say in your future starts with knowing what enough would look like. Otherwise each achievement quietly moves the finish line. Think about the life you want around the goal, not just the goal itself.",
-            "Describe a satisfying ordinary day without mentioning a job title or a number.",
-            "A good plan gives people enough clarity to act without you checking every move. Handing over responsibility can feel slower at first. Over time it lets your work become bigger than your own available hours.",
-            "Explain the outcome you need, then let someone choose how to get there."
+            "Each win moves the goal further. If you never decide what is enough, you never get to enjoy it.",
+            "Describe your perfect normal day, with no job title or salary in it.",
+            "You check everything because you care about the result. Trusting someone feels slow at first, then frees your time.",
+            "Give someone a task and let them do it their way.",
         ),
         9 to Depth(
-            "Wanting to help can make every need feel like yours to answer. Choose a place where your care has a clear shape. Doing one useful thing steadily can feel better than carrying ten worries you cannot act on.",
-            "Choose one small, repeatable way to support something you care about.",
-            "Seeing the wider picture is valuable, but people may need a next step as well as a vision. Bring the idea down to a conversation, a date, or a task. Meaning becomes easier to share when it has something to do.",
-            "Give one broad hope a practical next step."
+            "Every problem feels like yours to solve. You help more by doing one thing regularly than by worrying about ten.",
+            "Choose one small way to help, and repeat it each week.",
+            "You see the big picture clearly. Others need to know what to do on Monday, or the idea stays only a nice talk.",
+            "Turn one big hope into one step with a date.",
         ),
         11 to Depth(
-            "A life that feels meaningful will still contain errands and dull afternoons. You do not need every moment to confirm that you are on the right path. Sometimes the thing you care about grows quietly while you attend to ordinary life.",
-            "Give a small amount of time to something meaningful, without asking it to change everything.",
-            "A strong impression is a starting point for a conversation. Ask a question before deciding you know what another person feels. Sensitivity becomes more useful when it leaves room to be corrected.",
-            "Check one impression with a kind, direct question."
+            "You want life to feel meaningful, so ordinary days can make you feel lost. They are not a sign you are on the wrong path.",
+            "Spend fifteen minutes on something that matters to you.",
+            "You sense things about people and are often right. You can also be wrong, so ask before you decide.",
+            "Check one feeling with a kind question: “Are you okay with this?”",
         ),
         22 to Depth(
-            "Part of you is waiting for a project large enough to deserve your effort. Look closer. Something modest can matter deeply to the people who use it. Lasting work often begins with one person whose day becomes easier.",
-            "Ask who your idea could help first, and what they actually need.",
-            "You can see many steps ahead, but a team needs the next few clearly. Let other people understand the work well enough to improve it. A plan becomes stronger when it can survive someone asking why.",
-            "Show someone the next three steps and invite their questions."
+            "You may be waiting for something big enough to be worth it. A small thing that helps one person counts.",
+            "Ask one person what would make their day easier.",
+            "You see ten steps ahead, and others get lost. They can help you only if they understand the plan.",
+            "Show someone your next three steps and let them ask questions.",
         ),
         33 to Depth(
-            "It can be hard to admit resentment when you think of yourself as caring. Listen before judging it. That feeling may be asking for rest, a fairer arrangement, or a kindness you have been giving without receiving.",
-            "Notice where care has become an unspoken obligation. Put one need into words.",
-            "A lesson belongs to the learner too. The person you help may need more time or a different approach than you expected. Their pace is not a verdict on your ability to care or teach.",
-            "Ask what would make the next step easier, then listen to the answer."
-        )
+            "You may feel angry at people you love, then guilty about it. That anger often means you need rest or fairness.",
+            "Say one thing you need out loud, in plain words.",
+            "You want people to learn fast because you can see the answer. They need their own time, and that is not your fault.",
+            "Ask “What would make the next step easier?” and only listen.",
+        ),
     )
 
     private val profiles = mapOf(
         1 to Profile(
             "The first step",
             "room to choose",
-            "The difficult part arrives when doing things your way becomes doing everything alone. Someone offering help may be trying to stand beside you, not take over. Try leaving one small piece of the plan in another pair of hands. Notice whether sharing the work actually takes anything away from you.",
+            "The hard part is asking for help. You may think it makes you look weak, so you end up tired and a little angry that nobody helped.",
             "Choose one thing you have been waiting to feel ready for. Give it ten honest minutes."
         ),
         2 to Profile(
             "The space between people",
             "closeness without guessing",
-            "Keeping the peace can become a habit of saying yes before you have checked how you feel. The moment to watch is the little ache after agreeing. It may be asking for a smaller promise, a clearer limit, or the chance to say what you wanted in the first place.",
+            "The hard part is saying no. You agree to keep the peace, then feel a small ache because it was not what you wanted.",
             "Say one preference out loud today, while it is still small and easy to say."
         ),
         3 to Profile(
             "Something worth saying",
             "space to express yourself",
-            "The unfinished things can pile up because beginnings are so inviting. Sometimes the next idea is easier than letting someone see the current one. Choose a small ending. The imperfect page you finish can teach you more than the brilliant one you keep imagining.",
+            "The hard part is finishing. A new idea feels more exciting, so good work stays half done and nobody gets to see it.",
             "Finish one small thing and share it with someone who pays attention."
         ),
         4 to Profile(
             "The things that hold",
             "something you can rely on",
-            "A plan can quietly turn into a rule nobody is allowed to question, including you. Watch for the moment you keep doing something only because changing it feels untidy. A strong foundation can survive a different arrangement of the furniture. You are allowed to make room for an easier way.",
+            "The hard part is change. When plans move, you can hold on to the old way long after it stopped helping you.",
             "Keep the part of a routine that helps you. Change one part that only makes you tired."
         ),
         5 to Profile(
             "The open door",
             "room for something new",
-            "A fresh start feels good quickly. Staying long enough to find depth takes a different kind of nerve. Before leaving something, ask whether it has become wrong for you or simply familiar. There may be a new part of the same place that you have not explored yet.",
+            "The hard part is staying. When something gets ordinary, you feel restless, even if it is good for you.",
             "Bring one new experience into a commitment you already want to keep."
         ),
         6 to Profile(
             "A place to come home to",
             "care that comes back to you",
-            "Care gets heavy when it becomes a job you never agreed to finish alone. Watch for the urge to solve a problem before anyone has asked. Sometimes love is making dinner. Sometimes it is letting another adult learn to make their own. You can stay close without carrying every task.",
+            "The hard part is receiving. You look after everyone, then feel hurt that nobody looks after you, though you never asked.",
             "Ask for one specific thing that would help you, without apologising for needing it."
         ),
         7 to Profile(
             "The question underneath",
             "time to understand",
-            "Thinking can become a place to hide when a feeling has no tidy answer. Not every conversation needs a conclusion before it begins. Try letting someone hear the unfinished version: what you suspect, what you cannot name yet, what you are still working out. You can be understood while you are uncertain.",
+            "The hard part is sharing feelings. You wait until you have worked it all out, so people close to you feel kept outside.",
             "Tell someone one real thing before you have polished the explanation."
         ),
         8 to Profile(
             "What you want to build",
             "a say in your own future",
-            "It is easy to start measuring a whole day by what it produced. Then rest feels like falling behind, and praise becomes hard to believe unless it comes with a result. Leave a little space for the parts of life that do not report back in numbers. They still belong to you.",
+            "The hard part is resting. A day with nothing achieved feels wasted to you, even when your body needed it.",
             "Write down what you want your hard work to make room for. Protect a little of it today."
         ),
         9 to Profile(
             "What you leave behind",
             "a life that means something",
-            "Sometimes you keep holding on because letting go feels like admitting you did not care enough. A finished chapter can still have mattered. You can thank an old hope for what it taught you without giving it the rest of your life. Making room is a kind of care too.",
+            "The hard part is letting go. You keep old people, chats and hurts close, because ending it feels like not caring.",
             "Finish one small obligation that has been following you around. Let finished be enough."
         ),
         11 to Profile(
             "The feeling before the words",
             "meaning you can live with",
-            "Noticing a great deal can make everything feel equally urgent. You are allowed to leave some thoughts unanswered until morning. Small, ordinary habits can give a sensitive mind somewhere to rest. Having an idea is one moment; deciding what to do with it is another.",
+            "The hard part is calming down. You notice so much that your mind stays busy, even late at night.",
             "Write down one strong impression, then return to it after a quiet break."
         ),
         22 to Profile(
             "A dream with a doorstep",
             "something lasting and useful",
-            "A big vision can make a small beginning feel embarrassing. It is tempting to wait for enough time, enough help, or a version of yourself who feels more ready. Start with the part that can be useful now. A modest first attempt gives the bigger idea somewhere to stand.",
+            "The hard part is starting small. You wait for the right time, money or people, and the dream stays in your head.",
             "Make the smallest useful version of one idea. Let someone try it before you expand it."
         ),
         33 to Profile(
             "What care can teach",
             "a kinder way to be together",
-            "Being the understanding one can leave little room for your own bad days. You do not have to turn every struggle into a lesson for someone else. Sometimes you need a friend, a meal, and an evening with nothing to fix. Receiving care belongs in this story as much as giving it.",
+            "The hard part is resting without guilt. You understand everyone so well that nobody asks how you are.",
             "Let someone do a small kindness for you. Resist the urge to repay it immediately."
         )
     )

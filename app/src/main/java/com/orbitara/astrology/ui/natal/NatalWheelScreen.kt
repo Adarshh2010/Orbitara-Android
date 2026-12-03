@@ -484,6 +484,7 @@ fun NatalWheelScreen(
 
         if (showBigThree && westernChart != null) {
             BigThreeIntro(
+                birthStar = remember(chartData) { com.orbitara.astrology.data.YourSkyToday.birthStar(chartData) },
                 birthMoon = remember(chartData) { com.orbitara.astrology.data.BirthMoon.of(chartData) },
                 sun = westernChart.sunSign,
                 moon = westernChart.moonSign,

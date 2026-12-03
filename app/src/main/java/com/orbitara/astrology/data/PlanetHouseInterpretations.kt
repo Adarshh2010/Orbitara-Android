@@ -142,11 +142,11 @@ object PlanetHouseInterpretations {
 
         put("jupiter_1", PlanetHouseInsight(
             title = "The Wise Guide",
-            prediction = "One of the most fortunate placements in astrology. You have natural warmth, wisdom, and genuine optimism that makes people trust you. You carry invisible good luck through hard times and attract helpful mentors.",
+            prediction = "One of the most fortunate placements in astrology. You have natural warmth, wisdom, and genuine optimism that makes people trust you. You keep hope through hard times and attract helpful mentors.",
             superpower = "Natural optimism, wise counsel, and magnetic respect.",
             watchOut = "Over-promising or taking good fortune for granted.",
             wealthAndCareer = "Consulting, teaching, law, advisory boards, diplomacy, and publishing.",
-            karmicAdvice = "Your good luck grows when you share knowledge and help others grow."
+            karmicAdvice = "Your confidence grows when you share knowledge and help others grow."
         ))
 
         put("jupiter_10", PlanetHouseInsight(
@@ -169,8 +169,8 @@ object PlanetHouseInterpretations {
 
         put("jupiter_12", PlanetHouseInsight(
             title = "The Peaceful Mystic",
-            prediction = "You have a deep spiritual nature and feel great peace in foreign cities, quiet retreats, and calm meditation. You are protected by unseen good luck and find real joy in helping people quietly without showing off.",
-            superpower = "Spiritual peace, good foreign luck, and quiet contentment.",
+            prediction = "You have a deep spiritual nature and feel great peace in foreign cities, quiet retreats, and calm meditation. You find real joy in helping people quietly without showing off.",
+            superpower = "Spiritual peace, ease far from home, and quiet contentment.",
             watchOut = "Careless spending habits or avoiding practical chores.",
             wealthAndCareer = "International development, foreign business, retreat centers, and institutions.",
             karmicAdvice = "Bring your spiritual peace into everyday life; be kind in small daily ways."
@@ -178,7 +178,7 @@ object PlanetHouseInterpretations {
 
         put("jupiter_2", PlanetHouseInsight(
             title = "The Golden Voice",
-            prediction = "Blessed with steady money luck, kind speech, and financial growth. Your family supports your goals, and you speak with warmth and truth. When you speak kindly, good opportunities naturally come your way.",
+            prediction = "You have a steady way with money, kind speech, and financial growth. Your family supports your goals, and you speak with warmth and truth. When you speak kindly, good opportunities naturally come your way.",
             superpower = "Attracting steady wealth, kind speech, and family prosperity.",
             watchOut = "Over-optimistic investments or overeating sweet foods.",
             wealthAndCareer = "Wealth management, banking, consulting, education, and family business.",
@@ -197,7 +197,7 @@ object PlanetHouseInterpretations {
         put("jupiter_4", PlanetHouseInsight(
             title = "The Happy Home",
             prediction = "A peaceful, spacious, and warm home is your birthright. You attract comfortable living spaces, good land, and emotional blessings from maternal figures. Your home is a welcoming place where guests feel relaxed.",
-            superpower = "Domestic peace, property luck, and generous hospitality.",
+            superpower = "Domestic peace, care for your surroundings, and generous hospitality.",
             watchOut = "Getting too comfortable and avoiding necessary outside work.",
             wealthAndCareer = "Real estate, education institutions, hospitality, and architecture.",
             karmicAdvice = "Welcome friends and family warmly; hospitality brings divine blessings."
@@ -242,7 +242,7 @@ object PlanetHouseInterpretations {
         put("jupiter_9", PlanetHouseInsight(
             title = "The Blessed Pilgrim",
             prediction = "Jupiter is at home in the 9th house. Good fortune, high principles, and wisdom flow naturally into your life. Doors open for you through foreign travel, good teachers, and keeping an honest, generous heart.",
-            superpower = "High good luck, philosophical wisdom, and global travel.",
+            superpower = "Hope, philosophical wisdom, and global travel.",
             watchOut = "Being too sure that only your viewpoint is correct.",
             wealthAndCareer = "Higher education, legal fields, global travel, publishing, and mentoring.",
             karmicAdvice = "Stay humble as you grow wiser; the best teacher is always a student."
@@ -629,7 +629,7 @@ object PlanetHouseInterpretations {
         put("moon_4", PlanetHouseInsight(
             title = "The Peaceful Sanctuary",
             prediction = "Moon is in its happiest home here. You have a deep bond with your mother, home, and roots. You create a warm, comfortable living space where everyone feels peaceful. Your intuition is gentle, wise, and grounded.",
-            superpower = "Creating a loving home, emotional calm, and property luck.",
+            superpower = "Creating a loving home, emotional calm, and care for your surroundings.",
             watchOut = "Worrying too much about family or holding onto past memories.",
             wealthAndCareer = "Real estate, interior design, education, hospitality, and home business.",
             karmicAdvice = "Keep your home calm and clutter-free; a peaceful home brings a peaceful mind."
@@ -664,7 +664,7 @@ object PlanetHouseInterpretations {
 
         put("moon_8", PlanetHouseInsight(
             title = "The Deep Mystic",
-            prediction = "You have incredible psychic intuition and understand what people feel without them saying a word. While life tests your emotions with sudden changes early on, you build unmatched inner strength and emotional wisdom.",
+            prediction = "You have incredible strong intuition and understand what people feel without them saying a word. While life tests your emotions with sudden changes early on, you build unmatched inner strength and emotional wisdom.",
             superpower = "Deep intuition, emotional healing, and spotting hidden truths.",
             watchOut = "Overthinking or worrying about things going wrong.",
             wealthAndCareer = "Research, data analysis, psychology, wealth management, and astrology.",
@@ -673,7 +673,7 @@ object PlanetHouseInterpretations {
 
         put("moon_9", PlanetHouseInsight(
             title = "The Hopeful Traveler",
-            prediction = "You have a hopeful, philosophical outlook on life. You love foreign travel, learning about different cultures, and seeking life wisdom. Good luck often comes through mentors, travel, and keeping a positive attitude.",
+            prediction = "You have a hopeful, philosophical outlook on life. You love foreign travel, learning about different cultures, and seeking life wisdom. Good chances often come through mentors, travel, and keeping a positive attitude.",
             superpower = "Positive outlook, spiritual wisdom, and good travel fortune.",
             watchOut = "Daydreaming too much instead of taking practical action.",
             wealthAndCareer = "Higher education, travel, publishing, consulting, and mentoring.",
@@ -907,7 +907,7 @@ object PlanetHouseInterpretations {
 
         put("saturn_9", PlanetHouseInsight(
             title = "The Wise Scholar",
-            prediction = "You build your principles on real experience rather than blind belief. You respect honesty, tradition, and good education. Your luck and career respect grow steadily as you earn your credentials step by step.",
+            prediction = "You build your principles on real experience rather than blind belief. You respect honesty, tradition, and good education. Your confidence and the respect you earn grow steadily as you earn your credentials step by step.",
             superpower = "High moral standing, reliable knowledge, and practical wisdom.",
             watchOut = "Being too strict or cynical about new ideas.",
             wealthAndCareer = "Teaching, university roles, law, ethics, and book publishing.",
@@ -1016,7 +1016,7 @@ object PlanetHouseInterpretations {
         put("sun_9", PlanetHouseInsight(
             title = "The Principled Guide",
             prediction = "A very fortunate placement. You have a natural respect for honesty, higher education, and good morals. People trust your guidance, and good opportunities open for you through mentors, travel, and honest living.",
-            superpower = "High moral standing, good luck, and inspiring guidance.",
+            superpower = "High moral standing, hope, and inspiring guidance.",
             watchOut = "Being overly rigid about personal opinions.",
             wealthAndCareer = "Higher education, law, publishing, and international roles.",
             karmicAdvice = "Live by your values quietly; your actions inspire people more than words."
@@ -1231,8 +1231,8 @@ object PlanetHouseInterpretations {
 
         put("neptune_12", PlanetHouseInsight(
             title = "The Ocean of Stillness (Domicile)",
-            prediction = "Neptune resides in its natural home. You possess profound spiritual sensitivity, rich dreamscapes, and an innate connection to the divine. Solitude is not loneliness for you; it is the spring where your soul is renewed.",
-            superpower = "Transcendent meditation, psychic intuition, and boundless creative stillness.",
+            prediction = "You possess profound spiritual sensitivity, rich dreamscapes, and an innate connection to the divine. Solitude is not loneliness for you; it is the spring where your soul is renewed.",
+            superpower = "Transcendent meditation, strong intuition, and boundless creative stillness.",
             watchOut = "Escaping reality through isolation or daydreams when stress strikes.",
             wealthAndCareer = "Behind-the-scenes music, spiritual teaching, screenwriting, and monastery retreats.",
             karmicAdvice = "Bring the peace of your quiet solitude out into the living world."
@@ -1375,8 +1375,8 @@ object PlanetHouseInterpretations {
 
         put("venus_12", PlanetHouseInsight(
             title = "The Creative Visionary (Exalted)",
-            prediction = "Venus is exalted in the 12th house in Vedic astrology. You have rich artistic imagination, deep compassion, and an eye for spiritual beauty. Foreign cities, film, music, and quiet luxury bring you great joy and wealth.",
-            superpower = "Rich creative vision, deep empathy, and great fortune abroad.",
+            prediction = "You have rich artistic imagination, deep compassion, and an eye for spiritual beauty. Foreign cities, film, music, and quiet luxury bring you great joy and wealth.",
+            superpower = "Rich creative vision, deep empathy, and ease in new places.",
             watchOut = "Impulsive luxury shopping or romantic daydreaming.",
             wealthAndCareer = "Film, international brands, luxury hospitality, and creative retreats.",
             karmicAdvice = "Use your creative talent to bring joy to others; kindness is true beauty."
@@ -1403,7 +1403,7 @@ object PlanetHouseInterpretations {
         put("venus_4", PlanetHouseInsight(
             title = "The Beautiful Home (Digbala)",
             prediction = "Venus has directional strength here. You attract beautiful homes, comfortable vehicles, and stylish living spaces. Your mother gives you good taste and emotional blessings. Your house is a cozy, elegant sanctuary.",
-            superpower = "Creating stylish homes, real estate luck, and domestic joy.",
+            superpower = "Creating stylish homes, an eye for a good home, and domestic joy.",
             watchOut = "Overspending on home decor and luxury gadgets.",
             wealthAndCareer = "Real estate, boutique hospitality, architecture, and interior decor.",
             karmicAdvice = "Keep your home warm with love; simple comfort is the true luxury."
@@ -1447,8 +1447,8 @@ object PlanetHouseInterpretations {
 
         put("venus_9", PlanetHouseInsight(
             title = "The Cultured Traveler",
-            prediction = "Good luck visits you through international travel, foreign arts, and friendly mentors. You are drawn to beautiful heritage, international friends, and philosophies that celebrate joy and art. You enjoy a refined life.",
-            superpower = "Appreciating diverse cultures, charm abroad, and good travel luck.",
+            prediction = "Good moments often come through international travel, foreign arts, and friendly mentors. You are drawn to beautiful heritage, international friends, and philosophies that celebrate joy and art. You enjoy a refined life.",
+            superpower = "Appreciating diverse cultures, charm abroad, and ease on trips.",
             watchOut = "Overspending on luxury holidays.",
             wealthAndCareer = "Tourism, international cultural trade, arts, and higher education.",
             karmicAdvice = "Appreciate the beauty in all cultures; art connects every human heart."

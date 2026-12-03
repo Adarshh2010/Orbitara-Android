@@ -79,6 +79,7 @@ fun BigThreeIntro(
     onReadMore: (() -> Unit)? = null,
     /** Their Moon on the night they were born, shown on the Moon page. */
     birthMoon: com.orbitara.astrology.data.BirthMoon? = null,
+    birthStar: com.orbitara.astrology.data.BirthStars.Star? = null,
 ) {
     val pages = remember(sun, moon, rising) {
         listOf(SignReadings.Point.SUN to sun, SignReadings.Point.MOON to moon, SignReadings.Point.RISING to rising)
@@ -116,7 +117,7 @@ fun BigThreeIntro(
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
                 val (point, sign, reading) = pages[index]
-                BigThreePage(point, sign, reading, birthMoon.takeIf { point == SignReadings.Point.MOON })
+                BigThreePage(point, sign, reading, birthMoon.takeIf { point == SignReadings.Point.MOON }, birthStar.takeIf { point == SignReadings.Point.MOON })
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                 val last = pager.currentPage >= pages.lastIndex
@@ -160,6 +161,7 @@ private fun BigThreePage(
     sign: String,
     reading: SignReadings.Reading,
     birthMoon: com.orbitara.astrology.data.BirthMoon?,
+    birthStar: com.orbitara.astrology.data.BirthStars.Star?,
 ) {
     val c = rememberTodayColors()
     Column(
@@ -181,6 +183,7 @@ private fun BigThreePage(
             color = c.inkSecondary,
         )
         if (birthMoon != null) BirthMoonRow(birthMoon)
+        if (birthStar != null) BirthStarReading(birthStar, rule = birthMoon == null)
         Spacer(Modifier.height(26.dp))
         TodayEyebrow("In real life")
         Spacer(Modifier.height(10.dp))
@@ -258,6 +261,7 @@ fun BigThreeDialog(
     onDone: () -> Unit = onDismiss,
     onWallpaper: (() -> Unit)? = null,
     birthMoon: com.orbitara.astrology.data.BirthMoon? = null,
+    birthStar: com.orbitara.astrology.data.BirthStars.Star? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -266,7 +270,7 @@ fun BigThreeDialog(
         com.orbitara.astrology.ui.components.FullBleedDialogBars()
         BigThreeIntro(
             sun = sun, moon = moon, rising = rising,
-            onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper, birthMoon = birthMoon,
+            onDone = onDone, startAt = startAt, doneLabel = doneLabel, onWallpaper = onWallpaper, birthMoon = birthMoon, birthStar = birthStar,
         )
     }
 }
