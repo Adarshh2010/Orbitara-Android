@@ -406,8 +406,25 @@ fun HomeScreen(
                         },
                         modifier = Modifier.padding(bottom = 22.dp),
                     )
+                    val notice by androidx.compose.runtime.produceState<com.orbitara.astrology.data.SkyNotices.Notice?>(null, userProfile, today) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            com.orbitara.astrology.data.YourSkyToday.rising(context, userProfile)
+                                ?.let { com.orbitara.astrology.data.YourSkyToday.notice(it, today) }
+                        }
+                    }
+                    val askOwner = com.orbitara.astrology.data.AuthManager.getCurrentUser()?.takeUnless { it.isAnonymous }?.uid
+                    val askWhy: (() -> Unit)? = notice?.let { n ->
+                        askOwner?.let { owner ->
+                            {
+                                com.orbitara.astrology.data.AskDraftHandoff.offer(owner, n.ask)
+                                onAskQuestion()
+                            }
+                        }
+                    }
                     StaggeredReveal(index = 1) {
                         HoroscopeCard(
+                            personal = notice?.let { com.orbitara.astrology.data.YourSkyToday.paragraph(it, firstName, today) },
+                            onAskWhy = askWhy,
                             signName = readSign.name,
                             basis = effectiveBasis,
                             dateLabel = shortDate,

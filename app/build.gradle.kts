@@ -247,6 +247,7 @@ android {
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/SkyAhead.kt")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/MoonHouses.kt")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/BirthStars.kt")
+            kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/SkyNotices.kt")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/BirthdayNumbers.kt")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/BirthRetrogrades.kt")
         }

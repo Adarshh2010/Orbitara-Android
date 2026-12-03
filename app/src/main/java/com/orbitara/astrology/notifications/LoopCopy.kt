@@ -70,6 +70,8 @@ internal object LoopCopy {
          * sensitive fact, and dropped in private mode.
          */
         val memory: com.orbitara.astrology.data.AskMemoryManager.Nudge? = null,
+        /** A planet's real house in their chart today, and one thing they may recognise. */
+        val notice: com.orbitara.astrology.data.SkyNotices.Notice? = null,
     )
 
     /**
@@ -168,6 +170,17 @@ internal object LoopCopy {
                 listOf(
                     Line(title, clip(why, 110)),
                     Line("${point.label} in $s, in real life", clip(life, 110)),
+                )
+            }
+
+            LoopBeat.NOTICE -> {
+                val n = f.notice ?: return emptyList()
+                // Trust and secrets stay off a lock screen set to private.
+                if (f.privateMode) return emptyList()
+                val house = com.orbitara.astrology.data.SkyAhead.ordinal(n.house)
+                listOf(
+                    Line("${n.planet} is in your $house house", n.line, n.ask),
+                    Line(if (name != null) "$name, does this sound like you?" else "Does this sound like you?", "${n.line} ${n.planet}, your $house house.", n.ask),
                 )
             }
 

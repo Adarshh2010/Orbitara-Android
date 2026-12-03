@@ -114,7 +114,7 @@ class DesignRenders {
                     val stay = com.orbitara.astrology.data.SkyToday.moon(readerSign = "Pisces")
                     val readingCarriesWindow = stay != null && reading.why.contains("Moon in ${stay.sign}", ignoreCase = true)
                     HoroscopeCard(
-                        signName = "Pisces", dateLabel = "15 Oct", reading = reading, onShare = {}, onShareStory = {},
+                        signName = "Pisces", dateLabel = "15 Oct", personal = com.orbitara.astrology.data.YourSkyToday.paragraph(com.orbitara.astrology.data.SkyNotices.of("Venus", 7, 0)!!, "Marsh", java.time.LocalDate.of(2026, 12, 3)), onAskWhy = {}, reading = reading, onShare = {}, onShareStory = {},
                         moonWindow = stay?.takeIf { readingCarriesWindow }?.let {
                             "In ${it.sign} ${com.orbitara.astrology.data.SkyToday.untilPhrase(it.leaves)}, then ${it.nextSign}."
                         },

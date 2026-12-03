@@ -101,6 +101,9 @@ fun HoroscopeCard(
      * then Libra."), when the reading rests on the Moon. It follows the reason on the same line.
      */
     moonWindow: String? = null,
+    /** A paragraph about this reader's own chart today, and the question it leads to. */
+    personal: String? = null,
+    onAskWhy: (() -> Unit)? = null,
 ) {
     val c = rememberTodayColors()
     val motion = LocalMotionPreferences.current
@@ -159,6 +162,16 @@ fun HoroscopeCard(
             }
         }
 
+        if (personal != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(personal, style = TodayReading, color = c.ink)
+            if (onAskWhy != null) Text(
+                "Ask why",
+                style = TodayCaption.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                color = c.gold,
+                modifier = Modifier.heightIn(min = 48.dp).pressable(role = Role.Button, onClick = onAskWhy).padding(vertical = 14.dp),
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Basis(listOfNotNull(reading.why.trim().takeIf(String::isNotEmpty), moonWindow).joinToString(" "), basis, signName)
 

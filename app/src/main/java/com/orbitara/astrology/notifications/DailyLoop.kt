@@ -59,6 +59,8 @@ enum class LoopBeat(
     TENSE(NotificationCategory.CELESTIAL, NotificationChannels.CHANNEL_CELESTIAL),
     /** The day's long read: the weekday's planet, or the reader's sign on Sunday. */
     READ(NotificationCategory.DISCOVERY, NotificationChannels.CHANNEL_DAILY),
+    /** One thing they may recognise, from a planet's house today; the tap opens Ask with why. */
+    NOTICE(NotificationCategory.NATAL, NotificationChannels.CHANNEL_DAILY),
 }
 
 /**
@@ -126,7 +128,7 @@ object DailyLoop {
     private val HandWritten = setOf(
         LoopBeat.ASK_HOOK, LoopBeat.ASK_THREAD, LoopBeat.MATCH, LoopBeat.JOURNAL,
         // Built from the reader's own facts; a rewrite could drop the fact that is the hook.
-        LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.SELF, LoopBeat.TENSE, LoopBeat.READ,
+        LoopBeat.LUCKY, LoopBeat.PRACTICE, LoopBeat.SELF, LoopBeat.TENSE, LoopBeat.READ, LoopBeat.NOTICE,
     )
 
     data class Item(
@@ -261,6 +263,7 @@ object DailyLoop {
             }
             LoopBeat.TENSE -> 0.8
             LoopBeat.PERSON -> 0.5
+            LoopBeat.NOTICE -> 0.4
             else -> 0.0
         }
 
@@ -289,7 +292,7 @@ object DailyLoop {
         add(pick(EveningPool), times.evening)
         // 3. Only with a real reason: what remains of the personal beats, in the afternoon;
         //    else the 9pm journal line for someone who writes, or whose streak it can keep.
-        val third = pick(EveningPool.filter { reason(it) > 0.0 })
+        val third = pick(EveningPool.filter { reason(it) > 0.0 && it != LoopBeat.NOTICE })
         if (third != null) add(third, if (third == LoopBeat.TENSE) times.afternoon else times.midday)
         else {
             val enabledStreak = facts.streak.takeIf {
@@ -310,7 +313,7 @@ object DailyLoop {
     /** The evening's candidates: every one is about the reader, their question, person or sky. */
     private val EveningPool = listOf(
         LoopBeat.WEEK_AHEAD, LoopBeat.ASK_THREAD, LoopBeat.SKY, LoopBeat.TENSE, LoopBeat.PERSON,
-        LoopBeat.SELF, LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.CARD, LoopBeat.READ,
+        LoopBeat.NOTICE, LoopBeat.SELF, LoopBeat.ASK_HOOK, LoopBeat.MATCH, LoopBeat.CARD, LoopBeat.READ,
     )
 
     /** Someone who wrote in the last week, or has a streak worth keeping tonight. */
@@ -388,7 +391,7 @@ object DailyLoop {
             LoopBeat.SKY -> (facts.eventToday ?: facts.eventTomorrow)?.let { "orbitara://sky?event=" + Uri.encode(it.id) } ?: "orbitara://sky"
             LoopBeat.JOURNAL -> "orbitara://journal"
             LoopBeat.MATCH -> "orbitara://compatibility"
-            LoopBeat.ASK_HOOK -> "orbitara://ask"
+            LoopBeat.ASK_HOOK, LoopBeat.NOTICE -> "orbitara://ask"
             LoopBeat.PERSON, LoopBeat.ASK_THREAD, LoopBeat.WEEK_AHEAD -> ask(LoopCopy.prefill(beat, facts))
         }
     }
@@ -440,6 +443,8 @@ object DailyLoop {
             bigRising = big?.rising,
             tension = tensionOn(date),
             memory = runCatching { com.orbitara.astrology.data.AskMemoryManager.nudge(context, date) }.getOrNull(),
+            notice = profile?.let { com.orbitara.astrology.data.YourSkyToday.rising(context, it) }
+                ?.let { com.orbitara.astrology.data.YourSkyToday.notice(it, date) },
         )
     }
 

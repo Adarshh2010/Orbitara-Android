@@ -456,6 +456,15 @@ object CosmicOracleManager {
 
         return buildString {
             append(askNatalChartFacts(chart, birthDate, dateOnly))
+            val meanings = YourSkyToday.askFacts(
+                userProfile, chart.takeUnless { dateOnly },
+                if (dateOnly || !chart.hasReaderHouses()) null else KundaliChartLayout.ascendantRashi(chart),
+                java.time.LocalDate.now(),
+            )
+            if (meanings.isNotBlank()) {
+                appendLine()
+                append(meanings)
+            }
             if (dashaLines.isNotBlank()) {
                 appendLine()
                 append(dashaLines)
