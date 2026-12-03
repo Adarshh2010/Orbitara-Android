@@ -390,4 +390,12 @@ class SignedInPagesRenderTest {
     }
     @Test fun yearInsideDay() = yearInsideShot(false)
     @Test fun yearInsideNight() = yearInsideShot(true)
+    private fun birthStar(dark: Boolean) = shot("birth_star", dark) {
+        com.orbitara.astrology.ui.natal.PlanetPlacementSheet(
+            planet = com.orbitara.astrology.data.PlanetPosition(name = "Moon", longitude = 47.0, rasiName = "Taurus", nakshatraName = "Rohini", nakshatraLord = "Moon", house = 4),
+            onAskOracle = {}, onDismiss = {}, vedic = true,
+        )
+    }
+    @Test fun birthStarDay() = birthStar(false)
+    @Test fun birthStarNight() = birthStar(true)
 }

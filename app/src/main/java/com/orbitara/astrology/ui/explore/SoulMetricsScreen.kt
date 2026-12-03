@@ -228,6 +228,17 @@ fun SoulMetricsScreen(
 
             }
 
+            if (hasPath) com.orbitara.astrology.data.BirthdayNumbers.meaning(userProfile.birthDay)?.let { gift ->
+                TodayHairline()
+                Spacer(Modifier.height(22.dp))
+                Text("YOUR BIRTHDAY", style = OrbitaraEyebrow, color = c.gold)
+                Spacer(Modifier.height(6.dp))
+                NumberHeading(userProfile.birthDay, "The day you were born")
+                Spacer(Modifier.height(8.dp))
+                Text(gift, style = TodayReading, color = c.ink)
+                Spacer(Modifier.height(22.dp))
+            }
+
             if (hasPath) {
                 val year = NumerologyEngine.personalYear(userProfile.birthDay, userProfile.birthMonth, today.year)
                 val day = NumerologyEngine.personalDay(userProfile.birthDay, userProfile.birthMonth, today)

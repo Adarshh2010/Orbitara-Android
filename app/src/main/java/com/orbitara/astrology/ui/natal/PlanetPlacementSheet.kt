@@ -116,7 +116,14 @@ fun PlanetPlacementSheet(
                 color = c.inkMuted,
             )
         }
-        if (planet.nakshatraName.isNotBlank()) {
+        val star = remember(planet) {
+            if (!planet.name.equals("Moon", ignoreCase = true)) null
+            else com.orbitara.astrology.data.BirthStars.named(planet.nakshatraName)
+                ?: planet.longitude.takeIf { vedic && hasHouse && planet.withinSignDegreeLabel != null }
+                    ?.let { com.orbitara.astrology.data.BirthStars.at(it) }
+        }
+        // The Moon's star has its own reading below, so it is not named twice.
+        if (planet.nakshatraName.isNotBlank() && star == null) {
             Text(
                 text = "Nakshatra ${planet.nakshatraName}" +
                     if (planet.nakshatraLord.isNotBlank()) ", ruled by ${planet.nakshatraLord}" else "",
@@ -127,6 +134,21 @@ fun PlanetPlacementSheet(
         if (dignity != null) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(text = dignity, style = TodayCaption, color = c.gold)
+        }
+
+        // ── The birth star: only the Moon's own, and only from a chart with a real birth time ──
+        if (star != null) BirthStarReading(star)
+
+        // ── Moving backwards at birth ──
+        val inward = planet.takeIf { it.isRetrograde && !isNode(it) }
+            ?.let { com.orbitara.astrology.data.BirthRetrogrades.meaning(it.name) }
+        if (inward != null) {
+            Spacer(modifier = Modifier.height(24.dp))
+            TodayHairline()
+            Spacer(modifier = Modifier.height(20.dp))
+            TodayEyebrow("${planet.name} was retrograde at your birth")
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(inward, style = TodayReading, color = c.ink)
         }
 
         // ── The usual reading of this placement ──
@@ -182,6 +204,24 @@ fun PlanetPlacementSheet(
             },
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+/** The Moon's star at birth: its name and sign in the sky, then how it shows in a life. */
+@Composable
+internal fun BirthStarReading(star: com.orbitara.astrology.data.BirthStars.Star) {
+    val c = rememberTodayColors()
+    Column {
+        Spacer(modifier = Modifier.height(24.dp))
+        TodayHairline()
+        Spacer(modifier = Modifier.height(20.dp))
+        TodayEyebrow("Your birth star")
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(star.name, style = OrbitaraHeroHeadline.copy(fontSize = 24.sp, lineHeight = 30.sp), color = c.ink)
+        Text("Its symbol is ${star.symbol}. Its deity: ${star.deity}.", style = TodayCaption, color = c.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(star.you, style = TodayReading, color = c.ink)
+        ReadingLine(label = "Watch for", text = star.watch)
     }
 }
 
