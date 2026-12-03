@@ -52,10 +52,10 @@ internal fun TwoMoons(yourName: String, theirName: String, yours: BirthMoon, the
         caption = "The Moons we were born under. Orbitara.",
         renderKey = listOf(yourName, theirName, yours, theirs),
         onDismiss = { sharing = false },
-        allowNames = true,
-        render = { names ->
+        allowNames = false,
+        render = { _ ->
             com.orbitara.astrology.utils.ShareCards.twoMoons(
-                context, if (names) yourName else "Me", yours, if (names) theirName else "You", theirs,
+                context, yourName, yours, theirName, theirs,
             )
         },
     )

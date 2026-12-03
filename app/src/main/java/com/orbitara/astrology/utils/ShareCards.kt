@@ -210,7 +210,7 @@ internal object ShareCards {
         return bitmap
     }
 
-    /** Two real Moons, one for each of them. Names only when the sender chooses to show them. */
+    /** Two real Moons, one for each of them. Each Moon carries its own person's name. */
     fun twoMoons(
         context: Context,
         yourName: String,
