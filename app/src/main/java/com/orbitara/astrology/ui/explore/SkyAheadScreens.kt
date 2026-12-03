@@ -324,7 +324,7 @@ internal fun YearAheadInvite() {
         TodayEyebrow("The year ahead", modifier = Modifier.padding(top = 22.dp))
         Text("Your 2027, month by month", style = TitleStyle, color = c.ink, modifier = Modifier.padding(top = 8.dp))
         Text(
-            "Every month of next year read from your own chart: love, work, money and the dates that matter, as a book you keep.",
+            "Know which months to push, which to rest, and the dates that matter most to your own chart. Love, work and money, in a book you keep.",
             style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 8.dp),
         )
         Text(
@@ -396,6 +396,7 @@ internal fun WeekDays(
     val open = isPro || selected == 0
     val sky = phases[selected.coerceIn(phases.indices)]
     val happening = events.filter { it.on.toString() == day.date.toString() }
+    val change = remember(day, zone) { WeeklyMoonPlan.laterSign(day, zone) }
     Spacer(Modifier.height(18.dp))
     // Choosing a day moves the light across the Moon from the last day to this one.
     val reduce = com.orbitara.astrology.utils.LocalMotionPreferences.current.reduceMotion
@@ -423,18 +424,27 @@ internal fun WeekDays(
     }
     val detail: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-            day.house?.let { house ->
-                Text("Your ${SkyAhead.ordinal(house)} house: ${SkyAhead.HOUSE_THEMES[house - 1]}.", style = TodayReading, color = c.ink)
+            val house = day.house?.let { com.orbitara.astrology.data.MoonHouses.day(it) }
+            val moon = SkyAhead.MOON_DAYS.getOrNull(day.sign)
+            if (house != null) {
+                Text(house.feels, style = RitualStyle, color = c.ink)
+                Text(house.shows, style = TodayReading, color = c.ink)
             }
-            Text("${sky.phaseName}, ${sky.illuminatedPercent}% lit.", style = TodayBody, color = c.inkSecondary)
-            happening.forEach { item ->
-                Text("Also that day: ${item.title}.", style = TodayBody, color = c.inkSecondary)
-            }
-            // The weekly email's words for a Moon in this sign (shared SkyAhead.MOON_DAYS).
-            SkyAhead.MOON_DAYS.getOrNull(day.sign)?.let { moon ->
-                Text("A ${moon.mood} day. Good for ${moon.goodFor}.", style = TodayBody, color = c.ink)
-                Text("Go easy on ${moon.goEasyOn}.", style = TodayBody, color = c.inkSecondary)
-            }
+            // One voice a day: the house when it is known, the Moon's sign only when it is not,
+            // so a quiet day is never also called a day to be seen.
+            if (house == null && moon != null) Text("The mood is ${moon.mood}.", style = TodayReading, color = c.ink)
+            Spacer(Modifier.height(2.dp))
+            (house?.goodFor ?: moon?.goodFor)?.let { WeekLine("Good for", it) }
+            (house?.goEasyOn ?: moon?.goEasyOn)?.let { WeekLine("Go easy on", it) }
+            happening.forEach { item -> WeekLine("Also", item.title) }
+            change?.let { WeekLine("Later", "The Moon moves into ${SkyAhead.SIGNS[it]}, so tomorrow’s mood begins.") }
+            Text(
+                listOfNotNull(
+                    day.house?.let { "The Moon is in your ${SkyAhead.ordinal(it)} house: ${SkyAhead.HOUSE_THEMES[it - 1]}." },
+                    "${sky.phaseName}, ${sky.illuminatedPercent}% lit.",
+                ).joinToString(" "),
+                style = TodayCaption, color = c.inkSecondary, modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
     if (open) {
@@ -461,11 +471,16 @@ internal fun WeekDays(
     }
 }
 
-/**
- * The week, day by day, as the Moon moves: each stretch its dates, its sign and house, what the
- * days are like, what they suit and what to go easy on. Free readers see the first stretch in
- * full and the rest of the week's dates and signs, the detail of each behind Pro.
- */
+/** A short label and what it says, the same on every day of the week. */
+@Composable
+private fun WeekLine(label: String, text: String) {
+    val c = rememberTodayColors()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(label, style = TodayBody, color = c.gold, modifier = Modifier.weight(0.3f))
+        Text(text.replaceFirstChar { it.uppercase() }, style = TodayBody, color = c.ink, modifier = Modifier.weight(0.7f))
+    }
+}
+
 /** The next New or Full Moon and its ritual (Pro past the first step). */
 @Composable
 fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (String) -> Unit, onWrite: (String) -> Unit) {

@@ -423,7 +423,7 @@ private fun ProPlanColumn(option: ProPlanOption, selected: Boolean, loaded: Bool
         // Whole amounts without ".00", always on one line: a price that wraps reads as broken.
         val price = option.price?.substringBefore('/')?.replace(Regex("[.,]00(?!\\d)"), "")
         val priceSize = when ((price ?: "").length) { in 0..7 -> 22.sp; in 8..9 -> 19.sp; else -> 16.sp }
-        Text(price ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = priceSize, lineHeight = 27.sp, fontFeatureSettings = "lnum, tnum"),
+        Text(price ?: if (loaded) "—" else "…", style = TextStyle(fontFamily = com.orbitara.astrology.theme.OrbitaraPriceFamily, fontWeight = FontWeight.SemiBold, fontSize = priceSize, lineHeight = 27.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum"),
             color = colors.ink, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         Text("per ${option.plan.period}", style = ProSmall.copy(fontSize = 12.sp), color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (option.plan == ProPlan.Annual) option.perDay?.let {

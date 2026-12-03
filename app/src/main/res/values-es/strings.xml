@@ -109,7 +109,6 @@
     <string name="subscription_benefit_noads">Experiencia sin anuncios</string>
     <string name="subscription_monthly">Mensual</string>
     <string name="subscription_yearly">Anual</string>
-    <string name="subscription_restore">Restaurar Compras</string>
     
     <!-- Errors -->
     <string name="error_network">Problema de conexión. Verifica tu internet.</string>

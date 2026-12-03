@@ -280,26 +280,6 @@ fun ProfileScreen(
         }
     }
 
-    fun restoreMembership() {
-        val account = profileAccount ?: return
-        if (!account.isCurrent() || membershipBusy) return
-        membershipBusy = true
-        coroutineScope.launch {
-            try {
-                val result = SubscriptionManager.billingManager?.restorePurchases()
-                    ?: PurchaseResult.Error("The store isn't available right now.")
-                if (!account.isCurrent()) return@launch
-                membershipMessage = when (result) {
-                    is PurchaseResult.Success -> result.message
-                    is PurchaseResult.Error -> result.message
-                    else -> null
-                }
-            } finally {
-                membershipBusy = false
-            }
-        }
-    }
-
     val birthDateText = remember(effectiveUserProfile.birthDay, effectiveUserProfile.birthMonth, effectiveUserProfile.birthYear) {
         val y = effectiveUserProfile.birthYear.toIntOrNull()
         if (y == null) {
@@ -735,18 +715,8 @@ fun ProfileScreen(
                             icon = OrbitaraIcons.Gift,
                             value = "+${ReferralManager.rewardQuestions} each",
                             onClick = { showInviteStudio = true },
-                            divider = profileAccount != null,
+                            divider = false,
                         )
-                        if (profileAccount != null) {
-                            ProfileRow(
-                                title = "Restore purchases",
-                                icon = OrbitaraIcons.Refresh,
-                                value = if (membershipBusy) "Checking…" else null,
-                                enabled = !membershipBusy,
-                                onClick = ::restoreMembership,
-                                divider = false,
-                            )
-                        }
                     }
 
                     ProfileGroup(title = "Library") {

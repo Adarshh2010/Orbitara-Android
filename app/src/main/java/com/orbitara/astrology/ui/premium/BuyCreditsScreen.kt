@@ -98,7 +98,7 @@ private val Headline = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30
 private val Sub = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 23.sp)
 private val RowTitle = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
 private val RowDetail = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, lineHeight = 18.sp)
-private val Price = TextStyle(fontFamily = OrbitaraDisplaySansFamily, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, fontFeatureSettings = "tnum")
+private val Price = TextStyle(fontFamily = OrbitaraDisplaySansFamily, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum")
 private val Fine = TextStyle(fontFamily = OrbitaraSansFamily, fontSize = 13.sp, lineHeight = 19.sp)
 
 /**

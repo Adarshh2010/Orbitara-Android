@@ -109,7 +109,7 @@ class StoryReadingUiTest {
         SubscriptionManager.isPremiumUser.value = false
         compose.setContent { Theme { SoulMetricsScreen(UserProfile(name = "Alex Morgan", birthDay = 17, birthMonth = 3, birthYear = "1994"), {}) } }
         compose.onNodeWithText("How your number is calculated").assertDoesNotExist()
-        compose.onNodeWithText("Your Life Path is read through", substring = true).assertExists()
+        compose.onAllNodesWithText("In real life", substring = true).onFirst().assertExists()
         compose.onNodeWithText("Your personal year").assertExists()
         compose.onNodeWithText("Your personal day").assertExists()
         capture("numerology_free_light")

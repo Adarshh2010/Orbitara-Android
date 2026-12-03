@@ -7,6 +7,12 @@ import java.time.ZonedDateTime
 /** Uses local calendar days so the forecast holds seven dates across clock changes. */
 internal data class WeeklyMoonPlan(val start: LocalDate, val zone: ZoneId) {
     data class Day(val date: LocalDate, val sign: Int, val house: Int?)
+    companion object {
+        /** The sign the Moon moves into after noon on [day], or null when it stays where it is. */
+        fun laterSign(day: Day, zone: ZoneId): Int? =
+            siderealMoonSign(day.date.plusDays(1).atStartOfDay(zone).minusMinutes(1))?.takeIf { it != day.sign }
+    }
+
     data class Period(val first: Day, val last: Day = first)
 
     fun days(rising: Int?, signAt: (ZonedDateTime) -> Int? = ::siderealMoonSign): List<Day> {

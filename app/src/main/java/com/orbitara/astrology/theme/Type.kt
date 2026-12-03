@@ -140,10 +140,7 @@ val OrbitaraNoteTitleFamily = FontFamily(
  * rupee sign (DM Sans has none, so a price set in it borrowed the system's ₹). A price should
  * read as a confident, settled figure, not small print.
  */
-val OrbitaraPriceFamily = FontFamily(
-    newsreader(FontWeight.SemiBold, 36f),
-    newsreader(FontWeight.Bold, 36f),
-)
+val OrbitaraPriceFamily = OrbitaraDisplaySansFamily
 
 // ── Cinzel — the wordmark, and nothing else ──
 val CinzelFamily = FontFamily(

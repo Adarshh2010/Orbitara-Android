@@ -109,7 +109,6 @@
     <string name="subscription_benefit_noads">Ad-free experience</string>
     <string name="subscription_monthly">Monthly</string>
     <string name="subscription_yearly">Yearly</string>
-    <string name="subscription_restore">Restore Purchases</string>
     
     <!-- Errors -->
     <string name="error_network">Connection issue. Check your internet.</string>

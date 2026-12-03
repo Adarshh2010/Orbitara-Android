@@ -245,6 +245,7 @@ android {
             kotlin.srcDir("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/chartAccess")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/MoonPhaseCopy.kt")
             kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/SkyAhead.kt")
+            kotlin.directories.add("../shared/src/commonMain/kotlin/com/orbitara/astrology/data/MoonHouses.kt")
         }
         getByName("qa") {
             java.srcDirs("src/release/java")

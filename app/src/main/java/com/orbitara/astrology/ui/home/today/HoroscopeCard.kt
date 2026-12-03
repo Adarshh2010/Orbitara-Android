@@ -114,25 +114,6 @@ fun HoroscopeCard(
                 animationSpec = if (motion.reduceMotion) snap() else spring(dampingRatio = 1f, stiffness = 220f),
             ),
     ) {
-        // The row is as tall as the eyebrow type, not the 48dp info target, so "Today" sits a
-        // fixed, tight distance under the greeting; the target overflows the row symmetrically
-        // and keeps its full touch size.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (basis == com.orbitara.astrology.data.DailyReadingBasis.SUN) "$signName Sun · $dateLabel" else "$signName, today",
-                style = com.orbitara.astrology.theme.OrbitaraRitual.copy(fontSize = 18.sp, lineHeight = 23.sp),
-                color = c.inkSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            BasisInfoButton(basis, signName, Modifier.offset(x = 14.dp).requiredSize(48.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-
         if (reading == null) {
             SkeletonLines(lines = 2, lastLineFraction = 0.55f, lineHeight = 22)
             Spacer(Modifier.height(18.dp))
@@ -140,22 +121,29 @@ fun HoroscopeCard(
             return@Column
         }
 
+        // One opening, the same for Sun, Moon and Rising: their name, whose sign this is, and what
+        // the day may feel like. It replaces a theme label and a separate headline.
+        val signLine = "$signName ${basis.label}"
+        val opening = if (reading.isGeneralGuidance) {
+            reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
+        } else com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName, reading.focus, signLine)
         if (reading.isGeneralGuidance) {
             TodayEyebrow(if (reading.why.isBlank()) "Daily reflection" else "On-device reading")
             Spacer(Modifier.height(12.dp))
-        } else if (reading.focus.isNotBlank()) {
-            TodayEyebrow(reading.focus)
-            Spacer(Modifier.height(12.dp))
         }
-        val headline = reading.headline.ifBlank { reading.focus }.ifBlank { "Your day, read from the sky" }
-        // 40, not 44: at 44 a line like "Say the thing you keep" broke after "you" and left the
-        // right side empty; the headline now runs to the margin.
-        Text(
-            text = headline,
-            style = OrbitaraHeroHeadline.copy(fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = (-0.5).sp),
-            color = c.ink,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val at = opening.indexOf(signLine)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    append(opening)
+                    if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(color = c.gold), at, at + signLine.length)
+                },
+                style = OrbitaraHeroHeadline.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+                color = c.ink,
+                modifier = Modifier.weight(1f),
+            )
+            BasisInfoButton(basis, signName, Modifier.offset(x = 14.dp, y = (-6).dp).requiredSize(48.dp))
+        }
         Spacer(Modifier.height(20.dp))
         // Short readings are complete on arrival; older long readings expand by paragraph.
         val paragraphs = remember(reading.text) { com.orbitara.astrology.theme.readingParagraphs(reading.text) }
@@ -186,11 +174,7 @@ fun HoroscopeCard(
         } else paragraphs.forEachIndexed { i, para ->
             if (i == 0 || expanded || shortReading || reading.isGeneralGuidance) {
                 if (i > 0) Spacer(Modifier.height(14.dp))
-                val text = if (i == 0 && !reading.isGeneralGuidance &&
-                    basis == com.orbitara.astrology.data.DailyReadingBasis.SUN) {
-                    com.orbitara.astrology.data.dailySunOpening(reading.sunLead, firstName, reading.focus) + " " + para
-                } else para
-                Text(text = text, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
+                Text(text = para, style = TodayReading, color = if (i == 0) c.ink else c.inkSecondary)
             }
         }
 

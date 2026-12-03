@@ -146,7 +146,7 @@ fun SoulMetricsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Three traditional readings from your birth date and name. Explore how you make choices, what feels meaningful to you, and how you contribute.",
+                text = "Your birth date and name make three numbers. Here is how each one shows up in real life.",
                 style = TodayBody,
                 color = c.inkSecondary,
             )
@@ -180,7 +180,7 @@ fun SoulMetricsScreen(
                 Spacer(Modifier.height(24.dp))
                 Text("Go deeper with Pro", style = TextStyle(fontFamily = OrbitaraSerifFamily, fontSize = 30.sp, lineHeight = 39.sp), color = c.ink)
                 Spacer(Modifier.height(12.dp))
-                Text("Read the turning point in each chapter, try a small practice, and see how your three numbers fit together when they’re available.", style = TodayBody, color = c.inkSecondary)
+                Text("The hard part of each number and how to handle it, one small thing to try for each, and how your three numbers fit together.", style = TodayBody, color = c.inkSecondary)
                 Spacer(Modifier.height(18.dp))
                 TodayPrimaryPill("See Pro options", onClick = {
                     if (AccountScopedData.epoch.intValue == openingEpoch) {

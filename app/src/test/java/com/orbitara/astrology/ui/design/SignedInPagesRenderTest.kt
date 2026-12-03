@@ -385,4 +385,9 @@ class SignedInPagesRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h1500dp-xhdpi") fun palmReadDay() = palmRead(false)
     @Test @Config(qualifiers = "w412dp-h1500dp-xhdpi") fun palmReadNight() = palmRead(true)
+    private fun yearInsideShot(dark: Boolean) = shot("year_inside", dark) {
+        Box(Modifier.padding(24.dp).size(330.dp, 430.dp)) { com.orbitara.astrology.ui.premium.YearInside(null, 36) }
+    }
+    @Test fun yearInsideDay() = yearInsideShot(false)
+    @Test fun yearInsideNight() = yearInsideShot(true)
 }

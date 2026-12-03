@@ -550,39 +550,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                                 modifier = Modifier.fillMaxSize().background(OrbitaraTheme.colors.canvas),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(24.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .border(0.8.dp, tc.gold.copy(alpha = 0.6f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = com.orbitara.astrology.ui.components.OrbitaraIcons.Lock,
-                                            contentDescription = null,
-                                            tint = tc.gold,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    Text(
-                                        text = "The rest of your year is here",
-                                        style = TodayBody.copy(fontWeight = FontWeight.SemiBold),
-                                        color = tc.ink,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Page $pageNum of $totalPages",
-                                        style = TodayCaption,
-                                        color = tc.inkSecondary,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                                YearInside(ready?.facts, totalPages)
                             }
                         }
 
@@ -666,7 +634,7 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
                         // Only what the buyer needs: the size of the report, then the button.
                         if (doc != null && totalPages > 1) {
                             Text(
-                                text = "$totalPages-page PDF · the first ${YearReportBuilder.FREE_PAGES} pages are free to read",
+                                text = "$totalPages pages from your own chart · bought once, yours to keep",
                                 style = TodayCaption.copy(fontSize = 12.sp),
                                 color = tc.inkMuted,
                                 textAlign = TextAlign.Center,
@@ -822,3 +790,41 @@ fun YearForecastPaywall(onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * What the reader is buying, counted from their own year: never a claim the report does not hold.
+ */
+@Composable
+internal fun YearInside(facts: YearFacts?, totalPages: Int) {
+    val tc = rememberTodayColors()
+    val lines = remember(facts, totalPages) { yearInside(facts) }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 22.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        TodayEyebrow("Still to read")
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Know your year before it starts",
+            style = com.orbitara.astrology.theme.OrbitaraHeroHeadline.copy(fontSize = 24.sp, lineHeight = 30.sp),
+            color = tc.ink,
+        )
+        Spacer(Modifier.height(14.dp))
+        lines.forEach { (title, body) ->
+            TodayHairline()
+            Text(title, style = TodayBody.copy(fontWeight = FontWeight.SemiBold), color = tc.ink, modifier = Modifier.padding(top = 10.dp))
+            Text(body, style = TodayCaption, color = tc.inkSecondary, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+        }
+    }
+}
+
+internal fun yearInside(facts: YearFacts?): List<Pair<String, String>> {
+    val dates = facts?.months?.sumOf { it.bestDays.size } ?: 0
+    val care = facts?.months?.sumOf { it.careDays.size } ?: 0
+    return listOf(
+        "All 12 months" to "What each month asks of you, and one thing to do in it.",
+        (if (dates > 0) "$dates good dates" else "Your good dates") to
+            (if (care > 0) "Plus $care days to take gently, so you can plan around them." else "Days to plan the things that matter."),
+        "Love, work and money" to "Each read on its own, with clear moves to make.",
+        "A letter for your year" to "Three priorities in order, and a letter written to you.",
+    )
+}

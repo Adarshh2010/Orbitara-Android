@@ -44,12 +44,12 @@ internal class DailySignRequests<T>(
 }
 
 /**
- * "Asha, today may feel like …" for the Sun reading. The phrase is the server's `sunLead`. When a
+ * "Asha, today your Leo Sun may feel like …", and the same for the Moon and Rising readings ([sign]). The phrase is the server's `sunLead`. When a
  * reading has none (readings made before the server wrote it, or an old cache), the day's own
  * theme, `focus`, finishes the sentence ("… like it's all about one clear reply."), so the
  * opener still changes every day. Only with neither does it use the one stock phrase.
  */
-internal fun dailySunOpening(lead: String, firstName: String, focus: String = ""): String {
+internal fun dailySunOpening(lead: String, firstName: String, focus: String = "", sign: String = ""): String {
     val name = firstName.trim()
     val prefix = "Today may feel like"
     val raw = lead.trim()
@@ -62,6 +62,10 @@ internal fun dailySunOpening(lead: String, firstName: String, focus: String = ""
     val phrase = withoutPrefix.takeIf { it.any(Char::isLetter) }
         ?: theme?.let { "it's all about $it." }
         ?: "a day to pause and notice what needs your attention."
-    val start = if (name.isEmpty()) prefix else "$name, today may feel like"
+    val start = when {
+        sign.isNotBlank() -> (if (name.isEmpty()) "Today" else "$name, today") + " your $sign may feel like"
+        name.isEmpty() -> prefix
+        else -> "$name, today may feel like"
+    }
     return "$start $phrase" + if (phrase.last() in ".!?") "" else "."
 }
