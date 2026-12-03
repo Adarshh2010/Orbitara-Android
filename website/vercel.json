@@ -13,6 +13,10 @@
     {
       "source": "/email/unsubscribe",
       "destination": "https://us-central1-astrocat-22bb8.cloudfunctions.net/api/email/unsubscribe"
+    },
+    {
+      "source": "/open/week",
+      "destination": "/open/app"
     }
   ],
   "headers": [

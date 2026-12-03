@@ -126,7 +126,7 @@ function welcomeEmail(user) {
         { when: 'Every Sunday', emoji: '🌙', title: 'Your week, by email', body: 'The Moon day by day, the dates that matter and one question to sit with.' },
       ])),
     ],
-    cta: { label: 'Open Orbitara', href: `${weekly.SITE()}/open/week` },
+    cta: { label: 'Open Orbitara', href: shell.openLink() },
     signoff: 'Welcome to the sky you were born under,',
     footer: footer(user),
   });
@@ -134,7 +134,7 @@ function welcomeEmail(user) {
     from: weekly.FROM(), to: [user.email.trim()], headers: headers(user),
     subject: name ? `Welcome to Orbitara, ${name} ✨` : 'Welcome to Orbitara ✨',
     html,
-    text: `Thank you for joining Orbitara${name ? `, ${name}` : ''}.\n\nEvery morning: your reading for the day.\nWhenever you need it: ask anything, answered from your chart.\nAny time: your birth chart, Western and Vedic.\nEvery Sunday: your week, by email.\n\nOpen Orbitara: ${weekly.SITE()}/open/week\n\nWith love,\nThe Orbitara team\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
+    text: `Thank you for joining Orbitara${name ? `, ${name}` : ''}.\n\nEvery morning: your reading for the day.\nWhenever you need it: ask anything, answered from your chart.\nAny time: your birth chart, Western and Vedic.\nEvery Sunday: your week, by email.\n\nOpen Orbitara: ${shell.openLink()}\n\nWith love,\nThe Orbitara team\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
   };
 }
 
@@ -162,7 +162,7 @@ function birthdayEmail(user, now = new Date()) {
         shell.p('3. Save it in your Orbitara journal, and read it again on your next birthday.', 0),
       ].join('')),
     ],
-    cta: { label: 'See your year ahead', href: `${weekly.SITE()}/open/week` },
+    cta: { label: 'See your year ahead', href: shell.openLink('year-2027') },
     signoff: 'Happy birthday, and happy new year,',
     footer: footer(user),
   });
@@ -191,7 +191,7 @@ function comebackEmail(user, kind, now = new Date()) {
       sections: [shell.section('Coming up for you', shell.datedList(big.map((it) => ({
         when: dateLabel(it.on), emoji: PLANET_EMOJI[it.planet] || '✨', title: it.title, body: it.body,
       }))))],
-      cta: { label: 'Ask what it means for you', href: `${weekly.SITE()}/open/week` },
+      cta: { label: 'Ask what it means for you', href: shell.openLink('ask') },
       signoff: 'We kept your chart ready for you,',
       footer: footer(user),
     });
@@ -199,7 +199,7 @@ function comebackEmail(user, kind, now = new Date()) {
       from: weekly.FROM(), to: [user.email.trim()], headers: headers(user),
       subject: lead ? `${name ? `${name}, ` : ''}${lead.title} on ${dateLabel(lead.on)} ✨` : 'Something big is coming in your sky ✨',
       html,
-      text: `${big.map((it) => `${dateLabel(it.on)}: ${it.title}. ${it.body}`).join('\n')}\n\nOpen Orbitara: ${weekly.SITE()}/open/week\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
+      text: `${big.map((it) => `${dateLabel(it.on)}: ${it.title}. ${it.body}`).join('\n')}\n\nOpen Orbitara: ${shell.openLink()}\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
     };
   }
   const w = weeklySky.week({ risingSign: anchor, from: now, tzOffsetMinutes: user.tzOffsetMinutes || 0 });
@@ -211,7 +211,7 @@ function comebackEmail(user, kind, now = new Date()) {
       shell.p(`${name ? `${shell.escapeHtml(name)}, we` : 'We'} missed you. While you were away the Moon went all the way round your chart. Here is what the next seven days bring.`),
     ],
     sections: [shell.section('The week ahead', w.lines.map((l) => shell.p(shell.escapeHtml(l), 12)).join(''))],
-    cta: { label: 'See your week', href: `${weekly.SITE()}/open/week` },
+    cta: { label: 'See your week', href: shell.openLink('week') },
     signoff: 'Your chart is waiting,',
     footer: footer(user),
   });
@@ -219,7 +219,7 @@ function comebackEmail(user, kind, now = new Date()) {
     from: weekly.FROM(), to: [user.email.trim()], headers: headers(user),
     subject: `${name ? `${name}, ` : ''}your sky kept moving while you were away 🌙`,
     html,
-    text: `${w.lines.join('\n')}\n\nOpen Orbitara: ${weekly.SITE()}/open/week\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
+    text: `${w.lines.join('\n')}\n\nOpen Orbitara: ${shell.openLink()}\n\nUnsubscribe: ${weekly.unsubscribeUrl(user.uid)}`,
   };
 }
 
@@ -236,7 +236,7 @@ function reportEmail(user, { title, filename, pdfBase64 }) {
       shell.p(`<b>${shell.escapeHtml(safeTitle)}</b> is attached to this email as a PDF. It is yours to keep: save it, print it, or share it with someone you love.`),
       shell.p('You can also open it any time in Orbitara, under Profile.', 0),
     ],
-    cta: { label: 'Open Orbitara', href: `${weekly.SITE()}/open/week` },
+    cta: { label: 'Open Orbitara', href: shell.openLink() },
     signoff: 'Enjoy the read,',
     footer: footer(user, { marketing: false }),
   });

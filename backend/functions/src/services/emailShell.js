@@ -20,17 +20,22 @@ const T2 = `font-family:${DISPLAY};font-weight:500;font-size:26px;line-height:32
 const T3 = `font-family:${SERIF};font-size:18px;line-height:28px;color:${INK}`;
 const T4 = `font-family:${SERIF};font-style:italic;font-size:15px;line-height:24px;color:${SOFT}`;
 
-const APP_STORE = 'https://apps.apple.com/app/id6835958379';
-const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.orbitara.astrology';
+const SITE = () => (process.env.PUBLIC_SITE_URL || 'https://myorbitara.app').replace(/\/+$/, '');
 
-/** The app icon and both store links, at the foot of every email. */
+/**
+ * The one link every email button uses: the website's page opens the app at [to], or sends the
+ * reader to their own store when it is not installed (website/open/app.html).
+ */
+const openLink = (to) => `${SITE()}/open/app${to ? `?to=${to}` : ''}`;
+
+/** The app icon and the official store badges, at the foot of every email. */
 function storeFooter() {
-  const pill = (href, label) => `<a href="${href}" style="display:inline-block;margin:6px 4px 0;padding:10px 18px;border:1px solid ${RULE};border-radius:999px;font-family:${SERIF};font-size:15px;line-height:20px;color:${INK};text-decoration:none">${label}</a>`;
+  const badge = (file, width, label) => `<a href="${openLink()}" style="display:inline-block;margin:10px 6px 0;text-decoration:none"><img src="${ASSETS()}/${file}" width="${width}" height="40" alt="${label}" style="display:block;width:${width}px;height:40px;border:0"></a>`;
   return `<tr><td align="center" style="padding:44px 0 0;text-align:center">
 <div class="ob-rule" style="height:1px;background:${RULE};line-height:1px;font-size:0">&nbsp;</div>
-<img src="${ASSETS()}/app-icon.png" width="56" height="56" alt="Orbitara" style="display:block;margin:28px auto 0;width:56px;height:56px;border:0;border-radius:13px">
+<a href="${openLink()}" style="text-decoration:none"><img src="${ASSETS()}/app-icon.png" width="56" height="56" alt="Open Orbitara" style="display:block;margin:28px auto 0;width:56px;height:56px;border:0;border-radius:13px"></a>
 <div style="${T3};padding-top:12px">Orbitara on your phone</div>
-<div style="padding-top:6px">${pill(APP_STORE, '&#63743;&ensp;App Store')}${pill(PLAY_STORE, '&#9654;&ensp;Google Play')}</div>
+<div style="padding-top:6px">${badge('badge-app-store.png', 120, 'Download on the App Store')}${badge('badge-google-play.png', 134, 'Get it on Google Play')}</div>
 </td></tr>`;
 }
 
@@ -166,4 +171,5 @@ ${storeFooter()}
 </table></td></tr></table></body></html>`;
 }
 
-module.exports = { addresses, addressFor, storeFooter, westernSign, signEmoji, monthName, render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };
+module.exports = {
+  openLink, addresses, addressFor, storeFooter, westernSign, signEmoji, monthName, render, p, section, datedList, escapeHtml, T3, T4, INK, SOFT, GOLD };
