@@ -70,14 +70,15 @@ async function request(value, { now = Date.now(), db = getFirestore(), auth = ge
   const email = cleanEmail(value);
   if (!email) return 'invalid';
   if (!(await takeSend(email, now, db))) return 'limited';
-  let link;
+  // Looked up first: with email enumeration protection on, Firebase answers a link request for an
+  // unknown address with a plain internal error, which cannot be told from a real failure.
   try {
-    link = await auth.generatePasswordResetLink(email);
+    await auth.getUserByEmail(email);
   } catch (error) {
-    if (/user-not-found|email-not-found|USER_NOT_FOUND|EMAIL_NOT_FOUND/.test(`${error.code} ${error.message}`)) return 'sent';
+    if (error.code === 'auth/user-not-found') return 'sent';
     throw error;
   }
-  await send(message(email, ourLink(link)));
+  await send(message(email, ourLink(await auth.generatePasswordResetLink(email))));
   return 'sent';
 }
 

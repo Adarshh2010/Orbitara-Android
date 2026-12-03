@@ -89,8 +89,12 @@ async function boot(seed = {}, options = {}) {
         return { uid };
       },
       deleteUser: async (uid) => { deletedUsers.push(uid); },
-      generatePasswordResetLink: async (email) => {
+      getUserByEmail: async (email) => {
         if (email !== 'reader@example.test') throw Object.assign(new Error('none'), { code: 'auth/user-not-found' });
+        return { uid: 'reader', email };
+      },
+      generatePasswordResetLink: async (email) => {
+        if (email !== 'reader@example.test') throw Object.assign(new Error('Unable to create the email action link'), { code: 'auth/internal-error' });
         return 'https://project.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=one%2Dtime&apiKey=k';
       },
     }),
