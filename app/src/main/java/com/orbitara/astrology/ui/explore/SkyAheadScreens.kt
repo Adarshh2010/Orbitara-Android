@@ -493,7 +493,8 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
         ritual = withContext(Dispatchers.Default) { SkyAhead.nextRitual(sign, System.currentTimeMillis()) }
         loaded = true
     }
-    SkyPage(onBack) {
+    // A New Moon is dark; what it looks like is the Sun's light around it.
+    SkyPage(onBack, photo = "eclipse".takeIf { ritual?.item?.kind == SkyAhead.Kind.NEW_MOON }) {
         val r = ritual
         if (r == null) {
             if (loaded) Text("The next Moon could not be found. Please try again later.", style = TodayBody, color = c.inkSecondary)
@@ -501,7 +502,6 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
         }
         val item = r.item
         val isNew = item.kind == SkyAhead.Kind.NEW_MOON
-        // A Full Moon is worth a page; a New Moon is a dark disc, so its page stays words.
         if (!isNew) {
             com.orbitara.astrology.ui.components.SkyBody("moon", moonAngle = 180f)
             Spacer(Modifier.height(12.dp))
@@ -509,6 +509,10 @@ fun MoonRitualScreen(profile: UserProfile, onBack: () -> Unit, onPractice: (Stri
         TodayEyebrow(javaDate(item).format(dayFormat))
         Text(item.title, style = HeroStyle, color = c.ink, modifier = Modifier.padding(top = 10.dp))
         Text(item.body, style = TodayReading, color = c.ink, modifier = Modifier.padding(top = 14.dp))
+        item.house?.let { com.orbitara.astrology.data.MoonHouses.day(it) }?.let { day ->
+            Text("How it may feel", style = TodayCaption, color = c.gold, modifier = Modifier.padding(top = 18.dp))
+            Text("${day.feels} ${day.shows}", style = TodayReading, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        }
         if (item.needsBirthTime) BirthTimeNote()
         TodayEyebrow("The ritual", modifier = Modifier.padding(top = 30.dp, bottom = 10.dp))
         (if (isPro) r.steps else r.steps.take(1)).forEachIndexed { index, step ->

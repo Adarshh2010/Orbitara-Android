@@ -31,7 +31,7 @@ private val CREDITS = listOf(
     ),
     CreditEntry(
         title = "Space photographs",
-        description = "Cosmic Cliffs: NASA, ESA, CSA, STScI. Whirlpool Galaxy and Horsehead Nebula: NASA, ESA and the Hubble Heritage Team (STScI/AURA). Earthset: NASA. Cropped and toned. NASA does not endorse Orbitara.",
+        description = "Cosmic Cliffs: NASA, ESA, CSA, STScI. Whirlpool Galaxy and Horsehead Nebula: NASA, ESA and the Hubble Heritage Team (STScI/AURA). Earthset: NASA. 2017 solar eclipse: NASA/Carla Thomas. Cropped and toned. NASA does not endorse Orbitara.",
         license = "NASA image use"
     ),
     CreditEntry(
