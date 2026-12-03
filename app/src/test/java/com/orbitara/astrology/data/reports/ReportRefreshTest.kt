@@ -11,6 +11,9 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import java.io.File
 
+// Robolectric supplies the real org.json; the plain unit-test stubs return null from it.
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class)
 class ReportRefreshTest {
     @get:Rule val work = TemporaryFolder()
     private val context: Context by lazy {

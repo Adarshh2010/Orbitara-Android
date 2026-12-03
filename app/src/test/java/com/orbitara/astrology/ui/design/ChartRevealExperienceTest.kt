@@ -99,7 +99,7 @@ class ChartRevealExperienceTest {
         compose.mainClock.advanceTimeBy(1_800L)
         compose.onNodeWithText("Skip").performClick()
         compose.mainClock.advanceTimeBy(600L)
-        compose.onNodeWithText("Calculating where the Sun and Moon stood at that moment.").assertExists()
+        compose.onNodeWithText("Calculating your chart from the birth details you entered.").assertExists()
         compose.runOnIdle { assertNull(revealed) }
         compose.runOnIdle { facts = ready }
         compose.mainClock.advanceTimeBy(200L)
@@ -118,7 +118,7 @@ class ChartRevealExperienceTest {
             assertEquals(RevealScene.Turn, timeline.holding)
             assertNull(revealed)
         }
-        compose.onNodeWithText("Calculating where the Sun and Moon stood at that moment.").assertExists()
+        compose.onNodeWithText("Calculating your chart from the birth details you entered.").assertExists()
         compose.runOnIdle { facts = ready }
         compose.mainClock.advanceTimeBy(5_800L)
         compose.runOnIdle { assertEquals(RevealScene.Resolve, timeline.holding); assertNull(revealed) }
@@ -203,7 +203,7 @@ class ChartRevealExperienceTest {
         val facts = ChartReveal.facts(profile.copy(birthTime = ""), null, null, null, chart)
         compose.setContent { Theme(dark = true) { BigThreeRevealView(BigThreeReading.from(facts), facts, onComplete = {}) } }
         compose.onNodeWithText("Your Rising sign needs a birth time.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Not yet known").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Not yet known").onFirst().performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Read more about your Rising").assertDoesNotExist()
     }
 

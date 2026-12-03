@@ -356,6 +356,27 @@ fun AstronomicalTimeInstrument(
                         cy + currentRadius * sin(rad).toFloat(),
                     )
 
+                    // The other hand, quiet. Before a time is chosen both rest faintly at ten past
+                    // ten, as a watch is shown, so the dial is a clock and claims no time.
+                    fun rest(degrees: Float, radius: Float, width: Float, strength: Float) {
+                        val r = (degrees - 90f) * (PI / 180f)
+                        drawLine(
+                            color = AccentGold.copy(alpha = strength),
+                            start = center,
+                            end = Offset(cx + radius * cos(r).toFloat(), cy + radius * sin(r).toFloat()),
+                            strokeWidth = width,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                    if (!hourChosen) {
+                        rest(305f, rInner * 0.72f, 2.4.dp.toPx(), 0.45f)
+                        rest(60f, rOuter - 10.dp.toPx(), 1.8.dp.toPx(), 0.45f)
+                    } else if (isAdjustingMinutes) {
+                        rest((hour % 12 + minute / 60f) * 30f, rInner * 0.72f, 2.4.dp.toPx(), 0.4f)
+                    } else {
+                        rest(minute * 6f, rOuter - 10.dp.toPx(), 1.8.dp.toPx(), 0.4f)
+                    }
+
                     // Hand Line
                     if (hourChosen) drawLine(
                         color = AccentGold.copy(alpha = 0.75f),
