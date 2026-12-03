@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Orbitara account</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin">
+<link rel="icon" href="/assets/img/mark.svg" type="image/svg+xml">
+<style>
+  @font-face { font-family: "Cormorant"; src: url("/assets/fonts/cormorant.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "DM Sans"; src: url("/assets/fonts/dmsans.woff2") format("woff2"); font-display: swap; }
+  :root { --bg:#F8F5EE; --ink:#1C1917; --soft:#5E574C; --gold:#8A6A25; --line:rgba(28,25,23,.18); --bad:#A23B3B; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#09090D; --ink:#F1EADD; --soft:#A79F92; --gold:#C8A96E; --line:rgba(237,227,208,.2); --bad:#F0A9A3; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 "DM Sans", system-ui, sans-serif; }
+  main { max-width: 480px; margin: 0 auto; padding: 72px 24px; }
+  .eyebrow { color:var(--gold); font-size:12px; letter-spacing:.18em; text-transform:uppercase; }
+  h1 { font-family:"Cormorant", Georgia, serif; font-weight:400; font-size:44px; line-height:1.1; margin:10px 0 14px; }
+  p { color:var(--soft); margin:0 0 18px; overflow-wrap:anywhere; }
+  label { display:block; font-size:13px; color:var(--soft); margin-top:18px; }
+  input { width:100%; padding:12px 0; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; font-size:18px; }
+  input:focus-visible { outline:none; border-bottom-color:var(--gold); }
+  button, a.button { display:block; width:100%; margin-top:26px; padding:15px 20px; border-radius:999px; border:0; background:var(--ink); color:var(--bg);
+                     font:inherit; font-weight:600; text-align:center; text-decoration:none; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .error { color:var(--bad); min-height:24px; margin:12px 0 0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Orbitara</div>
+  <h1 id="title">One moment</h1>
+  <p id="text" role="status">Checking your link.</p>
+  <form id="form" hidden>
+    <input id="user" type="email" autocomplete="username" hidden>
+    <label for="one">New password</label>
+    <input id="one" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+    <label for="two">Same password again</label>
+    <input id="two" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+    <p class="error" id="error" role="alert"></p>
+    <button id="save" type="submit">Save password</button>
+  </form>
+  <a class="button" id="open" href="orbitara://today" hidden>Open Orbitara</a>
+</main>
+<noscript><main><p>Please turn on JavaScript to use this page.</p></main></noscript>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var query = new URLSearchParams(location.search);
+  var mode = query.get('mode') || '';
+  var code = query.get('oobCode') || '';
+  var key = '';
+  // The one-time code is not left in the address bar or the history.
+  history.replaceState(null, '', location.pathname);
+
+  function say(title, text) { $('title').textContent = title; $('text').textContent = text; }
+  function done(title, text) { $('form').hidden = true; $('open').hidden = false; say(title, text); }
+  function expired() {
+    $('form').hidden = true;
+    say('This link has expired', 'Open Orbitara, tap Forgot password and ask for a new one. Only the newest link works.');
+    $('open').hidden = false;
+  }
+  function call(method, body) {
+    return fetch('https://identitytoolkit.googleapis.com/v1/accounts:' + method + '?key=' + encodeURIComponent(key), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error((j.error && j.error.message) || 'FAILED'); return j; });
+    });
+  }
+  function dead(e) { return /OOB_CODE|USER_NOT_FOUND|USER_DISABLED/.test(e.message); }
+  function trouble() { say('Something went wrong', 'Check your connection, then open the link in your email again.'); }
+
+  function reset() {
+    return call('resetPassword', { oobCode: code }).then(function (r) {
+      if (r.requestType && r.requestType !== 'PASSWORD_RESET') return expired();
+      $('user').value = r.email || '';
+      say('Choose a new password', r.email ? 'For ' + r.email : '');
+      $('form').hidden = false;
+      $('one').focus();
+    });
+  }
+  $('form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var one = $('one').value;
+    $('error').textContent = '';
+    if (one.length < 6) { $('error').textContent = 'Use at least 6 characters.'; return; }
+    if (one !== $('two').value) { $('error').textContent = 'The two passwords are not the same.'; return; }
+    $('save').disabled = true;
+    call('resetPassword', { oobCode: code, newPassword: one }).then(function () {
+      $('form').reset();
+      done('Your password is changed', 'Open Orbitara and log in with the new one.');
+    }).catch(function (e) {
+      $('save').disabled = false;
+      if (dead(e)) return expired();
+      $('error').textContent = /WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET/.test(e.message)
+        ? 'That password is too easy to guess. Try a longer one.'
+        : 'It could not be saved. Check your connection and try again.';
+    });
+  });
+
+  if (!mode || !code) { expired(); return; }
+  // The project's public web settings, from this same site (see vercel.json).
+  fetch('/__/firebase/init.json').then(function (r) {
+    if (!r.ok) throw new Error('SETTINGS');
+    return r.json();
+  }).then(function (s) {
+    key = s.apiKey;
+    if (mode === 'resetPassword') return reset();
+    if (mode === 'verifyEmail' || mode === 'verifyAndChangeEmail') {
+      return call('update', { oobCode: code }).then(function () { done('Your email is confirmed', 'You can go back to Orbitara.'); });
+    }
+    if (mode === 'recoverEmail') {
+      return call('update', { oobCode: code }).then(function () { done('Your old email is back', 'If you did not ask for the change, reset your password in Orbitara too.'); });
+    }
+    expired();
+  }).catch(function (e) { if (dead(e)) expired(); else trouble(); });
+})();
+</script>
+</body>
+</html>

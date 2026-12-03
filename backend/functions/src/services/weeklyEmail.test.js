@@ -40,7 +40,7 @@ test('unsubscribe tokens verify for their own uid only', () => {
   assert.equal(svc.verifyToken('u2', t), false);
   assert.equal(svc.verifyToken('u1', `${t}x`), false);
   assert.equal(svc.verifyToken('', t), false);
-  assert.match(svc.unsubscribeUrl('u1'), /^https:\/\/us-central1-astrocat-22bb8\.cloudfunctions\.net\/api\/email\/unsubscribe\?u=u1&t=/);
+  assert.match(svc.unsubscribeUrl('u1'), /^https:\/\/myorbitara\.app\/email\/unsubscribe\?u=u1&t=/);
 });
 
 test('the email carries one-click unsubscribe, a greeting and no unescaped names', () => {
@@ -48,7 +48,7 @@ test('the email carries one-click unsubscribe, a greeting and no unescaped names
   assert.deepEqual(mail.to, ['reader@example.com']);
   assert.ok(mail.subject.length > 10 && !mail.subject.includes('undefined'));
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
-  assert.match(mail.headers['List-Unsubscribe'], /^<https:\/\/us-central1-astrocat-22bb8\.cloudfunctions\.net\/api\/email\/unsubscribe/);
+  assert.match(mail.headers['List-Unsubscribe'], /^<https:\/\/myorbitara\.app\/email\/unsubscribe/);
   assert.ok(!mail.html.includes('<b>Asha'));
   assert.match(mail.text, /Unsubscribe: https:/);
   assert.ok(!/\bAI\b/.test(mail.html + mail.text), 'never says AI');

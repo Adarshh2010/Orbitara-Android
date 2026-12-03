@@ -23,7 +23,8 @@ const SECRETS = [
   'BACKEND_API_KEY',
 ].map((name) => defineSecret(name));
 
-// Only the weekly email job needs the Resend key, so only it is given it.
+// Only the functions that send email get the Resend key: the API (bought reports by email) and the
+// email jobs.
 const RESEND_API_KEY = defineSecret('RESEND_API_KEY');
 
 // Routes live in src/app.js so they can be exercised end to end in tests.
@@ -65,7 +66,7 @@ exports.api = onRequest({
   // Run "max instances" quota for us-central1 before relying on it.
   maxInstances: 200,
   concurrency: 80,
-  secrets: SECRETS,
+  secrets: [...SECRETS, RESEND_API_KEY],
 }, createApp());
 
 // The website's beta list (src/waitlist.js). Separate from `api` so only it accepts the

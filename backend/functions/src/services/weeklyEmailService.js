@@ -33,9 +33,9 @@ const CONSENT_COUNTRIES = new Set([
   'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'UK', 'CH',
 ]);
 
-// myorbitara.app is served by Vercel, which does not forward /api to Firebase, so links in the
-// email go to the API function itself.
-const API = () => (process.env.PUBLIC_API_URL || 'https://us-central1-astrocat-22bb8.cloudfunctions.net/api').replace(/\/+$/, '');
+// Every link a reader sees is on our own domain. /open/week is a page of the website, and the
+// website forwards /email/unsubscribe to the API function (website/vercel.json).
+const SITE = () => (process.env.PUBLIC_SITE_URL || 'https://myorbitara.app').replace(/\/+$/, '');
 const FROM = () => process.env.WEEKLY_EMAIL_FROM || 'Orbitara <weekly@myorbitara.app>';
 const BATCH = 100;
 const DAY_MS = 86400000;
@@ -68,7 +68,7 @@ function verifyToken(uid, token) {
 }
 
 function unsubscribeUrl(uid) {
-  return `${API()}/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
+  return `${SITE()}/email/unsubscribe?u=${encodeURIComponent(uid)}&t=${unsubscribeToken(uid)}`;
 }
 
 function escapeHtml(s) {
@@ -463,7 +463,7 @@ function composeEmail(user, { from = new Date() } = {}) {
   const w = plan.week;
   const name = firstName(user);
   const unsub = unsubscribeUrl(user.uid);
-  const open = `${API()}/open/week`;
+  const open = `${SITE()}/open/week`;
   const bd = birthDateOf(user);
   const birthdayDay = bd ? plan.days.find((d) => d.date.getUTCMonth() + 1 === bd.m && d.date.getUTCDate() === bd.d) || null : null;
   const subject = weeklySubject({ name, w, plan, birthdayDay, sun, user, from });
@@ -639,7 +639,7 @@ module.exports = {
   birthDateOf,
   sunSignOf,
   signOrNull,
-  API,
+  SITE,
   FROM,
   weekId,
   unsubscribeToken,

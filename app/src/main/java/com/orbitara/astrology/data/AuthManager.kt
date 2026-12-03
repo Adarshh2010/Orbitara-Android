@@ -172,8 +172,9 @@ object AuthManager {
     }
 
     /**
-     * Sends a password reset email. Always reports success so the response cannot be
-     * used to probe which emails are registered.
+     * Sends a password reset email. A registered and an unknown address get the same answer, so
+     * it cannot be used to probe accounts; a failure to send is said, so nobody waits for an email
+     * that is not coming.
      */
     suspend fun sendPasswordReset(email: String): AuthResult {
         val cleanEmail = email.trim()
@@ -183,10 +184,20 @@ object AuthManager {
 
         return suspendCancellableCoroutine { continuation ->
             auth.sendPasswordResetEmail(cleanEmail)
-                .addOnCompleteListener {
-                    if (continuation.isActive) continuation.resume(AuthResult.Success)
+                .addOnCompleteListener { task ->
+                    if (continuation.isActive) continuation.resume(
+                        passwordResetError(task.exception)?.let { AuthResult.Error(it) } ?: AuthResult.Success,
+                    )
                 }
         }
+    }
+
+    internal fun passwordResetError(error: Throwable?): String? = when (error) {
+        null, is FirebaseAuthInvalidUserException -> null
+        is FirebaseNetworkException -> "We couldn't send the reset email. Check your connection and try again."
+        is com.google.firebase.FirebaseTooManyRequestsException -> "Too many attempts. Please wait a minute and try again."
+        is FirebaseAuthInvalidCredentialsException -> BAD_EMAIL
+        else -> "We couldn't send the reset email just now. Please try again."
     }
 
     suspend fun logout(context: Context) {
