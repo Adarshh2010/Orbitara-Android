@@ -72,9 +72,9 @@ object NatalExplorer {
         val ascendant = if (housesKnown) western.planets.firstOrNull { it.name == "Ascendant" }?.longitude?.takeIf { it.isFinite() } else null
         val rising = western.ascendant.takeIf { housesKnown && ascendant != null && it.isNotBlank() }
         val basisNote = when {
-            reportReference -> "Noon UTC reference. Your birth time, birth-place time zone or coordinates are incomplete. Rising and houses aren't established."
-            zone == null -> "Your birth-place time zone is missing. Positions are shown for 12:00 UTC. Add your birth details in Profile to calculate your rising sign and houses."
-            time == null -> "Cast for 12:00 in your birth place's time zone. Add your birth time in Profile to calculate your rising sign and houses."
+            reportReference -> "Add your birth time and place to see your Rising sign and houses."
+            zone == null -> "Add your birth place in Profile to see your Rising sign and houses."
+            time == null -> "Add your birth time to see your Rising sign and houses."
             !placeKnown -> "Add your birth place in Profile to calculate your rising sign and houses."
             else -> null
         }

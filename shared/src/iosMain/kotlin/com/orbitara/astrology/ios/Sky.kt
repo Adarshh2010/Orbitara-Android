@@ -93,3 +93,88 @@ object SkyAheadBridge {
     fun signOf(siderealLongitude: Double): Int =
         ((PlanetaryTransitEngine.norm360(siderealLongitude) / 30.0).toInt()) % 12
 }
+
+/** A chapter with its dates as "2027-01-07". */
+data class SkyChapter(val planet: String, val title: String, val body: String, val since: String, val until: String)
+
+/**
+ * Today in the reader's own houses (Android: YourSkyToday). The rising sign is 0 to 11, or -1
+ * without a birth time: a house is never guessed, only counted from the Sun sign and said so.
+ */
+object YourSkyBridge {
+    private val planets = listOf("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn")
+
+    fun chapters(risingSign: Int, epochMs: Long, zoneId: String): List<SkyChapter> = runCatching {
+        com.orbitara.astrology.data.SkyAhead.chapters(risingSign.takeIf { it in 0..11 }, epochMs, TimeZone.of(zoneId))
+            .map { SkyChapter(it.planet, it.title, it.body, it.since.toString(), it.until.toString()) }
+    }.getOrDefault(emptyList())
+
+    private fun noonJd(date: LocalDate, zoneId: String): Double = PlanetaryTransitEngine.julianDay(
+        LocalDateTime(date, LocalTime(12, 0)).toInstant(TimeZone.of(zoneId)).toEpochMilliseconds())
+
+    private fun house(planet: String, rising: Int, date: LocalDate, zoneId: String): Int? = runCatching {
+        val jd = noonJd(date, zoneId)
+        val lon = PlanetaryTransitEngine.tropicalLongitudeOf(planet, jd)?.takeIf { it.isFinite() } ?: return null
+        com.orbitara.astrology.data.PlanetHouses.house(SkyAheadBridge.signOf(lon - PlanetaryTransitEngine.ayanamsaAt(jd)), rising)
+    }.getOrNull()
+
+    fun notice(risingSign: Int, isoDate: String, zoneId: String): com.orbitara.astrology.data.SkyNotices.Notice? {
+        if (risingSign !in 0..11) return null
+        val date = LocalDate.parse(isoDate)
+        val day = date.toEpochDays().toLong()
+        val planet = com.orbitara.astrology.data.SkyNotices.planetFor(day)
+        return house(planet, risingSign, date, zoneId)?.let { com.orbitara.astrology.data.SkyNotices.of(planet, it, day) }
+    }
+
+    /** With no birth time: houses counted from the Sun sign in the Western zodiac. */
+    fun solarNotice(sunSign: String, isoDate: String, zoneId: String): com.orbitara.astrology.data.SkyNotices.Notice? = runCatching {
+        val sun = com.orbitara.astrology.data.SkyAhead.SIGNS.indexOfFirst { it.equals(sunSign.trim(), ignoreCase = true) }.takeIf { it >= 0 } ?: return null
+        val date = LocalDate.parse(isoDate)
+        val day = date.toEpochDays().toLong()
+        val planet = com.orbitara.astrology.data.SkyNotices.planetFor(day)
+        val lon = PlanetaryTransitEngine.tropicalLongitudeOf(planet, noonJd(date, zoneId))?.takeIf { it.isFinite() } ?: return null
+        com.orbitara.astrology.data.SkyNotices.of(planet, com.orbitara.astrology.data.PlanetHouses.house(SkyAheadBridge.signOf(lon), sun), day)
+    }.getOrNull()
+
+    /** Today's paragraph: the day, their name on some days, the fact, what they may notice, what helps. */
+    fun paragraph(notice: com.orbitara.astrology.data.SkyNotices.Notice, firstName: String, isoDate: String, solar: Boolean): String {
+        val date = LocalDate.parse(isoDate)
+        val place = "${notice.planet} is in your ${com.orbitara.astrology.data.SkyAhead.ordinal(notice.house)} house" + if (solar) " from your Sun sign" else ""
+        val day = "${date.day} ${date.month.name.lowercase().replaceFirstChar { it.uppercase() }}"
+        val name = firstName.trim()
+        val opening = when (date.toEpochDays().toLong().mod(4L).toInt()) {
+            0 -> if (name.isEmpty()) "$place today." else "$name, $place today."
+            1 -> "On $day, $place."
+            2 -> "$place right now."
+            else -> if (name.isEmpty()) "As $day begins, $place." else "As $day begins for you, $name, $place."
+        }
+        val help = com.orbitara.astrology.data.PlanetHouses.meaning(notice.planet, notice.house)?.trim()
+        return listOfNotNull(opening, notice.line, help).joinToString(" ")
+    }
+
+    /** The Moon's star of a chart cast with a real birth time. */
+    fun birthStar(chart: NatalChartData?): com.orbitara.astrology.data.BirthStars.Star? {
+        val moon = chart?.getPlanet("Moon") ?: return null
+        return com.orbitara.astrology.data.BirthStars.named(moon.nakshatraName)
+            ?: moon.longitude.takeIf { it != 0.0 }?.let(com.orbitara.astrology.data.BirthStars::at)
+    }
+
+    /** What Ask is told, so an answer can use the same facts the reader saw. */
+    fun askFacts(birthDay: Int, chart: NatalChartData?, risingSign: Int, isoDate: String, zoneId: String): String = buildList {
+        if (birthDay in 1..31) com.orbitara.astrology.data.BirthdayNumbers.meaning(birthDay)?.let { add("Birthday number $birthDay: $it") }
+        if (chart != null && risingSign in 0..11) {
+            birthStar(chart)?.let { add("Birth star ${it.name}: ${it.you} Watch for: ${it.watch}") }
+            chart.planets.filter { it.isRetrograde }.forEach { p ->
+                com.orbitara.astrology.data.BirthRetrogrades.meaning(p.name)?.let { add("${p.name} retrograde at birth: $it") }
+            }
+            val date = LocalDate.parse(isoDate)
+            planets.forEach { p ->
+                val h = house(p, risingSign, date, zoneId) ?: return@forEach
+                com.orbitara.astrology.data.PlanetHouses.meaning(p, h)?.let { add("$p now in their ${com.orbitara.astrology.data.SkyAhead.ordinal(h)} house: $it") }
+            }
+        }
+    }.takeIf { it.isNotEmpty() }?.joinToString(
+        "\n",
+        prefix = "Traditional meanings of their own placements (background: use only what fits the question, in your own words; they describe a tendency, never proof of what happened or of what another person feels):\n",
+    ).orEmpty()
+}

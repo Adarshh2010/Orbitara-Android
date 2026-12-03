@@ -29,7 +29,7 @@ class ChartStudioPolicyTest {
         assertNull(ChartStudioPolicy.birthRecordJson("Priya", 2023, 2, 29, "08:00", "UTC", "", null, null))
         val unknown = NatalExplorer.chart("", 1988, 6, 18, "unknown", null, null, null)!!
         val reference = ChartStudioPolicy.record("", 1988, 6, 18, "unknown", null, "", null, null, unknown)
-        assertEquals("Explorer", reference.name); assertEquals("SUN AT NOON", reference.sunLabel)
+        assertEquals("Explorer", reference.name); assertEquals("SUN", reference.sunLabel)
         assertEquals("Unconfirmed", reference.moon); assertEquals("Unknown", reference.rising)
         assertNull(reference.coordinates); assertNotNull(reference.note)
         java.io.File("build/natal-fixtures/record.json").writeText(ChartStudioPolicy.birthRecordJson("Priya Shah", 1988, 6, 18, "08:45", "Asia/Kolkata", "New Delhi", 28.6, 77.2)!!)

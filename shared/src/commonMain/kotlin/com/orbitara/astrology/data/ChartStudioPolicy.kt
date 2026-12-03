@@ -32,14 +32,13 @@ object ChartStudioPolicy {
     fun record(name: String, year: Int, month: Int, day: Int, time24: String?, zoneId: String?, place: String, latitude: Double?, longitude: Double?, snapshot: NatalExplorerSnapshot): ChartBirthRecord {
         val date = LocalDate(year, month, day)
         val time = BirthClock.normalize(time24)?.let { LocalTime.parse(it) }
-        val noon = snapshot.timeUnknown || zoneId?.let { runCatching { TimeZone.of(it) }.getOrNull() } == null
         val clock = time?.let { "${if (it.hour % 12 == 0) 12 else it.hour % 12}:${it.minute.toString().padStart(2, '0')} ${if (it.hour < 12) "AM" else "PM"}" }
         val born = listOfNotNull("${date.day} ${months[date.month.ordinal]} ${date.year}", clock).joinToString("  ·  ")
         val coords = if (latitude != null && longitude != null && latitude.isFinite() && longitude.isFinite() && latitude in -90.0..90.0 && longitude in -180.0..180.0)
             "${decimal(abs(latitude))}° ${if (latitude >= 0) "N" else "S"}  ·  ${decimal(abs(longitude))}° ${if (longitude >= 0) "E" else "W"}" else null
         return ChartBirthRecord(name.trim().ifEmpty { "Explorer" }, born, place.trim(), coords, snapshot.note,
-            if (noon) "SUN AT NOON" else "SUN", if (noon) "MOON AT NOON" else "MOON", "RISING",
-            snapshot.sun, snapshot.moon ?: "Unconfirmed", snapshot.rising ?: "Unknown")
+            "SUN", "MOON", "RISING",
+            snapshot.sun, snapshot.moon ?: "Unconfirmed", snapshot.rising ?: "—")
     }
     private fun decimal(value: Double): String {
         val hundredths = floor(value * 100 + 0.5).toInt()
