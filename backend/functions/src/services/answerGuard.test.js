@@ -463,10 +463,9 @@ test('heart mode: gentle words pass, brush-offs and unasked advice get the rewri
   assert.equal(crisis.needsRetry, false);
 });
 
-test('heart mode rules are added only for a feeling, after the voice rules', () => {
-  const { ASK_HEART_RULES } = require('./aiService');
-  assert.match(ASK_HEART_RULES, /understood, not fixed/);
-  assert.match(ASK_HEART_RULES, /safety rules still come first/);
+test('a feeling is answered by taking their side first, inside the one Ask prompt', () => {
+  const { ASK_PROMPT } = require('./aiService');
+  assert.match(ASK_PROMPT, /If they share a feeling, name it and take their side first/);
 });
 
 test('a one-word reply to the closing question is its own short kind', () => {
