@@ -18,6 +18,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /Predict: at least one clear prediction about exactly what they asked/);
   assert.match(system, /Positive and generous/);
   assert.match(system, /every part answered/);
+  assert.match(system, /Any future detail they ask for gets a confident, specific answer.*Venus white or pastel.*Death, illness and a baby's sex stay off limits/);
   assert.match(system, /The chart can say no/);
   assert.match(system, /BOUNDARY\. Answer astrology and the life questions/);
   assert.match(system, /never "the chart can't tell"/);
