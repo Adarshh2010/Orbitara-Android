@@ -40,6 +40,9 @@ class SignedInPagesRenderTest {
     private val profile = UserProfile(name = "Marsh Rivera", birthYear = "1996", birthMonth = 3, birthDay = 8,
         birthTime = "06:40", birthPlace = "London, UK", zodiacSign = zodiacSigns.first { it.name == "Pisces" })
 
+    /** The chart pages are drawn as Pro; nothing after them may inherit it. */
+    @org.junit.After fun notPro() { com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value = false }
+
     @org.junit.Before fun firebase() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
         // Session tracking talks to a service that does not exist here and crashes in the background.
@@ -68,7 +71,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(if (name in setOf("palm_start", "week_full", "numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        repeat(if (name in setOf("chart_d9", "chart_d10", "chart_moon", "chart_western", "palm_start", "week_full", "numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -398,4 +401,28 @@ class SignedInPagesRenderTest {
     }
     @Test fun birthStarDay() = birthStar(false)
     @Test fun birthStarNight() = birthStar(true)
+    private fun chartPage(name: String, dark: Boolean, vedic: Boolean, kind: com.orbitara.astrology.data.VargaCharts.Kind) = shot(name, dark) {
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        com.orbitara.astrology.data.SubscriptionManager.isPremiumUser.value = true
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+            com.orbitara.astrology.ui.natal.NatalChartExplorer(chart = chart, birthDate = java.time.LocalDate.of(1996, 3, 8), onAskOracle = {},
+                vedic = vedic, onVedicSelected = {}, startVarga = kind, modifier = Modifier.padding(horizontal = 20.dp))
+        }
+    }
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartD9Day() = chartPage("chart_d9", false, true, com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartD9Night() = chartPage("chart_d9", true, true, com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartD10Day() = chartPage("chart_d10", false, true, com.orbitara.astrology.data.VargaCharts.Kind.DASHAMSA)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartMoonNight() = chartPage("chart_moon", true, true, com.orbitara.astrology.data.VargaCharts.Kind.MOON)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternDay() = chartPage("chart_western", false, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternNight() = chartPage("chart_western", true, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
+    private fun vargaSheets(dark: Boolean) = shot("varga_sheets", dark) {
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        val d9 = requireNotNull(com.orbitara.astrology.data.VargaCharts.of(chart, com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA))
+        Row {
+            Box(Modifier.weight(1f)) { com.orbitara.astrology.ui.natal.VargaPlanetSheet(com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA, d9.getPlanet("Venus")!!, chart.getPlanet("Venus"), {}, {}) }
+            Box(Modifier.weight(1f)) { com.orbitara.astrology.ui.natal.VargaHouseSheet(com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA, 7, d9.planets.filter { it.house == 7 }, {}, {}, {}) }
+        }
+    }
+    @Test @Config(qualifiers = "w820dp-h900dp-xhdpi") fun vargaSheetsDay() = vargaSheets(false)
+    @Test @Config(qualifiers = "w820dp-h900dp-xhdpi") fun vargaSheetsNight() = vargaSheets(true)
 }

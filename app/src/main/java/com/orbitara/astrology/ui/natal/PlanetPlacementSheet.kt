@@ -309,7 +309,7 @@ private fun signIndex(planet: PlanetPosition): Int? {
  * Classical dignity (exaltation, own sign, debilitation) from the standard Parashari table.
  * Null when none applies, and for Rahu, Ketu and the angles, where schools disagree.
  */
-private fun classicalDignity(planet: PlanetPosition): String? {
+internal fun classicalDignity(planet: PlanetPosition): String? {
     val sign = signIndex(planet) ?: return null
     data class Rule(val exalted: Int, val own: Set<Int>, val debilitated: Int)
     val rule = when (planet.name.trim().lowercase()) {

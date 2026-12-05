@@ -93,6 +93,8 @@ fun NorthIndianKundaliChart(
     chartData: NatalChartData?,
     modifier: Modifier = Modifier,
     showKey: Boolean = true,
+    /** The line under the birth chart; the divided charts say what they are themselves. */
+    birthNote: Boolean = true,
     ascendantIsApproximate: Boolean = false,
     /**
      * When set, a tapped house is reported here instead of opening the built-in inspector, so
@@ -114,12 +116,11 @@ fun NorthIndianKundaliChart(
             }
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
+        if (birthNote) Text(
             text = "This is where everything was when you were born. The 1st house is your rising sign. The rest is what you are working with.",
             style = MaterialTheme.typography.bodySmall,
             color = LabelSecondary,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)
         )
         Spacer(modifier = Modifier.height(8.dp))
 

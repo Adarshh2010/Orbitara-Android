@@ -1,5 +1,6 @@
 package com.orbitara.astrology.ui.natal
 
+import androidx.compose.runtime.key
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -65,6 +66,7 @@ import com.orbitara.astrology.data.PaywallContext
 import com.orbitara.astrology.data.PlanetPosition
 import com.orbitara.astrology.data.SubscriptionManager
 import com.orbitara.astrology.data.VimshottariDasha
+import com.orbitara.astrology.data.VargaCharts
 import com.orbitara.astrology.data.ascendantLongitudeOrNull
 import com.orbitara.astrology.data.hasReaderHouses
 import com.orbitara.astrology.data.plottableBodies
@@ -218,19 +220,34 @@ fun NatalChartExplorer(
     onVedicSelected: ((Boolean) -> Unit)? = null,
     externalSelection: PlanetPosition? = null,
     externalSelectionKey: Int = 0,
+    startVarga: VargaCharts.Kind = VargaCharts.Kind.BIRTH,
 ) {
     val haptic = rememberHapticFeedback()
     val c = rememberTodayColors()
     val unlocked = ChartAccess.unlocked
     val western = remember(chart, birthDate) { chart.westernView(birthDate) }
-    val frame = if (vedic) chart else western
+    // The Vedic side can show the birth chart, the Moon chart, the Navamsa or the Dashamsa.
+    var varga by rememberSaveable { mutableStateOf(startVarga) }
+    val vargas = remember(chart) { VargaCharts.Kind.entries.filter { VargaCharts.of(chart, it) != null } }
+    if (varga !in vargas) varga = VargaCharts.Kind.BIRTH
+    val divided = vedic && (varga == VargaCharts.Kind.NAVAMSA || varga == VargaCharts.Kind.DASHAMSA)
+    val frame = if (vedic) remember(chart, varga) { VargaCharts.of(chart, varga) ?: chart } else western
     val hasHouses = frame.hasReaderHouses()
     val activeVedic by rememberUpdatedState(vedic)
     val bodies = remember(frame) { frame.plottableBodies().filter { it.longitude.isFinite() && it.longitude != 0.0 } }
     val locked = remember(frame, unlocked) { ChartAccess.lockedBodies(frame, unlocked) }
-    val frameAskSuffix = if (vedic) " Please use my Vedic sidereal chart with the Lahiri ayanamsa."
-        else " Please use my Western tropical chart."
+    val frameAskSuffix = if (!vedic) " Please use my Western tropical chart."
+        else when (varga) {
+            VargaCharts.Kind.MOON -> " Please use my Vedic sidereal chart (Lahiri), with houses counted from my Moon."
+            VargaCharts.Kind.NAVAMSA -> " Please use my Vedic Navamsa (D9), Lahiri."
+            VargaCharts.Kind.DASHAMSA -> " Please use my Vedic Dashamsa (D10), Lahiri."
+            VargaCharts.Kind.BIRTH -> " Please use my Vedic sidereal chart with the Lahiri ayanamsa."
+        }
 
+    val birthMoonAngle = remember(chart) {
+        val sun = chart.getPlanet("Sun")?.longitude; val moon = chart.getPlanet("Moon")?.longitude
+        if (sun != null && moon != null && sun != 0.0 && moon != 0.0) (((moon - sun) % 360 + 360) % 360).toFloat() else null
+    }
     var selectedName by remember(frame, vedic) { mutableStateOf<String?>(null) }
     var openPlanet by remember(frame, vedic) { mutableStateOf<PlanetPosition?>(null) }
     var openHouse by remember(frame, vedic) { mutableStateOf<Int?>(null) }
@@ -266,15 +283,33 @@ fun NatalChartExplorer(
             )
             Spacer(modifier = Modifier.height(10.dp))
         }
+        if (vedic && vargas.size > 1) {
+            com.orbitara.astrology.ui.home.today.TodayWordTabs(
+                labels = vargas.map { it.short },
+                selectedIndex = vargas.indexOf(varga).coerceAtLeast(0),
+                onSelect = { haptic.play(HapticFeedbackType.Selection); varga = vargas[it] },
+                description = { vargas[it].label },
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         AnimatedContent(
             targetState = vedic,
             transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(200)) },
             label = "chartFrame",
         ) { showVedic ->
-            if (showVedic) {
+            if (showVedic) Column {
                 if (chart.hasReaderHouses()) {
-                    NorthIndianKundaliChart(chartData = chart, onHouseSelected = { if (activeVedic) onHouse(it) })
+                    key(varga) {
+                        NorthIndianKundaliChart(chartData = frame, showKey = varga == VargaCharts.Kind.BIRTH, birthNote = varga == VargaCharts.Kind.BIRTH, onHouseSelected = { if (activeVedic) onHouse(it) })
+                    }
+                    if (varga != VargaCharts.Kind.BIRTH) {
+                        val (title, about) = VargaCharts.about(varga)
+                        Column(Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) {
+                            Text(title, style = TodayBody.copy(fontFamily = OrbitaraSerifFamily, fontSize = 21.sp), color = c.ink)
+                            Text(about, style = TodayBody, color = c.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
                 } else {
                     Text(
                         text = "Add a confirmed birth time and birth place to see your kundali with its lagna.",
@@ -297,7 +332,8 @@ fun NatalChartExplorer(
 
         if (!vedic || hasHouses) {
             val system = if (vedic) "Vedic (sidereal Lahiri)" else NatalSigns.SYSTEM_WESTERN
-            val label = if (hasHouses) "$system zodiac · whole-sign houses" else "$system zodiac"
+            val label = (if (hasHouses) "$system zodiac · whole-sign houses" else "$system zodiac") +
+                if (vedic && varga == VargaCharts.Kind.MOON) " from your Moon" else if (divided) " · ${varga.label}" else ""
             Text(
                 text = label,
                 style = TodayCaption.copy(fontSize = 12.sp),
@@ -306,8 +342,12 @@ fun NatalChartExplorer(
             )
             if (!vedic) WheelLegend()
         }
-        if (vedic && hasHouses && birthDate != null) {
+        if (vedic && varga == VargaCharts.Kind.BIRTH && hasHouses && birthDate != null) {
             VimshottariPeriods(chart, birthDate)
+        }
+        if (!vedic && showPlacements) {
+            Spacer(modifier = Modifier.height(24.dp))
+            ChartBalance(western, onAsk = { onAskOracle(it) }, modifier = Modifier.padding(horizontal = 4.dp))
         }
 
         if ((!vedic || hasHouses) && showPlacements && bodies.isNotEmpty()) {
@@ -316,7 +356,7 @@ fun NatalChartExplorer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                TodayEyebrow(text = if (vedic) "Vedic placements" else "Western placements")
+                TodayEyebrow(text = if (!vedic) "Western placements" else if (varga == VargaCharts.Kind.BIRTH) "Vedic placements" else "${varga.label} placements")
                 Spacer(modifier = Modifier.weight(1f))
                 if (!unlocked) {
                     Text(
@@ -333,6 +373,8 @@ fun NatalChartExplorer(
                     planet = planet,
                     locked = planet.name in locked,
                     showHouse = hasHouses,
+                    showDegree = !divided,
+                    moonAngle = birthMoonAngle,
                     onClick = { onPlanet(planet) },
                 )
                 TodayHairline()
@@ -366,7 +408,11 @@ fun NatalChartExplorer(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             dragHandle = null,
         ) {
-            PlanetPlacementSheet(
+            if (divided) VargaPlanetSheet(
+                kind = varga, planet = planet, birth = chart.getPlanet(planet.name),
+                onAsk = { prompt -> openPlanet = null; onAskOracle(prompt + frameAskSuffix) },
+                onDismiss = { openPlanet = null; selectedName = null },
+            ) else PlanetPlacementSheet(
                 planet = planet,
                 onAskOracle = { prompt -> openPlanet = null; onAskOracle(prompt + frameAskSuffix) },
                 onDismiss = { openPlanet = null; selectedName = null },
@@ -383,7 +429,12 @@ fun NatalChartExplorer(
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             dragHandle = null,
         ) {
-            HousePlacementSheet(
+            if (divided) VargaHouseSheet(
+                kind = varga, house = house, planets = bodies.filter { it.house == house },
+                onPlanet = { openHouse = null; onPlanet(it) },
+                onAsk = { prompt -> openHouse = null; onAskOracle(prompt + frameAskSuffix) },
+                onDismiss = { openHouse = null },
+            ) else HousePlacementSheet(
                 house = house,
                 planetsInHouse = bodies.filter { it.house == house },
                 onSelectPlanet = { openHouse = null; onPlanet(it) },
@@ -479,6 +530,9 @@ private fun PlacementRow(
     locked: Boolean,
     showHouse: Boolean,
     onClick: () -> Unit,
+    moonAngle: Float? = null,
+    /** A divided chart has a sign for each planet but no real degree within it. */
+    showDegree: Boolean = true,
 ) {
     val c = rememberTodayColors()
     Row(
@@ -495,7 +549,13 @@ private fun PlacementRow(
                 .border(0.8.dp, if (locked) c.hairline else c.gold.copy(alpha = 0.5f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            // The real planet where there is a picture of it (the Moon in its birth phase); the
+            // glyph for the rest (the nodes, the rising sign).
+            val body = planet.name.lowercase()
+            if (com.orbitara.astrology.ui.components.hasSkyBody(body)) {
+                com.orbitara.astrology.ui.components.SkyThumb(body, if (body == "saturn") 26.dp else 30.dp,
+                    moonAngle = moonAngle ?: 180f, still = true)
+            } else Text(
                 text = NatalWheelRenderer.glyphFor(planet.name),
                 style = TodayBody.copy(fontSize = 18.sp, lineHeight = 20.sp),
                 color = if (locked) c.inkMuted else c.ink,
@@ -509,7 +569,7 @@ private fun PlacementRow(
                 color = c.ink,
             )
             val meta = listOfNotNull(
-                planet.withinSignDegreeLabel,
+                planet.withinSignDegreeLabel?.takeIf { showDegree },
                 if (showHouse && planet.house in 1..12) "House ${planet.house}" else null,
                 if (planet.isRetrograde && planet.name.lowercase() !in setOf("rahu", "ketu")) "Retrograde" else null,
             ).joinToString(" · ")
