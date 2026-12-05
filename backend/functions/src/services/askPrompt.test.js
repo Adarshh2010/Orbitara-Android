@@ -21,7 +21,7 @@ test('the Ask prompt carries the answer rules, the client context and the safety
   assert.match(system, /The chart can say no/);
   assert.match(system, /BOUNDARY\. Answer astrology and the life questions/);
   assert.match(system, /never "the chart can't tell"/);
-  assert.match(system, /A remedy only when they ask what to do.*Never gemstones or paid pujas/);
+  assert.match(system, /A remedy only when they ask what to do.*Never gemstones, paid rituals/);
   assert.match(system, /CLIENT_CONTEXT_MARKER/);
   assert.match(system, /SAFETY \(outranks everything\)/);
   assert.match(query, /<user_query>\nWill I get the job\?\n<\/user_query>/);
@@ -296,7 +296,7 @@ test('the voice is positive, vivid and fresh, never hedged or stock', () => {
   assert.match(system, /Positive and generous: lead with the good things everyone loves to hear/);
   assert.match(system, /A hard placement becomes a strength with one small, gentle edge/);
   assert.match(system, /Be bold and vivid/);
-  assert.match(system, /never hedge or stack "maybe", "might", "could"/);
+  assert.match(system, /never "maybe", "might", "could", "perhaps" or "possibly"/);
   assert.match(system, /Fresh every time: no stock openings/);
 });
 
