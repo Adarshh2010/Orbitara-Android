@@ -229,18 +229,18 @@ function endsWithQuestion(text) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  // The reply shape (Dec 2026): complete but only what is needed, about 50 to 90 words,
-  // always ending on one short question. A one-word reply to that question ("No", "Yess")
-  // gets a short answer that builds on the thread.
-  short: { target: [50, 70], trimAt: 100 },
-  open: { target: [60, 90], trimAt: 120 },
-  reply: { target: [25, 60], trimAt: 85 },
+  // The reply shape (Dec 5 2026): rich, never padded. A yes/no or when question about 60 to
+  // 110 words; an open one 110 to 200 with labelled bullets; always ending on one short
+  // question. A one-word reply to that question ("No", "Yess") builds on the thread.
+  short: { target: [60, 110], trimAt: 150 },
+  open: { target: [110, 200], trimAt: 260 },
+  reply: { target: [30, 70], trimAt: 100 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
   feeling: { target: [60, 100], trimAt: 130 },
-  deep: { target: [220, 340], trimAt: 380 },
+  deep: { target: [300, 450], trimAt: 520 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
-  range: { target: [140, 400], trimAt: 480 },
-  rangeDeep: { target: [180, 480], trimAt: 560 },
+  range: { target: [160, 450], trimAt: 540 },
+  rangeDeep: { target: [220, 560], trimAt: 640 },
 };
 
 function lengthFor(question, depth = 'standard') {
@@ -404,7 +404,7 @@ function retryNote(result) {
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
     'Write it again in plain language. The answer within the first sentence or two should respond to the reader’s exact situation. Use the relevant chart factors together when the question calls for it. Carry a chart fact from the prior reply forward when it helps answer the follow-up, and explain what it adds here. Give the useful observation or next move, then end with one short, warm question to them about their situation.',
     'Keep the interpretation direct. If an outcome depends on another person, say what would make a difference without deciding for them. Use a timing window only when a supplied fact supports it. Avoid stacked qualifiers.',
-    `At most ${result.limit} words. No headings. Bullets ("• ") only for three or more months, options or steps. No advice section unless they asked.`,
+    `At most ${result.limit} words. No headings. "• " bullets for months, options, sides of the question ("• Short label: ") or life stages. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
   ].join(' ');
 }
