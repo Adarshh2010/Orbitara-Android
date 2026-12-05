@@ -71,7 +71,7 @@ class SignedInPagesRenderTest {
         compose.setContent { Theme(dark, content) }
         compose.waitForIdle()
         // Maps and frames are decoded off the main thread; give them a moment before the picture.
-        repeat(if (name in setOf("chart_d9", "chart_d10", "chart_moon", "chart_western", "palm_start", "week_full", "numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
+        repeat(if (name in setOf("chart_d9", "chart_d10", "chart_moon", "chart_western", "chart_vedic", "palm_start", "week_full", "numerology_full", "chapters", "sky_ahead", "moon_ritual", "streak")) 40 else 6) { Thread.sleep(150); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.waitForIdle() }
         compose.onAllNodes(isRoot()).onLast().captureRoboImage(
             File(System.getProperty("roborazzi.output.dir") ?: "design_renders", "${name}_${if (dark) "dark" else "light"}.png").path)
     }
@@ -415,6 +415,7 @@ class SignedInPagesRenderTest {
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartMoonNight() = chartPage("chart_moon", true, true, com.orbitara.astrology.data.VargaCharts.Kind.MOON)
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternDay() = chartPage("chart_western", false, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternNight() = chartPage("chart_western", true, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
+    @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartVedicDay() = chartPage("chart_vedic", false, true, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
     private fun vargaSheets(dark: Boolean) = shot("varga_sheets", dark) {
         val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
         val d9 = requireNotNull(com.orbitara.astrology.data.VargaCharts.of(chart, com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA))

@@ -127,7 +127,8 @@ fun NatalWheelScreen(
             drawChart = { canvas, cx, cy, radius ->
                 val layout = com.orbitara.astrology.utils.NatalWheelRenderer.layout(westernChart, cx, cy, radius / 1.08f)
                 com.orbitara.astrology.utils.NatalWheelRenderer.draw(canvas, layout,
-                    com.orbitara.astrology.utils.NatalWheelRenderer.Colors.dark())
+                    com.orbitara.astrology.utils.NatalWheelRenderer.Colors.dark(),
+                    discs = com.orbitara.astrology.utils.PlanetDiscs.load(context))
             }, sun = westernChart.sunSign, moon = westernChart.moonSign, rising = westernChart.ascendant,
         ) },
     )

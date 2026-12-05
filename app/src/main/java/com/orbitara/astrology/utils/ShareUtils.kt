@@ -155,7 +155,7 @@ object ShareUtils {
                     drawVedicSquare(canvas, chart, cx, cy, r * 0.92f)
                 } else {
                     val layout = NatalWheelRenderer.layout(shown, cx, cy, r / 1.08f)
-                    NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark())
+                    NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark(), discs = PlanetDiscs.load(context))
                 }
             },
             sun = shown.sunSign,

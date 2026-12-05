@@ -145,6 +145,8 @@ fun NatalChartWheel(
     val labelFace = remember {
         runCatching { ResourcesCompat.getFont(context, R.font.dmsans_regular) }.getOrNull() ?: Typeface.SANS_SERIF
     }
+    // Nine small pictures, decoded once for the whole app.
+    val discs = remember { com.orbitara.astrology.utils.PlanetDiscs.load(context.applicationContext) }
     val reveal = remember(chart) { Animatable(if (motion.reduceMotion) 1f else 0f) }
     LaunchedEffect(chart, motion.reduceMotion) {
         if (motion.reduceMotion) reveal.snapTo(1f)
@@ -198,6 +200,7 @@ fun NatalChartWheel(
                 locked = locked,
                 typeface = Typeface.DEFAULT,
                 labelTypeface = labelFace,
+                discs = discs,
             )
         }
     }

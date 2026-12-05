@@ -241,6 +241,7 @@ object NatalWheelRenderer {
      * @param reveal 0..1 draw-in progress for the rings, glyphs and aspect web. 1 is complete.
      * @param selected name of a planet to spotlight: its aspects stay bright, others dim.
      * @param locked names drawn with a small lock dot (tappable, but read in full with Pro).
+     * @param discs pictures of the real bodies from [PlanetDiscs]; a body without one keeps its sign.
      */
     fun draw(
         canvas: Canvas,
@@ -251,6 +252,7 @@ object NatalWheelRenderer {
         locked: Set<String> = emptySet(),
         typeface: Typeface = Typeface.DEFAULT,
         labelTypeface: Typeface = Typeface.SERIF,
+        discs: Map<String, android.graphics.Bitmap> = emptyMap(),
     ) {
         val R = layout.radius
         val cx = layout.cx
@@ -426,16 +428,23 @@ object NatalWheelRenderer {
                 val (lx2, ly2) = layout.point(R * (R_PLANET + 0.055f), pb.displayLongitude)
                 canvas.drawLine(ex2, ey2, lx2, ly2, leader)
 
+                val picture = PlanetDiscs.has(pb.body.name) && pb.body.name.trim().lowercase() in discs
                 if (isSel) {
                     dot.color = colors.selectedFill; dot.alpha = 255
-                    canvas.drawCircle(pb.glyphX, pb.glyphY, R * 0.072f, dot)
+                    if (!picture) canvas.drawCircle(pb.glyphX, pb.glyphY, R * 0.072f, dot)
                     val ring = Paint(leader).apply { color = colors.accent; strokeWidth = hair * 1.6f; this.alpha = 255 }
-                    canvas.drawCircle(pb.glyphX, pb.glyphY, R * 0.072f, ring)
+                    canvas.drawCircle(pb.glyphX, pb.glyphY, R * if (picture) 0.060f else 0.072f, ring)
                 }
 
-                gp.color = if (isSel) colors.accent else colors.ink
-                gp.alpha = if (dim) (alpha * 0.45f).toInt() else alpha
-                canvas.drawText(glyphFor(pb.body.name), pb.glyphX, pb.glyphY + gp.textSize * 0.36f, gp)
+                val shown = if (dim) (alpha * 0.45f).toInt() else alpha
+                if (picture) {
+                    // The body itself, a little smaller than a sign so neighbours never touch.
+                    PlanetDiscs.draw(canvas, discs, pb.body.name, pb.glyphX, pb.glyphY, R * 0.045f, shown)
+                } else {
+                    gp.color = if (isSel) colors.accent else colors.ink
+                    gp.alpha = shown
+                    canvas.drawText(glyphFor(pb.body.name), pb.glyphX, pb.glyphY + gp.textSize * 0.36f, gp)
+                }
 
                 // Degree within the sign, and retrograde, under the glyph.
                 val within = ((pb.longitude % 30.0) + 30.0) % 30.0

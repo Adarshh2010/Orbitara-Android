@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -153,6 +155,9 @@ private fun KundaliSquare(
 
     val colors = OrbitaraTheme.colors
     val isDark = colors.isDark
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The real bodies, decoded once for the whole app; the nodes keep their letters alone.
+    val discs = remember { com.orbitara.astrology.utils.PlanetDiscs.load(context.applicationContext) }
 
     Box(
         modifier = Modifier
@@ -393,17 +398,24 @@ private fun KundaliSquare(
                     originX = originX,
                     originY = originY,
                     baseFontPx = glyphFontPx,
+                    hasDisc = { it.name.trim().lowercase() in discs },
                     measure = { body, fontPx ->
                         textMeasurer.measure(
                             text = planetLabel(body, fontPx, density),
                             style = TextStyle(
-                                color = getAdaptivePlanetColor(body.name, isDark),
+                                // One ink for every label: the picture beside it already says which body.
+                                color = colors.textPrimary.copy(alpha = 0.88f),
                                 fontSize = with(density) { fontPx.toSp() },
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                             ),
                         )
                     },
                 ).forEach { placed ->
+                    placed.disc?.let { d ->
+                        drawIntoCanvas {
+                            com.orbitara.astrology.utils.PlanetDiscs.draw(it.nativeCanvas, discs, d, placed.discCenter.x, placed.discCenter.y, placed.discRadius)
+                        }
+                    }
                     drawText(textLayoutResult = placed.layout, topLeft = placed.topLeft)
                 }
             }
@@ -497,7 +509,14 @@ private fun planetLabel(body: PlanetPosition, fontPx: Float, density: Density): 
         }
     }
 
-private class PlacedGlyph(val layout: TextLayoutResult, val topLeft: Offset)
+private class PlacedGlyph(
+    val layout: TextLayoutResult,
+    val topLeft: Offset,
+    /** The body to picture just before the letters, if it has a picture. */
+    val disc: String? = null,
+    val discCenter: Offset = Offset.Zero,
+    val discRadius: Float = 0f,
+)
 
 /**
  * Fits a house's planets inside its compartment.
@@ -517,6 +536,7 @@ private fun placeGlyphs(
     originX: Float,
     originY: Float,
     baseFontPx: Float,
+    hasDisc: (PlanetPosition) -> Boolean = { false },
     measure: (PlanetPosition, Float) -> TextLayoutResult,
 ): List<PlacedGlyph> {
     val anchor = KundaliChartLayout.planetAnchors[house - 1]
@@ -528,9 +548,13 @@ private fun placeGlyphs(
         val blockTop = originY + anchor.y * side - rowHeight * rows.size / 2f
         val placed = ArrayList<PlacedGlyph>(bodies.size)
 
+        // A small picture of the body sits just before its letters.
+        val discSize = fontPx * 0.92f
+        val discGap = fontPx * 0.16f
         rows.forEachIndexed { rowIndex, row ->
             val layouts = row.map { measure(it, fontPx) }
-            val rowWidth = layouts.sumOf { it.size.width }.toFloat() + gap * (layouts.size - 1)
+            val leads = row.map { if (hasDisc(it)) discSize * com.orbitara.astrology.utils.PlanetDiscs.width(it.name) + discGap else 0f }
+            val rowWidth = layouts.sumOf { it.size.width }.toFloat() + leads.sum() + gap * (layouts.size - 1)
             val centerY = blockTop + rowHeight * (rowIndex + 0.5f)
 
             // Ask the compartment how much room it offers where this row will land.
@@ -553,12 +577,16 @@ private fun placeGlyphs(
             }
 
             var cursor = centerX - half
-            layouts.forEach { layout ->
+            layouts.forEachIndexed { i, layout ->
+                val lead = leads[i]
                 placed += PlacedGlyph(
                     layout = layout,
-                    topLeft = Offset(cursor, centerY - layout.size.height / 2f),
+                    topLeft = Offset(cursor + lead, centerY - layout.size.height / 2f),
+                    disc = if (lead > 0f) row[i].name.trim().lowercase() else null,
+                    discCenter = Offset(cursor + (lead - discGap) / 2f, centerY),
+                    discRadius = discSize / 2f,
                 )
-                cursor += layout.size.width + gap
+                cursor += lead + layout.size.width + gap
             }
         }
         return placed
