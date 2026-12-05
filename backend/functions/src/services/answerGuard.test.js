@@ -205,11 +205,11 @@ test('question kinds set the length: yes/no and timing short, why/how/what open,
     assert.equal(guard.questionKind(q), 'open', q);
   }
   assert.equal(guard.questionKind('hi'), 'smalltalk');
-  assert.equal(guard.lengthFor('Will I get the job?').target[1], 110);
-  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 200);
+  assert.equal(guard.lengthFor('Will I get the job?').target[1], 90);
+  assert.equal(guard.lengthFor('Why is my career slow?').target[1], 150);
   // "Why am I stuck?" shares a feeling: heart mode, long enough to feel understood.
   assert.equal(guard.lengthFor('Why am I stuck?').target[1], 100);
-  assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 450);
+  assert.equal(guard.lengthFor('Will I get the job?', 'deep').target[1], 320);
 });
 
 test('an over-long answer is flagged and trimmed at a sentence, keeping the verdict, markers and metadata', () => {
@@ -255,7 +255,7 @@ test('the retry note is firmer and names what went wrong', () => {
   assert.match(note, /^REWRITE NOTE: the previous draft failed the Ask voice: it refused or disclaimed .* and it hedged \d times/);
   assert.match(note, /The answer within the first sentence or two/);
   assert.match(note, /timing window only when a supplied fact supports it/);
-  assert.match(note, /At most 110 words/);
+  assert.match(note, /At most 90 words/);
   assert.match(note, /Use only placements, periods and dates present in the context/);
 });
 
@@ -379,20 +379,20 @@ test('Ask output caps fit the length rules and stay inside each class ceiling', 
       assert.ok(cap >= Math.ceil(words * 1.33 + 200), `${cls}/${script} must not truncate a valid answer`);
     }
   }
-  assert.ok(pricing.askMaxOutputTokens('standard', 'english') <= 800, 'an English answer stays compact');
+  assert.ok(pricing.askMaxOutputTokens('standard', 'english') <= 700, 'an English answer stays compact');
   assert.ok(pricing.askMaxOutputTokens('deep', 'english') < pricing.askMaxOutputTokens('deep', 'nonLatin'));
 });
 
-test('a question keeps at least an 80% margin at the current model rates', () => {
+test('a question keeps at least an 85% margin at the current model rates', () => {
   // Every attempt billed in full (primary, backup, one retry, failover), worst script and caps,
   // against the cheapest question we sell ($16.99 / 40, net of the store fee).
-  assert.ok(pricing.askQuestionWorstCaseCostUsd('deep', 'nonLatin') < 0.035);
-  assert.ok(pricing.askWorstCaseMarginPerQuestion() >= 0.8, `pack margin ${pricing.askWorstCaseMarginPerQuestion()}`);
+  assert.ok(pricing.askQuestionWorstCaseCostUsd('deep', 'nonLatin') < 0.03);
+  assert.ok(pricing.askWorstCaseMarginPerQuestion() >= 0.85, `pack margin ${pricing.askWorstCaseMarginPerQuestion()}`);
   // One Pro answer at the worst caps, priced as annual Pro with all 10 daily questions used.
-  assert.ok(pricing.askProAnswerMargin() >= 0.8, `pro margin ${pricing.askProAnswerMargin()}`);
+  assert.ok(pricing.askProAnswerMargin() >= 0.85, `pro margin ${pricing.askProAnswerMargin()}`);
 });
 
-test('the voice retry never takes a question below 70%, a single answer never below 80%, Pro priced at annual with every daily question used', () => {
+test('the voice retry never takes a question below 70%, a single answer never below 85%, Pro priced at annual with every daily question used', () => {
   // Every first call the Ask models can make (input size, script, depth, worst output), with the
   // retry when askRetryAffordable allows it and without it when it does not.
   for (const isPremium of [true, false]) {
@@ -403,7 +403,7 @@ test('the voice retry never takes a question below 70%, a single answer never be
           const call = pricing.askCallCostUsd(pricing.STANDARD_MODEL, cls, script, { inputTokens: input });
           const retry = pricing.askRetryAffordable({ isPremium, firstCostUsd: call, retryCostUsd: call });
           const margin = (value - (retry ? 2 * call : call)) / value;
-          assert.ok(margin >= (retry ? pricing.ASK_RETRY_MIN_MARGIN : 0.8), `${isPremium ? 'pro' : 'pack'} ${cls}/${script}/${input}: ${margin.toFixed(3)}`);
+          assert.ok(margin >= (retry ? pricing.ASK_RETRY_MIN_MARGIN : pricing.ASK_MIN_MARGIN), `${isPremium ? 'pro' : 'pack'} ${cls}/${script}/${input}: ${margin.toFixed(3)}`);
         }
       }
     }
@@ -473,7 +473,7 @@ test('a one-word reply to the closing question is its own short kind', () => {
   for (const q of ['No', 'Yess', 'Uhh', 'Ke holiya?', 'not really']) {
     assert.equal(guard.questionKind(q), 'reply', q);
   }
-  assert.equal(guard.lengthFor('No').target[1], 70);
+  assert.equal(guard.lengthFor('No').target[1], 60);
   assert.equal(guard.questionKind('Why?'), 'open');
   assert.equal(guard.questionKind('Kab?'), 'short');
 });

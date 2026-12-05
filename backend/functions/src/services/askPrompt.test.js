@@ -75,11 +75,11 @@ test('deep and standard readings keep their own length rules', () => {
   const deep = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx', depth: 'deep' }).system;
   const std = aiService.buildOracleSystemPrompt({ prompt: 'q', systemOverride: 'ctx' }).system;
   // Each length rule lives once: the reply shape owns Ask length (Dec 2026).
-  assert.match(deep, /A DEEP READING, SO GO FURTHER\. 300 to 450 words/);
+  assert.match(deep, /A DEEP READING, SO GO FURTHER\. 220 to 320 words/);
   assert.doesNotMatch(deep, /a short paragraph of practical advice/);
-  assert.match(std, /LENGTH: RICH, NEVER PADDED\. A yes\/no or when question: about 60 to 110 words/);
-  assert.doesNotMatch(deep, /LENGTH: RICH, NEVER PADDED/);
-  assert.match(std, /about 60 to 110 words for a yes\/no or when question and 110 to 200 for an open one/);
+  assert.match(std, /LENGTH: FITTED TO THE QUESTION, NEVER PADDED\. A yes\/no or when question: about 50 to 90 words/);
+  assert.doesNotMatch(deep, /LENGTH: FITTED TO THE QUESTION/);
+  assert.match(std, /about 50 to 90 words for a yes\/no or when question and 90 to 150 for an open one/);
   assert.doesNotMatch(std, /\[Tone & Depth\]/);
   assert.match(deep, /HOW YOU ANSWER/);
 });
@@ -249,7 +249,7 @@ test('an older app context loses its hedge, length and mirror-language rules; it
       assert.doesNotMatch(context, gone, `${name}: ${gone}`);
     }
     assert.match(context, /1\. THE ANSWER, EARLY\./);
-    assert.match(context, /60 to (?:110|200) words/i);
+    assert.match(context, /50 to (?:90|150) words/i);
     assert.doesNotMatch(context, /Every question gets a lean|A yes\/no or quick question 140 to 220/);
     assert.match(context, /read that person and the bond through the user's own chart/);
     assert.match(context, /Verified Natal Chart/, 'the chart itself is untouched');
@@ -359,9 +359,9 @@ test('older installed clients receive the v4 lengths without changing their char
   const legacy = `Verified Natal Chart:\nSun in Pisces\n- Astrology answer: length fitted to the question. A yes/no or quick question 60 to 110 words.\n- Astrology reading: three messages, 180 to 320 words in total, fitted to the question.\nOne continuous reading, 90 to 170 words, no message markers.`;
   const { context } = aiService.upgradeLegacyContext(legacy);
   assert.match(context, /Sun in Pisces/);
-  assert.match(context, /60 to (?:110|200) words/i);
-  assert.match(context, /300 to 450 words in total/);
-  assert.match(context, /One continuous reading, 60 to 200 words/);
+  assert.match(context, /50 to (?:90|150) words/i);
+  assert.match(context, /220 to 320 words in total/);
+  assert.match(context, /One continuous reading, 50 to 150 words/);
   assert.doesNotMatch(context, /quick question 60 to 110|180 to 320|90 to 170/);
 });
 
@@ -386,11 +386,11 @@ test('the v98 app context (short answers, one reason) is brought to the v4 voice
     'Verified Natal Chart: Sun in Pisces',
   ].join('\n');
   const { context } = aiService.upgradeLegacyContext(v98);
-  for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
+  for (const gone of [/ONE REAL REASON/, /WHAT IT MEANS FOR YOU/, /40 to 70/, /question: 90 to 150 words/, /One continuous reading, 90 to 150/, /120 to 220/, /one dated chart reason/, /no closing advice/]) {
     assert.doesNotMatch(context, gone, String(gone));
   }
-  for (const kept of [/2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /about 60 to 110 words/, /300 to 450 words in total/,
-    /One continuous reading, 60 to 200 words/, /Sun in Pisces/]) {
+  for (const kept of [/2\. THE CHART BEHIND IT, IN EVERYDAY WORDS\./, /3\. WHAT WILL HAPPEN\./, /4\. WHEN\. The window that matters/, /A READING, NOT A TEMPLATE/, /about 50 to 90 words/, /220 to 320 words in total/,
+    /One continuous reading, 50 to 150 words/, /Sun in Pisces/]) {
     assert.match(context, kept, String(kept));
   }
 });
@@ -416,7 +416,7 @@ test('every Ask answer takes the reply shape: answer, chart reasons, one note, o
   assert.match(system, /written fresh for this person and this answer/);
   // No quotable example lines: models copied them word for word into every answer.
   assert.doesNotMatch(system, /What do you miss most|doing you wrong|full letter/);
-  assert.match(system, /about 110 to 200 words/);
+  assert.match(system, /about 90 to 150 words/);
   assert.match(system, /the link that makes it click/);
   assert.match(system, /4\. THE PREDICTION/);
   // It comes after the voice rules, so it decides the length and the ending.

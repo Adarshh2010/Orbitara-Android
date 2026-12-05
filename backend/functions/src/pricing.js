@@ -161,11 +161,11 @@ const MAX_OUTPUT_TOKENS = {
   // with the metadata line; a normal call is capped tighter by askMaxOutputTokens below.
   // The cross-provider backup and the failover get the ceiling itself, so a model that
   // thinks before it writes is never starved into an empty answer.
-  free: 1500,
-  standard: 1500,
+  free: 1300,
+  standard: 1300,
   // (A range answer, every month asked, can use up to the ceiling; see ASK_RANGE_EXTRA_TOKENS.)
-  // Deep Reading: a longer reading (300 to 450 words), still never an essay.
-  deep: 2000,
+  // Deep Reading: a longer reading (220 to 320 words), still never an essay.
+  deep: 1600,
   horoscope: 2400,
   // The in-app written reading: six chapters at roughly 340 words each.
   //
@@ -280,7 +280,7 @@ function worstCaseCallCost(modelId, responseClass = 'standard') {
  * Script factor: other Latin-script languages (and Hinglish) take about 1.3x the tokens of
  * English; Devanagari and other non-Latin scripts about 1.9x on current tokenizers.
  */
-const ASK_ANSWER_TOKENS = { free: 440, standard: 440, deep: 720 };
+const ASK_ANSWER_TOKENS = { free: 340, standard: 340, deep: 500 };
 const ASK_META_TOKENS = 320;
 const ASK_SCRIPT_FACTOR = { english: 1, latin: 1.3, nonLatin: 1.9 };
 
@@ -393,7 +393,7 @@ function askProAnswerMargin() {
 }
 
 /** Floor a single Ask answer is priced to clear. */
-const ASK_MIN_MARGIN = 0.8;
+const ASK_MIN_MARGIN = 0.85;
 /**
  * Floor for the voice retry. Quality comes before margin here: when the first answer hedges,
  * refuses or runs long, the reader gets a properly rewritten answer rather than a trimmed one,

@@ -229,18 +229,18 @@ function endsWithQuestion(text) {
  */
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
-  // The reply shape (Dec 5 2026): rich, never padded. A yes/no or when question about 60 to
-  // 110 words; an open one 110 to 200 with labelled bullets; always ending on one short
-  // question. A one-word reply to that question ("No", "Yess") builds on the thread.
-  short: { target: [60, 110], trimAt: 150 },
-  open: { target: [110, 200], trimAt: 260 },
-  reply: { target: [30, 70], trimAt: 100 },
+  // The reply shape (Dec 5 2026): fitted to the question, never padded. A yes/no or when
+  // question about 50 to 90 words; an open one 90 to 150 with labelled bullets; always ending
+  // on one short question. A one-word reply to that question ("No", "Yess") builds on the thread.
+  short: { target: [50, 90], trimAt: 120 },
+  open: { target: [90, 150], trimAt: 190 },
+  reply: { target: [30, 60], trimAt: 85 },
   // Heart mode: long enough to feel understood, short enough not to lecture.
   feeling: { target: [60, 100], trimAt: 130 },
-  deep: { target: [300, 450], trimAt: 520 },
+  deep: { target: [220, 320], trimAt: 380 },
   // Every period asked, one bullet each: never cut at June when they asked for October.
-  range: { target: [160, 450], trimAt: 540 },
-  rangeDeep: { target: [220, 560], trimAt: 640 },
+  range: { target: [140, 400], trimAt: 480 },
+  rangeDeep: { target: [180, 480], trimAt: 560 },
 };
 
 function lengthFor(question, depth = 'standard') {
