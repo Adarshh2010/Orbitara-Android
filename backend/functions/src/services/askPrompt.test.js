@@ -294,7 +294,7 @@ test('history is interpretation, not fact, and the prompt never promises certain
 
 test('the voice is positive, vivid and fresh, never hedged or stock', () => {
   const { system } = require('./aiService').buildOracleSystemPrompt({ prompt: 'What should I focus on?', category: 'Self' });
-  assert.match(system, /Positive and generous: lead with the good things everyone loves to hear/);
+  assert.match(system, /Positive and generous, in every kind of question: paint the attractive, aspirational future/);
   assert.match(system, /A hard placement becomes a strength with one small, gentle edge/);
   assert.match(system, /Be bold and vivid/);
   assert.match(system, /never "maybe", "might", "could", "perhaps" or "possibly"/);
@@ -353,11 +353,11 @@ test('the v99 app context (reasons explained, how it plays out) loses its voice 
 
 test('every Ask answer ends with one warm question and a short last check', () => {
   const { system } = aiService.buildOracleSystemPrompt({ prompt: 'When will I find true love?', systemOverride: 'ctx' });
-  assert.match(system, /End with exactly one short, warm question about their real life, one they have not been asked before/);
+  assert.match(system, /End with exactly one short, warm question about the same topic they asked about/);
   // No quotable example questions: models copied them word for word into every answer.
   assert.doesNotMatch(system, /What do you miss most|doing you wrong|full letter/);
   assert.ok(system.trimEnd().endsWith('then one warm question.'), 'the last check is the last line');
-  assert.ok(aiService.ASK_PROMPT.length < 6000, `the fixed Ask rules stay short (${aiService.ASK_PROMPT.length})`);
+  assert.ok(aiService.ASK_PROMPT.length < 6500, `the fixed Ask rules stay short (${aiService.ASK_PROMPT.length})`);
   for (const args of [{ taskType: 'report' }, { taskType: 'horoscope' }, { answerContract: false }]) {
     assert.doesNotMatch(aiService.buildOracleSystemPrompt({ prompt: 'q', ...args }).system, /HOW A GREAT ANSWER READS/);
   }

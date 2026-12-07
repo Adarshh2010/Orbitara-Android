@@ -230,7 +230,7 @@ function endsWithQuestion(text) {
 const LENGTH = {
   smalltalk: { target: [1, 40], trimAt: 60 },
   // The reply shape (Dec 5 2026): fitted to the question, never padded. A yes/no or when
-  // question about 50 to 90 words; an open one 90 to 150 with labelled bullets; always ending
+  // question about 50 to 90 words; an open one 90 to 150 in paragraphs; always ending
   // on one short question. A one-word reply to that question ("No", "Yess") builds on the thread.
   short: { target: [50, 90], trimAt: 120 },
   open: { target: [90, 150], trimAt: 190 },
@@ -404,7 +404,7 @@ function retryNote(result) {
     `REWRITE NOTE: the previous draft failed the Ask voice: ${problems.join(' and ') || 'it was not direct'}.`,
     'Write it again in plain language. The answer within the first sentence or two should respond to the reader’s exact situation. Use the relevant chart factors together when the question calls for it. Carry a chart fact from the prior reply forward when it helps answer the follow-up, and explain what it adds here. Give the useful observation or next move, then end with one short, warm question to them about their situation.',
     'Keep the interpretation direct. If an outcome depends on another person, say what would make a difference without deciding for them. Use a timing window only when a supplied fact supports it. Avoid stacked qualifiers.',
-    `At most ${result.limit} words. No headings. "• " bullets for months, options, sides of the question ("• Short label: ") or life stages. No advice section unless they asked.`,
+    `At most ${result.limit} words. No headings. Flowing paragraphs, no bullet points. No advice section unless they asked.`,
     'Use only placements, periods and dates present in the context. Keep the safety, language and metadata rules.',
   ].join(' ');
 }
