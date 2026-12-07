@@ -416,6 +416,18 @@ class SignedInPagesRenderTest {
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternDay() = chartPage("chart_western", false, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartWesternNight() = chartPage("chart_western", true, false, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
     @Test @Config(qualifiers = "w412dp-h2400dp-xhdpi") fun chartVedicDay() = chartPage("chart_vedic", false, true, com.orbitara.astrology.data.VargaCharts.Kind.BIRTH)
+    @Test fun chartShareCards() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
+        val dir = File(System.getProperty("roborazzi.output.dir") ?: "design_renders").apply { mkdirs() }
+        listOf("vedic", "western").forEach { style ->
+            val card = com.orbitara.astrology.utils.ShareCards.natal(context, "Asha", drawChart = { canvas, cx, cy, r ->
+                if (style == "vedic") com.orbitara.astrology.utils.ShareUtils.drawVedicSquare(canvas, chart, cx, cy, r * 0.92f, discs = com.orbitara.astrology.utils.PlanetDiscs.load(context))
+                else com.orbitara.astrology.utils.NatalWheelRenderer.draw(canvas, com.orbitara.astrology.utils.NatalWheelRenderer.layout(chart, cx, cy, r / 1.08f), com.orbitara.astrology.utils.NatalWheelRenderer.Colors.dark(), discs = com.orbitara.astrology.utils.PlanetDiscs.load(context))
+            }, sun = chart.sunSign, moon = chart.moonSign, rising = chart.ascendant)
+            File(dir, "share_chart_$style.png").outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
     private fun vargaSheets(dark: Boolean) = shot("varga_sheets", dark) {
         val chart = requireNotNull(com.orbitara.astrology.data.LocalNatalChart.cast(java.time.LocalDate.of(1996, 3, 8), "06:40", java.time.ZoneOffset.UTC, 51.5, -0.12))
         val d9 = requireNotNull(com.orbitara.astrology.data.VargaCharts.of(chart, com.orbitara.astrology.data.VargaCharts.Kind.NAVAMSA))

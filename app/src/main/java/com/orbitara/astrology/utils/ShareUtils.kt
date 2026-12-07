@@ -74,6 +74,9 @@ private class KundaliGlyph(
     val x: Float,
     val centerY: Float,
     val textSize: Float,
+    /** Room taken by the body's picture before its letters; 0 when it has none. */
+    val lead: Float = 0f,
+    val discSize: Float = 0f,
 )
 
 /** Glyph sizes tried in order, largest first, before a compartment is declared too tight. */
@@ -152,7 +155,7 @@ object ShareUtils {
             name = userName,
             drawChart = { canvas, cx, cy, r ->
                 if (style == "vedic") {
-                    drawVedicSquare(canvas, chart, cx, cy, r * 0.92f)
+                    drawVedicSquare(canvas, chart, cx, cy, r * 0.92f, discs = PlanetDiscs.load(context))
                 } else {
                     val layout = NatalWheelRenderer.layout(shown, cx, cy, r / 1.08f)
                     NatalWheelRenderer.draw(canvas, layout, NatalWheelRenderer.Colors.dark(), discs = PlanetDiscs.load(context))
@@ -496,6 +499,8 @@ object ShareUtils {
         cy: Float,
         radius: Float,
         palette: ChartPalette = ChartPalette.Midnight,
+        /** Pictures of the real bodies from [PlanetDiscs]; the print keeps plain letters. */
+        discs: Map<String, Bitmap> = emptyMap(),
     ) {
         val side = radius * 2f
         val originX = cx - radius
@@ -566,6 +571,7 @@ object ShareUtils {
                 originY = originY,
                 baseTextSize = radius * 0.090f,
                 palette = palette,
+                discs = discs,
             )
         }
     }
@@ -589,6 +595,7 @@ object ShareUtils {
         originY: Float,
         baseTextSize: Float,
         palette: ChartPalette,
+        discs: Map<String, Bitmap> = emptyMap(),
     ) {
         val anchor = KundaliChartLayout.planetAnchors[house - 1]
         val padding = side * 0.014f
@@ -618,8 +625,12 @@ object ShareUtils {
 
             rows.forEachIndexed { rowIndex, row ->
                 val labels = row.map { KundaliChartLayout.vedicAbbreviation(it.name) }
+                val discSize = textSize * 0.92f
+                val leads = row.map {
+                    if (it.name.trim().lowercase() in discs) discSize * PlanetDiscs.width(it.name) + textSize * 0.16f else 0f
+                }
                 val widths = row.mapIndexed { i, body ->
-                    glyphPaint.measureText(labels[i]) +
+                    leads[i] + glyphPaint.measureText(labels[i]) +
                         if (body.isRetrograde) retroPaint.measureText("R") else 0f
                 }
                 val rowWidth = widths.sum() + gap * (row.size - 1)
@@ -651,6 +662,8 @@ object ShareUtils {
                         x = cursor,
                         centerY = centerY,
                         textSize = textSize,
+                        lead = leads[i],
+                        discSize = discSize,
                     )
                     cursor += widths[i] + gap
                 }
@@ -673,13 +686,19 @@ object ShareUtils {
         placed.forEach { glyph ->
             glyphPaint.textSize = glyph.textSize
             retroPaint.textSize = glyph.textSize * 0.66f
-            glyphPaint.color = palette.planetColor(glyph.body.name)
+            // With pictures, one ink for every label: the picture already says which body.
+            glyphPaint.color = if (discs.isEmpty()) palette.planetColor(glyph.body.name) else palette.glyph
+            if (glyph.lead > 0f) {
+                val discGap = glyph.textSize * 0.16f
+                PlanetDiscs.draw(canvas, discs, glyph.body.name, glyph.x + (glyph.lead - discGap) / 2f, glyph.centerY, glyph.discSize / 2f)
+            }
+            val textX = glyph.x + glyph.lead
             val baseline = glyph.centerY - (glyphPaint.ascent() + glyphPaint.descent()) / 2f
-            canvas.drawText(glyph.label, glyph.x, baseline, glyphPaint)
+            canvas.drawText(glyph.label, textX, baseline, glyphPaint)
             if (glyph.body.isRetrograde) {
                 canvas.drawText(
                     "R",
-                    glyph.x + glyphPaint.measureText(glyph.label),
+                    textX + glyphPaint.measureText(glyph.label),
                     baseline + glyphPaint.ascent() * 0.34f,
                     retroPaint,
                 )

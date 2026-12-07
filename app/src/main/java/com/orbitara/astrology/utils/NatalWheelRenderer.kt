@@ -351,12 +351,22 @@ object NatalWheelRenderer {
                     style = Paint.Style.STROKE; strokeWidth = hair * 2.4f; color = colors.accent
                     alpha = (255 * ringsT).toInt()
                 }
-                val (ax1, ay1) = layout.point(R * R_HOUSE_IN, asc)
-                val (ax2, ay2) = layout.point(R * 1.06f, asc)
-                canvas.drawLine(ax1, ay1, ax2, ay2, axis)
-                val (dx1, dy1) = layout.point(R * R_HOUSE_IN, asc + 180.0)
-                val (dx2, dy2) = layout.point(R * 1.06f, asc + 180.0)
-                canvas.drawLine(dx1, dy1, dx2, dy2, axis)
+                // The horizon steps aside where a planet and its degree sit on it, so nothing is struck through.
+                fun horizon(lon: Double) {
+                    val crowded = layout.bodies.any { b ->
+                        val d = abs(((b.displayLongitude - lon) % 360.0 + 540.0) % 360.0 - 180.0)
+                        d < 5.5
+                    }
+                    val gaps = if (crowded) listOf(R_HOUSE_IN to R_DEGREE - 0.04f, R_PLANET + 0.065f to 1.06f)
+                    else listOf(R_HOUSE_IN to 1.06f)
+                    gaps.forEach { (from, to) ->
+                        val (x1, y1) = layout.point(R * from, lon)
+                        val (x2, y2) = layout.point(R * to, lon)
+                        canvas.drawLine(x1, y1, x2, y2, axis)
+                    }
+                }
+                horizon(asc)
+                horizon(asc + 180.0)
                 val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     textAlign = Paint.Align.CENTER; textSize = R * 0.042f; color = colors.accent
                     this.typeface = Typeface.create(labelTypeface, Typeface.BOLD); letterSpacing = 0.08f
