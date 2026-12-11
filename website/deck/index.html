@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbitara · Investor deck</title>
+<meta name="claude:search" content="A twelve slide investor pitch deck for Orbitara, an astrology and wellness app. It scrolls slide by slide with arrow keys, covering the problem, solution, product screens, market, business model, competition, status, founder and ask. Dark night slides and warm paper slides in a serif and sans pairing with engraved star charts. Also called a pitch deck or investor presentation.">
+<meta name="robots" content="noindex">
+<meta name="description" content="Orbitara investor deck.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%2309090D'/%3E%3Cg fill='none' stroke='%23F5EFE6' stroke-width='3.6' transform='rotate(-26 54 54)'%3E%3Cellipse cx='54' cy='54' rx='36.72' ry='11.41'/%3E%3C/g%3E%3Ccircle cx='54' cy='54' r='25.43' fill='none' stroke='%23F5EFE6' stroke-width='3.6'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Cormorant";src:url("/assets/fonts/cormorant.woff2") format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"DM Sans";src:url("/assets/fonts/dmsans.woff2") format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Cinzel";src:url("/assets/fonts/cinzel.woff2") format("woff2");font-weight:400 700;font-display:swap}
+
+:root{
+  --serif:"Cormorant","Cormorant Garamond",Garamond,serif;
+  --sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --cinzel:"Cinzel","Trajan Pro",serif;
+  --day:#F8F5EE;--day-card:#FFFFFF;--day-inset:#F1ECE1;--day-text:#1C1917;--day-muted:#7A7369;--day-line:#D6CEBF;--day-gold:#9A7B38;
+  --night:#09090D;--night-card:#131318;--night-text:#F5EFE6;--night-muted:#8B8B95;--night-line:#26262F;--night-gold:#C8A96E;
+  --u:min(1vw,1.7778vh);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-snap-type:y mandatory;background:#050507}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.slide{
+  position:relative;width:100vw;height:100vh;height:100dvh;scroll-snap-align:start;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.frame{position:relative;width:calc(var(--u)*100);height:calc(var(--u)*56.25);padding:calc(var(--u)*5.6) calc(var(--u)*6.4)}
+.day{background:var(--day);color:var(--day-text)}
+.night{background:var(--night);color:var(--night-text)}
+.slide::after{content:"";position:absolute;inset:0;background:url("/assets/img/grain.webp");opacity:.05;mix-blend-mode:multiply;pointer-events:none}
+.night::after{mix-blend-mode:screen;opacity:.035}
+
+.eyebrow{font-family:var(--cinzel);font-size:calc(var(--u)*1.02);letter-spacing:.22em;text-transform:uppercase;color:var(--day-gold)}
+.night .eyebrow{color:var(--night-gold)}
+h1,h2{font-family:var(--serif);font-weight:500;letter-spacing:-.01em;line-height:1.02}
+h2{font-size:calc(var(--u)*4.6);margin-top:calc(var(--u)*1.3);max-width:22ch}
+p,li{font-size:calc(var(--u)*1.42);line-height:1.5}
+.muted{color:var(--day-muted)}
+.night .muted{color:var(--night-muted)}
+.foot{position:absolute;left:calc(var(--u)*6.4);right:calc(var(--u)*6.4);bottom:calc(var(--u)*2.6);display:flex;justify-content:space-between;align-items:center;font-size:calc(var(--u)*.9);letter-spacing:.06em;color:var(--day-muted)}
+.night .foot{color:var(--night-muted)}
+.foot .src{max-width:78%;line-height:1.45;letter-spacing:.01em}
+.pg{font-family:var(--cinzel);letter-spacing:.2em}
+
+/* grid of three */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*3.2);margin-top:calc(var(--u)*4.4)}
+.three .k{font-family:var(--serif);font-size:calc(var(--u)*2.5);font-weight:500;line-height:1.1;margin-bottom:calc(var(--u)*.9);padding-top:calc(var(--u)*1.4);border-top:1px solid var(--day-line)}
+.night .three .k{border-color:var(--night-line)}
+.three p{color:var(--day-muted)}
+.night .three p{color:var(--night-muted)}
+
+/* phones */
+.phone{border-radius:calc(var(--u)*2.2);overflow:hidden;box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*4) rgba(28,25,23,.16),0 0 0 1px rgba(28,25,23,.08);background:#fff}
+.night .phone{box-shadow:0 calc(var(--u)*1.6) calc(var(--u)*4) rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.phone img{display:block;width:100%;height:auto}
+
+/* cover */
+.cover .frame{display:flex;flex-direction:column;justify-content:center}
+.cover .engraving{position:absolute;right:calc(var(--u)*-2);top:calc(var(--u)*-4);height:calc(var(--u)*66);opacity:.22;pointer-events:none}
+.wm{width:calc(var(--u)*30);height:auto;color:var(--night-text);display:block}
+.mark{width:calc(var(--u)*5.4);height:calc(var(--u)*5.4);margin-bottom:calc(var(--u)*3)}
+.cover h1{font-size:calc(var(--u)*6.4);max-width:13ch;margin-top:calc(var(--u)*4.2)}
+
+/* problem */
+.stat{display:flex;align-items:baseline;gap:calc(var(--u)*2);margin-top:calc(var(--u)*3.4)}
+.stat b{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*7.6);line-height:.9;color:var(--day-gold)}
+.stat span{font-size:calc(var(--u)*1.5);max-width:34ch;line-height:1.45}
+
+/* gap map */
+.split{display:grid;grid-template-columns:1fr 1.05fr;gap:calc(var(--u)*5);align-items:center;height:100%}
+.map{position:relative;aspect-ratio:1/1;width:100%;max-height:calc(var(--u)*42);justify-self:end}
+.map .ax{position:absolute;background:var(--day-line)}
+.map .h{left:0;right:0;top:50%;height:1px}
+.map .v{top:0;bottom:0;left:50%;width:1px}
+.map .lab{position:absolute;font-family:var(--cinzel);font-size:calc(var(--u)*.85);letter-spacing:.2em;color:var(--day-muted)}
+.map .dot{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:calc(var(--u)*.7);font-size:calc(var(--u)*1.25);white-space:nowrap}
+.map .dot i{width:calc(var(--u)*.85);height:calc(var(--u)*.85);border-radius:50%;background:var(--day-muted);flex:none}
+.map .us{font-family:var(--serif);font-size:calc(var(--u)*2.1);font-weight:600}
+.map .us i{background:var(--day-gold);width:calc(var(--u)*1.3);height:calc(var(--u)*1.3);box-shadow:0 0 0 calc(var(--u)*.6) rgba(154,123,56,.16)}
+.list{margin-top:calc(var(--u)*3);display:grid;gap:calc(var(--u)*1.6)}
+.list div{display:grid;grid-template-columns:calc(var(--u)*12) 1fr;gap:calc(var(--u)*1.6);padding-top:calc(var(--u)*1.2);border-top:1px solid var(--day-line)}
+.night .list div{border-color:var(--night-line)}
+.list b{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*1.9);line-height:1.1}
+.list p{color:var(--day-muted)}
+.night .list p{color:var(--night-muted)}
+
+/* solution */
+.sol{display:grid;grid-template-columns:1.25fr .75fr;gap:calc(var(--u)*5);align-items:center;height:100%}
+.sol .phone{width:calc(var(--u)*19);justify-self:center}
+
+/* product */
+.row{display:flex;gap:calc(var(--u)*2.2);justify-content:space-between;margin-top:calc(var(--u)*3.6)}
+.row figure{flex:1;display:flex;flex-direction:column;align-items:center}
+.row .phone{border-radius:calc(var(--u)*1.4)}
+.row figcaption{font-family:var(--cinzel);font-size:calc(var(--u)*.9);letter-spacing:.2em;text-transform:uppercase;margin-top:calc(var(--u)*1.4);color:var(--night-muted);text-align:center}
+.row figure img{height:calc(var(--u)*28);width:auto}
+
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*3.2);margin-top:calc(var(--u)*4.4)}
+.nums .n{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*6.4);line-height:.95;color:var(--day-gold)}
+.nums p{margin-top:calc(var(--u)*1.2);color:var(--day-muted)}
+.nums .card{padding-top:calc(var(--u)*1.6);border-top:1px solid var(--day-line)}
+
+/* plans */
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*2);margin-top:calc(var(--u)*4.4)}
+.plan{background:var(--day-card);border:1px solid var(--day-line);border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*2.6)}
+.plan.pro{background:var(--night);color:var(--night-text);border-color:var(--night);}
+.plan .t{font-family:var(--cinzel);font-size:calc(var(--u)*.95);letter-spacing:.22em;color:var(--day-gold)}
+.plan.pro .t{color:var(--night-gold)}
+.plan .p{font-family:var(--serif);font-size:calc(var(--u)*3.2);font-weight:500;margin:calc(var(--u)*1.4) 0 calc(var(--u)*1.2);line-height:1}
+.plan .p small{font-family:var(--sans);font-size:calc(var(--u)*1.1);font-weight:400;color:var(--day-muted);margin-left:calc(var(--u)*.5)}
+.plan.pro .p small{color:var(--night-muted)}
+.plan ul{list-style:none;display:grid;gap:calc(var(--u)*.7)}
+.plan li{font-size:calc(var(--u)*1.3);color:var(--day-muted)}
+.plan.pro li{color:#C9C3BA}
+
+/* table */
+table{width:100%;border-collapse:collapse;margin-top:calc(var(--u)*3.4)}
+th{font-family:var(--cinzel);font-weight:400;font-size:calc(var(--u)*.88);letter-spacing:.2em;text-transform:uppercase;color:var(--day-muted);text-align:left;padding:0 0 calc(var(--u)*1.1)}
+td{font-size:calc(var(--u)*1.3);padding:calc(var(--u)*1.05) calc(var(--u)*1.4) calc(var(--u)*1.05) 0;border-top:1px solid var(--day-line);vertical-align:top;color:var(--day-muted)}
+td:first-child{font-family:var(--serif);font-size:calc(var(--u)*1.75);font-weight:500;color:var(--day-text);width:16%}
+tr.us td{color:var(--day-text);border-top:1px solid var(--day-text)}
+tr.us td:first-child{color:var(--day-gold)}
+
+/* status */
+.badges{display:flex;gap:calc(var(--u)*1.4);margin-top:calc(var(--u)*3.6)}
+.badges img{height:calc(var(--u)*4.4);width:auto;display:block}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:calc(var(--u)*1.6) calc(var(--u)*3.2);margin-top:calc(var(--u)*3.2)}
+.facts div{padding-top:calc(var(--u)*1.1);border-top:1px solid var(--night-line)}
+.facts b{display:block;font-family:var(--cinzel);font-weight:400;font-size:calc(var(--u)*.9);letter-spacing:.2em;text-transform:uppercase;color:var(--night-gold);margin-bottom:calc(var(--u)*.6)}
+.facts p{color:#C9C3BA}
+.duo{display:flex;gap:calc(var(--u)*2);justify-self:center}
+.duo .phone{width:calc(var(--u)*15)}
+.duo .phone:last-child{margin-top:calc(var(--u)*4)}
+
+/* founder */
+.founder{display:grid;grid-template-columns:.9fr 1.1fr;gap:calc(var(--u)*6);align-items:center;height:100%}
+.name{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*4.4);line-height:1;margin-top:calc(var(--u)*1.6)}
+.role{font-family:var(--cinzel);font-size:calc(var(--u)*1);letter-spacing:.22em;color:var(--day-gold);margin-top:calc(var(--u)*1.2)}
+
+/* ask */
+.ask{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*6);align-items:end}
+.contact{margin-top:calc(var(--u)*4);display:grid;gap:calc(var(--u)*.6)}
+.contact a{color:var(--night-text);text-decoration:none;font-family:var(--serif);font-size:calc(var(--u)*2.4)}
+.pegasus{position:absolute;left:calc(var(--u)*-4);bottom:calc(var(--u)*-6);height:calc(var(--u)*36);opacity:.12;transform:scaleX(-1);pointer-events:none}
+
+/* nav */
+.nav{position:fixed;right:18px;bottom:16px;z-index:5;display:flex;gap:6px;align-items:center;font-family:var(--cinzel);font-size:11px;letter-spacing:.2em;color:#8B8B95;background:rgba(9,9,13,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:6px 8px 6px 14px;border-radius:999px}
+.nav button{all:unset;cursor:pointer;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#F5EFE6}
+.nav button:hover{background:rgba(255,255,255,.08)}
+.nav a{color:#F5EFE6;text-decoration:none;margin-right:6px}
+
+@media (max-aspect-ratio:1/1){
+  html{scroll-snap-type:none}
+  .slide{height:auto;min-height:0}
+  :root{--u:1.9vw}
+  .frame{height:auto;min-height:calc(var(--u)*56.25);padding:calc(var(--u)*8) calc(var(--u)*6) calc(var(--u)*12)}
+  .split,.sol,.founder,.ask{grid-template-columns:1fr}
+  .three,.nums,.plans{grid-template-columns:1fr}
+  .row{flex-wrap:wrap}.row figure{flex:0 0 30%}
+  h2{font-size:calc(var(--u)*6.4)}
+  p,li{font-size:calc(var(--u)*2.4)}
+  .foot{position:static;margin-top:calc(var(--u)*6)}
+}
+@page{size:1600px 900px;margin:0}
+@media print{
+  html{scroll-snap-type:none;background:none}
+  :root{--u:16px}
+  .slide{width:1600px;height:900px;page-break-after:always;break-after:page}
+  .nav{display:none}
+  .slide::after{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- 1 Cover -->
+<section class="slide night cover" id="s1">
+  <img class="engraving" src="/deck/img/orion.webp" alt="">
+  <div class="frame">
+    <svg class="mark" viewBox="0 0 108 108" aria-hidden="true"><g fill="none" stroke="#F5EFE6" stroke-width="3.2" stroke-linecap="round" transform="rotate(-26 54 54)"><ellipse cx="54" cy="54" rx="36.72" ry="11.41"/></g><circle cx="54" cy="54" r="25.43" fill="none" stroke="#F5EFE6" stroke-width="3.2"/></svg>
+    <svg class="wm" viewBox="19.5 41 241 31.5" role="img" aria-label="Orbitara"><path fill="currentColor" d="M34.88,42.20 Q39.16,42.20 42.40,44.02 Q45.64,45.84 47.46,49.12 Q49.28,52.40 49.28,56.76 Q49.28,61.12 47.46,64.40 Q45.64,67.68 42.40,69.50 Q39.16,71.32 34.88,71.32 Q30.64,71.32 27.40,69.50 Q24.16,67.68 22.34,64.40 Q20.52,61.12 20.52,56.76 Q20.52,52.40 22.34,49.12 Q24.16,45.84 27.40,44.02 Q30.64,42.20 34.88,42.20 Z M34.88,70.12 Q38.28,70.12 40.82,68.44 Q43.36,66.76 44.78,63.76 Q46.20,60.76 46.20,56.76 Q46.20,52.76 44.78,49.76 Q43.36,46.76 40.82,45.08 Q38.28,43.40 34.88,43.40 Q31.52,43.40 28.98,45.08 Q26.44,46.76 25.02,49.76 Q23.60,52.76 23.60,56.76 Q23.60,60.76 25.02,63.76 Q26.44,66.76 28.98,68.44 Q31.52,70.12 34.88,70.12 Z M63.80,42.76 L69.44,42.76 Q71.24,42.76 72.70,43.28 Q74.16,43.80 75.16,44.78 Q76.16,45.76 76.70,47.14 Q77.24,48.52 77.24,50.28 Q77.24,52.20 76.34,53.96 Q75.44,55.72 73.90,56.82 Q72.36,57.92 70.44,57.92 Q71.12,58.20 71.92,59.06 Q72.72,59.92 73.32,60.72 Q73.32,60.72 73.86,61.50 Q74.40,62.28 75.22,63.40 Q76.04,64.52 76.88,65.60 Q77.72,66.68 78.32,67.32 Q79.12,68.20 79.92,68.88 Q80.72,69.56 81.66,69.96 Q82.60,70.36 83.76,70.36 L83.76,70.76 L81.56,70.76 Q79.72,70.76 78.38,70.20 Q77.04,69.64 76.12,68.82 Q75.20,68.00 74.56,67.24 Q74.44,67.08 73.90,66.32 Q73.36,65.56 72.62,64.50 Q71.88,63.44 71.16,62.40 Q70.44,61.36 69.92,60.62 Q69.40,59.88 69.32,59.76 Q68.56,58.76 67.64,57.92 Q66.72,57.08 65.64,57.08 L65.64,56.68 Q65.64,56.68 66.26,56.70 Q66.88,56.72 67.76,56.68 Q68.80,56.64 70.04,56.36 Q71.28,56.08 72.36,55.20 Q73.44,54.32 74.00,52.52 Q74.12,52.08 74.20,51.42 Q74.28,50.76 74.24,50.12 Q74.20,47.40 72.86,45.78 Q71.52,44.16 69.28,44.04 Q68.16,43.96 66.98,43.98 Q65.80,44.00 65.00,44.00 Q64.20,44.00 64.20,44.00 Q64.20,43.96 64.10,43.66 Q64.00,43.36 63.90,43.06 Q63.80,42.76 63.80,42.76 Z M64.32,42.76 L64.32,70.76 L61.72,70.76 L61.72,42.76 Z M61.84,67.84 L61.84,70.76 L58.64,70.76 L58.64,70.36 Q58.64,70.36 58.90,70.36 Q59.16,70.36 59.16,70.36 Q60.20,70.36 60.94,69.62 Q61.68,68.88 61.72,67.84 Z M61.84,45.68 L61.72,45.68 Q61.68,44.64 60.94,43.90 Q60.20,43.16 59.16,43.16 Q59.16,43.16 58.90,43.16 Q58.64,43.16 58.64,43.16 L58.64,42.76 L61.84,42.76 Z M64.20,67.84 L64.32,67.84 Q64.32,68.88 65.08,69.62 Q65.84,70.36 66.88,70.36 Q66.88,70.36 67.12,70.36 Q67.36,70.36 67.36,70.36 L67.36,70.76 L64.20,70.76 Z M94.44,42.76 L98.68,42.76 Q101.48,42.76 103.42,43.60 Q105.36,44.44 106.36,45.94 Q107.36,47.44 107.36,49.44 Q107.36,51.12 106.72,52.38 Q106.08,53.64 105.08,54.42 Q104.08,55.20 102.96,55.52 Q105.08,55.84 106.62,56.92 Q108.16,58.00 108.98,59.62 Q109.80,61.24 109.80,63.24 Q109.80,65.48 108.72,67.18 Q107.64,68.88 105.54,69.82 Q103.44,70.76 100.48,70.76 L96.04,70.76 Q96.04,70.76 96.06,70.40 Q96.08,70.04 96.08,69.68 Q96.08,69.32 96.08,69.32 L100.32,69.32 Q102.40,69.32 103.84,68.58 Q105.28,67.84 106.04,66.40 Q106.80,64.96 106.80,62.96 Q106.80,60.72 105.94,59.32 Q105.08,57.92 103.72,57.20 Q102.36,56.48 100.78,56.22 Q99.20,55.96 97.76,55.96 L97.76,55.60 Q98.68,55.60 99.80,55.40 Q100.92,55.20 101.96,54.60 Q103.00,54.00 103.68,52.82 Q104.36,51.64 104.36,49.72 Q104.36,47.92 103.70,46.64 Q103.04,45.36 101.74,44.70 Q100.44,44.04 98.52,44.04 L94.84,44.04 Q94.84,44.00 94.74,43.70 Q94.64,43.40 94.54,43.08 Q94.44,42.76 94.44,42.76 Z M96.40,42.76 L96.40,70.76 L93.80,70.76 L93.80,42.76 Z M93.92,67.84 L93.92,70.76 L90.72,70.76 L90.76,70.36 Q90.84,70.36 91.02,70.36 Q91.20,70.36 91.24,70.36 Q92.28,70.36 93.04,69.62 Q93.80,68.88 93.80,67.84 Z M93.92,45.68 L93.80,45.68 Q93.80,44.64 93.04,43.90 Q92.28,43.16 91.24,43.16 Q91.20,43.16 91.02,43.16 Q90.84,43.16 90.76,43.16 L90.72,42.76 L93.92,42.76 Z M124.84,42.76 L124.84,70.76 L122.24,70.76 L122.24,42.76 Z M122.36,67.84 L122.36,70.76 L119.16,70.76 L119.16,70.36 Q119.16,70.36 119.42,70.36 Q119.68,70.36 119.68,70.36 Q120.72,70.36 121.46,69.62 Q122.20,68.88 122.24,67.84 Z M122.36,45.68 L122.24,45.68 Q122.20,44.64 121.46,43.90 Q120.72,43.16 119.68,43.16 Q119.68,43.16 119.42,43.16 Q119.16,43.16 119.16,43.16 L119.16,42.76 L122.36,42.76 Z M124.72,67.84 L124.84,67.84 Q124.88,68.88 125.62,69.62 Q126.36,70.36 127.40,70.36 Q127.40,70.36 127.64,70.36 Q127.88,70.36 127.92,70.36 L127.92,70.76 L124.72,70.76 Z M124.72,45.68 L124.72,42.76 L127.92,42.76 L127.92,43.16 Q127.88,43.16 127.64,43.16 Q127.40,43.16 127.40,43.16 Q126.36,43.16 125.62,43.90 Q124.88,44.64 124.84,45.68 Z M148.96,42.88 L148.96,70.76 L146.36,70.76 L146.36,42.88 Z M159.24,42.72 L159.24,43.92 L136.08,43.92 L136.08,42.72 Z M159.24,43.80 L159.24,47.04 L158.84,47.00 L158.84,46.32 Q158.84,45.32 158.14,44.64 Q157.44,43.96 156.48,43.92 L156.48,43.80 Z M159.24,42.00 L159.24,43.16 L154.36,42.72 Q155.24,42.72 156.22,42.60 Q157.20,42.48 158.04,42.32 Q158.88,42.16 159.24,42.00 Z M146.48,67.84 L146.48,70.76 L143.28,70.76 L143.28,70.36 Q143.28,70.36 143.54,70.36 Q143.80,70.36 143.80,70.36 Q144.84,70.36 145.58,69.62 Q146.32,68.88 146.36,67.84 Z M148.84,67.84 L148.96,67.84 Q149.00,68.88 149.74,69.62 Q150.48,70.36 151.52,70.36 Q151.52,70.36 151.78,70.36 Q152.04,70.36 152.04,70.36 L152.04,70.76 L148.84,70.76 Z M138.84,43.80 L138.84,43.92 Q137.84,43.96 137.16,44.64 Q136.48,45.32 136.48,46.32 L136.48,47.00 L136.08,47.04 L136.08,43.80 Z M136.08,42.00 Q136.48,42.16 137.30,42.32 Q138.12,42.48 139.12,42.60 Q140.12,42.72 140.96,42.72 L136.08,43.16 Z M179.36,42.20 L191.20,70.52 L187.80,70.52 L178.56,46.00 Z M170.76,67.84 Q170.48,68.64 170.68,69.20 Q170.88,69.76 171.34,70.06 Q171.80,70.36 172.28,70.36 L172.64,70.36 L172.64,70.76 L164.60,70.76 L164.60,70.36 Q164.60,70.36 164.78,70.36 Q164.96,70.36 164.96,70.36 Q165.88,70.36 166.86,69.78 Q167.84,69.20 168.48,67.84 Z M179.36,42.20 L179.72,45.00 L169.68,70.64 L167.28,70.64 L177.52,46.32 Q177.52,46.32 177.74,45.82 Q177.96,45.32 178.26,44.60 Q178.56,43.88 178.78,43.20 Q179.00,42.52 179.00,42.20 Z M185.00,59.84 L185.00,61.04 L172.48,61.04 L172.48,59.84 Z M186.80,67.84 L190.08,67.84 Q190.68,69.20 191.68,69.78 Q192.68,70.36 193.60,70.36 Q193.60,70.36 193.76,70.36 Q193.92,70.36 193.92,70.36 L193.92,70.76 L184.92,70.76 L184.92,70.36 L185.28,70.36 Q186.04,70.36 186.64,69.70 Q187.24,69.04 186.80,67.84 Z M206.04,42.76 L211.68,42.76 Q213.48,42.76 214.94,43.28 Q216.40,43.80 217.40,44.78 Q218.40,45.76 218.94,47.14 Q219.48,48.52 219.48,50.28 Q219.48,52.20 218.58,53.96 Q217.68,55.72 216.14,56.82 Q214.60,57.92 212.68,57.92 Q213.36,58.20 214.16,59.06 Q214.96,59.92 215.56,60.72 Q215.56,60.72 216.10,61.50 Q216.64,62.28 217.46,63.40 Q218.28,64.52 219.12,65.60 Q219.96,66.68 220.56,67.32 Q221.36,68.20 222.16,68.88 Q222.96,69.56 223.90,69.96 Q224.84,70.36 226.00,70.36 L226.00,70.76 L223.80,70.76 Q221.96,70.76 220.62,70.20 Q219.28,69.64 218.36,68.82 Q217.44,68.00 216.80,67.24 Q216.68,67.08 216.14,66.32 Q215.60,65.56 214.86,64.50 Q214.12,63.44 213.40,62.40 Q212.68,61.36 212.16,60.62 Q211.64,59.88 211.56,59.76 Q210.80,58.76 209.88,57.92 Q208.96,57.08 207.88,57.08 L207.88,56.68 Q207.88,56.68 208.50,56.70 Q209.12,56.72 210.00,56.68 Q211.04,56.64 212.28,56.36 Q213.52,56.08 214.60,55.20 Q215.68,54.32 216.24,52.52 Q216.36,52.08 216.44,51.42 Q216.52,50.76 216.48,50.12 Q216.44,47.40 215.10,45.78 Q213.76,44.16 211.52,44.04 Q210.40,43.96 209.22,43.98 Q208.04,44.00 207.24,44.00 Q206.44,44.00 206.44,44.00 Q206.44,43.96 206.34,43.66 Q206.24,43.36 206.14,43.06 Q206.04,42.76 206.04,42.76 Z M206.56,42.76 L206.56,70.76 L203.96,70.76 L203.96,42.76 Z M204.08,67.84 L204.08,70.76 L200.88,70.76 L200.88,70.36 Q200.88,70.36 201.14,70.36 Q201.40,70.36 201.40,70.36 Q202.44,70.36 203.18,69.62 Q203.92,68.88 203.96,67.84 Z M204.08,45.68 L203.96,45.68 Q203.92,44.64 203.18,43.90 Q202.44,43.16 201.40,43.16 Q201.40,43.16 201.14,43.16 Q200.88,43.16 200.88,43.16 L200.88,42.76 L204.08,42.76 Z M206.44,67.84 L206.56,67.84 Q206.56,68.88 207.32,69.62 Q208.08,70.36 209.12,70.36 Q209.12,70.36 209.36,70.36 Q209.60,70.36 209.60,70.36 L209.60,70.76 L206.44,70.76 Z M244.92,42.20 L256.76,70.52 L253.36,70.52 L244.12,46.00 Z M236.32,67.84 Q236.04,68.64 236.24,69.20 Q236.44,69.76 236.90,70.06 Q237.36,70.36 237.84,70.36 L238.20,70.36 L238.20,70.76 L230.16,70.76 L230.16,70.36 Q230.16,70.36 230.34,70.36 Q230.52,70.36 230.52,70.36 Q231.44,70.36 232.42,69.78 Q233.40,69.20 234.04,67.84 Z M244.92,42.20 L245.28,45.00 L235.24,70.64 L232.84,70.64 L243.08,46.32 Q243.08,46.32 243.30,45.82 Q243.52,45.32 243.82,44.60 Q244.12,43.88 244.34,43.20 Q244.56,42.52 244.56,42.20 Z M250.56,59.84 L250.56,61.04 L238.04,61.04 L238.04,59.84 Z M252.36,67.84 L255.64,67.84 Q256.24,69.20 257.24,69.78 Q258.24,70.36 259.16,70.36 Q259.16,70.36 259.32,70.36 Q259.48,70.36 259.48,70.36 L259.48,70.76 L250.48,70.76 L250.48,70.36 L250.84,70.36 Q251.60,70.36 252.20,69.70 Q252.80,69.04 252.36,67.84 Z"/></svg>
+    <h1>The astrology app that shows its work.</h1>
+    <div class="foot"><span>Investor deck · December 2026</span><span>myorbitara.app</span></div>
+  </div>
+</section>
+
+<!-- 2 Problem -->
+<section class="slide day" id="s2">
+  <div class="frame">
+    <p class="eyebrow">The problem</p>
+    <h2>Millions read astrology. Most readings could be about anyone.</h2>
+    <div class="stat"><b>28%</b><span>of U.S. adults read astrology or a horoscope at least once a year.</span></div>
+    <div class="three">
+      <div><p class="k">Generic</p><p>Sun sign copy written once for millions of people, so nothing in it is personal.</p></div>
+      <div><p class="k">Unverifiable</p><p>Apps hide the planet positions behind a reading, so a reader can never check it.</p></div>
+      <div><p class="k">Pressure</p><p>Per minute chat bills and fear driven upsells push thoughtful readers away.</p></div>
+    </div>
+    <div class="foot"><span class="src">Pew Research Center, May 2025. Survey of 9,593 U.S. adults, October 2024.</span><span class="pg">02</span></div>
+  </div>
+</section>
+
+<!-- 3 Gap -->
+<section class="slide day" id="s3">
+  <div class="frame">
+    <div class="split">
+      <div>
+        <p class="eyebrow">The gap</p>
+        <h2>Deep or beautiful. Never both.</h2>
+        <div class="list">
+          <div><b>Western apps</b><p>Beautiful and easy to love, with shallow math, no Vedic charts and nothing shown.</p></div>
+          <div><b>Indian apps</b><p>Deep Vedic tools, with dated design and paid live calls as the business.</p></div>
+          <div><b>Orbitara</b><p>Both traditions, real astronomy and a calm daily habit, in one app.</p></div>
+        </div>
+      </div>
+      <div class="map" aria-label="Positioning map">
+        <span class="ax h"></span><span class="ax v"></span>
+        <span class="lab" style="left:50%;top:-3%;transform:translateX(-50%)">Made for daily life</span>
+        <span class="lab" style="left:50%;bottom:-4%;transform:translateX(-50%)">Plain</span>
+        <span class="lab" style="left:0;top:52%">Shallow</span>
+        <span class="lab" style="right:0;top:52%">Deep</span>
+        <span class="dot" style="left:22%;top:20%"><i></i>Co Star</span>
+        <span class="dot" style="left:30%;top:34%"><i></i>The Pattern</span>
+        <span class="dot" style="left:38%;top:12%"><i></i>CHANI</span>
+        <span class="dot" style="left:18%;top:72%"><i></i>Nebula</span>
+        <span class="dot" style="left:72%;top:64%"><i></i>Astrotalk</span>
+        <span class="dot" style="left:80%;top:80%"><i></i>AstroSage</span>
+        <span class="dot us" style="left:78%;top:20%"><i></i>Orbitara</span>
+      </div>
+    </div>
+    <div class="foot"><span class="src">Positioning is our own reading of each product.</span><span class="pg">03</span></div>
+  </div>
+</section>
+
+<!-- 4 Solution -->
+<section class="slide night" id="s4">
+  <div class="frame">
+    <div class="sol">
+      <div>
+        <p class="eyebrow">The solution</p>
+        <h2>Every reading shows the sky it came from.</h2>
+        <div class="list">
+          <div><b>The real sky</b><p>Planets from NASA JPL orbital elements, the Moon from Meeus, stars from the Yale Bright Star Catalogue.</p></div>
+          <div><b>Both traditions</b><p>Western tropical and Vedic sidereal charts, Lahiri standard, from one birth moment.</p></div>
+          <div><b>Work shown</b><p>Each reading names the placement behind it. Tap any planet to check it yourself.</p></div>
+        </div>
+      </div>
+      <div class="phone"><img src="/deck/img/placements.webp" alt="Orbitara birth chart screen listing each planet's sign, degree and house"></div>
+    </div>
+    <div class="foot"><span class="src">Charts are computed on the phone. Screens are from the shipping Android app.</span><span class="pg">04</span></div>
+  </div>
+</section>
+
+<!-- 5 Product -->
+<section class="slide night" id="s5">
+  <div class="frame">
+    <p class="eyebrow">The product</p>
+    <h2>A daily practice, in one app.</h2>
+    <div class="row">
+      <figure><div class="phone"><img src="/deck/img/today_dark.webp" alt="Today screen with the daily reading"></div><figcaption>Today</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/ask.webp" alt="Ask screen answering a question from the reader's chart"></div><figcaption>Ask</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/chart.webp" alt="Western and North Indian birth chart"></div><figcaption>Chart</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/compat.webp" alt="Compatibility screen"></div><figcaption>Compatibility</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/sound.webp" alt="Sound Sanctuary wellness screen"></div><figcaption>Wellness</figcaption></figure>
+    </div>
+    <div class="foot"><span class="src">Also inside: Vedic D9 and D10, planetary periods, transits, Moon phases, tarot, numerology, journal and widgets.</span><span class="pg">05</span></div>
+  </div>
+</section>
+
+<!-- 6 Why now + market -->
+<section class="slide day" id="s6">
+  <div class="frame">
+    <p class="eyebrow">Why now</p>
+    <h2>The spend is moving onto phones, fast.</h2>
+    <div class="nums">
+      <div class="card"><p class="n">$3B</p><p>Global astrology app revenue in 2024, projected to reach about $9B by 2030.</p></div>
+      <div class="card"><p class="n">85%</p><p>Revenue growth at Astrotalk in FY25, to ₹1,214 crore, as paid readings moved online in India.</p></div>
+      <div class="card"><p class="n">$50M</p><p>Our first goal: 1% of U.S. astrology readers on a yearly Pro plan.</p></div>
+    </div>
+    <div class="foot"><span class="src">MarkNtel Advisors, Astrology App Market, 2025. Outlook Business, FY25. Our math: about 260M U.S. adults × 28% (Pew) × 1% × $79.98 a year, less 15% store fees.</span><span class="pg">06</span></div>
+  </div>
+</section>
+
+<!-- 7 Business model -->
+<section class="slide day" id="s7">
+  <div class="frame">
+    <p class="eyebrow">Business model</p>
+    <h2>Free to start. Paid to go deeper.</h2>
+    <div class="plans">
+      <div class="plan"><p class="t">Free</p><p class="p">$0</p><ul><li>Daily reading and birth chart</li><li>Big Three and Moon tracker</li><li>Five free questions</li></ul></div>
+      <div class="plan pro"><p class="t">Orbitara Pro</p><p class="p">$9.99<small>a month</small></p><ul><li>$79.98 a year</li><li>Unlimited questions</li><li>Every tool, no ads</li></ul></div>
+      <div class="plan"><p class="t">Reports</p><p class="p">$9.99<small>and up</small></p><ul><li>Compatibility report</li><li>Year ahead report</li><li>Printable natal chart</li></ul></div>
+    </div>
+    <div class="foot"><span class="src">Subscriptions through the App Store and Google Play. Pure software: no per minute astrologer payouts.</span><span class="pg">07</span></div>
+  </div>
+</section>
+
+<!-- 8 Go to market -->
+<section class="slide day" id="s8">
+  <div class="frame">
+    <p class="eyebrow">Go to market</p>
+    <h2>How readers find it, and why they stay.</h2>
+    <div class="three">
+      <div><p class="k">Creators</p><p>Astrology creators on Instagram and TikTok, starting in the U.S., U.K. and urban India.</p></div>
+      <div><p class="k">Store search</p><p>Birth chart, kundali, horoscope and tarot are searched every day on both stores.</p></div>
+      <div><p class="k">Daily habit</p><p>Widgets, a streak and share cards with referral links bring readers back and bring friends in.</p></div>
+    </div>
+    <div class="foot"><span></span><span class="pg">08</span></div>
+  </div>
+</section>
+
+<!-- 9 Competition -->
+<section class="slide day" id="s9">
+  <div class="frame">
+    <p class="eyebrow">Competition</p>
+    <h2 style="max-width:30ch">Every rival owns one thing. None owns proof.</h2>
+    <table>
+      <thead><tr><th>App</th><th>Model</th><th>What it owns</th><th>What it leaves open</th></tr></thead>
+      <tbody>
+        <tr><td>Co Star</td><td>Subscription</td><td>Gen Z voice and a social graph</td><td>Vedic charts, depth of reading</td></tr>
+        <tr><td>CHANI</td><td>Subscription</td><td>Values and human written audio</td><td>Vedic charts, asking questions</td></tr>
+        <tr><td>The Pattern</td><td>Subscription</td><td>Personality and relationships</td><td>Showing the placements</td></tr>
+        <tr><td>Astrotalk</td><td>Per minute chat</td><td>₹1,214 crore revenue in India, FY25</td><td>Western readers, flat pricing</td></tr>
+        <tr><td>AstroSage</td><td>Free with ads</td><td>The deepest free Vedic tools</td><td>Design and a daily habit</td></tr>
+        <tr class="us"><td>Orbitara</td><td>Pro and reports</td><td>Proof under every reading, both traditions</td><td>The corner nobody holds</td></tr>
+      </tbody>
+    </table>
+    <div class="foot"><span class="src">Astrotalk revenue: Outlook Business, FY25.</span><span class="pg">09</span></div>
+  </div>
+</section>
+
+<!-- 10 Where we are -->
+<section class="slide night" id="s10">
+  <div class="frame">
+    <div class="sol">
+      <div>
+        <p class="eyebrow">Where we are</p>
+        <h2>Prelaunch. Built, and in both stores.</h2>
+        <div class="facts">
+          <div><b>Android</b><p>Native app live on Google Play, in early testing.</p></div>
+          <div><b>iPhone</b><p>Native app live on the App Store.</p></div>
+          <div><b>Traction</b><p>None yet. Public launch comes next.</p></div>
+          <div><b>Next</b><p>Creator pilots in the U.S., U.K. and urban India.</p></div>
+        </div>
+        <div class="badges">
+          <a href="https://apps.apple.com/app/id6835958379"><img src="/deck/img/badge-app-store.png" alt="Download on the App Store"></a>
+          <a href="https://play.google.com/store/apps/details?id=com.orbitara.astrology"><img src="/deck/img/badge-google-play.png" alt="Get it on Google Play"></a>
+        </div>
+      </div>
+      <div class="duo">
+        <div class="phone"><img src="/deck/img/today.webp" alt="Today screen, day theme"></div>
+        <div class="phone"><img src="/deck/img/explore.webp" alt="Explore screen, night theme"></div>
+      </div>
+    </div>
+    <div class="foot"><span></span><span class="pg">10</span></div>
+  </div>
+</section>
+
+<!-- 11 Founder -->
+<section class="slide day" id="s11">
+  <div class="frame">
+    <div class="founder">
+      <div>
+        <p class="eyebrow">Founder</p>
+        <p class="name">Adarsh Upadhyay</p>
+        <p class="role">Solo founder</p>
+      </div>
+      <div class="list">
+        <div><b>Product</b><p>Built the native Android and iPhone apps and the Firebase backend alone.</p></div>
+        <div><b>Science</b><p>Wrote the chart engine for both traditions, checked against standard ephemerides.</p></div>
+        <div><b>Design</b><p>Made the whole visual language, from the engraved skies to the day and night themes.</p></div>
+        <div><b>Before</b><p>Built the automated backend for AMOTCX, which now runs with its own team.</p></div>
+      </div>
+    </div>
+    <div class="foot"><span></span><span class="pg">11</span></div>
+  </div>
+</section>
+
+<!-- 12 Ask -->
+<section class="slide night" id="s12">
+  <img class="pegasus" src="/deck/img/pegasus.webp" alt="">
+  <div class="frame">
+    <p class="eyebrow">The ask</p>
+    <div class="ask">
+      <div>
+        <h2>Seeking grants, incubation and early partners.</h2>
+        <div class="contact">
+          <a href="mailto:adarsh@myorbitara.app">adarsh@myorbitara.app</a>
+          <a href="https://myorbitara.app">myorbitara.app</a>
+        </div>
+      </div>
+      <div class="list">
+        <div><b>Launch</b><p>Creator pilots and store search in the U.S., U.K. and urban India.</p></div>
+        <div><b>Reliability</b><p>Server capacity and testing for a public launch.</p></div>
+        <div><b>Reach</b><p>Partner charts and new languages: Hindi, Spanish, Portuguese, German.</p></div>
+        <div><b>Team</b><p>First hires in engineering and growth.</p></div>
+      </div>
+    </div>
+    <div class="foot"><span>Orbitara · Investor deck</span><span class="pg">12</span></div>
+  </div>
+</section>
+
+<div class="nav" aria-label="Slide controls">
+  <span id="count">01 / 12</span>
+  <button type="button" id="prev" aria-label="Previous slide">&#8593;</button>
+  <button type="button" id="next" aria-label="Next slide">&#8595;</button>
+</div>
+
+<script>
+(function(){
+  var s=[].slice.call(document.querySelectorAll('.slide')),c=document.getElementById('count'),i=0;
+  function pad(n){return (n<10?'0':'')+n}
+  function go(n){i=Math.max(0,Math.min(s.length-1,n));s[i].scrollIntoView({behavior:'smooth'})}
+  var io=new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting&&x.intersectionRatio>.55){i=s.indexOf(x.target);c.textContent=pad(i+1)+' / '+pad(s.length)}})},{threshold:[.55]});
+  s.forEach(function(x){io.observe(x)});
+  document.getElementById('prev').onclick=function(){go(i-1)};
+  document.getElementById('next').onclick=function(){go(i+1)};
+  document.addEventListener('keydown',function(e){
+    if(['ArrowDown','ArrowRight','PageDown',' '].indexOf(e.key)>-1){e.preventDefault();go(i+1)}
+    if(['ArrowUp','ArrowLeft','PageUp'].indexOf(e.key)>-1){e.preventDefault();go(i-1)}
+    if(e.key==='Home'){go(0)} if(e.key==='End'){go(s.length-1)}
+  });
+})();
+</script>
+</body>
+</html>
