@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbitara · Investor deck</title>
-<meta name="claude:search" content="A twelve slide investor pitch deck for Orbitara, an astrology and wellness app. It scrolls slide by slide with arrow keys, covering the problem, solution, product screens, market, business model, competition, status, founder and ask. Dark night slides and warm paper slides in a serif and sans pairing with engraved star charts. Also called a pitch deck or investor presentation.">
+<meta name="claude:search" content="A twenty slide investor pitch deck for Orbitara, an app that brings Vedic and Western astrology together and shows the chart behind each reading. Covers the problem, the gap, how it works on NASA JPL data, product and wellness screens, market size, competitor revenue charts for Astrotalk, AstroSage, InstaAstro, Nebula and Co Star, real pricing, unit economics, competition, status, founder, the ask, links and sources. Night and paper slides in a serif and sans pairing with engraved star charts. Also called a pitch deck or investor presentation.">
 <meta name="robots" content="noindex">
 <meta name="description" content="Orbitara investor deck.">
+<!-- To refresh this deck: update the Status slide, then recheck the dated figures on the market, revenue and why now slides and the Sources slide. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%2309090D'/%3E%3Cg fill='none' stroke='%23F5EFE6' stroke-width='3.6' transform='rotate(-26 54 54)'%3E%3Cellipse cx='54' cy='54' rx='36.72' ry='11.41'/%3E%3C/g%3E%3Ccircle cx='54' cy='54' r='25.43' fill='none' stroke='%23F5EFE6' stroke-width='3.6'/%3E%3C/svg%3E">
 <style>
 @font-face{font-family:"Cormorant";src:url("/assets/fonts/cormorant.woff2") format("woff2");font-weight:300 700;font-display:swap}
@@ -175,177 +176,391 @@ tr.us td:first-child{color:var(--day-gold)}
   .nav{display:none}
   .slide::after{display:none}
 }
+
+/* v2 */
+.cover h1{font-size:calc(var(--u)*5.2);max-width:18ch}
+.lede{font-size:calc(var(--u)*1.55);line-height:1.5;max-width:46ch;margin-top:calc(var(--u)*2.2);color:var(--day-muted)}
+.night .lede{color:#C9C3BA}
+.cols{display:grid;gap:calc(var(--u)*3.2);margin-top:calc(var(--u)*3.6)}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--day-card);border:1px solid var(--day-line);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*2.4)}
+.night .card{background:var(--night-card);border-color:var(--night-line)}
+.tag{font-family:var(--cinzel);font-size:calc(var(--u)*.88);letter-spacing:.2em;text-transform:uppercase;color:var(--day-gold)}
+.night .tag{color:var(--night-gold)}
+.big{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*4.6);line-height:1;color:var(--day-gold);margin:calc(var(--u)*1.2) 0 calc(var(--u)*.9)}
+.night .big{color:var(--night-gold)}
+.card h3{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*2.3);line-height:1.1;margin:calc(var(--u)*1.1) 0 calc(var(--u)*.9)}
+.card p{font-size:calc(var(--u)*1.3);color:var(--day-muted)}
+.night .card p{color:#B9B3AA}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*5);align-items:center;height:100%}
+.split2.wide{grid-template-columns:.85fr 1.15fr}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart text{font-family:var(--sans)}
+.chart .serif{font-family:var(--serif)}
+.chart .cz{font-family:var(--cinzel);letter-spacing:.18em}
+.charthead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--day-line);padding-bottom:calc(var(--u)*.9);margin-bottom:calc(var(--u)*1.8)}
+.night .charthead{border-color:var(--night-line)}
+.charthead b{font-family:var(--cinzel);font-weight:400;font-size:calc(var(--u)*.88);letter-spacing:.2em;text-transform:uppercase;color:var(--day-muted)}
+.night .charthead b{color:var(--night-muted)}
+.charthead span{font-size:calc(var(--u)*.95);color:var(--day-muted)}
+.night .charthead span{color:var(--night-muted)}
+.mini{display:grid;gap:calc(var(--u)*1.2)}
+.mini div{display:grid;grid-template-columns:calc(var(--u)*11) 1fr;gap:calc(var(--u)*1.2);align-items:baseline;padding-top:calc(var(--u)*1);border-top:1px solid var(--day-line)}
+.night .mini div{border-color:var(--night-line)}
+.mini b{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*2.2);line-height:1;color:var(--day-gold)}
+.night .mini b{color:var(--night-gold)}
+.mini p{font-size:calc(var(--u)*1.25);color:var(--day-muted)}
+.night .mini p{color:#B9B3AA}
+/* two systems */
+.twins{display:flex;gap:calc(var(--u)*1.6);justify-content:center;align-items:flex-end}
+.twins figure{display:flex;flex-direction:column;align-items:center}
+.twins img{width:calc(var(--u)*19);height:auto;display:block;border-radius:calc(var(--u)*1.6)}
+.twins figcaption,.wcap{font-family:var(--cinzel);font-size:calc(var(--u)*.88);letter-spacing:.2em;text-transform:uppercase;color:var(--night-muted);margin-top:calc(var(--u)*1.2)}
+/* pipeline */
+.webb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;pointer-events:none}
+.webbfade{position:absolute;inset:0;background:linear-gradient(90deg,#09090D 18%,rgba(9,9,13,.7) 60%,rgba(9,9,13,.35));pointer-events:none}
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:calc(var(--u)*4.2);position:relative}
+.pipe div{position:relative;padding:calc(var(--u)*2) calc(var(--u)*2.2) 0 0}
+.pipe div::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--night-line)}
+.pipe div::after{content:"";position:absolute;left:0;top:calc(var(--u)*-.55);width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);border-radius:50%;background:var(--night);border:1px solid var(--night-gold)}
+.pipe div:last-child::after{background:var(--night-gold)}
+.pipe .n{font-family:var(--cinzel);font-size:calc(var(--u)*.88);letter-spacing:.2em;color:var(--night-gold)}
+.pipe h3{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*2.2);line-height:1.1;margin:calc(var(--u)*1) 0 calc(var(--u)*.8)}
+.pipe p{font-size:calc(var(--u)*1.25);color:#B9B3AA;max-width:24ch}
+.srcs{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.8);margin-top:calc(var(--u)*4)}
+.srcs span{font-size:calc(var(--u)*1.1);color:#D8D2C8;border:1px solid var(--night-line);border-radius:999px;padding:calc(var(--u)*.55) calc(var(--u)*1.3);background:rgba(19,19,24,.6)}
+/* wellness */
+.well{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*2.4);margin-top:calc(var(--u)*3.2)}
+.well figure .phone{border-radius:calc(var(--u)*1.4)}
+.well figure img{height:calc(var(--u)*24);width:auto;margin:0 auto}
+.well figure .phone{width:max-content;margin:0 auto}
+.well h3{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*2.1);margin-top:calc(var(--u)*1.6);text-align:center}
+.well p{font-size:calc(var(--u)*1.2);color:var(--day-muted);text-align:center;max-width:30ch;margin:calc(var(--u)*.5) auto 0}
+/* pricing */
+.price4{display:grid;grid-template-columns:1fr 1.25fr 1.1fr 1fr;gap:calc(var(--u)*1.6);margin-top:calc(var(--u)*3.6)}
+.pc{background:var(--day-card);border:1px solid var(--day-line);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*2.2)}
+.pc.pro{background:var(--night);border-color:var(--night);color:var(--night-text)}
+.pc .tag{display:block}
+.pc.pro .tag{color:var(--night-gold)}
+.pc .amt{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*3.4);line-height:1;margin:calc(var(--u)*1.3) 0 calc(var(--u)*.4)}
+.pc .per{font-size:calc(var(--u)*1.1);color:var(--day-muted)}
+.pc.pro .per{color:var(--night-muted)}
+.pc ul{list-style:none;margin-top:calc(var(--u)*1.6);display:grid;gap:calc(var(--u)*.75)}
+.pc li{font-size:calc(var(--u)*1.22);color:var(--day-muted);display:flex;justify-content:space-between;gap:calc(var(--u)*1);border-top:1px solid var(--day-line);padding-top:calc(var(--u)*.7)}
+.pc.pro li{color:#C9C3BA;border-color:var(--night-line)}
+.pc li b{font-weight:500;color:var(--day-text)}
+.pc.pro li b{color:var(--night-text)}
+.note{margin-top:calc(var(--u)*2.4);font-size:calc(var(--u)*1.25);color:var(--day-muted);max-width:80ch}
+/* funnel */
+.funnel{display:grid;gap:calc(var(--u)*.9)}
+.funnel div{display:flex;justify-content:space-between;align-items:center;background:var(--day-inset);border-radius:calc(var(--u)*.6);padding:calc(var(--u)*1.1) calc(var(--u)*1.6);margin:0 auto}
+.funnel div b{font-family:var(--serif);font-weight:500;font-size:calc(var(--u)*2.1)}
+.funnel div span{font-size:calc(var(--u)*1.15);color:var(--day-muted)}
+.funnel div.end{background:var(--night);color:var(--night-text)}
+.funnel div.end b{color:var(--night-gold)}
+.funnel div.end span{color:var(--night-muted)}
+/* links */
+.links{display:grid;grid-template-columns:1fr 1fr;gap:0 calc(var(--u)*5);margin-top:calc(var(--u)*4)}
+.links a{display:grid;grid-template-columns:calc(var(--u)*13) 1fr;align-items:baseline;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1.5) 0;border-top:1px solid var(--night-line);color:var(--night-text);text-decoration:none}
+.links a b{font-family:var(--cinzel);font-weight:400;font-size:calc(var(--u)*.9);letter-spacing:.2em;text-transform:uppercase;color:var(--night-gold)}
+.links a span{font-family:var(--serif);font-size:calc(var(--u)*2.1);line-height:1.15;word-break:break-word}
+.links a:hover span{color:var(--night-gold)}
+/* sources */
+.srclist{columns:2;column-gap:calc(var(--u)*5);margin-top:calc(var(--u)*3)}
+.srclist p{break-inside:avoid;font-size:calc(var(--u)*1.08);line-height:1.45;color:var(--day-muted);padding:calc(var(--u)*.75) 0;border-top:1px solid var(--day-line)}
+.srclist p b{color:var(--day-text);font-weight:500}
+.yes{color:var(--day-gold);font-weight:500}
+.dim{opacity:.55}
+@media (max-aspect-ratio:1/1){
+  .c2,.c3,.c4,.split2,.split2.wide,.price4,.well,.links,.pipe{grid-template-columns:1fr}
+  .srclist{columns:1}
+  .twins{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
-
-<!-- 1 Cover -->
 <section class="slide night cover" id="s1">
   <img class="engraving" src="/deck/img/orion.webp" alt="">
   <div class="frame">
     <svg class="mark" viewBox="0 0 108 108" aria-hidden="true"><g fill="none" stroke="#F5EFE6" stroke-width="3.2" stroke-linecap="round" transform="rotate(-26 54 54)"><ellipse cx="54" cy="54" rx="36.72" ry="11.41"/></g><circle cx="54" cy="54" r="25.43" fill="none" stroke="#F5EFE6" stroke-width="3.2"/></svg>
     <svg class="wm" viewBox="19.5 41 241 31.5" role="img" aria-label="Orbitara"><path fill="currentColor" d="M34.88,42.20 Q39.16,42.20 42.40,44.02 Q45.64,45.84 47.46,49.12 Q49.28,52.40 49.28,56.76 Q49.28,61.12 47.46,64.40 Q45.64,67.68 42.40,69.50 Q39.16,71.32 34.88,71.32 Q30.64,71.32 27.40,69.50 Q24.16,67.68 22.34,64.40 Q20.52,61.12 20.52,56.76 Q20.52,52.40 22.34,49.12 Q24.16,45.84 27.40,44.02 Q30.64,42.20 34.88,42.20 Z M34.88,70.12 Q38.28,70.12 40.82,68.44 Q43.36,66.76 44.78,63.76 Q46.20,60.76 46.20,56.76 Q46.20,52.76 44.78,49.76 Q43.36,46.76 40.82,45.08 Q38.28,43.40 34.88,43.40 Q31.52,43.40 28.98,45.08 Q26.44,46.76 25.02,49.76 Q23.60,52.76 23.60,56.76 Q23.60,60.76 25.02,63.76 Q26.44,66.76 28.98,68.44 Q31.52,70.12 34.88,70.12 Z M63.80,42.76 L69.44,42.76 Q71.24,42.76 72.70,43.28 Q74.16,43.80 75.16,44.78 Q76.16,45.76 76.70,47.14 Q77.24,48.52 77.24,50.28 Q77.24,52.20 76.34,53.96 Q75.44,55.72 73.90,56.82 Q72.36,57.92 70.44,57.92 Q71.12,58.20 71.92,59.06 Q72.72,59.92 73.32,60.72 Q73.32,60.72 73.86,61.50 Q74.40,62.28 75.22,63.40 Q76.04,64.52 76.88,65.60 Q77.72,66.68 78.32,67.32 Q79.12,68.20 79.92,68.88 Q80.72,69.56 81.66,69.96 Q82.60,70.36 83.76,70.36 L83.76,70.76 L81.56,70.76 Q79.72,70.76 78.38,70.20 Q77.04,69.64 76.12,68.82 Q75.20,68.00 74.56,67.24 Q74.44,67.08 73.90,66.32 Q73.36,65.56 72.62,64.50 Q71.88,63.44 71.16,62.40 Q70.44,61.36 69.92,60.62 Q69.40,59.88 69.32,59.76 Q68.56,58.76 67.64,57.92 Q66.72,57.08 65.64,57.08 L65.64,56.68 Q65.64,56.68 66.26,56.70 Q66.88,56.72 67.76,56.68 Q68.80,56.64 70.04,56.36 Q71.28,56.08 72.36,55.20 Q73.44,54.32 74.00,52.52 Q74.12,52.08 74.20,51.42 Q74.28,50.76 74.24,50.12 Q74.20,47.40 72.86,45.78 Q71.52,44.16 69.28,44.04 Q68.16,43.96 66.98,43.98 Q65.80,44.00 65.00,44.00 Q64.20,44.00 64.20,44.00 Q64.20,43.96 64.10,43.66 Q64.00,43.36 63.90,43.06 Q63.80,42.76 63.80,42.76 Z M64.32,42.76 L64.32,70.76 L61.72,70.76 L61.72,42.76 Z M61.84,67.84 L61.84,70.76 L58.64,70.76 L58.64,70.36 Q58.64,70.36 58.90,70.36 Q59.16,70.36 59.16,70.36 Q60.20,70.36 60.94,69.62 Q61.68,68.88 61.72,67.84 Z M61.84,45.68 L61.72,45.68 Q61.68,44.64 60.94,43.90 Q60.20,43.16 59.16,43.16 Q59.16,43.16 58.90,43.16 Q58.64,43.16 58.64,43.16 L58.64,42.76 L61.84,42.76 Z M64.20,67.84 L64.32,67.84 Q64.32,68.88 65.08,69.62 Q65.84,70.36 66.88,70.36 Q66.88,70.36 67.12,70.36 Q67.36,70.36 67.36,70.36 L67.36,70.76 L64.20,70.76 Z M94.44,42.76 L98.68,42.76 Q101.48,42.76 103.42,43.60 Q105.36,44.44 106.36,45.94 Q107.36,47.44 107.36,49.44 Q107.36,51.12 106.72,52.38 Q106.08,53.64 105.08,54.42 Q104.08,55.20 102.96,55.52 Q105.08,55.84 106.62,56.92 Q108.16,58.00 108.98,59.62 Q109.80,61.24 109.80,63.24 Q109.80,65.48 108.72,67.18 Q107.64,68.88 105.54,69.82 Q103.44,70.76 100.48,70.76 L96.04,70.76 Q96.04,70.76 96.06,70.40 Q96.08,70.04 96.08,69.68 Q96.08,69.32 96.08,69.32 L100.32,69.32 Q102.40,69.32 103.84,68.58 Q105.28,67.84 106.04,66.40 Q106.80,64.96 106.80,62.96 Q106.80,60.72 105.94,59.32 Q105.08,57.92 103.72,57.20 Q102.36,56.48 100.78,56.22 Q99.20,55.96 97.76,55.96 L97.76,55.60 Q98.68,55.60 99.80,55.40 Q100.92,55.20 101.96,54.60 Q103.00,54.00 103.68,52.82 Q104.36,51.64 104.36,49.72 Q104.36,47.92 103.70,46.64 Q103.04,45.36 101.74,44.70 Q100.44,44.04 98.52,44.04 L94.84,44.04 Q94.84,44.00 94.74,43.70 Q94.64,43.40 94.54,43.08 Q94.44,42.76 94.44,42.76 Z M96.40,42.76 L96.40,70.76 L93.80,70.76 L93.80,42.76 Z M93.92,67.84 L93.92,70.76 L90.72,70.76 L90.76,70.36 Q90.84,70.36 91.02,70.36 Q91.20,70.36 91.24,70.36 Q92.28,70.36 93.04,69.62 Q93.80,68.88 93.80,67.84 Z M93.92,45.68 L93.80,45.68 Q93.80,44.64 93.04,43.90 Q92.28,43.16 91.24,43.16 Q91.20,43.16 91.02,43.16 Q90.84,43.16 90.76,43.16 L90.72,42.76 L93.92,42.76 Z M124.84,42.76 L124.84,70.76 L122.24,70.76 L122.24,42.76 Z M122.36,67.84 L122.36,70.76 L119.16,70.76 L119.16,70.36 Q119.16,70.36 119.42,70.36 Q119.68,70.36 119.68,70.36 Q120.72,70.36 121.46,69.62 Q122.20,68.88 122.24,67.84 Z M122.36,45.68 L122.24,45.68 Q122.20,44.64 121.46,43.90 Q120.72,43.16 119.68,43.16 Q119.68,43.16 119.42,43.16 Q119.16,43.16 119.16,43.16 L119.16,42.76 L122.36,42.76 Z M124.72,67.84 L124.84,67.84 Q124.88,68.88 125.62,69.62 Q126.36,70.36 127.40,70.36 Q127.40,70.36 127.64,70.36 Q127.88,70.36 127.92,70.36 L127.92,70.76 L124.72,70.76 Z M124.72,45.68 L124.72,42.76 L127.92,42.76 L127.92,43.16 Q127.88,43.16 127.64,43.16 Q127.40,43.16 127.40,43.16 Q126.36,43.16 125.62,43.90 Q124.88,44.64 124.84,45.68 Z M148.96,42.88 L148.96,70.76 L146.36,70.76 L146.36,42.88 Z M159.24,42.72 L159.24,43.92 L136.08,43.92 L136.08,42.72 Z M159.24,43.80 L159.24,47.04 L158.84,47.00 L158.84,46.32 Q158.84,45.32 158.14,44.64 Q157.44,43.96 156.48,43.92 L156.48,43.80 Z M159.24,42.00 L159.24,43.16 L154.36,42.72 Q155.24,42.72 156.22,42.60 Q157.20,42.48 158.04,42.32 Q158.88,42.16 159.24,42.00 Z M146.48,67.84 L146.48,70.76 L143.28,70.76 L143.28,70.36 Q143.28,70.36 143.54,70.36 Q143.80,70.36 143.80,70.36 Q144.84,70.36 145.58,69.62 Q146.32,68.88 146.36,67.84 Z M148.84,67.84 L148.96,67.84 Q149.00,68.88 149.74,69.62 Q150.48,70.36 151.52,70.36 Q151.52,70.36 151.78,70.36 Q152.04,70.36 152.04,70.36 L152.04,70.76 L148.84,70.76 Z M138.84,43.80 L138.84,43.92 Q137.84,43.96 137.16,44.64 Q136.48,45.32 136.48,46.32 L136.48,47.00 L136.08,47.04 L136.08,43.80 Z M136.08,42.00 Q136.48,42.16 137.30,42.32 Q138.12,42.48 139.12,42.60 Q140.12,42.72 140.96,42.72 L136.08,43.16 Z M179.36,42.20 L191.20,70.52 L187.80,70.52 L178.56,46.00 Z M170.76,67.84 Q170.48,68.64 170.68,69.20 Q170.88,69.76 171.34,70.06 Q171.80,70.36 172.28,70.36 L172.64,70.36 L172.64,70.76 L164.60,70.76 L164.60,70.36 Q164.60,70.36 164.78,70.36 Q164.96,70.36 164.96,70.36 Q165.88,70.36 166.86,69.78 Q167.84,69.20 168.48,67.84 Z M179.36,42.20 L179.72,45.00 L169.68,70.64 L167.28,70.64 L177.52,46.32 Q177.52,46.32 177.74,45.82 Q177.96,45.32 178.26,44.60 Q178.56,43.88 178.78,43.20 Q179.00,42.52 179.00,42.20 Z M185.00,59.84 L185.00,61.04 L172.48,61.04 L172.48,59.84 Z M186.80,67.84 L190.08,67.84 Q190.68,69.20 191.68,69.78 Q192.68,70.36 193.60,70.36 Q193.60,70.36 193.76,70.36 Q193.92,70.36 193.92,70.36 L193.92,70.76 L184.92,70.76 L184.92,70.36 L185.28,70.36 Q186.04,70.36 186.64,69.70 Q187.24,69.04 186.80,67.84 Z M206.04,42.76 L211.68,42.76 Q213.48,42.76 214.94,43.28 Q216.40,43.80 217.40,44.78 Q218.40,45.76 218.94,47.14 Q219.48,48.52 219.48,50.28 Q219.48,52.20 218.58,53.96 Q217.68,55.72 216.14,56.82 Q214.60,57.92 212.68,57.92 Q213.36,58.20 214.16,59.06 Q214.96,59.92 215.56,60.72 Q215.56,60.72 216.10,61.50 Q216.64,62.28 217.46,63.40 Q218.28,64.52 219.12,65.60 Q219.96,66.68 220.56,67.32 Q221.36,68.20 222.16,68.88 Q222.96,69.56 223.90,69.96 Q224.84,70.36 226.00,70.36 L226.00,70.76 L223.80,70.76 Q221.96,70.76 220.62,70.20 Q219.28,69.64 218.36,68.82 Q217.44,68.00 216.80,67.24 Q216.68,67.08 216.14,66.32 Q215.60,65.56 214.86,64.50 Q214.12,63.44 213.40,62.40 Q212.68,61.36 212.16,60.62 Q211.64,59.88 211.56,59.76 Q210.80,58.76 209.88,57.92 Q208.96,57.08 207.88,57.08 L207.88,56.68 Q207.88,56.68 208.50,56.70 Q209.12,56.72 210.00,56.68 Q211.04,56.64 212.28,56.36 Q213.52,56.08 214.60,55.20 Q215.68,54.32 216.24,52.52 Q216.36,52.08 216.44,51.42 Q216.52,50.76 216.48,50.12 Q216.44,47.40 215.10,45.78 Q213.76,44.16 211.52,44.04 Q210.40,43.96 209.22,43.98 Q208.04,44.00 207.24,44.00 Q206.44,44.00 206.44,44.00 Q206.44,43.96 206.34,43.66 Q206.24,43.36 206.14,43.06 Q206.04,42.76 206.04,42.76 Z M206.56,42.76 L206.56,70.76 L203.96,70.76 L203.96,42.76 Z M204.08,67.84 L204.08,70.76 L200.88,70.76 L200.88,70.36 Q200.88,70.36 201.14,70.36 Q201.40,70.36 201.40,70.36 Q202.44,70.36 203.18,69.62 Q203.92,68.88 203.96,67.84 Z M204.08,45.68 L203.96,45.68 Q203.92,44.64 203.18,43.90 Q202.44,43.16 201.40,43.16 Q201.40,43.16 201.14,43.16 Q200.88,43.16 200.88,43.16 L200.88,42.76 L204.08,42.76 Z M206.44,67.84 L206.56,67.84 Q206.56,68.88 207.32,69.62 Q208.08,70.36 209.12,70.36 Q209.12,70.36 209.36,70.36 Q209.60,70.36 209.60,70.36 L209.60,70.76 L206.44,70.76 Z M244.92,42.20 L256.76,70.52 L253.36,70.52 L244.12,46.00 Z M236.32,67.84 Q236.04,68.64 236.24,69.20 Q236.44,69.76 236.90,70.06 Q237.36,70.36 237.84,70.36 L238.20,70.36 L238.20,70.76 L230.16,70.76 L230.16,70.36 Q230.16,70.36 230.34,70.36 Q230.52,70.36 230.52,70.36 Q231.44,70.36 232.42,69.78 Q233.40,69.20 234.04,67.84 Z M244.92,42.20 L245.28,45.00 L235.24,70.64 L232.84,70.64 L243.08,46.32 Q243.08,46.32 243.30,45.82 Q243.52,45.32 243.82,44.60 Q244.12,43.88 244.34,43.20 Q244.56,42.52 244.56,42.20 Z M250.56,59.84 L250.56,61.04 L238.04,61.04 L238.04,59.84 Z M252.36,67.84 L255.64,67.84 Q256.24,69.20 257.24,69.78 Q258.24,70.36 259.16,70.36 Q259.16,70.36 259.32,70.36 Q259.48,70.36 259.48,70.36 L259.48,70.76 L250.48,70.76 L250.48,70.36 L250.84,70.36 Q251.60,70.36 252.20,69.70 Q252.80,69.04 252.36,67.84 Z"/></svg>
-    <h1>The astrology app that shows its work.</h1>
-    <div class="foot"><span>Investor deck · December 2026</span><span>myorbitara.app</span></div>
+    <h1>Vedic and Western astrology in one app, with the working shown.</h1>
+    <div class="foot"><span class="src">Investor deck · Edition December 2026</span><span class="pg">01</span></div>
   </div>
 </section>
 
-<!-- 2 Problem -->
 <section class="slide day" id="s2">
+  
   <div class="frame">
     <p class="eyebrow">The problem</p>
-    <h2>Millions read astrology. Most readings could be about anyone.</h2>
-    <div class="stat"><b>28%</b><span>of U.S. adults read astrology or a horoscope at least once a year.</span></div>
-    <div class="three">
-      <div><p class="k">Generic</p><p>Sun sign copy written once for millions of people, so nothing in it is personal.</p></div>
-      <div><p class="k">Unverifiable</p><p>Apps hide the planet positions behind a reading, so a reader can never check it.</p></div>
-      <div><p class="k">Pressure</p><p>Per minute chat bills and fear driven upsells push thoughtful readers away.</p></div>
+    <h2>People pay for answers they can't check.</h2>
+    <div class="cols c3">
+      <div class="card"><p class="tag">India</p><h3>Pay by the minute</h3><p>Apps like Astrotalk charge per minute to talk to an astrologer. A session runs ₹500 to ₹1,500, and nobody shows how an answer was reached.</p></div>
+      <div class="card"><p class="tag">The West</p><h3>Good, but costly and narrow</h3><p>Apps like Co Star and CHANI are well made. CHANI costs $107.99 a year, and each covers only Western astrology.</p></div>
+      <div class="card"><p class="tag">Everywhere</p><h3>Nobody brings both together</h3><p>No app combines Vedic and Western astrology and also shows the chart behind every reading.</p></div>
     </div>
-    <div class="foot"><span class="src">Pew Research Center, May 2025. Survey of 9,593 U.S. adults, October 2024.</span><span class="pg">02</span></div>
+    <div class="foot"><span class="src">Astrotalk pricing policy, per session range. CHANI annual price from its help centre, compiled October 2026.</span><span class="pg">02</span></div>
   </div>
 </section>
 
-<!-- 3 Gap -->
 <section class="slide day" id="s3">
+  
   <div class="frame">
-    <div class="split">
+    <div class="split2">
       <div>
         <p class="eyebrow">The gap</p>
-        <h2>Deep or beautiful. Never both.</h2>
+        <h2>Every app picks one system and hides the working.</h2>
         <div class="list">
-          <div><b>Western apps</b><p>Beautiful and easy to love, with shallow math, no Vedic charts and nothing shown.</p></div>
-          <div><b>Indian apps</b><p>Deep Vedic tools, with dated design and paid live calls as the business.</p></div>
-          <div><b>Orbitara</b><p>Both traditions, real astronomy and a calm daily habit, in one app.</p></div>
+          <div><b>Vedic apps</b><p>Built around live astrologers and consultations. The method stays with the astrologer.</p></div>
+          <div><b>Western apps</b><p>Beautiful daily text. The chart that produced it is rarely shown.</p></div>
+          <div><b>Orbitara</b><p>Both systems in one chart, and every reading names the placement it came from.</p></div>
         </div>
       </div>
-      <div class="map" aria-label="Positioning map">
-        <span class="ax h"></span><span class="ax v"></span>
-        <span class="lab" style="left:50%;top:-3%;transform:translateX(-50%)">Made for daily life</span>
-        <span class="lab" style="left:50%;bottom:-4%;transform:translateX(-50%)">Plain</span>
-        <span class="lab" style="left:0;top:52%">Shallow</span>
-        <span class="lab" style="right:0;top:52%">Deep</span>
-        <span class="dot" style="left:22%;top:20%"><i></i>Co Star</span>
-        <span class="dot" style="left:30%;top:34%"><i></i>The Pattern</span>
-        <span class="dot" style="left:38%;top:12%"><i></i>CHANI</span>
-        <span class="dot" style="left:18%;top:72%"><i></i>Nebula</span>
-        <span class="dot" style="left:72%;top:64%"><i></i>Astrotalk</span>
-        <span class="dot" style="left:80%;top:80%"><i></i>AstroSage</span>
-        <span class="dot us" style="left:78%;top:20%"><i></i>Orbitara</span>
-      </div>
+      <div class="chart"><svg viewBox="0 0 460 460" role="img"><rect x="30" y="30" width="400" height="400" fill="none" stroke="#D6CEBF"/><line x1="230.0" x2="230.0" y1="30" y2="430" stroke="#D6CEBF"/><line x1="30" x2="430" y1="230.0" y2="230.0" stroke="#D6CEBF"/><text class="cz" x="230.0" y="20" font-size="11" fill="#7A7369" text-anchor="middle">SHOWS ITS WORKING</text><text class="cz" x="230.0" y="452" font-size="11" fill="#7A7369" text-anchor="middle">BLACK BOX</text><text class="cz" x="36" y="222.0" font-size="11" fill="#7A7369">VEDIC</text><text class="cz" x="424" y="222.0" font-size="11" fill="#7A7369" text-anchor="end">WESTERN</text><circle cx="82.0" cy="374.0" r="5" fill="#7A7369"/><text x="94.0" y="379.0" font-size="15" fill="#1C1917" text-anchor="start">Astrotalk</text><circle cx="110.0" cy="334.0" r="5" fill="#7A7369"/><text x="122.0" y="339.0" font-size="15" fill="#1C1917" text-anchor="start">InstaAstro</text><circle cx="94.0" cy="222.0" r="5" fill="#7A7369"/><text x="106.0" y="227.0" font-size="15" fill="#1C1917" text-anchor="start">AstroSage</text><circle cx="342.0" cy="326.0" r="5" fill="#7A7369"/><text x="330.0" y="331.0" font-size="15" fill="#1C1917" text-anchor="end">Co Star</text><circle cx="374.0" cy="350.0" r="5" fill="#7A7369"/><text x="362.0" y="355.0" font-size="15" fill="#1C1917" text-anchor="end">Nebula</text><circle cx="310.0" cy="406.0" r="5" fill="#7A7369"/><text x="298.0" y="411.0" font-size="15" fill="#1C1917" text-anchor="end">The Pattern</text><circle cx="358.0" cy="206.0" r="5" fill="#7A7369"/><text x="346.0" y="211.0" font-size="15" fill="#1C1917" text-anchor="end">CHANI</text><circle cx="390.0" cy="70.0" r="15" fill="#9A7B38" opacity=".16"/><circle cx="390.0" cy="70.0" r="8" fill="#9A7B38"/><text class="serif" x="374.0" y="77.0" font-size="25" font-weight="600" fill="#1C1917" text-anchor="end">Orbitara</text></svg></div>
     </div>
-    <div class="foot"><span class="src">Positioning is our own reading of each product.</span><span class="pg">03</span></div>
+    <div class="foot"><span class="src">Positions are our own reading of each product, not a measurement.</span><span class="pg">03</span></div>
   </div>
 </section>
 
-<!-- 4 Solution -->
 <section class="slide night" id="s4">
+  
   <div class="frame">
-    <div class="sol">
+    <div class="split2 wide">
       <div>
         <p class="eyebrow">The solution</p>
-        <h2>Every reading shows the sky it came from.</h2>
-        <div class="list">
-          <div><b>The real sky</b><p>Planets from NASA JPL orbital elements, the Moon from Meeus, stars from the Yale Bright Star Catalogue.</p></div>
-          <div><b>Both traditions</b><p>Western tropical and Vedic sidereal charts, Lahiri standard, from one birth moment.</p></div>
-          <div><b>Work shown</b><p>Each reading names the placement behind it. Tap any planet to check it yourself.</p></div>
+        <h2>One app. Both systems. Every reading shows its sky.</h2>
+        <div class="mini" style="margin-top:calc(var(--u)*3.2)">
+          <div><b>Vedic</b><p>Sidereal kundali in the North Indian chart, with houses and their rulers.</p></div>
+          <div><b>Western</b><p>Tropical natal wheel with planets, signs, houses and aspects.</p></div>
+          <div><b>Shown</b><p>Each reading names the placement behind it, so readers can check it.</p></div>
         </div>
       </div>
-      <div class="phone"><img src="/deck/img/placements.webp" alt="Orbitara birth chart screen listing each planet's sign, degree and house"></div>
+      <div class="twins">
+        <figure><img src="/deck/img/vedic.webp" alt="Vedic kundali screen"><figcaption>Vedic</figcaption></figure>
+        <figure><img src="/deck/img/wheel.webp" alt="Western natal wheel screen"><figcaption>Western</figcaption></figure>
+      </div>
     </div>
-    <div class="foot"><span class="src">Charts are computed on the phone. Screens are from the shipping Android app.</span><span class="pg">04</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">04</span></div>
   </div>
 </section>
 
-<!-- 5 Product -->
 <section class="slide night" id="s5">
+  <img class="webb" src="/deck/img/webb.webp" alt=""><div class="webbfade"></div>
+  <div class="frame">
+    <p class="eyebrow">How it works</p>
+    <h2>Real astronomy, calculated on the phone.</h2>
+    <div class="pipe">
+      <div><p class="n">01</p><h3>Orbital data</h3><p>Planet positions come from NASA JPL orbital data.</p></div>
+      <div><p class="n">02</p><h3>On the phone</h3><p>Positions are calculated live on the reader's own device.</p></div>
+      <div><p class="n">03</p><h3>Two charts</h3><p>The same sky is drawn as a Vedic and a Western chart.</p></div>
+      <div><p class="n">04</p><h3>The reading</h3><p>Every reading names the placement it was built from.</p></div>
+    </div>
+    <div class="srcs">
+      <span>NASA JPL</span><span>Yale Bright Star Catalogue</span><span>European Southern Observatory</span><span>Space Telescope Science Institute</span><span>University of Tartu Library</span>
+    </div>
+    <div class="foot"><span class="src">Star data from the Yale Bright Star Catalogue. Imagery from ESO, STScI and the University of Tartu Library.</span><span class="pg">05</span></div>
+  </div>
+</section>
+
+<section class="slide night" id="s6">
+  
   <div class="frame">
     <p class="eyebrow">The product</p>
-    <h2>A daily practice, in one app.</h2>
+    <h2>Five reasons to open it every day.</h2>
     <div class="row">
-      <figure><div class="phone"><img src="/deck/img/today_dark.webp" alt="Today screen with the daily reading"></div><figcaption>Today</figcaption></figure>
-      <figure><div class="phone"><img src="/deck/img/ask.webp" alt="Ask screen answering a question from the reader's chart"></div><figcaption>Ask</figcaption></figure>
-      <figure><div class="phone"><img src="/deck/img/chart.webp" alt="Western and North Indian birth chart"></div><figcaption>Chart</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/today_dark.webp" alt="Today screen"></div><figcaption>Today</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/ask.webp" alt="Ask screen"></div><figcaption>Ask</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/chart.webp" alt="Chart screen"></div><figcaption>Chart</figcaption></figure>
       <figure><div class="phone"><img src="/deck/img/compat.webp" alt="Compatibility screen"></div><figcaption>Compatibility</figcaption></figure>
-      <figure><div class="phone"><img src="/deck/img/sound.webp" alt="Sound Sanctuary wellness screen"></div><figcaption>Wellness</figcaption></figure>
+      <figure><div class="phone"><img src="/deck/img/explore.webp" alt="Explore screen"></div><figcaption>Explore</figcaption></figure>
     </div>
-    <div class="foot"><span class="src">Also inside: Vedic D9 and D10, planetary periods, transits, Moon phases, tarot, numerology, journal and widgets.</span><span class="pg">05</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">06</span></div>
   </div>
 </section>
 
-<!-- 6 Why now + market -->
-<section class="slide day" id="s6">
-  <div class="frame">
-    <p class="eyebrow">Why now</p>
-    <h2>The spend is moving onto phones, fast.</h2>
-    <div class="nums">
-      <div class="card"><p class="n">$3B</p><p>Global astrology app revenue in 2024, projected to reach about $9B by 2030.</p></div>
-      <div class="card"><p class="n">85%</p><p>Revenue growth at Astrotalk in FY25, to ₹1,214 crore, as paid readings moved online in India.</p></div>
-      <div class="card"><p class="n">$50M</p><p>Our first goal: 1% of U.S. astrology readers on a yearly Pro plan.</p></div>
-    </div>
-    <div class="foot"><span class="src">MarkNtel Advisors, Astrology App Market, 2025. Outlook Business, FY25. Our math: about 260M U.S. adults × 28% (Pew) × 1% × $79.98 a year, less 15% store fees.</span><span class="pg">06</span></div>
-  </div>
-</section>
-
-<!-- 7 Business model -->
 <section class="slide day" id="s7">
+  
   <div class="frame">
-    <p class="eyebrow">Business model</p>
-    <h2>Free to start. Paid to go deeper.</h2>
-    <div class="plans">
-      <div class="plan"><p class="t">Free</p><p class="p">$0</p><ul><li>Daily reading and birth chart</li><li>Big Three and Moon tracker</li><li>Five free questions</li></ul></div>
-      <div class="plan pro"><p class="t">Orbitara Pro</p><p class="p">$9.99<small>a month</small></p><ul><li>$79.98 a year</li><li>Unlimited questions</li><li>Every tool, no ads</li></ul></div>
-      <div class="plan"><p class="t">Reports</p><p class="p">$9.99<small>and up</small></p><ul><li>Compatibility report</li><li>Year ahead report</li><li>Printable natal chart</li></ul></div>
+    <p class="eyebrow">Wellness</p>
+    <h2>A calm place to come back to.</h2>
+    <div class="well">
+      <figure><div class="phone"><img src="/deck/img/orba.webp" alt="Orba meditation screen"></div><h3>60 second meditation</h3><p>One thought, one breath, one minute.</p></figure>
+      <figure><div class="phone"><img src="/deck/img/soundf.webp" alt="Sound Sanctuary screen"></div><h3>Sound frequencies</h3><p>Steady tones for sleep, stress and focus.</p></figure>
+      <figure><div class="phone"><img src="/deck/img/journal.webp" alt="Journal screen"></div><h3>Journal</h3><p>Prompts that follow the phase of the Moon.</p></figure>
     </div>
-    <div class="foot"><span class="src">Subscriptions through the App Store and Google Play. Pure software: no per minute astrologer payouts.</span><span class="pg">07</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">07</span></div>
   </div>
 </section>
 
-<!-- 8 Go to market -->
 <section class="slide day" id="s8">
+  
+  <div class="frame">
+    <div class="split2">
+      <div>
+        <p class="eyebrow">The market</p>
+        <h2>A category that keeps growing.</h2>
+        <div class="mini" style="margin-top:calc(var(--u)*3.4)">
+          <div><b>28%</b><p>of U.S. adults read astrology or a horoscope at least once a year.</p></div>
+          <div><b>30%</b><p>consult astrology, tarot or a fortune teller at least once a year.</p></div>
+          <div><b>20%</b><p>expected yearly growth of astrology apps from 2025 to 2030.</p></div>
+        </div>
+      </div>
+      <div class="chart">
+        <div class="charthead"><b>Astrology app market</b><span>USD, worldwide</span></div>
+        <svg viewBox="0 0 620 330" role="img"><line x1="0" x2="620" y1="288" y2="288" stroke="#D6CEBF"/><rect x="21.3" y="207.4" width="46" height="80.6" rx="3" fill="#9A7B38"/><text x="44.3" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2024</text><text class="serif" x="44.3" y="195.4" font-size="28" font-weight="600" fill="#1C1917" text-anchor="middle">$3B</text><rect x="109.9" y="191.2" width="46" height="96.8" rx="3" fill="#E4DCCB"/><text x="132.9" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2025</text><rect x="198.4" y="171.9" width="46" height="116.1" rx="3" fill="#E4DCCB"/><text x="221.4" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2026</text><rect x="287.0" y="148.7" width="46" height="139.3" rx="3" fill="#E4DCCB"/><text x="310.0" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2027</text><rect x="375.6" y="120.8" width="46" height="167.2" rx="3" fill="#E4DCCB"/><text x="398.6" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2028</text><rect x="464.1" y="87.4" width="46" height="200.6" rx="3" fill="#E4DCCB"/><text x="487.1" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2029</text><rect x="552.7" y="47.3" width="46" height="240.7" rx="3" fill="#9A7B38"/><text x="575.7" y="314" font-size="14" fill="#7A7369" text-anchor="middle">2030</text><text class="serif" x="575.7" y="35.3" font-size="28" font-weight="600" fill="#1C1917" text-anchor="middle">$9B</text></svg>
+      </div>
+    </div>
+    <div class="foot"><span class="src">Pew Research Center, May 2025, survey of 9,593 U.S. adults. MarkNtel Advisors: about $3B in 2024, about $9B by 2030. Bars between the two ends follow the 20% rate.</span><span class="pg">08</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s9">
+  
+  <div class="frame">
+    <p class="eyebrow">Competition revenue</p>
+    <h2>The leaders already earn real money.</h2>
+    <div class="split2" style="height:auto;margin-top:calc(var(--u)*3.4);align-items:start">
+      <div class="chart">
+        <div class="charthead"><b>India, latest reported</b><span>₹ crore</span></div>
+        <svg viewBox="0 0 640 148" role="img"><text x="0" y="13.5" font-size="17" fill="#1C1917">Astrotalk</text><text x="0" y="32.5" font-size="12.5" fill="#7A7369">Revenue, FY26</text><rect x="170" y="0" width="360.0" height="30" rx="3" fill="#9A7B38"/><text class="serif" x="542.0" y="21.599999999999998" font-size="23" font-weight="600" fill="#1C1917">₹1,823 Cr</text><text x="0" y="69.5" font-size="17" fill="#1C1917">InstaAstro</text><text x="0" y="88.5" font-size="12.5" fill="#7A7369">Run rate, Aug 2026</text><rect x="170" y="56" width="39.5" height="30" rx="3" fill="#CFC3A8"/><text class="serif" x="221.5" y="77.6" font-size="23" font-weight="600" fill="#1C1917">₹200 Cr</text><text x="0" y="125.5" font-size="17" fill="#1C1917">AstroSage</text><text x="0" y="144.5" font-size="12.5" fill="#7A7369">Jan to Nov 2026</text><rect x="170" y="112" width="35.2" height="30" rx="3" fill="#CFC3A8"/><text class="serif" x="217.2" y="133.6" font-size="23" font-weight="600" fill="#1C1917">₹178 Cr</text></svg>
+        <div class="mini" style="margin-top:calc(var(--u)*2.6)">
+          <div><b>$50M</b><p>Nebula, by OBRIO: annual recurring revenue in 2023.</p></div>
+          <div><b>$20M+</b><p>Co Star: raised $5.2M seed and $15M later. Revenue not public.</p></div>
+        </div>
+      </div>
+      <div class="chart">
+        <div class="charthead"><b>Astrotalk revenue</b><span>₹ crore, by financial year</span></div>
+        <svg viewBox="0 0 520 260" role="img"><line x1="0" x2="520" y1="220" y2="220" stroke="#D6CEBF" stroke-width="1"/><rect x="49.7" y="155.7" width="74" height="64.3" rx="3" fill="#CFC3A8"/><text class="serif" x="86.7" y="143.7" font-size="24" font-weight="600" fill="#1C1917" text-anchor="middle">651</text><text x="86.7" y="246" font-size="14" fill="#7A7369" text-anchor="middle">FY24</text><rect x="223.0" y="103.9" width="74" height="116.1" rx="3" fill="#CFC3A8"/><text class="serif" x="260.0" y="91.9" font-size="24" font-weight="600" fill="#1C1917" text-anchor="middle">1,176</text><text x="260.0" y="246" font-size="14" fill="#7A7369" text-anchor="middle">FY25</text><rect x="396.3" y="40.0" width="74" height="180.0" rx="3" fill="#9A7B38"/><text class="serif" x="433.3" y="28.0" font-size="24" font-weight="600" fill="#1C1917" text-anchor="middle">1,823</text><text x="433.3" y="246" font-size="14" fill="#7A7369" text-anchor="middle">FY26</text></svg>
+        <p class="note" style="margin-top:calc(var(--u)*1.4)">Astrotalk's profit grew about ten times in FY26, to ₹222 crore.</p>
+      </div>
+    </div>
+    <div class="foot"><span class="src">Inc42, Oct 2026 (Astrotalk). Entrepreneur India, Aug 2026 (InstaAstro). CXOToday, Nov 2026, company reported (AstroSage). Tech.eu, Dec 2023 (Nebula). TechCrunch 2019 and Axios 2021 (Co Star).</span><span class="pg">09</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s10">
+  
+  <div class="frame">
+    <div class="split2">
+      <div>
+        <p class="eyebrow">Why now</p>
+        <h2>Readers already pay for AI readings.</h2>
+        <p class="lede">AstroSage's AI astrologers earned about eight times more in 2026 than a year before. Readers want instant answers. Orbitara gives them instant answers they can check.</p>
+      </div>
+      <div class="chart">
+        <div class="charthead"><b>AstroSage AI astrologer revenue</b><span>₹ crore, January to November</span></div>
+        <svg viewBox="0 0 420 320" role="img"><line x1="0" x2="420" y1="280" y2="280" stroke="#D6CEBF" stroke-width="1"/><rect x="57.0" y="251.3" width="96" height="28.7" rx="3" fill="#CFC3A8"/><text class="serif" x="105.0" y="239.3" font-size="24" font-weight="600" fill="#1C1917" text-anchor="middle">₹10.9 Cr</text><text x="105.0" y="306" font-size="14" fill="#7A7369" text-anchor="middle">2025</text><rect x="267.0" y="40.0" width="96" height="240.0" rx="3" fill="#9A7B38"/><text class="serif" x="315.0" y="28.0" font-size="24" font-weight="600" fill="#1C1917" text-anchor="middle">₹91 Cr</text><text x="315.0" y="306" font-size="14" fill="#7A7369" text-anchor="middle">2026</text></svg>
+      </div>
+    </div>
+    <div class="foot"><span class="src">CXOToday, November 2026, figures reported by AstroSage (Ojas Softech).</span><span class="pg">10</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s11">
+  
+  <div class="frame">
+    <p class="eyebrow">Pricing</p>
+    <h2>Free to start. Pay when it matters.</h2>
+    <div class="price4">
+      <div class="pc"><span class="tag">Free</span><p class="amt">$0</p><p class="per">forever</p>
+        <ul><li>Daily reading</li><li>Both charts</li><li>Wellness</li></ul></div>
+      <div class="pc pro"><span class="tag">Orbitara Pro</span><p class="amt">$79.99</p><p class="per">a year, about $6.67 a month</p>
+        <ul><li>Monthly <b>$12.99</b></li><li>Weekly <b>$6.99</b></li><li>Full chart and daily questions</li></ul></div>
+      <div class="pc"><span class="tag">Question packs</span><p class="amt">$2.99</p><p class="per">and up, no subscription</p>
+        <ul><li>4 questions <b>$2.99</b></li><li>12 questions <b>$6.99</b></li><li>20 questions <b>$9.99</b></li><li>40 questions <b>$16.99</b></li></ul></div>
+      <div class="pc"><span class="tag">Reports</span><p class="amt">$9.99</p><p class="per">to $14.99 each</p>
+        <ul><li>Natal chart</li><li>Compatibility</li></ul></div>
+    </div>
+    <p class="note">One question in a pack costs 42 to 75 cents. One per minute session on Astrotalk runs ₹500 to ₹1,500.</p>
+    <div class="foot"><span class="src">Prices in USD at launch, from the app catalog. Astrotalk pricing policy.</span><span class="pg">11</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s12">
+  
+  <div class="frame">
+    <div class="split2">
+      <div>
+        <p class="eyebrow">Price position</p>
+        <h2>Both systems, for less than CHANI.</h2>
+        <p class="lede">Every other app here covers one system. Orbitara covers Vedic and Western at a mid market annual price.</p>
+      </div>
+      <div class="chart">
+        <div class="charthead"><b>Annual plan, U.S.</b><span>USD a year</span></div>
+        <svg viewBox="0 0 640 256" role="img"><text x="0" y="11.700000000000001" font-size="17" fill="#1C1917">CHANI</text><text x="0" y="30.700000000000003" font-size="12.5" fill="#7A7369">Western</text><rect x="200" y="0" width="330.0" height="26" rx="3" fill="#CFC3A8"/><text class="serif" x="542.0" y="18.72" font-size="23" font-weight="600" fill="#1C1917">$107.99</text><text x="0" y="67.7" font-size="17" fill="#1C1917">Orbitara</text><text x="0" y="86.7" font-size="12.5" fill="#7A7369">Vedic and Western</text><rect x="200" y="56" width="244.4" height="26" rx="3" fill="#9A7B38"/><text class="serif" x="456.4" y="74.72" font-size="23" font-weight="600" fill="#1C1917">$79.99</text><text x="0" y="123.7" font-size="17" fill="#1C1917">align27</text><text x="0" y="142.7" font-size="12.5" fill="#7A7369">Vedic</text><rect x="200" y="112" width="244.4" height="26" rx="3" fill="#CFC3A8"/><text class="serif" x="456.4" y="130.72" font-size="23" font-weight="600" fill="#1C1917">$79.99</text><text x="0" y="179.7" font-size="17" fill="#1C1917">TimePassages</text><text x="0" y="198.7" font-size="12.5" fill="#7A7369">Western</text><rect x="200" y="168" width="183.3" height="26" rx="3" fill="#CFC3A8"/><text class="serif" x="395.3" y="186.72" font-size="23" font-weight="600" fill="#1C1917">$59.99</text><text x="0" y="235.7" font-size="17" fill="#1C1917">Astrology Zone</text><text x="0" y="254.7" font-size="12.5" fill="#7A7369">Western</text><rect x="200" y="224" width="183.3" height="26" rx="3" fill="#CFC3A8"/><text class="serif" x="395.3" y="242.72" font-size="23" font-weight="600" fill="#1C1917">$59.99</text></svg>
+      </div>
+    </div>
+    <div class="foot"><span class="src">Competitor prices from official pages and App Store listings, compiled October 2026.</span><span class="pg">12</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s13">
+  
+  <div class="frame">
+    <div class="split2">
+      <div>
+        <p class="eyebrow">Business model</p>
+        <h2>Simple unit economics.</h2>
+        <div class="mini" style="margin-top:calc(var(--u)*3.2)">
+          <div><b>$67.99</b><p>kept from each annual plan after the 15% store fee.</p></div>
+          <div><b>$11.04</b><p>kept from each monthly plan after the store fee.</p></div>
+          <div><b>On device</b><p>Charts are calculated on the reader's phone, not on our servers.</p></div>
+        </div>
+      </div>
+      <div class="funnel">
+        <div style="width:100%"><b>260M</b><span>U.S. adults</span></div>
+        <div style="width:86%"><b>72.8M</b><span>read astrology yearly, 28%</span></div>
+        <div style="width:70%"><b>728K</b><span>if 1% pay for an annual plan</span></div>
+        <div class="end" style="width:56%"><b>$49.5M</b><span>a year after store fees</span></div>
+      </div>
+    </div>
+    <div class="foot"><span class="src">An illustration of scale in one country, not a forecast. Pew Research Center 2025, app catalog prices, 15% store fee.</span><span class="pg">13</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s14">
+  
   <div class="frame">
     <p class="eyebrow">Go to market</p>
     <h2>How readers find it, and why they stay.</h2>
-    <div class="three">
-      <div><p class="k">Creators</p><p>Astrology creators on Instagram and TikTok, starting in the U.S., U.K. and urban India.</p></div>
-      <div><p class="k">Store search</p><p>Birth chart, kundali, horoscope and tarot are searched every day on both stores.</p></div>
-      <div><p class="k">Daily habit</p><p>Widgets, a streak and share cards with referral links bring readers back and bring friends in.</p></div>
+    <div class="cols c3">
+      <div class="card"><p class="tag">Creators</p><h3>Short video</h3><p>Astrology creators on Instagram and TikTok, starting in the U.S., U.K. and urban India.</p></div>
+      <div class="card"><p class="tag">Store search</p><h3>Both stores</h3><p>Birth chart, kundali, horoscope and tarot are searched every day on the App Store and Google Play.</p></div>
+      <div class="card"><p class="tag">Daily habit</p><h3>Reasons to return</h3><p>Widgets, a streak and share cards with referral links bring readers back and bring friends in.</p></div>
     </div>
-    <div class="foot"><span></span><span class="pg">08</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">14</span></div>
   </div>
 </section>
 
-<!-- 9 Competition -->
-<section class="slide day" id="s9">
+<section class="slide day" id="s15">
+  
   <div class="frame">
     <p class="eyebrow">Competition</p>
-    <h2 style="max-width:30ch">Every rival owns one thing. None owns proof.</h2>
+    <h2>How Orbitara compares.</h2>
     <table>
-      <thead><tr><th>App</th><th>Model</th><th>What it owns</th><th>What it leaves open</th></tr></thead>
-      <tbody>
-        <tr><td>Co Star</td><td>Subscription</td><td>Gen Z voice and a social graph</td><td>Vedic charts, depth of reading</td></tr>
-        <tr><td>CHANI</td><td>Subscription</td><td>Values and human written audio</td><td>Vedic charts, asking questions</td></tr>
-        <tr><td>The Pattern</td><td>Subscription</td><td>Personality and relationships</td><td>Showing the placements</td></tr>
-        <tr><td>Astrotalk</td><td>Per minute chat</td><td>₹1,214 crore revenue in India, FY25</td><td>Western readers, flat pricing</td></tr>
-        <tr><td>AstroSage</td><td>Free with ads</td><td>The deepest free Vedic tools</td><td>Design and a daily habit</td></tr>
-        <tr class="us"><td>Orbitara</td><td>Pro and reports</td><td>Proof under every reading, both traditions</td><td>The corner nobody holds</td></tr>
-      </tbody>
+      <tr><th>App</th><th>Systems</th><th>How it earns</th><th>Shows its working</th><th>Price</th></tr>
+      <tr><td>Astrotalk</td><td>Vedic</td><td>Paid sessions with astrologers</td><td>No</td><td>₹500 to ₹1,500 a session</td></tr>
+      <tr><td>AstroSage</td><td>Vedic</td><td>Consultations and AI astrologers</td><td>Chart only</td><td>Paid consultations</td></tr>
+      <tr><td>Co Star</td><td>Western</td><td>Free app with a paid tier</td><td>Rarely</td><td>Free and paid</td></tr>
+      <tr><td>CHANI</td><td>Western</td><td>Subscription</td><td>In part</td><td>$11.99 a month</td></tr>
+      <tr class="us"><td>Orbitara</td><td>Vedic and Western</td><td>Subscription and question packs</td><td><span class="yes">Every reading</span></td><td>$12.99 a month, $79.99 a year</td></tr>
     </table>
-    <div class="foot"><span class="src">Astrotalk revenue: Outlook Business, FY25.</span><span class="pg">09</span></div>
+    <div class="foot"><span class="src">Product details are our own review. Prices as on slides 2, 11 and 12.</span><span class="pg">15</span></div>
   </div>
 </section>
 
-<!-- 10 Where we are -->
-<section class="slide night" id="s10">
+<section class="slide night" id="s16">
+  
   <div class="frame">
-    <div class="sol">
+    <div class="split2">
       <div>
-        <p class="eyebrow">Where we are</p>
-        <h2>Prelaunch. Built, and in both stores.</h2>
+        <p class="eyebrow">Status · December 2026</p>
+        <h2>Live on both stores. Public launch next.</h2>
         <div class="facts">
-          <div><b>Android</b><p>Native app live on Google Play, in early testing.</p></div>
-          <div><b>iPhone</b><p>Native app live on the App Store.</p></div>
-          <div><b>Traction</b><p>None yet. Public launch comes next.</p></div>
-          <div><b>Next</b><p>Creator pilots in the U.S., U.K. and urban India.</p></div>
+          <div><b>iPhone</b><p>Live on the App Store.</p></div>
+          <div><b>Android</b><p>Live on Google Play.</p></div>
+          <div><b>Stage</b><p>Prelaunch. Public launch has not started.</p></div>
+          <div><b>Traction</b><p>None yet. Early testing only.</p></div>
         </div>
         <div class="badges">
           <a href="https://apps.apple.com/app/id6835958379"><img src="/deck/img/badge-app-store.png" alt="Download on the App Store"></a>
@@ -354,15 +569,15 @@ tr.us td:first-child{color:var(--day-gold)}
       </div>
       <div class="duo">
         <div class="phone"><img src="/deck/img/today.webp" alt="Today screen, day theme"></div>
-        <div class="phone"><img src="/deck/img/explore.webp" alt="Explore screen, night theme"></div>
+        <div class="phone"><img src="/deck/img/placements.webp" alt="Placements screen"></div>
       </div>
     </div>
-    <div class="foot"><span></span><span class="pg">10</span></div>
+    <div class="foot"><span class="src">Update this slide as the numbers come in.</span><span class="pg">16</span></div>
   </div>
 </section>
 
-<!-- 11 Founder -->
-<section class="slide day" id="s11">
+<section class="slide day" id="s17">
+  
   <div class="frame">
     <div class="founder">
       <div>
@@ -377,22 +592,17 @@ tr.us td:first-child{color:var(--day-gold)}
         <div><b>Before</b><p>Built the automated backend for AMOTCX, which now runs with its own team.</p></div>
       </div>
     </div>
-    <div class="foot"><span></span><span class="pg">11</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">17</span></div>
   </div>
 </section>
 
-<!-- 12 Ask -->
-<section class="slide night" id="s12">
+<section class="slide night" id="s18">
   <img class="pegasus" src="/deck/img/pegasus.webp" alt="">
   <div class="frame">
     <p class="eyebrow">The ask</p>
     <div class="ask">
       <div>
         <h2>Seeking grants, incubation and early partners.</h2>
-        <div class="contact">
-          <a href="mailto:adarsh@myorbitara.app">adarsh@myorbitara.app</a>
-          <a href="https://myorbitara.app">myorbitara.app</a>
-        </div>
       </div>
       <div class="list">
         <div><b>Launch</b><p>Creator pilots and store search in the U.S., U.K. and urban India.</p></div>
@@ -401,16 +611,53 @@ tr.us td:first-child{color:var(--day-gold)}
         <div><b>Team</b><p>First hires in engineering and growth.</p></div>
       </div>
     </div>
-    <div class="foot"><span>Orbitara · Investor deck</span><span class="pg">12</span></div>
+    <div class="foot"><span class="src"></span><span class="pg">18</span></div>
+  </div>
+</section>
+
+<section class="slide night" id="s19">
+  
+  <div class="frame">
+    <p class="eyebrow">Links</p>
+    <h2>See it for yourself.</h2>
+    <div class="links">
+      <a href="https://myorbitara.app"><b>Website</b><span>myorbitara.app</span></a>
+      <a href="https://www.youtube.com/watch?v=Xn9N79wtVdI"><b>Demo video</b><span>Watch on YouTube</span></a>
+      <a href="https://apps.apple.com/app/id6835958379"><b>iPhone</b><span>App Store</span></a>
+      <a href="https://play.google.com/store/apps/details?id=com.orbitara.astrology"><b>Android</b><span>Google Play</span></a>
+      <a href="https://www.instagram.com/myorbitara/"><b>Instagram</b><span>@myorbitara</span></a>
+      <a href="mailto:adarsh@myorbitara.app"><b>Email</b><span>adarsh@myorbitara.app</span></a>
+    </div>
+    <div class="foot"><span class="src">Orbitara · Investor deck</span><span class="pg">19</span></div>
+  </div>
+</section>
+
+<section class="slide day" id="s20">
+  
+  <div class="frame">
+    <p class="eyebrow">Sources</p>
+    <h2>Where every number comes from.</h2>
+    <div class="srclist">
+      <p><b>28% and 30% of U.S. adults.</b> Pew Research Center, 21 May 2025. Survey of 9,593 adults, 21 to 27 October 2024.</p>
+      <p><b>$3B market, about 20% a year, about $9B by 2030.</b> MarkNtel Advisors, astrology app market report.</p>
+      <p><b>Astrotalk revenue and profit.</b> Inc42, 28 October 2026, from audited consolidated statements. FY24 figure, Inc42.</p>
+      <p><b>Astrotalk session prices.</b> Astrotalk pricing policy, ₹500 to ₹1,500 per user per session.</p>
+      <p><b>InstaAstro run rate.</b> Entrepreneur India, 27 August 2026.</p>
+      <p><b>AstroSage revenue and AI astrologers.</b> CXOToday, 25 November 2026, company reported.</p>
+      <p><b>Nebula annual recurring revenue.</b> Tech.eu, 5 December 2023.</p>
+      <p><b>Co Star funding.</b> TechCrunch, April 2019. Axios, 14 April 2021.</p>
+      <p><b>Competitor plan prices.</b> Official pages and App Store listings, compiled October 2026.</p>
+      <p><b>Orbitara prices and store fee.</b> Orbitara app catalog at launch.</p>
+    </div>
+    <div class="foot"><span class="src">Figures are dated. Check them again before each use.</span><span class="pg">20</span></div>
   </div>
 </section>
 
 <div class="nav" aria-label="Slide controls">
-  <span id="count">01 / 12</span>
+  <span id="count">01 / 20</span>
   <button type="button" id="prev" aria-label="Previous slide">&#8593;</button>
   <button type="button" id="next" aria-label="Next slide">&#8595;</button>
 </div>
-
 <script>
 (function(){
   var s=[].slice.call(document.querySelectorAll('.slide')),c=document.getElementById('count'),i=0;
