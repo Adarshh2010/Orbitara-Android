@@ -75,3 +75,6 @@ _to_delete/
 .env*
 design_renders/
 .tmpwork/
+
+# Firebase client config (provide locally, do not commit)
+app/google-services.json
